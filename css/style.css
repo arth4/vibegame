@@ -98,6 +98,11 @@ html, body {
 .dashbar { width: 120px; height: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .dashfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.08s linear; }
 .dashfill.ready { background: var(--amber-soft); box-shadow: 0 0 10px var(--amber); }
+@media (max-width: 700px) {
+  /* off the stick thumb's reach, above the dash button where the right thumb lives */
+  #dash { left: auto; right: 24px; bottom: 122px; transform: none; }
+  .dashbar { width: 90px; }
+}
 
 /* ------------------------------------------------------- DEPTH TOAST */
 #depth-toast {
@@ -210,3 +215,15 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spac
 }
 body.touch .dash-btn { display: flex; }
 .dash-btn.active { background: rgba(95,215,255,0.3); box-shadow: 0 0 22px rgba(95,215,255,0.55); }
+
+/* Gentle rotate hint: portrait still plays (the camera zooms out), but landscape
+   is where the arena reads best. Non-blocking. */
+.rotate-hint {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+  z-index: 25; pointer-events: none; display: none;
+  font-size: 12px; letter-spacing: 0.18em; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+  padding: 7px 16px;
+}
+body.touch .rotate-hint { display: block; }
+@media (orientation: landscape) { body.touch .rotate-hint { display: none; } }

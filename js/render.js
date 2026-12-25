@@ -69,6 +69,8 @@ export class Renderer {
     this.canvas.height = Math.floor(h * this.dpr);
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
+    // Small viewports zoom out so the phone sees the arena, not a sliver of it.
+    this.vs = Math.min(1, 520 / Math.min(w, h));
     this.game.setCamera(w, h);
   }
 
@@ -82,9 +84,10 @@ export class Renderer {
     const camX = g.player.x, camY = g.player.y;
     let shx = 0, shy = 0;
     if (g.shake > 0.2) { shx = rand(-1, 1) * g.shake; shy = rand(-1, 1) * g.shake; }
-    const sx = (wx) => wx - camX + W / 2 + shx;
-    const sy = (wy) => wy - camY + H / 2 + shy;
-    const margin = Math.max(W, H) / 2 + 90;
+    const vs = this.vs || 1;
+    const sx = (wx) => (wx - camX) * vs + W / 2 + shx;
+    const sy = (wy) => (wy - camY) * vs + H / 2 + shy;
+    const margin = Math.max(W, H) / (2 * vs) + 90;
     const vis = (x, y) => Math.abs(x - camX) < margin && Math.abs(y - camY) < margin;
 
     this.drawBackground(W, H, camX, camY);
@@ -137,7 +140,37 @@ export class Renderer {
       this.glow(x, y, pt.size * 3, pt.color, a * 0.9);
     }
 
+    this.drawOffscreenThreats(g, W, H, sx, sy);
     this.drawForeground(g, W, H, sx, sy);
+  }
+
+  // Off-screen Warden: a pulsing edge chevron pointing at it, and a red edge
+  // flash while it telegraphs. On a phone the arena is a sliver, so the boss
+  // must stay findable and its charge readable from anywhere.
+  drawOffscreenThreats(g, W, H, sx, sy) {
+    const ctx = this.ctx;
+    const w = g.enemies.find((e) => e.boss);
+    if (!w) return;
+    const x = sx(w.x), y = sy(w.y);
+    const m = 34;
+    if (x <= -m || x > W + m || y <= -m || y > H + m) {
+      const cx = Math.max(m, Math.min(W - m, x));
+      const cy = Math.max(m, Math.min(H - m, y));
+      const a = Math.atan2(y - H / 2, x - W / 2);
+      const pulse = 0.55 + 0.35 * Math.sin(this.bgTime * 6);
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(a);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = withAlpha('#ff5252', pulse);
+      ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-9, 11); ctx.lineTo(-9, -11); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    if (w.state === 'telegraph') {
+      const a = 0.22 + 0.2 * Math.sin(this.bgTime * 20);
+      ctx.strokeStyle = withAlpha('#ff5252', a);
+      ctx.lineWidth = 12;
+      ctx.strokeRect(6, 6, W - 12, H - 12);
+    }
   }
 
   glow(x, y, r, color, alpha) {
@@ -324,7 +357,7 @@ export class Renderer {
         this.core(x, y, r * 0.28, '#ffffff'); // white-hot pupil
         // charge telegraph line
         if (e.state === 'charge') {
-          const len = CFG.warden.chargeSpeed * 0.14;
+          const len = CFG.warden.chargeSpeed * 0.55; // the full lunge path, so it's dodgeable
           ctx.globalCompositeOperation = 'lighter';
           ctx.strokeStyle = withAlpha('#ff5252', 0.5);
           ctx.lineWidth = 3;
