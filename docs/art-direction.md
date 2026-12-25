@@ -20,6 +20,7 @@ is amber it's friendly; if it's cyan/violet/magenta it wants to eat you.
 - Core `#fff3c4` (near-white warm cream), radius 12 px; halo `#ffd36a` (amber), radius 36 px, radial gradient alpha 0.35 → 0, drawn additive.
 - Tiny 3 px "head" dot in `#fff3c4` offset toward movement direction, plus a fading amber trail (see juice #6).
 - **Why amber:** amber is the only warm color on screen (the Warden's red is the exception, and it reads as *threat*, not warmth). Cool creatures recede against it; the eye instantly sorts "mine" vs "theirs" by warmth alone.
+- **The unlit state (dim):** a designed exception to "warm = you." While dim the player lerps over ~300 ms from amber to a cold ghost: body `#ffd36a`→`#8fa3bd` (slate), core `#fff3c4`→`#dfe6f2` (pale ghost, *not* white — white stays for pain), head `#ffffff`→`#cfd8e6`, trail and halo follow. The screen's only warm light becomes the Warden's red, and *you* are the cold thing — "I lost my warmth" reads at a glance.
 
 ### Creatures — one hue each, one silhouette each
 | Creature | Hex | Hue | Silhouette (at a glance, at distance) |
@@ -33,6 +34,8 @@ is amber it's friendly; if it's cyan/violet/magenta it wants to eat you.
 
 Hue spread check (min gap): 4° → 130° → 160° → 197° → 264° → 320° → 4°+360.
 **Minimum separation 30° — clear of the 20° rule.**
+
+**The blind Warden** (while the player is dim) is the same silhouette swallowed by the dark: body lerps 55% toward `#1a2033`, halo alpha 0.95→0.5, inner glow `#ff8a8a` at alpha 0.2 (down from 0.9), pupil `#ffffff`→`#ff9a9a`. A faint red arc (alpha 0.22, 1 radian tail) traces its 320 px orbit so the circling reads as *sweeping the dark*, and the last-sight point — where the spore volleys fire — pulses a `#ff8a8a` ring brighter (alpha 0.15→0.5, radius 18→30 px) as each volley nears.
 
 **Clashes found in `config.js` and the fixes (this doc is authoritative):**
 1. **`creatures.warden.color '#ffd36a' is identical to `palette.player`** — the boss is dressed as the player, destroying the "you = brightest warm thing" rule. **Fix: Warden → `#ff5252`.** Red also gives us the telegraph (it redshifts toward white-hot before charging).
@@ -53,7 +56,7 @@ Hue spread check (min gap): 4° → 130° → 160° → 197° → 264° → 320�
 2. **No two enemy hues within 20°** (current minimum is 30° — hold that line when adding creatures).
 3. Background luminance **≤ 10%** at center, **≤ 4%** at edges. Glows only pop because the cave is dark.
 4. Only the player (amber) and the Warden (red) may use **warm** colors. Everything else stays cool (cyan→violet) or dim pale-green (pickups).
-5. **White is reserved for pain:** hit-flashes and the level-up flash only. No idle entity may render white except the player's core and the Warden's pupil.
+5. **White is reserved for pain:** hit-flashes and the level-up flash only. No idle entity may render white except the player's core and the Warden's pupil. *(Amendment: enemy **cores** may be white-hot `#ffffff` — a small white heart inside a colored silhouette reads as "living light," not as pain, and matches the player's own white heart. Long-standing doc/code drift, closed R6.)*
 6. Every enemy keeps a solid visible core **≥ 8 px** even at range; only pickups may go to 2 px.
 7. Enemy projectiles are always magenta/red puffs; player projectiles always warm gold streaks (see above). No exceptions, no mutations may recolor projectiles.
 8. The Warden is ≥ 3× the radius of any regular creature and is the only entity with spikes.

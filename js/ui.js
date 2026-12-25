@@ -36,6 +36,7 @@ export function createUI(root, game, meta) {
       <div><b>MOVE</b> WASD / Arrows</div>
       <div><b>DASH</b> Space / Shift</div>
       <div><b>PAUSE</b> P&nbsp;&nbsp;<b>MUTE</b> M</div>
+      <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap the ring on the right</div>
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
   </div>
@@ -112,7 +113,9 @@ export function createUI(root, game, meta) {
     if (sm > 0.05 && game.mode === 'playing') {
       el.beacon.classList.remove('hidden');
       el.beaconM.textContent = '×' + (1 + sm * CFG.combo.maxDamageBonus).toFixed(1);
-      el.beacon.classList.toggle('hot', sm >= 0.99);
+      // The HUD speaks your color: the beacon dims with you.
+      el.beacon.classList.toggle('dim', game.dim);
+      el.beacon.classList.toggle('hot', sm >= 0.99 && !game.dim);
     } else {
       el.beacon.classList.add('hidden');
     }

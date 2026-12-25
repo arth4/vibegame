@@ -82,6 +82,8 @@ export class Game {
     this.comboScore = 0; // extra score earned while the beacon is up
     this.glow = CFG.glow.start; // light fuel (0..max)
     this.dim = false;    // glow failed: heal + hide, at a cost
+    this.dimT = 0;       // visual dim blend 0..1 (~300 ms): the ghost state is seen, not just flagged
+    this.flareRing = -1; // seconds since the flare ring; <0 = inactive
     this.mutCount = {};
     this.enemies = [];
     this.projectiles = [];
@@ -150,6 +152,7 @@ export class Game {
     this.shake = Math.max(0, this.shake - (this.shake * CFG.fx.shakeDecay + 3) * dt);
     if (this.flashA > 0) this.flashA = Math.max(0, this.flashA - dt * 2.2);
     if (this.levelRing >= 0) this.levelRing += dt;
+    if (this.flareRing >= 0) this.flareRing += dt;
 
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
 
@@ -275,6 +278,8 @@ export class Game {
   // and far less far. Flaring back scatters what's close.
   updateGlow(dt) {
     const G = CFG.glow;
+    // ~300 ms blend into/out of the ghost palette — the state must be *seen*
+    this.dimT += ((this.dim ? 1 : 0) - this.dimT) * Math.min(1, dt * 9);
     this.glow = clamp(this.glow - G.decay * dt, 0, G.max);
     if (!this.dim && this.glow <= G.dimAt) {
       this.dim = true;
@@ -291,8 +296,10 @@ export class Game {
   flare() {
     const F = CFG.glow.flare;
     const p = this.player;
-    this.flash(0.14, '#fff3c4');
+    this.flash(0.22, '#fff3c4');
     this.addShake(6);
+    this.hitstop = Math.max(this.hitstop, 0.09); // the re-light holds a beat — it is the payoff of the dark
+    this.flareRing = 0;
     this.audio.play('flare');
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU;

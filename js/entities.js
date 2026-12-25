@@ -149,7 +149,8 @@ function updateWarden(e, game, dt, ang) {
         const a = (i / CFG.warden.radialShots) * TAU;
         spawnEProj(game, e.lsx, e.lsy, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a' });
       }
-      game.audio.play('search'); // a quiet low search, not the full boss boom
+      // Two-level cue: does the ring (spores 150px/s × 3.2s ≈ 480px) reach the player?
+      game.audio.play(Math.hypot(p.x - e.lsx, p.y - e.lsy) < 460 ? 'searchNear' : 'search');
     }
     // Stir the dark: a trickle of killable motes on the orbit — the dimmed
     // player's feed, so the fight can re-light instead of locking at 60% damage.

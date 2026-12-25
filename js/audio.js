@@ -23,6 +23,10 @@ export class GameAudio {
     this._shootLive = 0; // cap concurrent shoot voices
     this._lastPick = -1;  // throttle: a burst of motes mustn't stack into a buzz
     this._pickLive = 0;
+    this._lastKill = -1;  // throttle: pierce/seeker/aoe/flare burst-kill in dense fields
+    this._killLive = 0;
+    this._dimmed = false; // the dim state darkens the whole music bed
+    this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
   }
 
   // Call from the first user gesture; creates/resumes the context lazily. Repeat-safe.
@@ -64,11 +68,18 @@ export class GameAudio {
           this._tone({ t: t + 0.05, type: 'sine', f0: 3136, dur: 0.16, gain: 0.04, attack: 0.004 });
           break;
         }
-        case 'kill':
+        case 'kill': {
           // Satisfying pop/thock: fast pitch drop + a little noise crack.
+          // Throttled + capped like shoot/pick: burst kills (pierce, seeker,
+          // aoe chains, the flare) must not stack identical thocks into a buzz.
+          if (t - this._lastKill < 0.05 || this._killLive >= 4) return;
+          this._lastKill = t;
+          this._killLive++;
+          setTimeout(() => { this._killLive--; }, 100);
           this._tone({ t, type: 'sine', f0: 190, f1: 70, dur: 0.14, gain: 0.3, attack: 0.002 });
           this._noiseHit({ t, dur: 0.06, gain: 0.11, type: 'highpass', f0: 900, q: 0.7 });
           break;
+        }
         case 'bossdown':
           // Big warm boom, then an upward chime (A–E–A) for the payoff.
           this._tone({ t, type: 'sine', f0: 110, f1: 32, dur: 1.1, gain: 0.55, attack: 0.01, filterFreq: 420, filterQ: 0.5 });
@@ -93,19 +104,32 @@ export class GameAudio {
             this._tone({ t: t + i * 0.09, type: 'triangle', f0: f, dur: 0.35, gain: 0.15, attack: 0.008 }));
           break;
         case 'dim':
-          // The dark takes you: a long low sinking breath + sub drop.
-          this._tone({ t, type: 'sine', f0: 180, f1: 38, dur: 0.85, gain: 0.22, attack: 0.03 });
-          this._tone({ t: t + 0.1, type: 'sine', f0: 92, f1: 30, dur: 0.8, gain: 0.12, attack: 0.05 });
+          // The dark takes you: a slow smooth sink + the floor falling away.
+          // Must never read as 'hurt' (sharp 0.003s onset, detuned double, noise):
+          // slow 0.09s onset, single voice, no noise, longer, lower floor (26Hz
+          // vs hurt's 44Hz). It is the one sound the player must not misread.
+          this._tone({ t, type: 'sine', f0: 120, f1: 26, dur: 1.15, gain: 0.24, attack: 0.09 });
+          this._tone({ t: t + 0.18, type: 'sine', f0: 65, f1: 22, dur: 1.0, gain: 0.12, attack: 0.1 });
           break;
         case 'flare':
-          // Re-lit: a bright pop + shimmering octave tail.
-          this._tone({ t, type: 'triangle', f0: 660, f1: 1320, dur: 0.3, gain: 0.16, attack: 0.004 });
-          this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.3, gain: 0.05, attack: 0.004 });
+          // Re-lit: a loud pop + high shimmering cascade. Occupies 660-3136Hz so
+          // it owns its frame against same-frame 'kill' thocks (70-190Hz) and the
+          // 'levelup' arpeggio (220-329Hz) the re-lighting feed often triggers.
+          this._tone({ t, type: 'triangle', f0: 660, f1: 1320, dur: 0.35, gain: 0.22, attack: 0.004 });
+          this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.45, gain: 0.09, attack: 0.004 });
+          this._tone({ t: t + 0.16, type: 'sine', f0: 3136, dur: 0.5, gain: 0.04, attack: 0.01 });
           break;
         case 'search':
-          // The blind Warden sweeping: a soft, distant low groan (it fires every
-          // 2.5s for minutes, so it must stay quiet — never the full boss boom).
-          this._tone({ t, type: 'sine', f0: 68, f1: 52, dur: 1.6, gain: 0.07, attack: 0.35 });
+          // The blind Warden sweeping far away: a soft, half-buried groan —
+          // "the dark is present." Fires every 2.5s for minutes; must stay quiet.
+          this._tone({ t, type: 'sine', f0: 74, f1: 55, dur: 1.4, gain: 0.05, attack: 0.3 });
+          break;
+        case 'searchNear':
+          // The blind Warden's next spore ring can REACH you: a double low pulse
+          // that punches through the bed (150Hz start clears the pad's 110Hz
+          // ceiling). The double hit is the mix's "threat" language (hurt, boss).
+          this._tone({ t, type: 'sine', f0: 150, f1: 60, dur: 0.9, gain: 0.14, attack: 0.05 });
+          this._tone({ t: t + 0.45, type: 'sine', f0: 150, f1: 60, dur: 0.7, gain: 0.08, attack: 0.05 });
           break;
         case 'upgrade':
           // Warm two-note chime (G4–D5) with a faint octave shimmer.
@@ -198,13 +222,46 @@ export class GameAudio {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
     try {
-      this._pad.padFilter.frequency.setTargetAtTime(400 + 900 * v, t, 1.2);
-      this._musicGain.gain.setTargetAtTime(this._musicLevel(), t, 1.0);
+      // Dim-aware: while unlit the bed stays darkened no matter how deep you go.
+      this._pad.padFilter.frequency.setTargetAtTime(this._dimmed ? 140 : 400 + 900 * v, t, 1.2);
+      this._musicGain.gain.setTargetAtTime(this._dimmed ? this._musicLevel() * 0.5 : this._musicLevel(), t, 1.0);
     } catch (e) {}
     clearInterval(this._pulseTimer); // restart the clocks at the new tempo
     this._pulseTimer = setInterval(() => this._beat(), this._pulseMs());
     clearInterval(this._pluckTimer);
-    this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
+    if (!this._boss)
+      this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
+  }
+
+  // The dim state darkens the whole bed: 140Hz lowpass = the light going out,
+  // and the slow 1.2s release on re-light is the flare's musical swell. Fast in, slow out.
+  setDim(on) {
+    this._dimmed = !!on;
+    if (!this._ok || !this._musicOn || !this._ctx) return;
+    const t = this._ctx.currentTime;
+    try {
+      const bright = 400 + 900 * this._intensity;
+      this._pad.padFilter.frequency.setTargetAtTime(on ? 140 : bright, t, on ? 0.35 : 1.2);
+      this._musicGain.gain.setTargetAtTime(on ? this._musicLevel() * 0.5 : this._musicLevel(), t, on ? 0.4 : 1.2);
+    } catch (e) {}
+  }
+
+  // Boss phase: a slow 73 BPM heartbeat, plucks held, pad darkened — the room
+  // holds its breath while the Warden lives. Gives late runs (which are Warden
+  // fight after Warden fight) a musical phase of their own.
+  setBoss(on) {
+    this._boss = !!on;
+    if (!this._ok || !this._musicOn || !this._ctx) return;
+    const t = this._ctx.currentTime;
+    try {
+      const bright = this._dimmed ? 140 : 400 + 900 * this._intensity;
+      this._pad.padFilter.frequency.setTargetAtTime(on ? Math.min(bright, 300) : bright, t, 0.8);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (on ? 0.75 : 1), t, 0.8);
+    } catch (e) {}
+    clearInterval(this._pluckTimer);
+    if (!on) this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
+    clearInterval(this._pulseTimer);
+    this._pulseTimer = setInterval(() => this._beat(), this._pulseMs());
   }
 
   toggleMute() {
@@ -332,7 +389,7 @@ export class GameAudio {
   }
 
   _musicLevel() { return 0.3 + 0.25 * this._intensity; }
-  _pulseMs() { return Math.round(1400 - 950 * this._intensity); } // ~43 -> ~133 BPM
+  _pulseMs() { return this._boss ? 820 : Math.round(1400 - 950 * this._intensity); } // ~43 -> ~133 BPM; 73 BPM while the Warden lives
   _pluckMs() { return Math.round(900 - 450 * this._intensity); }
   _pluckP() { return 0.15 + 0.4 * this._intensity; }
 

@@ -75,6 +75,8 @@ html, body {
 .beacon { font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: #ffe9a8; }
 .beacon .beacon-m { color: #fff3c4; font-size: 13px; letter-spacing: 0.04em; }
 .beacon.hot { text-shadow: 0 0 16px rgba(255, 211, 106, 0.9); animation: pulse 0.8s ease-in-out infinite; }
+.beacon.dim, .beacon.dim .beacon-m { color: var(--muted); }
+.beacon.dim { text-shadow: none; animation: none; }
 
 .hud-right { text-align: right; }
 .time { font-size: 26px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink); }
@@ -170,6 +172,7 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spac
   font-size: 13px; color: var(--muted); letter-spacing: 0.05em;
 }
 .controls b { color: var(--ink); letter-spacing: 0.12em; }
+body.touch .controls > div:not(.touch-only) { display: none; }
 
 .cta {
   margin-top: 18px; font-size: 15px; letter-spacing: 0.12em; color: var(--amber);
@@ -222,6 +225,9 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spac
   /* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
   .hud-right .time, .hud-right .beststat { display: none; }
   .keys { display: none; }
+  /* the pinned boss bar clears the HP bar + LV/XP row (they overlapped at top:10) */
+  #bossbar { top: 52px; width: 44vw; }
+  .rotate-hint { top: 92px; }
 }
 
 /* ------------------------------------------------------- TOUCH CONTROLS */

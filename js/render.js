@@ -131,9 +131,9 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, TAU); ctx.fill();
     }
 
-    for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y)); }
+    for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
 
-    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max);
+    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.dimT);
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -145,12 +145,15 @@ export class Renderer {
     this.drawOffscreenThreats(g, W, H, sx, sy);
     this.drawForeground(g, W, H, sx, sy);
 
-    // Glow: as your light fails, the dark closes in.
+    // Glow: as your light fails, the dark closes in — and while you're dim it
+    // keeps breathing, so the state has a pulse, not just a static gradient.
     const gf = g.glow / CFG.glow.max;
     if (gf < 1) {
+      let va = (1 - gf) * 0.65;
+      if (g.dim) va += 0.1 + 0.06 * Math.sin(this.bgTime * 2.6);
       const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.15 + 0.3 * gf), W / 2, H / 2, Math.max(W, H) * 0.72);
       grad.addColorStop(0, 'rgba(0,0,0,0)');
-      grad.addColorStop(1, `rgba(0,0,0,${((1 - gf) * 0.5).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(0,0,0,${Math.min(0.9, va).toFixed(3)})`);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
     }
   }
@@ -244,14 +247,20 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1) {
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, dimT = 0) {
     const ctx = this.ctx;
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
     const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
+    // The unlit worm: over ~300 ms (dimT) amber becomes a cold ghost. A designed
+    // exception to "warm = you" — while dim, you are the cold thing on screen.
+    const bodyC = dimT > 0.01 ? mixHex(CFG.palette.player, '#8fa3bd', dimT) : CFG.palette.player;
+    const coreC = dimT > 0.01 ? mixHex(CFG.palette.playerCore, '#dfe6f2', dimT) : CFG.palette.playerCore;
+    const heartC = dimT > 0.01 ? mixHex('#fff6d8', '#dfe6f2', dimT) : '#fff6d8';
+    const headC = dimT > 0.01 ? mixHex('#ffffff', '#cfd8e6', dimT) : '#ffffff';
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * 3 * beacon * gl, CFG.palette.player, Math.max(0, t.life / 0.35) * 0.5 * ga);
+      this.glow(x, y, p.radius * 3 * beacon * gl, bodyC, Math.max(0, t.life / 0.35) * 0.5 * ga);
     }
     const x = sx(p.x), y = sy(p.y);
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
@@ -275,14 +284,14 @@ export class Renderer {
       const [off, sc] = seg[i];
       const bx = x - fx * off, by = y - fy * off;
       const r = p.radius * sc;
-      this.glow(bx, by, r * 3.4 * beacon * gl, CFG.palette.player, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * ga);
+      this.glow(bx, by, r * 3.4 * beacon * gl, bodyC, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * ga);
       ctx.globalAlpha = bodyA;
-      this.core(bx, by, r * 0.9, i === 0 ? CFG.palette.playerCore : CFG.palette.player);
+      this.core(bx, by, r * 0.9, i === 0 ? coreC : bodyC);
       ctx.globalAlpha = 1;
     }
-    this.glow(x, y, p.radius * 2.2 * beacon * gl, '#fff6d8', bodyA * ga);
+    this.glow(x, y, p.radius * 2.2 * beacon * gl, heartC, bodyA * ga);
     ctx.globalAlpha = bodyA;
-    this.core(x + fx * p.radius * 0.4, y + fy * p.radius * 0.4, p.radius * 0.5, '#ffffff');
+    this.core(x + fx * p.radius * 0.4, y + fy * p.radius * 0.4, p.radius * 0.5, headC);
     ctx.globalAlpha = 1;
 
     if (p.hp < p.maxHp) {
@@ -295,7 +304,7 @@ export class Renderer {
     }
   }
 
-  drawEnemy(e, x, y) {
+  drawEnemy(e, x, y, sx, sy) {
     const ctx = this.ctx;
     const r = e.radius;
 
@@ -304,8 +313,9 @@ export class Renderer {
     let tele = 0;
     if (e.kind === 'warden') tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
     if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
+    if (e.blind) color = mixHex(color, '#1a2033', 0.55); // the dark has swallowed it
 
-    this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, 0.95);
+    this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, e.blind ? 0.5 : 0.95);
 
     switch (e.kind) {
       case 'mote': {
@@ -367,8 +377,8 @@ export class Renderer {
           ctx.stroke();
         }
         this.core(x, y, r * 0.75, color);
-        this.glow(x, y, r * 1.2, '#fff2c0', 0.9);
-        this.core(x, y, r * 0.28, '#ffffff'); // white-hot pupil
+        this.glow(x, y, r * 1.2, '#ff8a8a', e.blind ? 0.2 : 0.9); // its own spore color, not the player's cream
+        this.core(x, y, r * 0.28, e.blind ? '#ff9a9a' : '#ffffff'); // white-hot pupil (red when blind)
         const pp = this.game.player;
         // wind-up: a dashed line that tracks you, so the charge is dodgeable
         if (e.state === 'telegraph') {
@@ -393,6 +403,20 @@ export class Renderer {
           ctx.moveTo(x, y);
           ctx.lineTo(x + Math.cos(e.charge) * len, y + Math.sin(e.charge) * len);
           ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        // blind: its orbit is visible (the sweep of the dark) and the last-sight
+        // point — where the spore volleys fire — brightens as each shot nears.
+        if (e.blind) {
+          const ox = sx(e.lsx), oy = sy(e.lsy);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha('#ff5252', 0.22);
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(ox, oy, 320 * (this.vs || 1), e.sweepA - 1.0, e.sweepA); ctx.stroke(); // 320 = blind orbit radius (entities.js)
+          const ph = 1 - Math.max(0, e.sweepT) / 2.5;
+          ctx.strokeStyle = withAlpha('#ff8a8a', 0.15 + 0.35 * ph);
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(ox, oy, 18 + 12 * ph, 0, TAU); ctx.stroke();
           ctx.globalCompositeOperation = 'source-over';
         }
         break;
@@ -424,6 +448,16 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.3 - t) * 0.12})`;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    // Flare ring: the re-light is the payoff of the dim state — an expanding
+    // cream ring (cream, not white: white stays for pain and level-ups).
+    if (g.flareRing >= 0 && g.flareRing < 0.3) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(255,243,196,${(Math.max(0, 0.3 - g.flareRing) / 0.3 * 0.6).toFixed(3)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(sx(g.player.x), sy(g.player.y), 20 + (g.flareRing / 0.3) * 180, 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
     }
 
     const frac = g.player.hp / g.player.maxHp;

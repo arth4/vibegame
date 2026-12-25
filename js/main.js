@@ -68,6 +68,11 @@ game.on('gameover', (stats) => {
   ui.showGameOver(stats, game.best, isNew, earned);
 });
 game.on('depth', (d) => audio.setIntensity(Math.min(1, d / 8)));
+game.on('dim', (on) => audio.setDim(on));
+game.on('boss', () => audio.setBoss(true));
+game.on('bossdown', () => audio.setBoss(false));
+// A new run starts with a clean bed: the last run's intensity/dim/boss don't carry.
+game.on('start', () => { audio.setIntensity(0); audio.setDim(false); audio.setBoss(false); });
 
 function startGame() { if (game.mode === 'title' || game.mode === 'gameover') { game.start(); ui.setMode(); } }
 
