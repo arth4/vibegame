@@ -131,7 +131,7 @@ export class Renderer {
 
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y)); }
 
-    this.drawPlayer(g.player, sx, sy, g.streakMult);
+    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max);
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -142,6 +142,15 @@ export class Renderer {
 
     this.drawOffscreenThreats(g, W, H, sx, sy);
     this.drawForeground(g, W, H, sx, sy);
+
+    // Glow: as your light fails, the dark closes in.
+    const gf = g.glow / CFG.glow.max;
+    if (gf < 1) {
+      const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.15 + 0.3 * gf), W / 2, H / 2, Math.max(W, H) * 0.72);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, `rgba(0,0,0,${((1 - gf) * 0.5).toFixed(3)})`);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    }
   }
 
   // Off-screen Warden: a pulsing edge chevron pointing at it, and a red edge
@@ -233,12 +242,14 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult) {
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1) {
     const ctx = this.ctx;
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
+    const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
+    const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * 3 * beacon, CFG.palette.player, Math.max(0, t.life / 0.35) * 0.5);
+      this.glow(x, y, p.radius * 3 * beacon * gl, CFG.palette.player, Math.max(0, t.life / 0.35) * 0.5 * ga);
     }
     const x = sx(p.x), y = sy(p.y);
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
@@ -261,12 +272,12 @@ export class Renderer {
       const [off, sc] = seg[i];
       const bx = x - fx * off, by = y - fy * off;
       const r = p.radius * sc;
-      this.glow(bx, by, r * 3.4 * beacon, CFG.palette.player, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25));
+      this.glow(bx, by, r * 3.4 * beacon * gl, CFG.palette.player, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * ga);
       ctx.globalAlpha = bodyA;
       this.core(bx, by, r * 0.9, i === 0 ? CFG.palette.playerCore : CFG.palette.player);
       ctx.globalAlpha = 1;
     }
-    this.glow(x, y, p.radius * 2.2 * beacon, '#fff6d8', bodyA);
+    this.glow(x, y, p.radius * 2.2 * beacon * gl, '#fff6d8', bodyA * ga);
     ctx.globalAlpha = bodyA;
     this.core(x + fx * p.radius * 0.4, y + fy * p.radius * 0.4, p.radius * 0.5, '#ffffff');
     ctx.globalAlpha = 1;
@@ -355,12 +366,26 @@ export class Renderer {
         this.core(x, y, r * 0.75, color);
         this.glow(x, y, r * 1.2, '#fff2c0', 0.9);
         this.core(x, y, r * 0.28, '#ffffff'); // white-hot pupil
-        // charge telegraph line
+        const pp = this.game.player;
+        // wind-up: a dashed line that tracks you, so the charge is dodgeable
+        if (e.state === 'telegraph') {
+          const a = Math.atan2(pp.y - e.y, pp.x - e.x);
+          ctx.save();
+          ctx.setLineDash([12, 9]);
+          ctx.strokeStyle = withAlpha('#ff5252', 0.7);
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(a) * (r + 6), y + Math.sin(a) * (r + 6));
+          ctx.lineTo(x + Math.cos(a) * (r + 156), y + Math.sin(a) * (r + 156));
+          ctx.stroke();
+          ctx.restore();
+        }
+        // charge: the full lunge path
         if (e.state === 'charge') {
-          const len = CFG.warden.chargeSpeed * 0.55; // the full lunge path, so it's dodgeable
+          const len = CFG.warden.chargeSpeed * 0.55;
           ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = withAlpha('#ff5252', 0.5);
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = withAlpha('#ff5252', 0.7);
+          ctx.lineWidth = 5;
           ctx.beginPath();
           ctx.moveTo(x, y);
           ctx.lineTo(x + Math.cos(e.charge) * len, y + Math.sin(e.charge) * len);
@@ -373,7 +398,7 @@ export class Renderer {
 
     if (e.hitFlash > 0) this.glow(x, y, r * 2.2, '#ffffff', e.hitFlash * 0.8);
 
-    if (e.hp < e.maxHp && e.kind !== 'mote' && e.kind !== 'dart') {
+    if (e.hp < e.maxHp && e.kind !== 'mote' && e.kind !== 'dart' && this.game.viewW >= 700) {
       const w = r * 2, frac = Math.max(0, e.hp / e.maxHp);
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       ctx.fillRect(x - w / 2, y - r - 12, w, 4);

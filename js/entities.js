@@ -53,6 +53,28 @@ export function updateEnemy(e, game, dt) {
   const ang = angleTo(e.x, e.y, p.x, p.y);
   e.angle = ang;
 
+  // Glow: while the player is dim, enemies beyond loseDist lose them — they
+  // drift toward the last sighted spot until the player steps close again.
+  if (!e.boss) {
+    const d = dist(e.x, e.y, p.x, p.y);
+    if (game.dim) {
+      if (e.lost) {
+        if (d > CFG.glow.loseDist) {
+          const a = Math.atan2(e.sy - e.y, e.sx - e.x);
+          e.angle = a;
+          e.x += Math.cos(a) * e.speed * CFG.glow.driftMul * dt;
+          e.y += Math.sin(a) * e.speed * CFG.glow.driftMul * dt;
+          return;
+        }
+        e.lost = false;
+      } else if (d > CFG.glow.loseDist) {
+        e.lost = true;
+        return;
+      }
+    }
+    e.sx = p.x; e.sy = p.y; // last sighted
+  }
+
   switch (e.kind) {
     case 'mote':
     case 'husk':
@@ -97,6 +119,26 @@ function moveToward(e, p, speed, dt, aOverride) {
 function updateWarden(e, game, dt, ang) {
   e.stateT -= dt;
   const p = game.player;
+
+  // Glow: the Warden hunts by light. While the player is dim it cannot see
+  // them — it sweeps a wide arc around the last sighted spot and spores it.
+  if (game.dim) {
+    if (!e.blind) { e.blind = true; e.lsx = p.x; e.lsy = p.y; e.sweepA = Math.random() * TAU; e.sweepT = 1.2; }
+    e.sweepA += dt * 0.6;
+    e.x = e.lsx + Math.cos(e.sweepA) * 320;
+    e.y = e.lsy + Math.sin(e.sweepA) * 320;
+    e.sweepT -= dt;
+    if (e.sweepT <= 0) {
+      e.sweepT = 2.5;
+      for (let i = 0; i < CFG.warden.radialShots; i++) {
+        const a = (i / CFG.warden.radialShots) * TAU;
+        spawnEProj(game, e.lsx, e.lsy, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a' });
+      }
+      game.audio.play('boss');
+    }
+    return;
+  }
+  if (e.blind) { e.blind = false; e.state = 'chase'; e.stateT = 1; }
 
   if (e.state === 'enter') {
     moveToward(e, p, e.speed, dt);
@@ -292,6 +334,7 @@ export function updateMote(m, game, dt) {
   if (d < p.radius + m.radius + 3) {
     m.dead = true;
     game.gainXp(m.value);
+    game.gainGlow(CFG.glow.gainMote); // eating light feeds the glow
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
     game.audio.play('pick');
   }

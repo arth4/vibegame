@@ -5,6 +5,7 @@ import { Game } from './game.js';
 import { Renderer } from './render.js';
 import { createUI } from './ui.js';
 import { GameAudio } from './audio.js';
+import { MUTATIONS } from './mutations.js';
 import { input, initInput, initTouch, clearEdges } from './input.js';
 
 const canvas = document.getElementById('game');
@@ -13,7 +14,32 @@ const root = document.getElementById('ui-root');
 const audio = new GameAudio();
 const game = new Game({ audio, input });
 const renderer = new Renderer(canvas, game);
-const ui = createUI(root, game);
+
+// --- Lumens: the across-runs currency (localStorage, guarded) --------------
+const LUMEN_KEY = 'glowworm.lumens';
+const CARDS_KEY = 'glowworm.cards';
+const loadInt = (k) => { try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { return 0; } };
+const saveInt = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
+const loadCards = () => { try { return new Set(JSON.parse(localStorage.getItem(CARDS_KEY) || '[]')); } catch (e) { return new Set(); } };
+const saveCards = (s) => { try { localStorage.setItem(CARDS_KEY, JSON.stringify([...s])); } catch (e) {} };
+
+let lumens = loadInt(LUMEN_KEY);
+let unlocked = loadCards();
+const STARTERS = MUTATIONS.filter((m) => !m.cost).map((m) => m.id);
+game.unlocked = new Set([...STARTERS, ...unlocked]);
+
+const meta = {
+  get lumens() { return lumens; },
+  get unlocked() { return unlocked; },
+  unlock(id, cost) {
+    if (lumens < cost || unlocked.has(id)) return;
+    lumens -= cost; saveInt(LUMEN_KEY, lumens);
+    unlocked.add(id); saveCards(unlocked);
+    game.unlocked = new Set([...STARTERS, ...unlocked]);
+  },
+};
+
+const ui = createUI(root, game, meta);
 
 initInput();
 initTouch();
@@ -37,7 +63,9 @@ game.on('gameover', (stats) => {
   const prev = game.best;
   const isNew = stats.score > prev;
   if (isNew) { game.best = stats.score; saveBest(stats.score); }
-  ui.showGameOver(stats, game.best, isNew);
+  const earned = Math.floor(stats.score / 150); // the deep keeps a sliver of your light
+  lumens += earned; saveInt(LUMEN_KEY, lumens);
+  ui.showGameOver(stats, game.best, isNew, earned);
 });
 game.on('depth', (d) => audio.setIntensity(Math.min(1, d / 8)));
 

@@ -6,6 +6,8 @@ export const input = {
   down: false,
   left: false,
   right: false,
+  ax: 0, // analog stick (touch) — -1..1; the Game prefers these when non-zero
+  ay: 0,
   dash: false,
   pause: false, // edge; main clears after consuming
   mute: false,  // edge
@@ -44,6 +46,7 @@ export function initInput() {
   });
   window.addEventListener('blur', () => {
     input.up = input.down = input.left = input.right = input.dash = false;
+    input.ax = input.ay = 0;
   });
 }
 
@@ -60,7 +63,7 @@ export function clearEdges() {
 // zone, so a resting thumb never fires it). Activates on the first touch, so
 // mouse/keyboard players see nothing.
 const STICK_DEAD = 14, STICK_MAX = 56;
-let touchOn = false, stickId = null, stickOX = 0, stickOY = 0, dashId = null;
+let touchOn = false, stickId = null, stickOX = 0, stickOY = 0, dashTO = null;
 let baseEl, knobEl, dashEl;
 
 function showTouchUI() {
@@ -71,10 +74,14 @@ function showTouchUI() {
   knobEl = document.createElement('div'); knobEl.className = 'stick-knob';
   dashEl = document.createElement('div'); dashEl.className = 'dash-btn'; dashEl.textContent = 'DASH';
   document.body.append(baseEl, knobEl, dashEl);
-  dashEl.addEventListener('pointerdown', (e) => { e.preventDefault(); dashId = e.pointerId; input.dash = true; dashEl.classList.add('active'); });
-  const dashEnd = (e) => { if (e.pointerId === dashId) { dashId = null; input.dash = false; dashEl.classList.remove('active'); } };
-  dashEl.addEventListener('pointerup', dashEnd);
-  dashEl.addEventListener('pointercancel', dashEnd);
+  // Tap-to-dash: one press = one dash (the Game no-ops during cooldown anyway).
+  dashEl.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    input.dash = true;
+    dashEl.classList.add('active');
+    clearTimeout(dashTO);
+    dashTO = setTimeout(() => { input.dash = false; dashEl.classList.remove('active'); }, 180);
+  });
 }
 
 function stickVisual(ox, oy, dx, dy) {
@@ -83,8 +90,12 @@ function stickVisual(ox, oy, dx, dy) {
 }
 
 function stickFrom(dx, dy) {
-  if (Math.hypot(dx, dy) < STICK_DEAD) { input.up = input.down = input.left = input.right = false; return; }
-  const nx = dx / Math.hypot(dx, dy), ny = dy / Math.hypot(dx, dy);
+  const d = Math.hypot(dx, dy);
+  if (d < STICK_DEAD) { input.ax = input.ay = 0; input.up = input.down = input.left = input.right = false; return; }
+  // Analog output: full travel past the dead zone = full speed, unit-clamped.
+  const cl = Math.min(1, (d - STICK_DEAD) / (STICK_MAX - STICK_DEAD));
+  input.ax = (dx / d) * cl; input.ay = (dy / d) * cl;
+  const nx = dx / d, ny = dy / d;
   input.right = nx > 0.3; input.left = nx < -0.3;
   input.down = ny > 0.3; input.up = ny < -0.3;
 }
@@ -110,6 +121,7 @@ export function initTouch() {
   const end = (e) => {
     if (e.pointerId === stickId) {
       stickId = null;
+      input.ax = input.ay = 0;
       input.up = input.down = input.left = input.right = false;
       baseEl.style.opacity = knobEl.style.opacity = 0;
     }

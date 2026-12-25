@@ -4,9 +4,11 @@
 
 import { fmtTime } from './util.js';
 import { CFG } from './config.js';
+import { MUTATIONS } from './mutations.js';
 
-export function createUI(root, game) {
+export function createUI(root, game, meta) {
   root.innerHTML = `
+  <div id="bossbar" class="hidden"><div class="bosslabel">WARDEN</div><div class="bosstrack"><div class="bossfill"></div></div></div>
   <div id="hud" class="hidden">
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
@@ -16,18 +18,20 @@ export function createUI(root, game) {
     <div class="hud-right">
       <div class="time"></div>
       <div class="stat"><label>SCORE</label><span class="score"></span></div>
-      <div class="stat"><label>BEST</label><span class="best"></span></div>
+      <div class="stat beststat"><label>BEST</label><span class="best"></span></div>
       <div class="stat"><label>DEPTH</label><span class="depth"></span></div>
     </div>
     <div class="mute-tag hidden">MUTED</div>
   </div>
   <div id="dash" class="hidden"><div class="dashlabel">PHASE</div><div class="dashbar"><div class="dashfill"></div></div></div>
+  <button id="pause-btn" class="hidden">&#10074;&#10074;</button>
   <div id="depth-toast"></div>
 
   <div id="title" class="overlay">
     <h1>GLOWWORM</h1>
     <p class="tag">Feed&nbsp;&middot;&nbsp;Glow&nbsp;&middot;&nbsp;Survive</p>
     <div class="best-title">BEST <span class="tb"></span></div>
+    <div id="strand" class="hidden"></div>
     <div class="controls">
       <div><b>MOVE</b> WASD / Arrows</div>
       <div><b>DASH</b> Space / Shift</div>
@@ -39,6 +43,7 @@ export function createUI(root, game) {
   <div id="pause" class="overlay hidden">
     <h2>PAUSED</h2>
     <p class="lsub">P / Esc to resume &middot; M to mute</p>
+    <p class="lsub touch-only">tap anywhere to resume</p>
   </div>
 
   <div id="levelup" class="overlay hidden">
@@ -61,7 +66,9 @@ export function createUI(root, game) {
     time: q('.time'), score: q('.score'),
     best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
     dash: q('#dash'), dashfill: q('.dashfill'),
-    title: q('#title'), titleBest: q('.tb'),
+    bossbar: q('#bossbar'), bossfill: q('.bossfill'),
+    pauseBtn: q('#pause-btn'),
+    title: q('#title'), titleBest: q('.tb'), strand: q('#strand'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), stats: q('.stats'),
     toast: q('#depth-toast'),
@@ -77,11 +84,15 @@ export function createUI(root, game) {
     const inRun = m === 'playing' || m === 'paused' || m === 'levelup';
     show(el.hud, inRun);
     show(el.dash, m === 'playing');
+    show(el.pauseBtn, m === 'playing' || m === 'paused');
     show(el.title, m === 'title');
     show(el.pause, m === 'paused');
     show(el.levelup, m === 'levelup');
     show(el.gameover, m === 'gameover');
-    if (m === 'title') el.titleBest.textContent = String(game.best);
+    if (m === 'title') {
+      el.titleBest.textContent = String(game.best);
+      if (meta) renderStrand();
+    }
   }
 
   function updateHud() {
@@ -105,6 +116,12 @@ export function createUI(root, game) {
     } else {
       el.beacon.classList.add('hidden');
     }
+
+    // Pinned Warden bar (small screens: the floating canvas bar is unreadable).
+    const w = game.enemies.find((e) => e.boss && !e.dead);
+    const showBoss = !!w && (game.mode === 'playing' || game.mode === 'levelup' || game.mode === 'paused');
+    el.bossbar.classList.toggle('hidden', !showBoss);
+    if (showBoss) el.bossfill.style.width = (Math.max(0, w.hp / w.maxHp) * 100) + '%';
   }
 
   function updateDash() {
@@ -112,6 +129,27 @@ export function createUI(root, game) {
     const ready = 1 - Math.max(0, p.dashCd) / p.stats.dashCdMax;
     el.dashfill.style.width = (Math.max(0, Math.min(1, ready)) * 100) + '%';
     el.dashfill.classList.toggle('ready', ready >= 1);
+    // The touch dash pad wears the cooldown ring.
+    const pad = document.querySelector('.dash-btn');
+    if (pad) pad.style.background = `conic-gradient(rgba(95,215,255,0.75) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.12) 0)`;
+  }
+
+  // Lumens: permanent mutation unlocks, shown on the title screen.
+  function renderStrand() {
+    if (!meta) return;
+    el.strand.innerHTML = `<div class="strand-head">STRAND&nbsp;&nbsp;<span class="lumen-count">${meta.lumens}</span> ✶ LUMENS</div><div class="strand-grid"></div>`;
+    const grid = el.strand.querySelector('.strand-grid');
+    for (const m of MUTATIONS) {
+      const unlocked = !m.cost || meta.unlocked.has(m.id);
+      const tile = document.createElement('button');
+      tile.className = 'strand-tile' + (unlocked ? '' : ' locked');
+      tile.innerHTML = `<span class="st-icon">${m.icon}</span><span class="st-name">${m.name}</span><span class="st-cost">${unlocked ? (m.cost ? 'OWNED' : 'START') : m.cost + ' ✶'}</span>`;
+      if (!unlocked && m.cost && meta.lumens >= m.cost) {
+        tile.addEventListener('click', (e) => { e.stopPropagation(); meta.unlock(m.id, m.cost); });
+      }
+      grid.appendChild(tile);
+    }
+    show(el.strand, true);
   }
 
   function setMuted(m) { el.muteTag.classList.toggle('hidden', !m); }
@@ -140,7 +178,7 @@ export function createUI(root, game) {
     });
   }
 
-  function showGameOver(stats, best, newBest) {
+  function showGameOver(stats, best, newBest, lumensEarned) {
     el.goTitle.textContent = newBest ? 'A new record in the deep' : 'You faded into the dark';
     el.stats.innerHTML = `
       <div class="big">${stats.score.toLocaleString()}</div>
@@ -150,7 +188,8 @@ export function createUI(root, game) {
         <div><label>KILLS</label><span>${stats.kills.toLocaleString()}</span></div>
         <div><label>LEVEL</label><span>${stats.level}</span></div>
         <div><label>DEPTH</label><span>${stats.depth}</span></div>
-      </div>`;
+      </div>
+      <div class="lumen-line">+${lumensEarned || 0} LUMENS &rarr; STRAND</div>`;
   }
 
   // number keys pick a mutation
@@ -160,6 +199,10 @@ export function createUI(root, game) {
     else if (e.code === 'Digit2') game.chooseMutation(1);
     else if (e.code === 'Digit3') game.chooseMutation(2);
   });
+
+  // Phone: pause button, and tap-anywhere-to-resume on the pause overlay.
+  el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
+  el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
 
   game.on('levelup', showLevelUp);
   game.on('depth', (d) => toast('DEPTH ' + d));

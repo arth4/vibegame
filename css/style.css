@@ -98,11 +98,33 @@ html, body {
 .dashbar { width: 120px; height: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .dashfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.08s linear; }
 .dashfill.ready { background: var(--amber-soft); box-shadow: 0 0 10px var(--amber); }
-@media (max-width: 700px) {
+body.touch #dash { display: none !important; } /* on touch the dash pad wears the cooldown ring */
+@media (max-width: 700px) and (pointer: fine) {
   /* off the stick thumb's reach, above the dash button where the right thumb lives */
   #dash { left: auto; right: 24px; bottom: 122px; transform: none; }
   .dashbar { width: 90px; }
 }
+
+/* -------------------------------------------------------- PINNED BOSS BAR */
+#bossbar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  width: min(260px, 60vw); display: none; flex-direction: column; gap: 3px; align-items: center;
+  z-index: 12;
+}
+.bosslabel { font-size: 10px; letter-spacing: 0.4em; color: #ff8a8a; }
+.bosstrack { width: 100%; height: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,82,82,0.5); border-radius: 5px; overflow: hidden; }
+.bossfill { height: 100%; width: 100%; background: #ff5252; box-shadow: 0 0 12px rgba(255,82,82,0.7); }
+@media (max-width: 700px) { #bossbar { display: flex; } }
+
+/* ----------------------------------------------------------- PAUSE BTN */
+#pause-btn {
+  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+  width: 48px; height: 48px; border-radius: 50%;
+  display: none; align-items: center; justify-content: center;
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+  font-size: 14px; pointer-events: auto; z-index: 12; cursor: pointer;
+}
+body.touch #pause-btn { display: flex; }
 
 /* ------------------------------------------------------- DEPTH TOAST */
 #depth-toast {
@@ -197,6 +219,9 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spac
 @media (max-width: 560px) {
   .card { width: 46vw; max-width: 200px; }
   .hpbar { width: 160px; }
+  /* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
+  .hud-right .time, .hud-right .beststat { display: none; }
+  .keys { display: none; }
 }
 
 /* ------------------------------------------------------- TOUCH CONTROLS */
@@ -215,6 +240,29 @@ h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spac
 }
 body.touch .dash-btn { display: flex; }
 .dash-btn.active { background: rgba(95,215,255,0.3); box-shadow: 0 0 22px rgba(95,215,255,0.55); }
+
+/* ------------------------------------------------------------- STRAND */
+#title { overflow-y: auto; }
+#strand { margin: 6px 0 2px; width: min(560px, 86vw); }
+.strand-head { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); text-align: center; margin-bottom: 8px; }
+.lumen-count { color: var(--amber-soft); font-weight: 700; }
+.strand-grid {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+}
+.strand-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 7px 2px; cursor: pointer; font: inherit; color: var(--ink);
+}
+.st-icon { font-size: 18px; color: var(--amber); }
+.st-name { font-size: 9px; letter-spacing: 0.04em; color: var(--ink); line-height: 1.1; text-align: center; }
+.st-cost { font-size: 9px; color: var(--muted); }
+.strand-tile:not(.locked) { border-color: rgba(255,211,106,0.55); box-shadow: 0 0 10px rgba(255,211,106,0.15) inset; }
+.strand-tile.locked { opacity: 0.55; cursor: default; }
+.strand-tile.locked .st-icon { color: var(--muted); }
+.lumen-line { margin-top: 12px; font-size: 13px; letter-spacing: 0.22em; color: var(--amber-soft); }
+.touch-only { display: none; }
+body.touch .touch-only { display: block; }
 
 /* Gentle rotate hint: portrait still plays (the camera zooms out), but landscape
    is where the arena reads best. Non-blocking. */

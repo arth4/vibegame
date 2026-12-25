@@ -20,12 +20,12 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.projCount += 1; },
   },
   {
-    id: 'pierce', name: 'Piercing Glow', icon: '→', max: 5,
+    id: 'pierce', name: 'Piercing Glow', icon: '→', max: 5, cost: 10,
     desc: 'Beams pass through +1 creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
   },
   {
-    id: 'oversize', name: 'Overbright', icon: '◉', max: 5,
+    id: 'oversize', name: 'Overbright', icon: '◉', max: 5, cost: 15,
     desc: 'Beams are 35% bigger and hit harder.',
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
   },
@@ -35,7 +35,7 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.speed *= 1.1; },
   },
   {
-    id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5,
+    id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5, cost: 10,
     desc: 'Dash cooldown −15%.',
     apply: (g) => { g.player.stats.dashCdMax *= 0.85; },
   },
@@ -50,27 +50,27 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.regen += 4; },
   },
   {
-    id: 'leech', name: 'Sap', icon: '⌬', max: 5,
+    id: 'leech', name: 'Sap', icon: '⌬', max: 5, cost: 15,
     desc: 'Heal 8% of the damage you deal.',
     apply: (g) => { g.player.stats.lifesteal += 0.08; },
   },
   {
-    id: 'crit', name: 'Critical Flash', icon: '✦', max: 4,
+    id: 'crit', name: 'Critical Flash', icon: '✦', max: 4, cost: 20,
     desc: '+15% chance to crit for double damage.',
     apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.15); },
   },
   {
-    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 3,
+    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 3, cost: 30,
     desc: 'Also fire a slow homing bolt with each pulse.',
     apply: (g) => { g.player.stats.seeker += 1; },
   },
   {
-    id: 'aoe', name: 'Detonator', icon: '✹', max: 3,
+    id: 'aoe', name: 'Detonator', icon: '✹', max: 3, cost: 25,
     desc: 'Kills burst, damaging nearby creatures.',
     apply: (g) => { g.player.stats.aoeRadius += 55; g.player.stats.aoeDmg += 14; },
   },
   {
-    id: 'thorns', name: 'Thorns', icon: '◬', max: 3,
+    id: 'thorns', name: 'Thorns', icon: '◬', max: 3, cost: 20,
     desc: 'Reflect 30% of damage from creatures that touch you.',
     apply: (g) => { g.player.stats.thorns += 0.3; },
   },
@@ -84,7 +84,10 @@ const RAD = {
 };
 
 export function rollOptions(game, count = 3) {
-  const available = MUTATIONS.filter((m) => (game.mutCount[m.id] || 0) < m.max);
+  // game.unlocked: Set of card ids available this run (Lumen unlocks).
+  // Absent/empty = all unlocked (the headless default, so tests are stable).
+  const unlocked = game.unlocked && game.unlocked.size ? game.unlocked : null;
+  const available = MUTATIONS.filter((m) => (game.mutCount[m.id] || 0) < m.max && (!unlocked || unlocked.has(m.id)));
   let pool = shuffle(available.slice());
   const picks = [];
   for (const m of pool) {

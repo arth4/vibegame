@@ -80,6 +80,8 @@ export class Game {
     this.streakT = 0;    // time since last kill
     this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
     this.comboScore = 0; // extra score earned while the beacon is up
+    this.glow = CFG.glow.start; // light fuel (0..max)
+    this.dim = false;    // glow failed: heal + hide, at a cost
     this.mutCount = {};
     this.enemies = [];
     this.projectiles = [];
@@ -164,6 +166,7 @@ export class Game {
     this.time += dt;
     this.depthScale = depthScale(this.depth, this.time);
     this.updateCombo(dt);
+    this.updateGlow(dt);
 
     this.updatePlayer(dt);
     this.dashHit();
@@ -211,8 +214,12 @@ export class Game {
     const p = this.player;
     const inp = this.input;
 
-    let mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    let my = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    // Analog stick (touch) wins when it has a value; keyboard booleans are the fallback.
+    let mx = inp.ax || 0, my = inp.ay || 0;
+    if (!mx && !my) {
+      mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+      my = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    }
     const moving = mx !== 0 || my !== 0;
     if (moving) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
 
@@ -261,6 +268,39 @@ export class Game {
     }
     this.streakMult = Math.min(1, this.streak * CFG.combo.perKill);
     this.comboScore += this.streakMult * CFG.combo.scorePerSec * dt;
+  }
+
+  // Glow: light is fuel. Feed it with kills and motes or fade to dim — the
+  // cave heals the unlit and the swarm loses them, but the unlit strike weakly
+  // and far less far. Flaring back scatters what's close.
+  updateGlow(dt) {
+    const G = CFG.glow;
+    this.glow = clamp(this.glow - G.decay * dt, 0, G.max);
+    if (!this.dim && this.glow <= G.dimAt) this.dim = true;
+    else if (this.dim && this.glow >= G.brightAt) { this.dim = false; this.flare(); }
+    if (this.dim) this.player.hp = Math.min(this.player.maxHp, this.player.hp + G.dimHeal * dt);
+  }
+  gainGlow(v) { this.glow = clamp(this.glow + v, 0, CFG.glow.max); }
+  flare() {
+    const F = CFG.glow.flare;
+    const p = this.player;
+    this.flash(0.14, '#fff3c4');
+    this.addShake(6);
+    this.audio.play('levelup');
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * TAU;
+      spawnParticle(this, p.x, p.y, '#fff3c4', 3, F.radius / 0.4, 0.4, a, 0.05);
+    }
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (e.lost) { e.lost = false; e.sx = p.x; e.sy = p.y; } // re-lighting re-acquires
+      const d = dist(e.x, e.y, p.x, p.y);
+      if (d < F.radius + e.radius) {
+        const nx = (e.x - p.x) / (d || 1), ny = (e.y - p.y) / (d || 1);
+        e.kbx += nx * F.knockback; e.kby += ny * F.knockback;
+        this.damageEnemy(e, F.dmg);
+      }
+    }
   }
 
   // Dashing is a tool: phase through creatures to damage + scatter them.
@@ -332,7 +372,8 @@ export class Game {
 
   nearestTarget() {
     const p = this.player;
-    let best = null, bestD2 = CFG.weapon.aimRange * CFG.weapon.aimRange;
+    const range = CFG.weapon.aimRange * (this.dim ? CFG.glow.dimRangeMul : 1); // the unlit strike close
+    let best = null, bestD2 = range * range;
     for (const e of this.enemies) {
       if (e.dead) continue;
       const dx = e.x - p.x, dy = e.y - p.y;
@@ -346,7 +387,7 @@ export class Game {
     const p = this.player;
     const s = p.stats;
     const base = angleTo(p.x, p.y, target.x, target.y);
-    const dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus; // beacon power
+    const dmgBoost = (1 + this.streakMult * CFG.combo.maxDamageBonus) * (this.dim ? CFG.glow.dimDmgMul : 1); // beacon power, dulled while dim
     const n = s.projCount;
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
@@ -420,6 +461,7 @@ export class Game {
     this.kills++;
     this.streak++;
     this.streakT = 0;
+    this.gainGlow(e.boss ? CFG.glow.gainWarden : CFG.glow.gainKill); // the deep feeds your light
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
     this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);

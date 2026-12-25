@@ -38,6 +38,21 @@ export const CFG = {
     depthXpScale: 0.5,   // +50% xp per depth past the first, so power keeps pace
   },
 
+  // Glow: light is fuel. It decays constantly; kills and motes feed it. When it
+  // fails (dim), the swarm loses you and you heal, but your reach and damage
+  // halve — and flaring back re-light scatters everything near you.
+  glow: {
+    max: 100, start: 100, decay: 5,
+    dimAt: 25, brightAt: 40,    // hysteresis so the state doesn't flap
+    dimHeal: 6,                 // hp/s while dim (the cave heals the unlit)
+    dimRangeMul: 0.5,           // aim range halves while dim
+    dimDmgMul: 0.6,             // damage drops while dim
+    loseDist: 250,              // while dim, enemies farther than this lose you
+    driftMul: 0.25,             // lost enemies drift at this fraction of speed
+    flare: { radius: 180, knockback: 320, dmg: 12 },
+    gainMote: 1, gainKill: 8, gainWarden: 80,
+  },
+
   // Kill streak -> "beacon": keeps good play feeling like power.
   combo: {
     window: 2.6,         // seconds between kills before the streak breaks

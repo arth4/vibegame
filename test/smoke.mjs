@@ -141,6 +141,51 @@ function checkState(g) {
   assert(maxFight >= 4 && maxFight < 150, `C: Warden fight is a real, bounded fight (max ${maxFight.toFixed(0)}s)`);
   assert(clearLeft >= 0 && clearLeft < 12, `C: field clears on Warden death (left ${clearLeft})`);
   assert(maxBeacon > 0.5, `C: the beacon is reachable (max ${maxBeacon.toFixed(2)})`);
+  assert(g.dim === false, 'C: a killing player keeps their glow (not dim at end)');
+}
+
+// --- D: glow — light is fuel ------------------------------------------------
+{
+  const dt = 1 / 60;
+  // Starved + untouchable ghost: with no kills the glow must fail to dim.
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.xpNext = 1e9;
+    for (let i = 0; i < 20 * 60; i++) {
+      g.input.up = g.input.down = g.input.left = g.input.right = false;
+      g.update(dt);
+    }
+    assert(g.dim === true, `D: a starved player fails to dim (glow ${g.glow.toFixed(0)}, dim ${g.dim})`);
+    assert(g.glow < 30, `D: glow stays low when starved (${g.glow.toFixed(0)})`);
+    // Lost enemies re-acquire when the player steps back into their sight.
+    const lost = g.enemies.find((e) => !e.boss && e.lost);
+    assert(!!lost, 'D: a lost enemy exists to test re-acquire');
+    if (lost) {
+      const d0 = Math.hypot(lost.x - p.x, lost.y - p.y);
+      p.x = lost.x + 100; p.y = lost.y;
+      for (let i = 0; i < 30; i++) g.update(dt);
+      const d1 = Math.hypot(lost.x - p.x, lost.y - p.y);
+      assert(lost.lost === false && d1 < d0, `D: lost enemy re-acquires and resumes chase (${d0.toFixed(0)} -> ${d1.toFixed(0)}px)`);
+    }
+  }
+  // And a killing player rarely dims: kills + motes outpace the decay.
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6;
+    let dimFrames = 0, t = 0;
+    const frames = 120 * 60;
+    for (let i = 0; i < frames; i++) {
+      scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
+      if (g.dim) dimFrames++;
+      if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+    }
+    assert(dimFrames < frames * 0.1, `D: a killing player rarely dims (${dimFrames}/${frames} frames)`);
+  }
+  console.log(`D glow     | (see asserts) starved dims, killers don't`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
