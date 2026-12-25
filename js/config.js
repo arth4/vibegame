@@ -5,7 +5,7 @@ export const CFG = {
     radius: 12,
     maxHp: 100,
     speed: 250,          // px/sec — beats every mob so kiting works
-    invuln: 0.8,         // seconds of i-frames after being hit
+    invuln: 0.6,         // seconds of i-frames after being hit
   },
 
   dash: {
@@ -14,7 +14,7 @@ export const CFG = {
     cooldown: 0.9,
     invuln: 0.18,
     trailEvery: 0.008,
-    dmg: 45,             // damage dealt to creatures you phase through
+    // dash damage scales with your weapon (set in game.dashHit), not a flat number
     knockback: 340,      // initial knockback velocity (px/sec)
   },
 
@@ -47,7 +47,7 @@ export const CFG = {
   },
 
   depth: {
-    every: 120,
+    every: 90,          // the Warden (the signature moment) comes at 1:30, not 2:00
     bossEvery: 1,
   },
 
@@ -56,11 +56,11 @@ export const CFG = {
     maxConcurrent: 120,  // a horde you can see the edges of, not a wall
     intervalFloor: 0.5,  // seconds
     intervalMax: 3.0,
-    calm: 5,             // seconds of no normal spawns after a Warden dies
+    calm: 3.5,           // seconds of no normal spawns after a Warden dies
   },
 
   creatures: {
-    mote:    { hp: 16,  speed: 94,  dmg: 10, radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
+    mote:    { hp: 16,  speed: 94,  dmg: 14, radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
     dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 9,  xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 },
     husk:    { hp: 85,  speed: 55,  dmg: 18, radius: 20, xp: 4,  color: '#b48bff', weight: 6,  unlock: 90 },
     spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140, ranged: true },

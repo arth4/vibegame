@@ -27,14 +27,20 @@ skill still matters (kiting, saving the dash, baiting packs).
 1. Wave director spawns creatures from the edges, scaling with time ("depth").
 2. Kills drop light-motes → magnet pulls them in → level up.
 3. On level up: the world freezes; pick 1 of 3 **mutations**.
-4. Every 2 minutes the depth rises: palette shifts, pressure up, a **Warden**
-   boss appears.
+4. Every 90 seconds the depth rises: palette shifts, pressure up, and a
+   **Warden** appears. The cave falls quiet — normal spawns pause while the
+   Warden lives; when it dies, the whole field bursts into light-motes and
+   the arena breathes for a few seconds. The heartbeat of the run.
 5. Die → game over with stats + best score (localStorage). Retry in one tap.
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
 - **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
-  brood (splits), Warden (boss, every depth).
+  Warden (boss, each depth).
+- **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
+  grants up to +50% damage; any hit breaks it. Good play should feel like power.
+- **Dash** damages and scatters the creatures you phase through (1.5× your
+  weapon damage), so dashing is a tool, not just an escape.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
 - **Mutations** (~14): damage, fire rate, +projectile, pierce, projectile
   speed/size, move speed, dash cooldown, magnet radius, max HP, regen,

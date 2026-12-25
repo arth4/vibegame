@@ -274,7 +274,7 @@ export class Game {
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
         p.dashHit.add(e);
-        this.damageEnemy(e, CFG.dash.dmg);
+        this.damageEnemy(e, p.stats.damage * 1.5); // scales with your weapon, so it never becomes the flat "safe" answer
         const d = Math.hypot(dx, dy) || 1;
         e.kbx += (dx / d) * CFG.dash.knockback;
         e.kby += (dy / d) * CFG.dash.knockback;
@@ -334,6 +334,7 @@ export class Game {
     const p = this.player;
     let best = null, bestD2 = CFG.weapon.aimRange * CFG.weapon.aimRange;
     for (const e of this.enemies) {
+      if (e.dead) continue;
       const dx = e.x - p.x, dy = e.y - p.y;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD2) { bestD2 = d2; best = e; }
@@ -401,6 +402,15 @@ export class Game {
     e.hitFlash = 1;
     if (this.player.stats.lifesteal > 0)
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * this.player.stats.lifesteal);
+    // Warden weight: a beat (brief freeze + shake + flash) each time it weakens past 75/50/25%.
+    if (e.boss && e.hp > 0) {
+      const frac = e.hp / e.maxHp;
+      const last = e.phaseFrac !== undefined ? e.phaseFrac : 1;
+      for (const th of [0.75, 0.5, 0.25]) {
+        if (last > th && frac <= th) { this.hitstop = Math.max(this.hitstop, 0.06); this.addShake(9); this.flash(0.1, e.color); break; }
+      }
+      e.phaseFrac = frac;
+    }
     if (e.hp <= 0) this.killEnemy(e, allowAoe);
   }
 
@@ -417,6 +427,7 @@ export class Game {
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
     if (e.boss) {
+      this.hitstop = 0.35; // the kill lands as an event: time holds, then the world bursts
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.clearField(); // the release: the whole field becomes light, then the arena breathes

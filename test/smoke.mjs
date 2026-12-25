@@ -79,6 +79,7 @@ function checkState(g) {
   for (let i = 0; i < 170 * 60; i++) { scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
   let guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
   for (let i = 0; i < 120; i++) g.update(dt);
+  guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (magnet)
   checkState(g);
   assert(g.depth >= 2, `B: crossed into depth 2+ (depth ${g.depth})`);
   assert(ev.boss >= 1, `B: a Warden spawned (boss events ${ev.boss})`);

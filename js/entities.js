@@ -105,7 +105,11 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'chase') {
-    moveToward(e, p, e.speed, dt);
+    // Hunt: if the player runs out of aim range the Warden out-sprints them and
+    // pulls the fight back — the arena (and auto-fire) never goes silently quiet.
+    const aimR = CFG.weapon.aimRange;
+    const far = (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > aimR * aimR;
+    moveToward(e, p, e.speed * (far ? 2.2 : 1), dt);
     if (e.stateT <= 0) {
       const roll = Math.random();
       if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }

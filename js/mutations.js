@@ -91,7 +91,7 @@ export function rollOptions(game, count = 3) {
     if (picks.length >= count) break;
     picks.push(m);
   }
-  if (picks.length < count) picks.push(RAD); // pad with fallback
+  while (picks.length < count) picks.push(RAD); // pad with fallback (late-run: most cards maxed)
   return picks.slice(0, count);
 }
 
