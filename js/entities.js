@@ -158,6 +158,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.summonT <= 0) {
       e.summonT = CFG.warden.blindSummon.every;
       for (let i = 0; i < CFG.warden.blindSummon.n; i++) {
+        if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
         const a = e.sweepA + rand(0, TAU);
         const r = rand(260, 380);
         game.enemies.push(makeEnemy('mote', e.lsx + Math.cos(a) * r, e.lsy + Math.sin(a) * r, game.depthScale.hp));
@@ -228,6 +229,7 @@ function updateWarden(e, game, dt, ang) {
     const n = CFG.warden.summon;
     const p = game.player;
     for (let i = 0; i < n; i++) {
+      if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
       // some drop near the player so you can't simply run and hide
       if (Math.random() < CFG.warden.summonAtPlayer) {
         const pa = rand(0, TAU), pr = rand(90, 190);

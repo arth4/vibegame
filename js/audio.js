@@ -210,8 +210,11 @@ export class GameAudio {
         pad.oscs.concat(pad.lfo, pad.lfo2).forEach((o) => o.stop());
         mg.disconnect();
       } catch (e) {}
-      this._pad = null;
-      this._musicGain = null;
+      // Identity guard: a one-tap retry inside these 1500 ms may have started a
+      // NEW bed — tear down this old one, but only null the fields if they still
+      // point at it (or the fresh run's pad would go silent).
+      if (this._pad === pad) this._pad = null;
+      if (this._musicGain === mg) this._musicGain = null;
     }, 1500);
   }
 
