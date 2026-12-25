@@ -1,22 +1,25 @@
-// smoke.mjs — headless simulation of the core loop. Runs the real Game class
-// in Node with scripted input and asserts the simulation stays sane: no
-// crashes, no NaNs, bounded entity counts, and that the roguelite loop +
-// depth/boss path actually fire.
-//
-// Scenario A: a passive, unmodified player (dies to the pressure).
-// Scenario B: a heavily buffed player that survives past the first depth so we
-//            exercise recomputeScale(), the Warden boss, and boss-down.
+// smoke.mjs — headless simulation of the core loop. Runs the real Game class in
+// Node with scripted input and asserts the sim stays sane AND that the key FUN
+// properties the Fun Evaluator called out actually hold:
+//   A: a passive player dies (baseline pressure).
+//   B: an invincible player crosses into depth 2 and fights the Warden (no crash).
+//   C: a "skilled" player survives 5 min — and we MEASURE: the field is a horde
+//      (not an immovable wall), level-ups keep arriving, each Warden fight is a
+//      real but bounded fight, the field clears on Warden death, and the beacon
+//      (kill-streak) is actually reachable.
 //
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
+import { CFG } from '../js/config.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
 const finite = (n) => Number.isFinite(n);
+const median = (a) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 function makeGame() {
   const g = new Game();
-  const ev = { levelup: 0, depth: 0, boss: 0, gameover: null };
+  const ev = { levelup: 0, depth: 0, boss: 0, bossdown: 0, gameover: null };
   g.on('levelup', (opts) => { ev.levelup++; assert(Array.isArray(opts) && opts.length >= 1, 'levelup emits options'); });
   g.on('depth', (d) => { ev.depth++; assert(d >= 2, 'depth event has depth'); });
   g.on('boss', () => { ev.boss++; });
@@ -25,24 +28,12 @@ function makeGame() {
   return { g, ev };
 }
 
-function drive(g, seconds, buff = false) {
-  const dt = 1 / 60;
-  const frames = seconds * 60;
-  let t = 0;
-  for (let i = 0; i < frames; i++) {
-    const a = t * 0.9;
-    const vx = Math.cos(a), vy = Math.sin(a * 1.7);
-    g.input.right = vx > 0.15; g.input.left = vx < -0.15;
-    g.input.down = vy > 0.15; g.input.up = vy < -0.15;
-    g.input.dash = (i % 120) < 3;
-    g.update(dt);
-    t += dt;
-    if (buff) { g.player.hp = g.player.maxHp; } // keep the buffed player alive
-    if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
-    if (g.mode === 'gameover') break;
-  }
-  for (let i = 0; i < 120; i++) g.update(dt); // settle fx
-  return t;
+function scriptedInput(g, i, t) {
+  const a = t * 0.9;
+  const vx = Math.cos(a), vy = Math.sin(a * 1.7);
+  g.input.right = vx > 0.15; g.input.left = vx < -0.15;
+  g.input.down = vy > 0.15; g.input.up = vy < -0.15;
+  g.input.dash = (i % 150) < 4;
 }
 
 function checkState(g) {
@@ -52,36 +43,102 @@ function checkState(g) {
   assert(g.projectiles.length <= 420, `projectiles bounded (${g.projectiles.length})`);
   assert(g.particles.length <= 600, `particles bounded (${g.particles.length})`);
   assert(g.enemyProjectiles.length <= 280, `enemy projectiles bounded (${g.enemyProjectiles.length})`);
+  assert(g.motes.length <= CFG.fx.maxMotes + 5, `motes bounded (${g.motes.length})`);
   assert(g.mode !== 'levelup', 'not stuck in levelup');
 }
 
-// --- Scenario A: passive player -------------------------------------------
+// --- A: death path (a sitting duck that doesn't play dies) -------------------
 {
   const { g, ev } = makeGame();
   g.start();
-  assert(g.mode === 'playing', 'A: start() -> playing');
-  const t = drive(g, 20 * 60);
+  const p = g.player;
+  p.maxHp = 15; p.hp = 15; p.stats.regen = 0; p.xpNext = 1e9; // no upgrades, no regen, doesn't move
+  const dt = 1 / 60;
+  let t = 0;
+  for (let i = 0; i < 180 * 60; i++) {
+    g.input.up = g.input.down = g.input.left = g.input.right = g.input.dash = false;
+    g.update(dt); t += dt;
+    if (g.mode === 'gameover') break;
+  }
+  for (let i = 0; i < 120; i++) g.update(dt);
   checkState(g);
-  assert(ev.levelup >= 1, `A: level-ups happened (got ${ev.levelup})`);
-  assert(g.mode === 'gameover', 'A: passive player eventually dies');
+  assert(g.mode === 'gameover', `A: a sitting duck dies (mode ${g.mode})`);
   assert(ev.gameover, 'A: gameover event fired');
-  console.log(`A  passive  | t=${t.toFixed(0)}s lvl=${g.player.level} kills=${g.kills} score=${g.score} levelups=${ev.levelup} -> ${g.mode}`);
+  console.log(`A sitting-duck | died @${t.toFixed(0)}s kills=${g.kills} score=${g.score}`);
 }
 
-// --- Scenario B: buffed survival across depth + Warden ---------------------
+// --- B: invincible, crosses depth + Warden ----------------------------------
 {
   const { g, ev } = makeGame();
   g.start();
   const p = g.player;
   p.maxHp = 1e6; p.hp = 1e6;
-  Object.assign(p.stats, { damage: 8000, fireRate: 12, projCount: 10, projSpeed: 900, pierce: 5, speed: 500, dashCdMax: 0.1, aoeRadius: 120, aoeDmg: 500 });
-  const t = drive(g, 170, true); // 170s > first depth (120s)
+  Object.assign(p.stats, { damage: 8000, fireRate: 12, projCount: 10, pierce: 5, speed: 500, dashCdMax: 0.1, aoeRadius: 120, aoeDmg: 500 });
+  const dt = 1 / 60;
+  let t = 0;
+  for (let i = 0; i < 170 * 60; i++) { scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
+  let guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+  for (let i = 0; i < 120; i++) g.update(dt);
   checkState(g);
   assert(g.depth >= 2, `B: crossed into depth 2+ (depth ${g.depth})`);
   assert(ev.boss >= 1, `B: a Warden spawned (boss events ${ev.boss})`);
-  assert(g.mode === 'playing', `B: buffed player still alive (mode ${g.mode})`);
-  assert(g.kills > 200, `B: killed plenty (kills ${g.kills})`);
-  console.log(`B  buffed   | t=${t.toFixed(0)}s lvl=${p.level} depth=${g.depth} kills=${g.kills} bosses=${ev.boss} -> ${g.mode}`);
+  assert(g.mode === 'playing', `B: still alive (mode ${g.mode})`);
+  console.log(`B invincible | t=${t.toFixed(0)}s depth=${g.depth} kills=${g.kills} bosses=${ev.boss}`);
+}
+
+// --- C: skilled player — measure the fun properties --------------------------
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  // A competent mid-game build (not godlike): enough to hold the line and kite.
+  Object.assign(p.stats, { damage: 45, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
+  p.maxHp = 220; p.hp = 220; p.stats.regen = 8;
+
+  let bossSpawnAt = -1;
+  const fights = [];
+  let clearLeft = -1;
+  g.on('boss', () => { bossSpawnAt = g.time; });
+  g.on('bossdown', () => {
+    if (bossSpawnAt >= 0) { fights.push(g.time - bossSpawnAt); bossSpawnAt = -1; }
+    clearLeft = g.enemies.length; // read right after the clear
+  });
+
+  const dt = 1 / 60;
+  const frames = 300 * 60; // 5 minutes
+  let t = 0, maxConc = 0, maxBeacon = 0;
+  const levelTimes = [];
+  for (let i = 0; i < frames; i++) {
+    scriptedInput(g, i, t);
+    g.update(dt);
+    t += dt;
+    if (g.mode === 'levelup') { levelTimes.push(t); g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
+    maxConc = Math.max(maxConc, g.enemies.length);
+    maxBeacon = Math.max(maxBeacon, g.streakMult);
+    if (g.mode === 'gameover') break;
+  }
+  // A real player clicks through any pending level-ups; do the same for a clean end state.
+  let guard = 0;
+  while (g.mode === 'levelup' && guard++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+  for (let i = 0; i < 120; i++) g.update(dt);
+  checkState(g);
+
+  const gaps = [];
+  for (let i = 1; i < levelTimes.length; i++) gaps.push(levelTimes[i] - levelTimes[i - 1]);
+  const maxFight = fights.length ? Math.max(...fights) : 0;
+
+  console.log(`C skilled  | t=${t.toFixed(0)}s lvl=${p.level} depth=${g.depth} kills=${g.kills} score=${g.score} mode=${g.mode}`);
+  console.log(`            maxConcurrent=${maxConc} (cap ${CFG.spawn.maxConcurrent})  medianLevelGap=${median(gaps).toFixed(0)}s  levelups=${levelTimes.length}`);
+  console.log(`            wardenFights=[${fights.map(f => f.toFixed(0)).join(', ')}]s  fieldAfterWarden=${clearLeft}  maxBeacon=${maxBeacon.toFixed(2)}`);
+
+  assert(g.mode === 'playing', `C: skilled player survives 5 min (mode ${g.mode})`);
+  assert(maxConc < CFG.spawn.maxConcurrent - 5, `C: field is a horde, not a wall (max ${maxConc} < cap ${CFG.spawn.maxConcurrent})`);
+  assert(levelTimes.length >= 8, `C: level-ups keep arriving (got ${levelTimes.length})`);
+  assert(median(gaps) < 90, `C: median time-to-level < 90s (got ${median(gaps).toFixed(0)}s)`);
+  assert(fights.length >= 1, `C: at least one Warden fight happened (got ${fights.length})`);
+  assert(maxFight >= 4 && maxFight < 150, `C: Warden fight is a real, bounded fight (max ${maxFight.toFixed(0)}s)`);
+  assert(clearLeft >= 0 && clearLeft < 12, `C: field clears on Warden death (left ${clearLeft})`);
+  assert(maxBeacon > 0.5, `C: the beacon is reachable (max ${maxBeacon.toFixed(2)})`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

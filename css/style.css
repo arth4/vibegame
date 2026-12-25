@@ -70,6 +70,9 @@ html, body {
 }
 .hud-sub { display: flex; gap: 14px; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
 .hud-sub .lv { color: var(--amber); font-weight: 700; }
+.beacon { font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: #ffe9a8; }
+.beacon .beacon-m { color: #fff3c4; font-size: 13px; letter-spacing: 0.04em; }
+.beacon.hot { text-shadow: 0 0 16px rgba(255, 211, 106, 0.9); animation: pulse 0.8s ease-in-out infinite; }
 
 .hud-right { text-align: right; }
 .time { font-size: 26px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink); }

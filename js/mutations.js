@@ -25,11 +25,6 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.pierce += 1; },
   },
   {
-    id: 'velocity', name: 'Velocity', icon: '≫', max: 5,
-    desc: 'Beams travel 25% faster.',
-    apply: (g) => { g.player.stats.projSpeed *= 1.25; },
-  },
-  {
     id: 'oversize', name: 'Overbright', icon: '◉', max: 5,
     desc: 'Beams are 35% bigger and hit harder.',
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
@@ -43,11 +38,6 @@ export const MUTATIONS = [
     id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5,
     desc: 'Dash cooldown −15%.',
     apply: (g) => { g.player.stats.dashCdMax *= 0.85; },
-  },
-  {
-    id: 'magnet', name: 'Wide Magnet', icon: '◎', max: 5,
-    desc: 'Pull light-motes from 40% farther.',
-    apply: (g) => { g.player.stats.magnet *= 1.4; },
   },
   {
     id: 'bulwark', name: 'Chitin', icon: '⛨', max: 6,

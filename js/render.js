@@ -128,7 +128,7 @@ export class Renderer {
 
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y)); }
 
-    this.drawPlayer(g.player, sx, sy);
+    this.drawPlayer(g.player, sx, sy, g.streakMult);
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -200,15 +200,27 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy) {
+  drawPlayer(p, sx, sy, streakMult) {
     const ctx = this.ctx;
+    const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * 3, CFG.palette.player, Math.max(0, t.life / 0.35) * 0.5);
+      this.glow(x, y, p.radius * 3 * beacon, CFG.palette.player, Math.max(0, t.life / 0.35) * 0.5);
     }
     const x = sx(p.x), y = sy(p.y);
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
     const bodyA = inv ? 0.4 : 1;
+
+    // beacon aura — a slow-pulsing ring that blooms with the streak
+    if (streakMult > 0.05) {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
+      const rr = p.radius * (2.4 + beacon) + pulse * 8 * streakMult;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#ffe9a8', (0.22 + 0.5 * streakMult) * (0.6 + 0.4 * pulse));
+      ctx.lineWidth = 2 + 3 * streakMult;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     const fx = Math.cos(p.facing), fy = Math.sin(p.facing);
     const seg = [[0, 1.0], [9, 0.72], [17, 0.5]]; // head + two trailing segments
@@ -216,12 +228,12 @@ export class Renderer {
       const [off, sc] = seg[i];
       const bx = x - fx * off, by = y - fy * off;
       const r = p.radius * sc;
-      this.glow(bx, by, r * 3.4, CFG.palette.player, bodyA * (0.9 - i * 0.16));
+      this.glow(bx, by, r * 3.4 * beacon, CFG.palette.player, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25));
       ctx.globalAlpha = bodyA;
       this.core(bx, by, r * 0.9, i === 0 ? CFG.palette.playerCore : CFG.palette.player);
       ctx.globalAlpha = 1;
     }
-    this.glow(x, y, p.radius * 2.2, '#fff6d8', bodyA);
+    this.glow(x, y, p.radius * 2.2 * beacon, '#fff6d8', bodyA);
     ctx.globalAlpha = bodyA;
     this.core(x + fx * p.radius * 0.4, y + fy * p.radius * 0.4, p.radius * 0.5, '#ffffff');
     ctx.globalAlpha = 1;
@@ -292,16 +304,6 @@ export class Renderer {
         const mx = x + Math.cos(e.angle) * r * 0.9, my = y + Math.sin(e.angle) * r * 0.9;
         this.glow(mx, my, r * (0.5 + ready * 0.8), color, 0.5 + ready * 0.5);
         this.core(mx, my, r * 0.28 * (0.8 + ready * 0.6), '#ffffff');
-        break;
-      }
-      case 'brood': {
-        this.core(x, y, r * 0.55, '#ffffff');
-        for (let i = 0; i < 2; i++) {
-          const a = e.t * 2 + i * Math.PI;
-          const ox = x + Math.cos(a) * r * 1.2, oy = y + Math.sin(a) * r * 1.2;
-          this.glow(ox, oy, r * 1.4, color, 0.7);
-          this.core(ox, oy, r * 0.32, '#ffffff');
-        }
         break;
       }
       case 'warden': {

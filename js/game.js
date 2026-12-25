@@ -56,6 +56,7 @@ export class Game {
 
   addShake(n) { this.shake = Math.max(this.shake, n); }
   flash(a, color) { this.flashA = Math.max(this.flashA, a); this.flashColor = color; }
+  bossAlive() { return this.enemies.some((e) => e.boss && !e.dead); }
 
   reset() {
     this.mode = 'title';
@@ -65,7 +66,6 @@ export class Game {
     this.kills = 0;
     this.score = 0;
     this.newBest = false;
-    this.warden = null;
     this.depthScale = depthScale(1, 0);
     this.fireT = 0;
     this.pendingLevels = 0;
@@ -75,6 +75,11 @@ export class Game {
     this.flashA = 0;
     this.flashColor = '#fff';
     this.levelRing = -1; // seconds since level-up flash; <0 = inactive
+    this.calmT = 0;      // seconds of no normal spawns after a Warden clear
+    this.streak = 0;     // kill streak (the "beacon")
+    this.streakT = 0;    // time since last kill
+    this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
+    this.comboScore = 0; // extra score earned while the beacon is up
     this.mutCount = {};
     this.enemies = [];
     this.projectiles = [];
@@ -123,6 +128,7 @@ export class Game {
   start() {
     this.reset();
     this.mode = 'playing';
+    this.dropWarmupMotes();
     this.audio.startMusic();
     this.emit('start');
   }
@@ -138,9 +144,10 @@ export class Game {
     // Clamp to keep physics stable after tab switches / hitches.
     dt = Math.min(dt, 1 / 30);
 
-    // Effects always tick.
+    // Effects always tick (in every mode, so a fast picker can't leave the ring frozen).
     this.shake = Math.max(0, this.shake - (this.shake * CFG.fx.shakeDecay + 3) * dt);
     if (this.flashA > 0) this.flashA = Math.max(0, this.flashA - dt * 2.2);
+    if (this.levelRing >= 0) this.levelRing += dt;
 
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
 
@@ -148,7 +155,6 @@ export class Game {
       // Let the last moment settle: particles + motes keep drifting.
       for (const pt of this.particles) updateParticle(pt, dt);
       this.particles = this.particles.filter((p) => p.life > 0);
-      if (this.levelRing >= 0) this.levelRing += dt;
       if (this.mode === 'levelup') for (const m of this.motes) updateMote(m, this, dt);
       this.motes = this.motes.filter((m) => !m.dead);
       return;
@@ -157,8 +163,10 @@ export class Game {
 
     this.time += dt;
     this.depthScale = depthScale(this.depth, this.time);
+    this.updateCombo(dt);
 
     this.updatePlayer(dt);
+    this.dashHit();
     directorUpdate(this.director, this, dt);
     this.updateFiring(dt);
 
@@ -186,13 +194,15 @@ export class Game {
     for (const pt of this.particles) updateParticle(pt, dt);
 
     // Cleanup
-    this.enemies = this.enemies.filter((e) => !e.dead && dist(e.x, e.y, this.player.x, this.player.y) < this.spawnRadius + 240);
+    // Bosses are exempt from the distance cull so a player can't out-run a Warden to make it vanish.
+    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || dist(e.x, e.y, this.player.x, this.player.y) < this.spawnRadius + 240));
     this.projectiles = this.projectiles.filter((p) => !p.dead && p.life > 0);
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => !p.dead && p.life > 0);
-    this.motes = this.motes.filter((m) => !m.dead);
+    this.motes = this.motes.filter((m) => !m.dead && dist(m.x, m.y, this.player.x, this.player.y) < this.spawnRadius + 120);
+    if (this.motes.length > CFG.fx.maxMotes) this.motes.splice(0, this.motes.length - CFG.fx.maxMotes);
     this.particles = this.particles.filter((p) => p.life > 0);
 
-    this.score = Math.floor(this.time * 10 + this.kills * 25);
+    this.score = Math.floor(this.time * 10 + this.kills * 25 + this.comboScore);
     this.checkLevel();
   }
 
@@ -211,6 +221,7 @@ export class Game {
       p.dashActive = true;
       p.dashT = CFG.dash.time;
       p.dashCd = p.stats.dashCdMax;
+      p.dashHit = new Set(); // creatures already hit by this dash
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
       p.invuln = Math.max(p.invuln, CFG.dash.invuln);
       this.audio.play('dash');
@@ -242,6 +253,70 @@ export class Game {
     if (p.stats.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * dt);
   }
 
+  // The "beacon": a rolling kill streak that makes good play feel like power.
+  updateCombo(dt) {
+    if (this.streak > 0) {
+      this.streakT += dt;
+      if (this.streakT > CFG.combo.window) this.streak = 0;
+    }
+    this.streakMult = Math.min(1, this.streak * CFG.combo.perKill);
+    this.comboScore += this.streakMult * CFG.combo.scorePerSec * dt;
+  }
+
+  // Dashing is a tool: phase through creatures to damage + scatter them.
+  dashHit() {
+    const p = this.player;
+    if (!p.dashActive || !p.dashHit) return;
+    const reach = p.radius + 18;
+    for (const e of this.enemies) {
+      if (e.dead || p.dashHit.has(e)) continue;
+      const rr = e.radius + reach;
+      const dx = e.x - p.x, dy = e.y - p.y;
+      if (dx * dx + dy * dy <= rr * rr) {
+        p.dashHit.add(e);
+        this.damageEnemy(e, CFG.dash.dmg);
+        const d = Math.hypot(dx, dy) || 1;
+        e.kbx += (dx / d) * CFG.dash.knockback;
+        e.kby += (dy / d) * CFG.dash.knockback;
+        e.hitFlash = 1;
+        spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
+      }
+    }
+  }
+
+  // The Warden's death is the release: the whole field bursts into light-motes
+  // and the arena breathes for a moment before refilling.
+  clearField() {
+    this.calmT = CFG.spawn.calm;
+    let dropped = 0;
+    const room = Math.max(0, CFG.fx.maxMotes - this.motes.length);
+    const cap = Math.min(70, room);
+    for (const e of this.enemies) {
+      if (e.boss || e.dead) continue;
+      burst(this, e.x, e.y, e.color, 6, 220, 0.5);
+      e.dead = true;
+      if (dropped < cap) {
+        const n = dropped < cap - 20 ? 2 : 1;
+        for (let i = 0; i < n && dropped < cap; i++) {
+          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 5, color: CFG.palette.mote, bob: rand(0, TAU) });
+          dropped++;
+        }
+      }
+    }
+    this.enemies = this.enemies.filter((e) => !e.dead);
+    this.addShake(14);
+    this.flash(0.26, CFG.palette.mote);
+  }
+
+  // Pre-scatter a ring of light so the opening seconds aren't dead air.
+  dropWarmupMotes() {
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + rand(-0.3, 0.3);
+      const r = 70 + rand(0, 45);
+      this.motes.push({ x: this.player.x + Math.cos(a) * r, y: this.player.y + Math.sin(a) * r, vx: 0, vy: 0, value: 1, radius: 4, color: CFG.palette.mote, bob: rand(0, TAU) });
+    }
+  }
+
   updateFiring(dt) {
     const p = this.player;
     const target = this.nearestTarget();
@@ -270,16 +345,19 @@ export class Game {
     const p = this.player;
     const s = p.stats;
     const base = angleTo(p.x, p.y, target.x, target.y);
+    const dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus; // beacon power
     const n = s.projCount;
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
       const crit = chance(s.crit);
       const pr = makeProjectile(p.x, p.y, base + off, s, crit);
+      pr.dmg = s.damage * dmgBoost;
       this.projectiles.push(pr);
     }
     for (let i = 0; i < s.seeker; i++) {
       const pr = makeProjectile(p.x, p.y, base + rand(-0.5, 0.5), s, false);
       pr.seeker = true;
+      pr.dmg = s.damage * dmgBoost;
       this.projectiles.push(pr);
     }
     if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
@@ -330,6 +408,8 @@ export class Game {
     if (e.dead) return;
     e.dead = true;
     this.kills++;
+    this.streak++;
+    this.streakT = 0;
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
     this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
@@ -337,10 +417,10 @@ export class Game {
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
     if (e.boss) {
-      this.warden = null;
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
-      for (let i = 0; i < 24; i++) this.dropMotes({ x: e.x + rand(-60, 60), y: e.y + rand(-60, 60), xp: 2, color: e.color });
+      this.clearField(); // the release: the whole field becomes light, then the arena breathes
+      this.emit('bossdown', e);
     }
 
     if (allowAoe && this.player.stats.aoeRadius > 0) {
@@ -358,6 +438,8 @@ export class Game {
   damagePlayer(amount, src) {
     const p = this.player;
     p.hp -= amount;
+    this.streak = 0; // a hit breaks the beacon
+    this.streakT = 0;
     p.invuln = CFG.player.invuln;
     this.addShake(7);
     this.flash(0.12, '#ff4d6d');
@@ -387,7 +469,8 @@ export class Game {
   }
 
   dropMotes(e) {
-    const n = Math.min(24, e.xp || 1);
+    const xp = Math.max(1, Math.round(e.xp * (1 + (this.depth - 1) * CFG.xp.depthXpScale)));
+    const n = Math.min(28, xp);
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU);
       const r = rand(0, 14);

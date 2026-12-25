@@ -3,6 +3,7 @@
 // calls showGameOver on death. Browser-only.
 
 import { fmtTime } from './util.js';
+import { CFG } from './config.js';
 
 export function createUI(root, game) {
   root.innerHTML = `
@@ -10,6 +11,7 @@ export function createUI(root, game) {
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
+      <div class="beacon hidden">BEACON <span class="beacon-m"></span></div>
     </div>
     <div class="hud-right">
       <div class="time"></div>
@@ -55,7 +57,8 @@ export function createUI(root, game) {
   const q = (s) => root.querySelector(s);
   const el = {
     hud: q('#hud'), hpfill: q('.hpfill'), hptext: q('.hptext'),
-    lv: q('.lv'), xpb: q('.xpb'), time: q('.time'), score: q('.score'),
+    lv: q('.lv'), xpb: q('.xpb'), beacon: q('.beacon'), beaconM: q('.beacon-m'),
+    time: q('.time'), score: q('.score'),
     best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
     dash: q('#dash'), dashfill: q('.dashfill'),
     title: q('#title'), titleBest: q('.tb'),
@@ -93,6 +96,15 @@ export function createUI(root, game) {
     el.score.textContent = String(game.score);
     el.best.textContent = String(game.best);
     el.depth.textContent = String(game.depth);
+
+    const sm = game.streakMult;
+    if (sm > 0.05 && game.mode === 'playing') {
+      el.beacon.classList.remove('hidden');
+      el.beaconM.textContent = '×' + (1 + sm * CFG.combo.maxDamageBonus).toFixed(1);
+      el.beacon.classList.toggle('hot', sm >= 0.99);
+    } else {
+      el.beacon.classList.add('hidden');
+    }
   }
 
   function updateDash() {
@@ -120,7 +132,7 @@ export function createUI(root, game) {
       card.className = 'card';
       card.innerHTML = `
         <div class="card-icon">${m.icon}</div>
-        <div class="card-name">${m.name}${taken ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
+        <div class="card-name">${m.name}${taken && isFinite(m.max) ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
         <div class="card-desc">${m.desc}</div>
         <div class="card-key">${i + 1}</div>`;
       card.addEventListener('click', () => game.chooseMutation(i));
@@ -143,10 +155,10 @@ export function createUI(root, game) {
 
   // number keys pick a mutation
   window.addEventListener('keydown', (e) => {
-    if (game.mode !== 'levelup') return;
-    if (e.key === '1') game.chooseMutation(0);
-    else if (e.key === '2') game.chooseMutation(1);
-    else if (e.key === '3') game.chooseMutation(2);
+    if (game.mode !== 'levelup' || e.repeat) return;
+    if (e.code === 'Digit1') game.chooseMutation(0);
+    else if (e.code === 'Digit2') game.chooseMutation(1);
+    else if (e.code === 'Digit3') game.chooseMutation(2);
   });
 
   game.on('levelup', showLevelUp);

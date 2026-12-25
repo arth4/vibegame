@@ -21,6 +21,8 @@ export class GameAudio {
     this._pluckTimer = 0;
     this._lastShoot = -1; // throttle: 'shoot' fires many times/sec, must not buzz
     this._shootLive = 0; // cap concurrent shoot voices
+    this._lastPick = -1;  // throttle: a burst of motes mustn't stack into a buzz
+    this._pickLive = 0;
   }
 
   // Call from the first user gesture; creates/resumes the context lazily. Repeat-safe.
@@ -52,11 +54,16 @@ export class GameAudio {
           this._tone({ t, type: 'triangle', f0: 2100, f1: 1500, dur: 0.07, gain: 0.05, attack: 0.002 });
           break;
         }
-        case 'pick':
+        case 'pick': {
+          if (t - this._lastPick < 0.03 || this._pickLive >= 5) return; // throttled: a motes-burst mustn't stack
+          this._lastPick = t;
+          this._pickLive++;
+          setTimeout(() => { this._pickLive--; }, 80);
           // Tiny bright sparkle: fast rising ping + a quiet high ghost.
-          this._tone({ t, type: 'sine', f0: 1567, f1: 2093, dur: 0.12, gain: 0.13, attack: 0.003 });
-          this._tone({ t: t + 0.05, type: 'sine', f0: 3136, dur: 0.16, gain: 0.05, attack: 0.004 });
+          this._tone({ t, type: 'sine', f0: 1567, f1: 2093, dur: 0.12, gain: 0.11, attack: 0.003 });
+          this._tone({ t: t + 0.05, type: 'sine', f0: 3136, dur: 0.16, gain: 0.04, attack: 0.004 });
           break;
+        }
         case 'kill':
           // Satisfying pop/thock: fast pitch drop + a little noise crack.
           this._tone({ t, type: 'sine', f0: 190, f1: 70, dur: 0.14, gain: 0.3, attack: 0.002 });

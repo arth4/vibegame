@@ -11,6 +11,7 @@ export function makeEnemy(kind, x, y, scale = 1) {
   const c = CFG.creatures[kind];
   const e = {
     kind,
+    boss: !!c.boss,
     x, y,
     vx: 0, vy: 0,
     hp: c.hp * scale,
@@ -22,13 +23,14 @@ export function makeEnemy(kind, x, y, scale = 1) {
     xp: c.xp,
     hitFlash: 0,
     contactCd: 0,   // cooldown before this enemy can hurt the player again
+    kbx: 0, kby: 0, // knockback velocity (from dashing through)
     t: rand(0, 6),  // personal clock for wobble/animation
     angle: 0,       // facing, for rendering
     seed: rand(0, TAU),
     // ranged / boss
     fireCd: rand(0.5, 1.5),
     state: c.boss ? 'enter' : 'chase',
-    stateT: 0,
+    stateT: c.boss ? rand(2, 3) : 0, // let the Warden's entrance telegraph play
     charge: 0,
   };
   return e;
@@ -36,6 +38,14 @@ export function makeEnemy(kind, x, y, scale = 1) {
 
 export function updateEnemy(e, game, dt) {
   e.t += dt;
+  // knockback (from dashing through) — a fast decaying lunge
+  if (e.kbx || e.kby) {
+    e.x += e.kbx * dt;
+    e.y += e.kby * dt;
+    const decay = Math.pow(0.008, dt);
+    e.kbx *= decay; e.kby *= decay;
+    if (Math.abs(e.kbx) < 2 && Math.abs(e.kby) < 2) { e.kbx = 0; e.kby = 0; }
+  }
   if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
   if (e.contactCd > 0) e.contactCd -= dt;
 
@@ -71,9 +81,6 @@ export function updateEnemy(e, game, dt) {
       }
       break;
     }
-    case 'brood':
-      moveToward(e, p, e.speed, dt);
-      break;
     case 'warden':
       updateWarden(e, game, dt, ang);
       break;
@@ -142,10 +149,16 @@ function updateWarden(e, game, dt, ang) {
 
   if (e.state === 'summon') {
     const n = CFG.warden.summon;
+    const p = game.player;
     for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      const ke = makeEnemy('mote', e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60, game.depthScale.hp);
-      game.enemies.push(ke);
+      // some drop near the player so you can't simply run and hide
+      if (Math.random() < CFG.warden.summonAtPlayer) {
+        const pa = rand(0, TAU), pr = rand(90, 190);
+        game.enemies.push(makeEnemy('mote', p.x + Math.cos(pa) * pr, p.y + Math.sin(pa) * pr, game.depthScale.hp));
+      } else {
+        const a = (i / n) * TAU;
+        game.enemies.push(makeEnemy('mote', e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60, game.depthScale.hp));
+      }
     }
     game.audio.play('boss');
     e.state = 'chase';
