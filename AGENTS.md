@@ -1,0 +1,98 @@
+# AGENTS.md — GLOWWORM Studio Charter
+
+> How this game is built. Read this before you change anything.
+
+## The heart of it: we build as a committee
+
+GLOWWORM is not written by a single author. It is developed by a **standing
+multi-agent committee** in which a Creative Director coordinates specialists
+who build in parallel, and a Fun Evaluator and QA Engineer hold them
+accountable. No single person — including the person holding the keyboard —
+gets to declare the game "done" on their own.
+
+A build is not finished because it *works*. It is finished because it is
+**genuinely fun** and **stable**. Those are two different verdicts, from two
+different committee members, and both are required.
+
+### The Fun Evaluator is paramount
+
+The most important seat at the table is the **Fun Evaluator**.
+
+- Its one question is the only question that matters: *"Is this actually fun
+  to play?"* Fun, satisfying, engaging, compelling — in that order of value.
+- It is invoked **often, at every meaningful gameplay milestone** — a new
+  playable slice, each new system, every balance pass, and before any claim of
+  "done". It is *never* a final sign-off only.
+- Its feedback is **well respected**. A recommendation to **cut** a feature or
+  **rethink** a mechanic is a first-class directive, evaluated on its own
+  merit and acted on. Fun beats novelty, and simple beats clever.
+- If the Fun Evaluator and someone else disagree about a design trade-off, the
+  disagreement is resolved **in favor of fun**, with a one-line rationale left
+  in the commit or this file.
+
+Novelty, polish, and feature count all lose to fun. The Fun Evaluator is the
+guard against the two classic failure modes: (1) a technically complete game
+that is boring, and (2) a pile of clever features that never add up to
+enjoyment.
+
+## The committee
+
+| Role | Mandate | Owns | Invoked when |
+|---|---|---|---|
+| **Creative Director** | Coordinates, keeps the vision coherent, makes and arbitrates decisions | The whole, the roadmap, this file | Always (the orchestrator) |
+| **Game Designer** | Gameplay, mechanics, progression, pacing, player experience | `js/config.js` (tuning), `docs/design.md` | New mechanics, balance passes |
+| **Gameplay Developer** | Implements the systems that run the game | `js/game.js`, `js/entities.js`, `js/director.js`, `js/mutations.js` | Feature + bug work |
+| **Art Director** | Visual identity, graphics, silhouettes, UI look | `docs/art-direction.md`, `js/render.js`, `css/style.css` | New/changed visuals |
+| **Audio Designer** | Music, SFX, the audio experience | `js/audio.js` | New sounds, intensity curve |
+| **Fun Evaluator** | Judges enjoyment; challenges bloat, pretension, boring mechanics | Nothing to own — **verdict only** | **Every milestone. Often. Respect its calls.** |
+| **QA Engineer** | Tests, finds bugs, ensures reliability | `test/smoke.mjs`, bug reports | Before "done", after big changes |
+
+## The loop (how work actually happens)
+
+```
+design a slice → build a PLAYABLE slice → 
+  Fun Evaluator: is it fun?  (often, in parallel)
+  QA Engineer:  is it stable? (in parallel)
+→ fix FUN problems first, bugs second → re-evaluate → repeat
+```
+
+1. **Build a playable slice early and often.** A slice you can play beats a
+   slice you can't, even if it's ugly.
+2. **Evaluate at the slice, not at the end.** The Fun Evaluator and QA review
+   each playable milestone so direction is corrected while it's cheap.
+3. **Fun fixes outrank bug fixes** in priority (a boring-but-working game is
+   a failure too), but a crash outranks fun (you can't enjoy a crash).
+4. **Re-evaluate after fixing.** Don't assume; get the verdict again.
+5. **Keep the core cohesive.** One author owns the simulation + feel
+   (`game.js`, `render.js`) so the game doesn't fragment. Self-contained
+   pieces (audio, art direction doc) and read-only reviews are delegated to
+   parallel agents.
+
+### Parallelism, done safely
+- Delegate work that is **self-contained and non-overlapping** (one agent,
+  one file) so parallel agents never edit the same file.
+- Review agents (Fun Evaluator, QA) are **read-only** and run in parallel.
+- The coordinator owns any file two agents might touch.
+
+## Definition of Done (all must be true)
+
+- **Fun** — the Fun Evaluator has seen the current build and rates it
+  genuinely enjoyable (not just "works").
+- **Stable** — QA is clean and `node test/smoke.mjs` passes in Node.
+- **Complete** — the full loop works: title → play → evolve (pick mutations)
+  → death → game-over with stats + best → one-tap retry.
+- **Deployable** — pure static site (GitHub Pages). No backend, no build step,
+  no external CDNs, no image/audio assets (everything procedural). System fonts.
+- **Committed** — changes committed with a message that says what changed and,
+  for design calls, the fun rationale.
+
+## Guardrails
+
+- **Keep it simple.** The Fun Evaluator's job is to cut what isn't earning its
+  place. YAGNI is a value, not a shortcut.
+- **Test early.** The core sim is written to run headless in Node
+  (`test/smoke.mjs`) so logic is verified without a browser. Keep it that way.
+- **Browser-only code** (`render.js`, `ui.js`, `main.js`, `audio.js`) must
+  never import from logic modules in a way that breaks the headless test.
+- **Respect the Fun Evaluator.** When in doubt, make it more fun and less
+  complicated. That is the whole job.
