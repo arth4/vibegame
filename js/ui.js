@@ -208,7 +208,7 @@ export function createUI(root, game, meta) {
   // Teach the identity state once: the first time the glow fails.
   let taughtDim = false;
   game.on('dim', (on) => {
-    if (on && !taughtDim) { taughtDim = true; toast('THE DARK FEEDS YOU — HEAL, THE SWARM LOSES YOU'); }
+    if (on && !taughtDim) { taughtDim = true; toast('THE DARK FEEDS YOU — HEAL, THE SWARM LOSES YOU, BUT YOUR LIGHT STRIKES WEAK'); }
   });
   game.on('start', () => { taughtDim = false; });
 

@@ -124,7 +124,12 @@ function updateWarden(e, game, dt, ang) {
   // Glow: the Warden hunts by light. While the player is dim it cannot see
   // them — it sweeps a wide arc around the last sighted spot and spores it.
   if (game.dim) {
-    if (!e.blind) { e.blind = true; e.lsx = p.x; e.lsy = p.y; e.sweepA = Math.random() * TAU; e.sweepT = 2.0; } // 2.0s: the first volley shouldn't punish the dim itself
+    if (!e.blind) {
+      e.blind = true; e.lsx = p.x; e.lsy = p.y;
+      e.sweepA = Math.random() * TAU;
+      e.sweepT = 2.0; // 2.0s: the first volley shouldn't punish the dim itself
+      e.summonT = CFG.warden.blindSummon.every;
+    }
     // It is finding you in the dark: the orbit center homes in on where you actually
     // are — close-range crawl, far-range sprint, so a dimmed kite can't skip the fight.
     const hdx = p.x - e.lsx, hdy = p.y - e.lsy;
@@ -144,7 +149,18 @@ function updateWarden(e, game, dt, ang) {
         const a = (i / CFG.warden.radialShots) * TAU;
         spawnEProj(game, e.lsx, e.lsy, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a' });
       }
-      game.audio.play('boss');
+      game.audio.play('search'); // a quiet low search, not the full boss boom
+    }
+    // Stir the dark: a trickle of killable motes on the orbit — the dimmed
+    // player's feed, so the fight can re-light instead of locking at 60% damage.
+    e.summonT -= dt;
+    if (e.summonT <= 0) {
+      e.summonT = CFG.warden.blindSummon.every;
+      for (let i = 0; i < CFG.warden.blindSummon.n; i++) {
+        const a = e.sweepA + rand(0, TAU);
+        const r = rand(260, 380);
+        game.enemies.push(makeEnemy('mote', e.lsx + Math.cos(a) * r, e.lsy + Math.sin(a) * r, game.depthScale.hp));
+      }
     }
     return;
   }
@@ -161,7 +177,11 @@ function updateWarden(e, game, dt, ang) {
     // pulls the fight back — the arena (and auto-fire) never goes silently quiet.
     const aimR = CFG.weapon.aimRange;
     const far = (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > aimR * aimR;
-    moveToward(e, p, e.speed * (far ? 2.8 : 1), dt); // 2.8 closes the Haste-3 bright-kite (336 > 333)
+    // Note: this is a PRESENCE leash, not a catch. Beyond aimRange the Warden
+    // out-sprints (2.8x) but drops to 1x the moment the gap re-enters aimRange,
+    // so a bright kiter stalls it in a ~900-1100px band rather than being caught.
+    // Bright kiting is self-defeating anyway: no kills -> no glow -> dim in ~30-45s.
+    moveToward(e, p, e.speed * (far ? 2.8 : 1), dt);
     if (e.stateT <= 0) {
       const roll = Math.random();
       if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }

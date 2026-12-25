@@ -102,6 +102,11 @@ export class GameAudio {
           this._tone({ t, type: 'triangle', f0: 660, f1: 1320, dur: 0.3, gain: 0.16, attack: 0.004 });
           this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.3, gain: 0.05, attack: 0.004 });
           break;
+        case 'search':
+          // The blind Warden sweeping: a soft, distant low groan (it fires every
+          // 2.5s for minutes, so it must stay quiet — never the full boss boom).
+          this._tone({ t, type: 'sine', f0: 68, f1: 52, dur: 1.6, gain: 0.07, attack: 0.35 });
+          break;
         case 'upgrade':
           // Warm two-note chime (G4–D5) with a faint octave shimmer.
           this._tone({ t, type: 'sine', f0: 392, dur: 0.4, gain: 0.14, attack: 0.01 });

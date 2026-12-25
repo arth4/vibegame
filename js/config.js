@@ -88,6 +88,7 @@ export const CFG = {
     radialShots: 18,
     summon: 6,
     summonAtPlayer: 0.3, // chance a summon drops near the player (so you can't hide)
+    blindSummon: { every: 3, n: 2 }, // while blind it stirs the dark: killable motes, so a dimmed player can re-light mid-fight
   },
 
   fx: {
