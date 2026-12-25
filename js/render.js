@@ -255,8 +255,9 @@ export class Renderer {
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
     const bodyA = inv ? 0.4 : 1;
 
-    // beacon aura — a slow-pulsing ring that blooms with the streak
-    if (streakMult > 0.05) {
+    // beacon aura — a slow-pulsing ring that blooms with the streak.
+    // Suppressed while the glow is failing: two stacked rings read as one system.
+    if (streakMult > 0.05 && glowFrac > 0.4) {
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
       const rr = p.radius * (2.4 + beacon) + pulse * 8 * streakMult;
       ctx.globalCompositeOperation = 'lighter';

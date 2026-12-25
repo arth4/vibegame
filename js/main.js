@@ -18,7 +18,7 @@ const renderer = new Renderer(canvas, game);
 // --- Lumens: the across-runs currency (localStorage, guarded) --------------
 const LUMEN_KEY = 'glowworm.lumens';
 const CARDS_KEY = 'glowworm.cards';
-const loadInt = (k) => { try { return parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { return 0; } };
+const loadInt = (k) => { try { return Math.max(0, parseInt(localStorage.getItem(k) || '0', 10) || 0); } catch (e) { return 0; } };
 const saveInt = (k, v) => { try { localStorage.setItem(k, String(v)); } catch (e) {} };
 const loadCards = () => { try { return new Set(JSON.parse(localStorage.getItem(CARDS_KEY) || '[]')); } catch (e) { return new Set(); } };
 const saveCards = (s) => { try { localStorage.setItem(CARDS_KEY, JSON.stringify([...s])); } catch (e) {} };

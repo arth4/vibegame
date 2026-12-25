@@ -92,6 +92,16 @@ export class GameAudio {
           [220, 277.18, 329.63].forEach((f, i) =>
             this._tone({ t: t + i * 0.09, type: 'triangle', f0: f, dur: 0.35, gain: 0.15, attack: 0.008 }));
           break;
+        case 'dim':
+          // The dark takes you: a long low sinking breath + sub drop.
+          this._tone({ t, type: 'sine', f0: 180, f1: 38, dur: 0.85, gain: 0.22, attack: 0.03 });
+          this._tone({ t: t + 0.1, type: 'sine', f0: 92, f1: 30, dur: 0.8, gain: 0.12, attack: 0.05 });
+          break;
+        case 'flare':
+          // Re-lit: a bright pop + shimmering octave tail.
+          this._tone({ t, type: 'triangle', f0: 660, f1: 1320, dur: 0.3, gain: 0.16, attack: 0.004 });
+          this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.3, gain: 0.05, attack: 0.004 });
+          break;
         case 'upgrade':
           // Warm two-note chime (G4–D5) with a faint octave shimmer.
           this._tone({ t, type: 'sine', f0: 392, dur: 0.4, gain: 0.14, attack: 0.01 });

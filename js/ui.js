@@ -144,8 +144,9 @@ export function createUI(root, game, meta) {
       const tile = document.createElement('button');
       tile.className = 'strand-tile' + (unlocked ? '' : ' locked');
       tile.innerHTML = `<span class="st-icon">${m.icon}</span><span class="st-name">${m.name}</span><span class="st-cost">${unlocked ? (m.cost ? 'OWNED' : 'START') : m.cost + ' ✶'}</span>`;
+      tile.addEventListener('pointerdown', (e) => e.stopPropagation()); // a tile tap must not start the run
       if (!unlocked && m.cost && meta.lumens >= m.cost) {
-        tile.addEventListener('click', (e) => { e.stopPropagation(); meta.unlock(m.id, m.cost); });
+        tile.addEventListener('click', (e) => { e.stopPropagation(); meta.unlock(m.id, m.cost); renderStrand(); });
       }
       grid.appendChild(tile);
     }
@@ -203,6 +204,13 @@ export function createUI(root, game, meta) {
   // Phone: pause button, and tap-anywhere-to-resume on the pause overlay.
   el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
   el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
+
+  // Teach the identity state once: the first time the glow fails.
+  let taughtDim = false;
+  game.on('dim', (on) => {
+    if (on && !taughtDim) { taughtDim = true; toast('THE DARK FEEDS YOU — HEAL, THE SWARM LOSES YOU'); }
+  });
+  game.on('start', () => { taughtDim = false; });
 
   game.on('levelup', showLevelUp);
   game.on('depth', (d) => toast('DEPTH ' + d));

@@ -276,8 +276,15 @@ export class Game {
   updateGlow(dt) {
     const G = CFG.glow;
     this.glow = clamp(this.glow - G.decay * dt, 0, G.max);
-    if (!this.dim && this.glow <= G.dimAt) this.dim = true;
-    else if (this.dim && this.glow >= G.brightAt) { this.dim = false; this.flare(); }
+    if (!this.dim && this.glow <= G.dimAt) {
+      this.dim = true;
+      this.audio.play('dim'); // the dark takes you — the state must be heard
+      this.emit('dim', true);
+    } else if (this.dim && this.glow >= G.brightAt) {
+      this.dim = false;
+      this.emit('dim', false);
+      this.flare();
+    }
     if (this.dim) this.player.hp = Math.min(this.player.maxHp, this.player.hp + G.dimHeal * dt);
   }
   gainGlow(v) { this.glow = clamp(this.glow + v, 0, CFG.glow.max); }
@@ -286,7 +293,7 @@ export class Game {
     const p = this.player;
     this.flash(0.14, '#fff3c4');
     this.addShake(6);
-    this.audio.play('levelup');
+    this.audio.play('flare');
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * TAU;
       spawnParticle(this, p.x, p.y, '#fff3c4', 3, F.radius / 0.4, 0.4, a, 0.05);

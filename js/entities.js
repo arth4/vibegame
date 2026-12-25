@@ -68,6 +68,7 @@ export function updateEnemy(e, game, dt) {
         }
         e.lost = false;
       } else if (d > CFG.glow.loseDist) {
+        e.sx = p.x; e.sy = p.y; // losing sight NOW — last-sighted is the current position (prevents NaN drift)
         e.lost = true;
         return;
       }
@@ -123,7 +124,16 @@ function updateWarden(e, game, dt, ang) {
   // Glow: the Warden hunts by light. While the player is dim it cannot see
   // them — it sweeps a wide arc around the last sighted spot and spores it.
   if (game.dim) {
-    if (!e.blind) { e.blind = true; e.lsx = p.x; e.lsy = p.y; e.sweepA = Math.random() * TAU; e.sweepT = 1.2; }
+    if (!e.blind) { e.blind = true; e.lsx = p.x; e.lsy = p.y; e.sweepA = Math.random() * TAU; e.sweepT = 2.0; } // 2.0s: the first volley shouldn't punish the dim itself
+    // It is finding you in the dark: the orbit center homes in on where you actually
+    // are — close-range crawl, far-range sprint, so a dimmed kite can't skip the fight.
+    const hdx = p.x - e.lsx, hdy = p.y - e.lsy;
+    const hdl = Math.hypot(hdx, hdy);
+    if (hdl > 1) {
+      const step = Math.min(hdl, Math.min(400, 60 + hdl * 0.2) * dt);
+      e.lsx += (hdx / hdl) * step;
+      e.lsy += (hdy / hdl) * step;
+    }
     e.sweepA += dt * 0.6;
     e.x = e.lsx + Math.cos(e.sweepA) * 320;
     e.y = e.lsy + Math.sin(e.sweepA) * 320;
@@ -151,7 +161,7 @@ function updateWarden(e, game, dt, ang) {
     // pulls the fight back — the arena (and auto-fire) never goes silently quiet.
     const aimR = CFG.weapon.aimRange;
     const far = (e.x - p.x) ** 2 + (e.y - p.y) ** 2 > aimR * aimR;
-    moveToward(e, p, e.speed * (far ? 2.2 : 1), dt);
+    moveToward(e, p, e.speed * (far ? 2.8 : 1), dt); // 2.8 closes the Haste-3 bright-kite (336 > 333)
     if (e.stateT <= 0) {
       const roll = Math.random();
       if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }

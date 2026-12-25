@@ -147,7 +147,8 @@ function checkState(g) {
 // --- D: glow — light is fuel ------------------------------------------------
 {
   const dt = 1 / 60;
-  // Starved + untouchable ghost: with no kills the glow must fail to dim.
+  // Starved + untouchable ghost: with no kills the glow must fail to dim, and
+  // a blind Warden must NOT be skippable — it homes in on the dimmed player.
   {
     const { g } = makeGame();
     g.start();
@@ -168,6 +169,14 @@ function checkState(g) {
       for (let i = 0; i < 30; i++) g.update(dt);
       const d1 = Math.hypot(lost.x - p.x, lost.y - p.y);
       assert(lost.lost === false && d1 < d0, `D: lost enemy re-acquires and resumes chase (${d0.toFixed(0)} -> ${d1.toFixed(0)}px)`);
+    }
+    // Run to the first heartbeat: the Warden spawns, goes blind, and must find the ghost.
+    for (let i = 0; i < (135 - 20) * 60; i++) g.update(dt);
+    const w = g.enemies.find((e) => e.boss);
+    assert(!!w, 'D: the Warden arrives even while dim');
+    if (w) {
+      const wd = Math.hypot(w.x - p.x, w.y - p.y);
+      assert(w.blind === true && wd < 700, `D: the blind Warden homes in on the dimmed player (dist ${wd.toFixed(0)}px)`);
     }
   }
   // And a killing player rarely dims: kills + motes outpace the decay.

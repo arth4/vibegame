@@ -13,11 +13,12 @@ evolve, the brighter and more terrifying you become. Staying in flow (keeping
 the combo) makes you a beacon — and everything wants to reach the light.
 
 ## Controls
-- Move: WASD / Arrow keys (8-way)
+- Move: WASD / Arrow keys (8-way) — or the left-half virtual stick on touch
 - Dash: Space / Shift (short burst + brief invulnerability, on a cooldown)
-- Pause: P / Esc
+  — or the dash pad on touch
+- Pause: P / Esc — or the pause button on touch (tap the screen to resume)
 - Mute: M
-- Start / Retry: Enter or click
+- Start / Retry: Enter or click (any tap)
 
 Combat is automatic: your light fires at the nearest creature. The player's
 only jobs are *positioning* and *dashing*. Comfortable and accessible, but
@@ -35,16 +36,27 @@ skill still matters (kiting, saving the dash, baiting packs).
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
+- **Glow — the identity**: your light is fuel. It decays constantly; kills,
+  motes, and Warden kills feed it. When it fails you **fade to dim**: you heal,
+  the swarm loses you (far enemies drift to your last-sighted spot), and the
+  Warden goes blind, sweeping an arc and homing in on you in the dark. Flaring
+  back scatters everything close and snaps the swarm back to you. While dim,
+  your range halves and your light strikes softer. The halo *is* the meter.
 - **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
-  Warden (boss, each depth).
+  Warden (boss, each depth — hunts you, and hunts your *light*).
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your
   weapon damage), so dashing is a tool, not just an escape.
+- **Lumens — the across-runs loop**: every death banks `score/150` Lumens.
+  Six mutation cards are always in the pool; eight more unlock permanently for
+  Lumens. Run #2 is a different game: new builds, new best score.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
-- **Mutations** (~14): damage, fire rate, +projectile, pierce, projectile
-  speed/size, move speed, dash cooldown, magnet radius, max HP, regen,
-  lifesteal, crit, homing motes, aoe-on-kill, thorns.
+- **Mutations** (14): damage, fire rate, +projectile, pierce, projectile
+  size, move speed, dash cooldown, max HP, regen, lifesteal, crit, homing
+  bolts, aoe-on-kill, thorns.
+- **Touch**: left-half virtual stick (analog), dash pad with cooldown ring,
+  pause button; the game targets any screen size and zooms out on small ones.
 - **Juice**: particles, screen shake, hit-stop, hit flash, additive glow,
   vignette, drifting background motes, procedural music that intensifies.
 
@@ -55,6 +67,7 @@ Motes = pale green. Everything rendered procedurally on canvas (no image
 assets) → fully static, fast, cohesive.
 
 ## Non-goals (deliberate)
-- No mobile/touch (desktop keyboard game; canvas is responsive).
 - No backend, no builds, no external CDNs beyond optional fonts (system fonts
   used instead). Pure static site for GitHub Pages.
+- No forced orientation on phones: portrait works (zoomed out), landscape reads
+  better; a gentle hint, not a wall.

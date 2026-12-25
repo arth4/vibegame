@@ -11,8 +11,8 @@ User brief (2026-12-26): continue the studio loop. New mandates:
 | Round | Review | Decisions | Commits |
 |---|---|---|---|
 | R1 | FE fresh-eyes + Designer (pending) | FE: phone can't see arena; glow is aesthetic-only; replayability nil. Ship: touch controls (`c527163`), phone visibility package (`59ccf70`: viewScale zoom-out, Warden edge chevron, telegraph edge-flash, full charge path, thumb-safe dash bar, rotate hint). Next: novelty (glow as vision) + replay (Lumen + seeded pool) once Designer lands | |
-| R2 | FE + Designer on novelty hook #1 | | |
-| R3 | FE + Designer on novelty hook #2 | | |
+| R2 | FE + Designer on novelty hook #1 | Shipped: Glow (light=fuel, dim/flare, Warden blind-sweep, drift/re-acquire), Lumens (score/150 → 8 locked card unlocks, STRAND panel), phone surfaces (analog stick, tap-dash, pinned boss bar, pause btn, telegraph line, HUD declutter). `33ed95d`. Review → | |
+| R3 | FE + QA on R2 fixes | Applied FE 8.5 report: blind-Warden homing (skip-exploit closed, measured in D), dim/flare sounds, first-dim toast, Haste leash 2.8, 2.0s blind volley, beacon-ring conflict; applied QA minors: sx/sy init on lost (fresh spawns while dim no longer vanish), STRAND tap no longer starts a run, loadInt clamp. 3/3 clean. Design doc synced. | |
 | R4 | FE + QA: balance/measure new systems headlessly | | |
 | R5 | Art Director + Audio Designer: presence of new systems | | |
 | R6 | Full QA recheck + FE re-score | | |
