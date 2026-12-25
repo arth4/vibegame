@@ -20,7 +20,7 @@ is amber it's friendly; if it's cyan/violet/magenta it wants to eat you.
 - Core `#fff3c4` (near-white warm cream), radius 12 px; halo `#ffd36a` (amber), radius 36 px, radial gradient alpha 0.35 → 0, drawn additive.
 - Tiny 3 px "head" dot in `#fff3c4` offset toward movement direction, plus a fading amber trail (see juice #6).
 - **Why amber:** amber is the only warm color on screen (the Warden's red is the exception, and it reads as *threat*, not warmth). Cool creatures recede against it; the eye instantly sorts "mine" vs "theirs" by warmth alone.
-- **The unlit state (dim):** a designed exception to "warm = you." While dim the player lerps over ~300 ms from amber to a cold ghost: body `#ffd36a`→`#8fa3bd` (slate), core `#fff3c4`→`#dfe6f2` (pale ghost, *not* white — white stays for pain), head `#ffffff`→`#cfd8e6`, trail and halo follow. The screen's only warm light becomes the Warden's red, and *you* are the cold thing — "I lost my warmth" reads at a glance.
+- **The unlit state (dim):** a designed exception to "warm = you." While dim the player lerps over ~300 ms from amber to a cold ghost: body `#ffd36a`→`#a9bad6` (bright slate — the target was raised a notch in R7 so the shift registers on a bright phone screen), core `#fff3c4`→`#dfe6f2` (pale ghost, *not* white — white stays for pain), head `#ffffff`→`#cfd8e6`, trail and halo follow. The screen's only warm light becomes the Warden's red, and *you* are the cold thing — "I lost my warmth" reads at a glance.
 
 ### Creatures — one hue each, one silhouette each
 | Creature | Hex | Hue | Silhouette (at a glance, at distance) |
@@ -35,7 +35,7 @@ is amber it's friendly; if it's cyan/violet/magenta it wants to eat you.
 Hue spread check (min gap): 4° → 130° → 160° → 197° → 264° → 320° → 4°+360.
 **Minimum separation 30° — clear of the 20° rule.**
 
-**The blind Warden** (while the player is dim) is the same silhouette swallowed by the dark: body lerps 55% toward `#1a2033`, halo alpha 0.95→0.5, inner glow `#ff8a8a` at alpha 0.2 (down from 0.9), pupil `#ffffff`→`#ff9a9a`. A faint red arc (alpha 0.22, 1 radian tail) traces its 320 px orbit so the circling reads as *sweeping the dark*, and the last-sight point — where the spore volleys fire — pulses a `#ff8a8a` ring brighter (alpha 0.15→0.5, radius 18→30 px) as each volley nears.
+**The blind Warden** (while the player is dim) is the same silhouette swallowed by the dark: body lerps 55% toward `#1a2033`, halo alpha 0.95→0.5, inner glow `#ff8a8a` at alpha 0.2 (down from 0.9), pupil `#ffffff`→`#ff9a9a`. A faint red arc (alpha 0.35 — raised from 0.22 in R7 for phone legibility at `vs` 0.75, 1 radian tail) traces its 320 px orbit so the circling reads as *sweeping the dark*, and the last-sight point — where the spore volleys fire — pulses a `#ff8a8a` ring brighter (alpha 0.15→0.5, radius 18→30 px) as each volley nears.
 
 **Clashes found in `config.js` and the fixes (this doc is authoritative):**
 1. **`creatures.warden.color '#ffd36a' is identical to `palette.player`** — the boss is dressed as the player, destroying the "you = brightest warm thing" rule. **Fix: Warden → `#ff5252`.** Red also gives us the telegraph (it redshifts toward white-hot before charging).

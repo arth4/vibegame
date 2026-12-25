@@ -254,7 +254,7 @@ export class Renderer {
     const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
     // The unlit worm: over ~300 ms (dimT) amber becomes a cold ghost. A designed
     // exception to "warm = you" — while dim, you are the cold thing on screen.
-    const bodyC = dimT > 0.01 ? mixHex(CFG.palette.player, '#8fa3bd', dimT) : CFG.palette.player;
+    const bodyC = dimT > 0.01 ? mixHex(CFG.palette.player, '#a9bad6', dimT) : CFG.palette.player; // bright enough to read on a phone
     const coreC = dimT > 0.01 ? mixHex(CFG.palette.playerCore, '#dfe6f2', dimT) : CFG.palette.playerCore;
     const heartC = dimT > 0.01 ? mixHex('#fff6d8', '#dfe6f2', dimT) : '#fff6d8';
     const headC = dimT > 0.01 ? mixHex('#ffffff', '#cfd8e6', dimT) : '#ffffff';
@@ -410,7 +410,7 @@ export class Renderer {
         if (e.blind) {
           const ox = sx(e.lsx), oy = sy(e.lsy);
           ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = withAlpha('#ff5252', 0.22);
+          ctx.strokeStyle = withAlpha('#ff5252', 0.35);
           ctx.lineWidth = 3;
           ctx.beginPath(); ctx.arc(ox, oy, 320 * (this.vs || 1), e.sweepA - 1.0, e.sweepA); ctx.stroke(); // 320 = blind orbit radius (entities.js)
           const ph = 1 - Math.max(0, e.sweepT) / 2.5;

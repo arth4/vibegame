@@ -222,9 +222,13 @@ export class GameAudio {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
     try {
-      // Dim-aware: while unlit the bed stays darkened no matter how deep you go.
-      this._pad.padFilter.frequency.setTargetAtTime(this._dimmed ? 140 : 400 + 900 * v, t, 1.2);
-      this._musicGain.gain.setTargetAtTime(this._dimmed ? this._musicLevel() * 0.5 : this._musicLevel(), t, 1.0);
+      // State-aware: while unlit (dim) or while a Warden lives (boss) the bed
+      // stays darkened — 'boss' and 'depth' fire on the same frame, so this
+      // must not undo what setBoss/setDim just scheduled (proven clobber, R7).
+      const target = this._dimmed ? 140 : this._boss ? 300 : 400 + 900 * v;
+      const level = this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1);
+      this._pad.padFilter.frequency.setTargetAtTime(target, t, 1.2);
+      this._musicGain.gain.setTargetAtTime(level, t, 1.0);
     } catch (e) {}
     clearInterval(this._pulseTimer); // restart the clocks at the new tempo
     this._pulseTimer = setInterval(() => this._beat(), this._pulseMs());
@@ -240,9 +244,11 @@ export class GameAudio {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
     try {
-      const bright = 400 + 900 * this._intensity;
+      // Respect the boss cap: a mid-boss re-light swells to the boss's darkened
+      // bed, not to full brightness.
+      const bright = this._boss ? 300 : 400 + 900 * this._intensity;
       this._pad.padFilter.frequency.setTargetAtTime(on ? 140 : bright, t, on ? 0.35 : 1.2);
-      this._musicGain.gain.setTargetAtTime(on ? this._musicLevel() * 0.5 : this._musicLevel(), t, on ? 0.4 : 1.2);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, on ? 0.4 : 1.2);
     } catch (e) {}
   }
 
