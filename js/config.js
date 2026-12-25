@@ -69,9 +69,9 @@ export const CFG = {
   spawn: {
     initialDelay: 1.0,
     maxConcurrent: 120,  // a horde you can see the edges of, not a wall
-    intervalFloor: 0.5,  // seconds
+    intervalFloor: 0.25, // seconds — holds 45-58 concurrent in minutes 5-10 (measured)
     intervalMax: 3.0,
-    calm: 3.5,           // seconds of no normal spawns after a Warden dies
+    calm: 2.5,           // seconds of no normal spawns after a Warden dies (breath, then refill)
   },
 
   creatures: {
@@ -83,7 +83,9 @@ export const CFG = {
   },
 
   warden: {
-    hpPerDepth: 0.9,     // hp scales with depth, gentler than the mob
+    hpGrowth: 1.5,       // Warden hp = base × 1.5^(depth-1): exponential, so the fight stays a
+                         // constant-size event against multiplicative builds (linear can't win
+                         // that race — measured). Depth 1-2 wardens get easier, late ones don't shrink.
     chargeSpeed: 520,
     radialShots: 18,
     summon: 6,

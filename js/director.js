@@ -50,7 +50,9 @@ export function directorUpdate(d, game, dt) {
   if (d.timer <= 0 && budget > 0) {
     const interval = clamp(1.5 / ds.rate, CFG.spawn.intervalFloor, CFG.spawn.intervalMax);
     d.timer = interval * rand(0.7, 1.2);
-    const batch = 1 + (ds.rate > 3 ? 1 : 0) + (game.depth > 3 ? 1 : 0);
+    // One difficulty dial (ds.rate) drives both tempo and wave size; the old
+    // depth>3 term double-counted depth and left minutes 1-3 at batch 1.
+    const batch = 1 + (ds.rate > 2 ? 2 : 0) + (ds.rate > 4 ? 1 : 0);
     for (let i = 0; i < batch && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d);
   }
 }
@@ -88,7 +90,7 @@ function spawnWarden(game) {
   const x = game.player.x + Math.cos(a) * game.spawnRadius;
   const y = game.player.y + Math.sin(a) * game.spawnRadius;
   const e = makeEnemy('warden', x, y, 1);
-  e.hp = c.hp * (1 + (game.depth - 1) * CFG.warden.hpPerDepth); // gentler than the mob
+  e.hp = c.hp * Math.pow(CFG.warden.hpGrowth, game.depth - 1); // exponential: see config comment
   e.maxHp = e.hp;
   e.speed = c.speed * game.depthScale.speed;
   e.dmg = c.dmg * game.depthScale.dmg;

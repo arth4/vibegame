@@ -31,7 +31,9 @@ skill still matters (kiting, saving the dash, baiting packs).
 4. Every 90 seconds the depth rises: palette shifts, pressure up, and a
    **Warden** appears. The cave falls quiet — normal spawns pause while the
    Warden lives; when it dies, the whole field bursts into light-motes and
-   the arena breathes for a few seconds. The heartbeat of the run.
+   the arena breathes for a few seconds. The heartbeat of the run. (If a
+   Warden is still alive when the next tick lands, that tick's Warden is
+   skipped — the live one is the heartbeat; the depth still rises.)
 5. Die → game over with stats + best score (localStorage). Retry in one tap.
 
 ## Systems
