@@ -122,6 +122,7 @@ function checkState(g) {
   let guard = 0;
   while (g.mode === 'levelup' && guard++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
   for (let i = 0; i < 120; i++) g.update(dt);
+  guard = 0; while (g.mode === 'levelup' && guard++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (Warden-clear XP)
   checkState(g);
 
   const gaps = [];

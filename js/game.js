@@ -407,7 +407,7 @@ export class Game {
       const frac = e.hp / e.maxHp;
       const last = e.phaseFrac !== undefined ? e.phaseFrac : 1;
       for (const th of [0.75, 0.5, 0.25]) {
-        if (last > th && frac <= th) { this.hitstop = Math.max(this.hitstop, 0.06); this.addShake(9); this.flash(0.1, e.color); break; }
+        if (last > th && frac <= th) { this.hitstop = Math.max(this.hitstop, 0.06); this.addShake(9); this.flash(0.18, e.color); break; }
       }
       e.phaseFrac = frac;
     }
