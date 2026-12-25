@@ -1,0 +1,312 @@
+// entities.js — pure data + update logic for creatures, projectiles, motes,
+// particles. No DOM/canvas here so the whole simulation runs headless in Node.
+
+import { TAU, rand, chance, dist, angleTo, damp, clamp } from './util.js';
+import { CFG } from './config.js';
+
+// ---------------------------------------------------------------------------
+// Enemies
+// ---------------------------------------------------------------------------
+export function makeEnemy(kind, x, y, scale = 1) {
+  const c = CFG.creatures[kind];
+  const e = {
+    kind,
+    x, y,
+    vx: 0, vy: 0,
+    hp: c.hp * scale,
+    maxHp: c.hp * scale,
+    speed: c.speed,
+    dmg: c.dmg,
+    radius: c.radius,
+    color: c.color,
+    xp: c.xp,
+    hitFlash: 0,
+    contactCd: 0,   // cooldown before this enemy can hurt the player again
+    t: rand(0, 6),  // personal clock for wobble/animation
+    angle: 0,       // facing, for rendering
+    seed: rand(0, TAU),
+    // ranged / boss
+    fireCd: rand(0.5, 1.5),
+    state: c.boss ? 'enter' : 'chase',
+    stateT: 0,
+    charge: 0,
+  };
+  return e;
+}
+
+export function updateEnemy(e, game, dt) {
+  e.t += dt;
+  if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
+  if (e.contactCd > 0) e.contactCd -= dt;
+
+  const p = game.player;
+  const ang = angleTo(e.x, e.y, p.x, p.y);
+  e.angle = ang;
+
+  switch (e.kind) {
+    case 'mote':
+    case 'husk':
+      moveToward(e, p, e.speed, dt);
+      break;
+    case 'dart': {
+      // fast + slightly weaving
+      const wob = Math.sin(e.t * 6 + e.seed) * 0.6;
+      const a = ang + wob;
+      e.x += Math.cos(a) * e.speed * dt;
+      e.y += Math.sin(a) * e.speed * dt;
+      break;
+    }
+    case 'spitter': {
+      const d = dist(e.x, e.y, p.x, p.y);
+      const want = 250;
+      let a = ang;
+      if (d < want - 30) a = ang + Math.PI;      // too close, back off
+      else if (d > want + 40) a = ang;            // far, approach
+      else a = ang + Math.PI / 2 * Math.sign(Math.sin(e.t * 2 + e.seed)); // strafe
+      moveToward(e, p, e.speed, dt, a);
+      e.fireCd -= dt;
+      if (e.fireCd <= 0 && d < 520) {
+        e.fireCd = 1.8;
+        spawnEProj(game, e.x, e.y, ang, { speed: 190, dmg: e.dmg, radius: 6, life: 3, color: e.color });
+      }
+      break;
+    }
+    case 'brood':
+      moveToward(e, p, e.speed, dt);
+      break;
+    case 'warden':
+      updateWarden(e, game, dt, ang);
+      break;
+  }
+}
+
+function moveToward(e, p, speed, dt, aOverride) {
+  const a = aOverride !== undefined ? aOverride : angleTo(e.x, e.y, p.x, p.y);
+  e.x += Math.cos(a) * speed * dt;
+  e.y += Math.sin(a) * speed * dt;
+}
+
+// --- Warden boss: telegraphed, readable patterns --------------------------
+function updateWarden(e, game, dt, ang) {
+  e.stateT -= dt;
+  const p = game.player;
+
+  if (e.state === 'enter') {
+    moveToward(e, p, e.speed, dt);
+    if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = rand(1.5, 2.5); }
+    return;
+  }
+
+  if (e.state === 'chase') {
+    moveToward(e, p, e.speed, dt);
+    if (e.stateT <= 0) {
+      const roll = Math.random();
+      if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }
+      else if (roll < 0.7) { e.state = 'radial'; e.stateT = 0.2; }
+      else { e.state = 'summon'; e.stateT = 0.3; }
+    }
+    return;
+  }
+
+  if (e.state === 'telegraph') {
+    // slow, wind up the charge
+    if (e.stateT <= 0) {
+      e.state = 'charge';
+      e.stateT = 0.55;
+      e.charge = angleTo(e.x, e.y, p.x, p.y);
+    }
+    return;
+  }
+
+  if (e.state === 'charge') {
+    e.x += Math.cos(e.charge) * CFG.warden.chargeSpeed * dt;
+    e.y += Math.sin(e.charge) * CFG.warden.chargeSpeed * dt;
+    if (chance(dt * 40)) spawnParticle(game, e.x, e.y, e.color, 2, 40, 0.5);
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4); }
+    return;
+  }
+
+  if (e.state === 'radial') {
+    // burst ring of spores
+    const n = CFG.warden.radialShots;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a' });
+    }
+    game.audio.play('boss');
+    game.addShake(8);
+    e.state = 'chase';
+    e.stateT = rand(1.8, 2.8);
+    return;
+  }
+
+  if (e.state === 'summon') {
+    const n = CFG.warden.summon;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU;
+      const ke = makeEnemy('mote', e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60, game.depthScale.hp);
+      game.enemies.push(ke);
+    }
+    game.audio.play('boss');
+    e.state = 'chase';
+    e.stateT = rand(2, 3);
+    return;
+  }
+
+  e.state = 'chase';
+  e.stateT = 1.5;
+}
+
+// ---------------------------------------------------------------------------
+// Player projectiles
+// ---------------------------------------------------------------------------
+export function makeProjectile(x, y, angle, s, crit) {
+  return {
+    x, y,
+    vx: Math.cos(angle) * s.projSpeed,
+    vy: Math.sin(angle) * s.projSpeed,
+    radius: s.projRadius,
+    dmg: s.damage,
+    pierce: s.pierce,
+    life: CFG.weapon.projLife,
+    hit: new Set(),
+    crit,
+    homing: false,
+    seeker: false,
+    angle,
+    color: crit ? '#fff6d0' : CFG.palette.proj,
+  };
+}
+
+export function updateProjectile(p, game, dt) {
+  if (p.homing || p.seeker) {
+    const t = nearestEnemy(game, p.x, p.y, p.vx, p.vy, 600);
+    if (t) {
+      const want = angleTo(p.x, p.y, t.x, t.y);
+      let cur = p.angle;
+      // steer
+      let d = want - cur;
+      while (d > Math.PI) d -= TAU;
+      while (d < -Math.PI) d += TAU;
+      const turn = (p.seeker ? 4.5 : 2.2) * dt;
+      cur += clamp(d, -turn, turn);
+      p.angle = cur;
+      const sp = p.seeker ? 300 : CFG.weapon.projSpeed;
+      p.vx = Math.cos(cur) * sp;
+      p.vy = Math.sin(cur) * sp;
+    }
+  }
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.life -= dt;
+}
+
+// Pick the most-forward enemy within range (used by seekers/homing).
+export function nearestEnemy(game, x, y, vx, vy, range) {
+  let best = null, bestScore = -Infinity;
+  const rr = range * range;
+  for (let i = 0; i < game.enemies.length; i++) {
+    const e = game.enemies[i];
+    const dx = e.x - x, dy = e.y - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 > rr) continue;
+    // score by proximity (closer = higher) + slight alignment
+    const s = -d2;
+    if (s > bestScore) { bestScore = s; best = e; }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Enemy projectiles (spores)
+// ---------------------------------------------------------------------------
+export function makeEProj(x, y, angle, o) {
+  return {
+    x, y,
+    vx: Math.cos(angle) * o.speed,
+    vy: Math.sin(angle) * o.speed,
+    radius: o.radius,
+    dmg: o.dmg,
+    life: o.life,
+    color: o.color,
+    angle,
+  };
+}
+export function spawnEProj(game, x, y, angle, o) {
+  if (game.enemyProjectiles.length > 260) return;
+  game.enemyProjectiles.push(makeEProj(x, y, angle, o));
+}
+export function updateEProj(p, game, dt) {
+  p.x += p.vx * dt;
+  p.y += p.vy * dt;
+  p.life -= dt;
+}
+
+// ---------------------------------------------------------------------------
+// Light-motes (xp)
+// ---------------------------------------------------------------------------
+export function makeMote(x, y, value, color) {
+  return {
+    x, y,
+    vx: rand(-30, 30), vy: rand(-30, 30),
+    value,
+    radius: value >= 4 ? 6 : 4,
+    color: color || CFG.palette.mote,
+    bob: rand(0, TAU),
+  };
+}
+export function updateMote(m, game, dt) {
+  const p = game.player;
+  const dx = p.x - m.x, dy = p.y - m.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const magnet = p.stats.magnet;
+  if (d < magnet) {
+    const pull = CFG.xp.magnetPull * (1 - d / magnet) + 200;
+    m.vx += (dx / d) * pull * dt;
+    m.vy += (dy / d) * pull * dt;
+  }
+  // damping so they don't rocket
+  m.vx *= Math.pow(0.9, dt * 60);
+  m.vy *= Math.pow(0.9, dt * 60);
+  m.x += m.vx * dt;
+  m.y += m.vy * dt;
+  m.bob += dt * 6;
+
+  if (d < p.radius + m.radius + 3) {
+    m.dead = true;
+    game.gainXp(m.value);
+    spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
+    game.audio.play('pick');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Particles
+// ---------------------------------------------------------------------------
+export function spawnParticle(game, x, y, color, size, speed, life, angle, spread) {
+  if (game.particles.length >= CFG.fx.maxParticles) return;
+  const a = angle !== undefined ? angle + rand(-spread, spread) : rand(0, TAU);
+  const sp = rand(0.3, 1) * speed;
+  game.particles.push({
+    x, y,
+    vx: Math.cos(a) * sp,
+    vy: Math.sin(a) * sp,
+    life, maxLife: life,
+    size,
+    color,
+    drag: 0.86,
+  });
+}
+
+export function burst(game, x, y, color, n, speed, life) {
+  for (let i = 0; i < n; i++) spawnParticle(game, x, y, color, rand(1.5, 4), speed, life || 0.5);
+}
+
+export function updateParticle(pt, dt) {
+  pt.x += pt.vx * dt;
+  pt.y += pt.vy * dt;
+  const d = Math.pow(pt.drag, dt * 60);
+  pt.vx *= d;
+  pt.vy *= d;
+  pt.life -= dt;
+}

@@ -1,0 +1,190 @@
+/* GLOWWORM — UI. Dark cave, one warm accent (amber), neon glow. */
+
+:root {
+  --bg: #04050e;
+  --amber: #ffd36a;
+  --amber-soft: #fff3c4;
+  --red: #ff5252;
+  --ink: #e8ecff;
+  --muted: #8a92b8;
+  --panel: rgba(10, 14, 36, 0.92);
+  --line: rgba(255, 211, 106, 0.28);
+  font-synthesis-weight: none;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#game {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+
+#ui-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hidden { display: none !important; }
+
+/* ------------------------------------------------------------------ HUD */
+#hud {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 16px 20px;
+  font-variant-numeric: tabular-nums;
+}
+.hud-left { display: flex; flex-direction: column; gap: 6px; }
+.hpbar {
+  position: relative;
+  width: 240px; height: 16px;
+  background: rgba(0,0,0,0.55);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.hpfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.1s linear; }
+.hptext {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  color: #fff; text-shadow: 0 1px 2px #000;
+}
+.hud-sub { display: flex; gap: 14px; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+.hud-sub .lv { color: var(--amber); font-weight: 700; }
+
+.hud-right { text-align: right; }
+.time { font-size: 26px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink); }
+.stat { display: flex; justify-content: flex-end; gap: 8px; font-size: 13px; }
+.stat label { color: var(--muted); letter-spacing: 0.14em; }
+.stat span { font-weight: 700; color: var(--ink); min-width: 44px; text-align: right; }
+.stat .score, .stat .best, .stat .depth { color: var(--amber); }
+
+.mute-tag {
+  position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+  font-size: 11px; letter-spacing: 0.2em; color: var(--muted);
+  border: 1px solid rgba(138,146,184,0.35); border-radius: 20px; padding: 3px 10px;
+}
+
+/* --------------------------------------------------------------- DASH */
+#dash {
+  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.dashlabel { font-size: 10px; letter-spacing: 0.3em; color: var(--muted); }
+.dashbar { width: 120px; height: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.dashfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.08s linear; }
+.dashfill.ready { background: var(--amber-soft); box-shadow: 0 0 10px var(--amber); }
+
+/* ------------------------------------------------------- DEPTH TOAST */
+#depth-toast {
+  position: absolute; top: 22%; left: 0; right: 0; text-align: center;
+  font-size: 40px; font-weight: 800; letter-spacing: 0.4em;
+  color: var(--amber); text-shadow: 0 0 24px rgba(255,211,106,0.6);
+  opacity: 0; transform: scale(0.9);
+}
+#depth-toast.show { animation: toast 1.8s ease-out; }
+@keyframes toast {
+  0% { opacity: 0; transform: scale(0.8); letter-spacing: 0.1em; }
+  20% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.05); }
+}
+
+/* ------------------------------------------------------------- OVERLAYS */
+.overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; text-align: center; padding: 24px;
+  background: radial-gradient(ellipse at center, rgba(4,5,14,0.35) 0%, rgba(4,5,14,0.82) 100%);
+  animation: fadeIn 0.25s ease-out;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+h1 {
+  margin: 0; font-size: clamp(44px, 9vw, 88px); font-weight: 800; letter-spacing: 0.14em;
+  background: linear-gradient(180deg, #fff6d8 0%, var(--amber) 55%, #e0a52e 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  text-shadow: 0 0 40px rgba(255,211,106,0.35);
+}
+h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spacing: 0.24em; color: var(--ink); }
+.tag { margin: 0; font-size: 15px; letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
+.lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: 14px; }
+.lsub .keys { color: var(--amber); }
+
+.best-title { margin-top: 6px; font-size: 14px; letter-spacing: 0.24em; color: var(--muted); }
+.best-title span { color: var(--amber); font-weight: 700; }
+
+.controls {
+  display: flex; gap: 28px; margin-top: 8px; flex-wrap: wrap; justify-content: center;
+  font-size: 13px; color: var(--muted); letter-spacing: 0.05em;
+}
+.controls b { color: var(--ink); letter-spacing: 0.12em; }
+
+.cta {
+  margin-top: 18px; font-size: 15px; letter-spacing: 0.12em; color: var(--amber);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.cta b { letter-spacing: 0.12em; }
+@keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* --------------------------------------------------------------- CARDS */
+.cards { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+.card {
+  pointer-events: auto;
+  width: 208px; padding: 20px 18px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); cursor: pointer; font: inherit;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  position: relative;
+}
+.card:hover {
+  transform: translateY(-5px);
+  border-color: var(--amber);
+  box-shadow: 0 8px 30px rgba(255,211,106,0.22), 0 0 0 1px rgba(255,211,106,0.2) inset;
+}
+.card-icon { font-size: 40px; line-height: 1; color: var(--amber); text-shadow: 0 0 18px rgba(255,211,106,0.5); }
+.card-name { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; }
+.lvbadge { font-size: 10px; color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
+.card-desc { font-size: 12.5px; line-height: 1.5; color: var(--muted); min-height: 54px; }
+.card-key {
+  position: absolute; top: 10px; right: 10px;
+  font-size: 11px; color: var(--muted);
+  border: 1px solid rgba(138,146,184,0.35); border-radius: 5px; padding: 1px 7px;
+}
+
+/* ----------------------------------------------------------- GAME OVER */
+.stats .big { font-size: 56px; font-weight: 800; color: var(--amber); letter-spacing: 0.04em; line-height: 1; }
+.newbest { font-size: 13px; letter-spacing: 0.28em; color: var(--muted); }
+.newbest.on { color: var(--amber-soft); text-shadow: 0 0 16px rgba(255,211,106,0.6); animation: pulse 1.2s ease-in-out infinite; }
+.stats .grid {
+  display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 8px 40px; margin-top: 10px; text-align: left;
+}
+.stats .grid > div { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
+.stats .grid label { color: var(--muted); letter-spacing: 0.14em; }
+.stats .grid span { color: var(--ink); font-weight: 700; }
+
+@media (max-width: 560px) {
+  .card { width: 46vw; max-width: 200px; }
+  .hpbar { width: 160px; }
+}

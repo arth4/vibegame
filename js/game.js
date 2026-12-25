@@ -1,0 +1,430 @@
+// game.js — the Game class: owns all simulation state and the update loop.
+// No DOM / canvas / localStorage here. It is fully driven by:
+//   - this.input  (plain object the host mutates each frame)
+//   - this.audio  (injected; no-op default so Node can run it)
+//   - this.emit() (events the UI subscribes to: levelup, gameover, depth, boss)
+
+import { CFG } from './config.js';
+import { clamp, rand, chance, dist, angleTo, TAU, damp } from './util.js';
+import {
+  updateEnemy, makeProjectile, updateProjectile,
+  updateEProj, updateMote, updateParticle, burst, spawnParticle,
+} from './entities.js';
+import { makeDirector, directorUpdate, depthScale } from './director.js';
+import { rollOptions, applyMutation } from './mutations.js';
+
+const NOOP = { play() {}, setIntensity() {}, startMusic() {}, stopMusic() {}, muted: false };
+
+export class Game {
+  constructor(opts = {}) {
+    this.audio = opts.audio || NOOP;
+    this.input = opts.input || {
+      up: false, down: false, left: false, right: false,
+      dash: false, pause: false, mute: false, start: false,
+    };
+    this._cbs = {};
+    this.viewW = 1280;
+    this.viewH = 720;
+    this.spawnRadius = Math.hypot(this.viewW, this.viewH) / 2 + 80;
+    this.best = 0;
+    this.reset();
+  }
+
+  on(name, cb) {
+    (this._cbs[name] = this._cbs[name] || []).push(cb);
+    return this;
+  }
+  emit(name, ...a) {
+    const l = this._cbs[name];
+    if (l) for (const cb of l) cb(...a);
+  }
+
+  setCamera(w, h) {
+    this.viewW = w;
+    this.viewH = h;
+    this.spawnRadius = Math.hypot(w, h) / 2 + 80;
+  }
+
+  depthColor() {
+    const hue = (200 + (this.depth - 1) * 34) % 360;
+    return `hsl(${hue}, 90%, 62%)`; // comma syntax so withAlpha() can append alpha safely
+  }
+
+  recomputeScale() {
+    this.depthScale = depthScale(this.depth, this.time);
+  }
+
+  addShake(n) { this.shake = Math.max(this.shake, n); }
+  flash(a, color) { this.flashA = Math.max(this.flashA, a); this.flashColor = color; }
+
+  reset() {
+    this.mode = 'title';
+    this.time = 0;
+    this.depth = 1;
+    this.depthTimer = 0;
+    this.kills = 0;
+    this.score = 0;
+    this.newBest = false;
+    this.warden = null;
+    this.depthScale = depthScale(1, 0);
+    this.fireT = 0;
+    this.pendingLevels = 0;
+    this.levelUpOptions = null;
+    this.shake = 0;
+    this.hitstop = 0;
+    this.flashA = 0;
+    this.flashColor = '#fff';
+    this.levelRing = -1; // seconds since level-up flash; <0 = inactive
+    this.mutCount = {};
+    this.enemies = [];
+    this.projectiles = [];
+    this.enemyProjectiles = [];
+    this.motes = [];
+    this.particles = [];
+    this.director = makeDirector();
+    this.player = this.freshPlayer();
+  }
+
+  freshPlayer() {
+    return {
+      x: 0, y: 0, vx: 0, vy: 0,
+      radius: CFG.player.radius,
+      hp: CFG.player.maxHp,
+      maxHp: CFG.player.maxHp,
+      level: 1,
+      xp: 0,
+      xpNext: CFG.xp.basePerLevel,
+      invuln: 0,
+      dashT: 0, dashCd: 0, dashActive: false, dashDir: { x: 1, y: 0 }, trailT: 0,
+      facing: 0,
+      trail: [],
+      stats: {
+        damage: CFG.weapon.damage,
+        fireRate: CFG.weapon.fireRate,
+        projSpeed: CFG.weapon.projSpeed,
+        projRadius: CFG.weapon.projRadius,
+        projCount: CFG.weapon.projCount,
+        pierce: 0,
+        speed: CFG.player.speed,
+        magnet: CFG.xp.magnetBase,
+        regen: 0,
+        lifesteal: 0,
+        crit: 0,
+        critDmg: 2,
+        dashCdMax: CFG.dash.cooldown,
+        seeker: 0,
+        aoeRadius: 0,
+        aoeDmg: 0,
+        thorns: 0,
+      },
+    };
+  }
+
+  start() {
+    this.reset();
+    this.mode = 'playing';
+    this.audio.startMusic();
+    this.emit('start');
+  }
+
+  togglePause() {
+    if (this.mode === 'playing') { this.mode = 'paused'; this.audio.stopMusic(); }
+    else if (this.mode === 'paused') { this.mode = 'playing'; this.audio.startMusic(); }
+  }
+  isPlaying() { return this.mode === 'playing'; }
+
+  // -------------------------------------------------------------------------
+  update(dt) {
+    // Clamp to keep physics stable after tab switches / hitches.
+    dt = Math.min(dt, 1 / 30);
+
+    // Effects always tick.
+    this.shake = Math.max(0, this.shake - (this.shake * CFG.fx.shakeDecay + 3) * dt);
+    if (this.flashA > 0) this.flashA = Math.max(0, this.flashA - dt * 2.2);
+
+    if (this.hitstop > 0) { this.hitstop -= dt; return; }
+
+    if (this.mode === 'gameover' || this.mode === 'levelup') {
+      // Let the last moment settle: particles + motes keep drifting.
+      for (const pt of this.particles) updateParticle(pt, dt);
+      this.particles = this.particles.filter((p) => p.life > 0);
+      if (this.levelRing >= 0) this.levelRing += dt;
+      if (this.mode === 'levelup') for (const m of this.motes) updateMote(m, this, dt);
+      this.motes = this.motes.filter((m) => !m.dead);
+      return;
+    }
+    if (this.mode !== 'playing') return;
+
+    this.time += dt;
+    this.depthScale = depthScale(this.depth, this.time);
+
+    this.updatePlayer(dt);
+    directorUpdate(this.director, this, dt);
+    this.updateFiring(dt);
+
+    // Enemies
+    for (const e of this.enemies) updateEnemy(e, this, dt);
+    this.handleContacts();
+
+    // Player projectiles
+    for (const p of this.projectiles) {
+      updateProjectile(p, this, dt);
+      this.projectileCollide(p);
+    }
+    // Enemy projectiles
+    for (const p of this.enemyProjectiles) {
+      updateEProj(p, this, dt);
+      const pl = this.player;
+      if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
+        if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null); }
+        p.dead = true;
+      }
+    }
+    // Motes
+    for (const m of this.motes) updateMote(m, this, dt);
+    // Particles
+    for (const pt of this.particles) updateParticle(pt, dt);
+
+    // Cleanup
+    this.enemies = this.enemies.filter((e) => !e.dead && dist(e.x, e.y, this.player.x, this.player.y) < this.spawnRadius + 240);
+    this.projectiles = this.projectiles.filter((p) => !p.dead && p.life > 0);
+    this.enemyProjectiles = this.enemyProjectiles.filter((p) => !p.dead && p.life > 0);
+    this.motes = this.motes.filter((m) => !m.dead);
+    this.particles = this.particles.filter((p) => p.life > 0);
+
+    this.score = Math.floor(this.time * 10 + this.kills * 25);
+    this.checkLevel();
+  }
+
+  // -------------------------------------------------------------------------
+  updatePlayer(dt) {
+    const p = this.player;
+    const inp = this.input;
+
+    let mx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    let my = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    const moving = mx !== 0 || my !== 0;
+    if (moving) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
+
+    // Dash trigger
+    if (inp.dash && p.dashCd <= 0 && !p.dashActive) {
+      p.dashActive = true;
+      p.dashT = CFG.dash.time;
+      p.dashCd = p.stats.dashCdMax;
+      p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
+      p.invuln = Math.max(p.invuln, CFG.dash.invuln);
+      this.audio.play('dash');
+      this.addShake(3);
+    }
+
+    let tvx, tvy;
+    if (p.dashActive) {
+      p.dashT -= dt;
+      tvx = p.dashDir.x * p.stats.speed * CFG.dash.speedMul;
+      tvy = p.dashDir.y * p.stats.speed * CFG.dash.speedMul;
+      p.trailT -= dt;
+      if (p.trailT <= 0) { p.trailT = CFG.dash.trailEvery; p.trail.push({ x: p.x, y: p.y, life: 0.35 }); }
+      if (p.dashT <= 0) p.dashActive = false;
+    } else {
+      tvx = mx * p.stats.speed;
+      tvy = my * p.stats.speed;
+    }
+    p.vx = damp(p.vx, tvx, 16, dt);
+    p.vy = damp(p.vy, tvy, 16, dt);
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (moving) p.facing = Math.atan2(my, mx);
+    for (const g of p.trail) g.life -= dt;
+    p.trail = p.trail.filter((g) => g.life > 0);
+
+    if (p.dashCd > 0) p.dashCd -= dt;
+    if (p.invuln > 0) p.invuln -= dt;
+    if (p.stats.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * dt);
+  }
+
+  updateFiring(dt) {
+    const p = this.player;
+    const target = this.nearestTarget();
+    if (!target) { this.fireT = 0; return; }
+    this.fireT += dt;
+    const interval = 1 / p.stats.fireRate;
+    let guard = 0;
+    while (this.fireT >= interval && guard++ < 4) {
+      this.fireT -= interval;
+      this.fireSalvo(target);
+    }
+  }
+
+  nearestTarget() {
+    const p = this.player;
+    let best = null, bestD2 = CFG.weapon.aimRange * CFG.weapon.aimRange;
+    for (const e of this.enemies) {
+      const dx = e.x - p.x, dy = e.y - p.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) { bestD2 = d2; best = e; }
+    }
+    return best;
+  }
+
+  fireSalvo(target) {
+    const p = this.player;
+    const s = p.stats;
+    const base = angleTo(p.x, p.y, target.x, target.y);
+    const n = s.projCount;
+    for (let i = 0; i < n; i++) {
+      const off = (i - (n - 1) / 2) * CFG.weapon.spread;
+      const crit = chance(s.crit);
+      const pr = makeProjectile(p.x, p.y, base + off, s, crit);
+      this.projectiles.push(pr);
+    }
+    for (let i = 0; i < s.seeker; i++) {
+      const pr = makeProjectile(p.x, p.y, base + rand(-0.5, 0.5), s, false);
+      pr.seeker = true;
+      this.projectiles.push(pr);
+    }
+    if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
+    this.audio.play('shoot');
+  }
+
+  projectileCollide(p) {
+    const pl = this.player;
+    for (const e of this.enemies) {
+      if (e.dead || p.hit.has(e)) continue;
+      const rr = p.radius + e.radius;
+      const dx = e.x - p.x, dy = e.y - p.y;
+      if (dx * dx + dy * dy <= rr * rr) {
+        this.damageEnemy(e, p.dmg * (p.crit ? pl.stats.critDmg : 1));
+        p.hit.add(e);
+        p.pierce -= 1;
+        spawnParticle(this, p.x, p.y, p.color, 2, 90, 0.25);
+        if (p.pierce < 0) { p.dead = true; break; }
+      }
+    }
+  }
+
+  handleContacts() {
+    const pl = this.player;
+    if (pl.invuln > 0 || pl.dashActive) return;
+    for (const e of this.enemies) {
+      if (e.dead || e.contactCd > 0) continue;
+      const rr = e.radius + pl.radius;
+      const dx = e.x - pl.x, dy = e.y - pl.y;
+      if (dx * dx + dy * dy <= rr * rr) {
+        e.contactCd = 0.6;
+        this.damagePlayer(e.dmg, e);
+        break; // one hit per frame
+      }
+    }
+  }
+
+  damageEnemy(e, dmg, allowAoe = true) {
+    if (e.dead) return;
+    e.hp -= dmg;
+    e.hitFlash = 1;
+    if (this.player.stats.lifesteal > 0)
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * this.player.stats.lifesteal);
+    if (e.hp <= 0) this.killEnemy(e, allowAoe);
+  }
+
+  killEnemy(e, allowAoe = true) {
+    if (e.dead) return;
+    e.dead = true;
+    this.kills++;
+    this.dropMotes(e);
+    burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
+    this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
+    this.addShake(e.boss ? 18 : 2);
+    this.audio.play(e.boss ? 'bossdown' : 'kill');
+
+    if (e.boss) {
+      this.warden = null;
+      this.flash(0.25, e.color);
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
+      for (let i = 0; i < 24; i++) this.dropMotes({ x: e.x + rand(-60, 60), y: e.y + rand(-60, 60), xp: 2, color: e.color });
+    }
+
+    if (allowAoe && this.player.stats.aoeRadius > 0) {
+      const R = this.player.stats.aoeRadius;
+      const D = this.player.stats.aoeDmg;
+      for (const o of this.enemies) {
+        if (o.dead || o === e) continue;
+        const dx = o.x - e.x, dy = o.y - e.y;
+        if (dx * dx + dy * dy <= R * R) this.damageEnemy(o, D, false); // no chain-aoe, prevents recursive explosions
+      }
+      burst(this, e.x, e.y, '#ffffff', 8, 320, 0.3);
+    }
+  }
+
+  damagePlayer(amount, src) {
+    const p = this.player;
+    p.hp -= amount;
+    p.invuln = CFG.player.invuln;
+    this.addShake(7);
+    this.flash(0.12, '#ff4d6d');
+    burst(this, p.x, p.y, '#ff6b81', 12, 200, 0.4);
+    this.audio.play('hurt');
+    if (src && p.stats.thorns > 0) this.damageEnemy(src, amount * p.stats.thorns);
+    if (p.hp <= 0) this.die();
+  }
+
+  die() {
+    if (this.mode === 'gameover') return;
+    this.player.hp = 0;
+    this.mode = 'gameover';
+    burst(this, this.player.x, this.player.y, CFG.palette.player, 40, 320, 1.0);
+    this.addShake(20);
+    this.flash(0.4, '#ff4d6d');
+    this.audio.stopMusic();
+    this.audio.play('gameover');
+    this.emit('gameover', {
+      score: this.score, kills: this.kills,
+      time: this.time, level: this.player.level, depth: this.depth,
+    });
+  }
+
+  gainXp(v) {
+    this.player.xp += v;
+  }
+
+  dropMotes(e) {
+    const n = Math.min(24, e.xp || 1);
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, TAU);
+      const r = rand(0, 14);
+      const m = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: rand(-30, 30), vy: rand(-30, 30), value: 1, radius: 4, color: CFG.palette.mote, bob: rand(0, TAU) };
+      this.motes.push(m);
+    }
+  }
+
+  checkLevel() {
+    const p = this.player;
+    while (p.xp >= p.xpNext && this.pendingLevels < 40) {
+      p.xp -= p.xpNext;
+      p.level++;
+      p.xpNext = Math.floor(CFG.xp.basePerLevel * Math.pow(CFG.xp.growth, p.level - 1));
+      this.pendingLevels++;
+    }
+    if (this.pendingLevels > 0 && this.mode === 'playing') {
+      this.levelUpOptions = rollOptions(this);
+      this.mode = 'levelup';
+      this.levelRing = 0;
+      this.audio.play('levelup');
+      this.emit('levelup', this.levelUpOptions);
+    }
+  }
+
+  chooseMutation(i) {
+    if (this.mode !== 'levelup' || !this.levelUpOptions) return;
+    const m = this.levelUpOptions[i];
+    applyMutation(this, m);
+    this.pendingLevels--;
+    if (this.pendingLevels > 0) {
+      this.levelUpOptions = rollOptions(this);
+      this.levelRing = 0;
+      this.emit('levelup', this.levelUpOptions);
+    } else {
+      this.levelUpOptions = null;
+      this.mode = 'playing';
+    }
+  }
+}

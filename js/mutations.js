@@ -1,0 +1,112 @@
+// mutations.js — the upgrade cards picked on level-up. Pure data + apply.
+
+import { shuffle } from './util.js';
+
+// Each: { id, name, desc, icon, max, apply(game) }
+export const MUTATIONS = [
+  {
+    id: 'beam', name: 'Focal Beam', icon: '✷', max: 8,
+    desc: 'Your light deals +30% damage.',
+    apply: (g) => { g.player.stats.damage *= 1.3; },
+  },
+  {
+    id: 'rapid', name: 'Rapid Pulse', icon: '≋', max: 8,
+    desc: 'Pulse 20% faster.',
+    apply: (g) => { g.player.stats.fireRate *= 1.2; },
+  },
+  {
+    id: 'split', name: 'Split Light', icon: '⋈', max: 5,
+    desc: '+1 light beam, fanned out.',
+    apply: (g) => { g.player.stats.projCount += 1; },
+  },
+  {
+    id: 'pierce', name: 'Piercing Glow', icon: '→', max: 5,
+    desc: 'Beams pass through +1 creature.',
+    apply: (g) => { g.player.stats.pierce += 1; },
+  },
+  {
+    id: 'velocity', name: 'Velocity', icon: '≫', max: 5,
+    desc: 'Beams travel 25% faster.',
+    apply: (g) => { g.player.stats.projSpeed *= 1.25; },
+  },
+  {
+    id: 'oversize', name: 'Overbright', icon: '◉', max: 5,
+    desc: 'Beams are 35% bigger and hit harder.',
+    apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
+  },
+  {
+    id: 'haste', name: 'Haste', icon: '➤', max: 5,
+    desc: 'Move 10% faster.',
+    apply: (g) => { g.player.stats.speed *= 1.1; },
+  },
+  {
+    id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5,
+    desc: 'Dash cooldown −15%.',
+    apply: (g) => { g.player.stats.dashCdMax *= 0.85; },
+  },
+  {
+    id: 'magnet', name: 'Wide Magnet', icon: '◎', max: 5,
+    desc: 'Pull light-motes from 40% farther.',
+    apply: (g) => { g.player.stats.magnet *= 1.4; },
+  },
+  {
+    id: 'bulwark', name: 'Chitin', icon: '⛨', max: 6,
+    desc: '+25 max vitality, heal 25.',
+    apply: (g) => { g.player.maxHp = Math.round(g.player.maxHp * 1.25 + 10); g.player.hp = Math.min(g.player.maxHp, g.player.hp + 25); },
+  },
+  {
+    id: 'regen', name: 'Regrowth', icon: '✚', max: 4,
+    desc: 'Regenerate 4 vitality each second.',
+    apply: (g) => { g.player.stats.regen += 4; },
+  },
+  {
+    id: 'leech', name: 'Sap', icon: '⌬', max: 5,
+    desc: 'Heal 8% of the damage you deal.',
+    apply: (g) => { g.player.stats.lifesteal += 0.08; },
+  },
+  {
+    id: 'crit', name: 'Critical Flash', icon: '✦', max: 4,
+    desc: '+15% chance to crit for double damage.',
+    apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.15); },
+  },
+  {
+    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 3,
+    desc: 'Also fire a slow homing bolt with each pulse.',
+    apply: (g) => { g.player.stats.seeker += 1; },
+  },
+  {
+    id: 'aoe', name: 'Detonator', icon: '✹', max: 3,
+    desc: 'Kills burst, damaging nearby creatures.',
+    apply: (g) => { g.player.stats.aoeRadius += 55; g.player.stats.aoeDmg += 14; },
+  },
+  {
+    id: 'thorns', name: 'Thorns', icon: '◬', max: 3,
+    desc: 'Reflect 30% of damage from creatures that touch you.',
+    apply: (g) => { g.player.stats.thorns += 0.3; },
+  },
+];
+
+// Always-available fallback so a run can never dead-end.
+const RAD = {
+  id: 'radiance', name: 'Radiance', icon: '✺', max: Infinity,
+  desc: 'Flare up: heal 50 vitality.',
+  apply: (g) => { g.player.hp = Math.min(g.player.maxHp, g.player.hp + 50); },
+};
+
+export function rollOptions(game, count = 3) {
+  const available = MUTATIONS.filter((m) => (game.mutCount[m.id] || 0) < m.max);
+  let pool = shuffle(available.slice());
+  const picks = [];
+  for (const m of pool) {
+    if (picks.length >= count) break;
+    picks.push(m);
+  }
+  if (picks.length < count) picks.push(RAD); // pad with fallback
+  return picks.slice(0, count);
+}
+
+export function applyMutation(game, m) {
+  game.mutCount[m.id] = (game.mutCount[m.id] || 0) + 1;
+  m.apply(game);
+  game.audio.play('upgrade');
+}

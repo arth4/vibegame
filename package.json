@@ -1,0 +1,9 @@
+{
+  "name": "glowworm",
+  "private": true,
+  "type": "module",
+  "description": "GLOWWORM — a neon arena roguelite. Feed, glow, survive. Static, no backend.",
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  }
+}

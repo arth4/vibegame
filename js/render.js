@@ -1,0 +1,382 @@
+// render.js — canvas renderer. Browser-only. Reads the Game's state and draws
+// it with an additive "light in the dark" look. Visual identity per
+// docs/art-direction.md: warm = you, cool = danger, white = pain.
+
+import { TAU, rand } from './util.js';
+import { CFG } from './config.js';
+
+// --- color helpers ---------------------------------------------------------
+function hexToRgb(hex) {
+  let h = hex.replace('#', '');
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  const n = parseInt(h, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function withAlpha(color, a) {
+  if (color[0] === '#') {
+    const [r, g, b] = hexToRgb(color);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+  const m = color.match(/hsl\(([^)]+)\)/);
+  if (m) return `hsla(${m[1]},${a})`;
+  return color;
+}
+function mixHex(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  const r = Math.round(A[0] + (B[0] - A[0]) * t);
+  const gg = Math.round(A[1] + (B[1] - A[1]) * t);
+  const bl = Math.round(A[2] + (B[2] - A[2]) * t);
+  return `#${((1 << 24) | (r << 16) | (gg << 8) | bl).toString(16).slice(1)}`;
+}
+
+const glowCache = new Map();
+function glowSprite(color) {
+  let s = glowCache.get(color);
+  if (!s) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, withAlpha(color, 0.95));
+    grad.addColorStop(0.35, withAlpha(color, 0.5));
+    grad.addColorStop(1, withAlpha(color, 0));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    s = c;
+    glowCache.set(color, s);
+  }
+  return s;
+}
+
+const BG_MOTES = [];
+for (let i = 0; i < 46; i++) {
+  BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
+}
+
+export class Renderer {
+  constructor(canvas, game) {
+    this.canvas = canvas;
+    this.game = game;
+    this.ctx = canvas.getContext('2d');
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.bgTime = 0;
+  }
+
+  resize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = Math.floor(w * this.dpr);
+    this.canvas.height = Math.floor(h * this.dpr);
+    this.canvas.style.width = w + 'px';
+    this.canvas.style.height = h + 'px';
+    this.game.setCamera(w, h);
+  }
+
+  draw(dt) {
+    const g = this.game;
+    const ctx = this.ctx;
+    const W = g.viewW, H = g.viewH;
+    this.bgTime += dt;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    const camX = g.player.x, camY = g.player.y;
+    let shx = 0, shy = 0;
+    if (g.shake > 0.2) { shx = rand(-1, 1) * g.shake; shy = rand(-1, 1) * g.shake; }
+    const sx = (wx) => wx - camX + W / 2 + shx;
+    const sy = (wy) => wy - camY + H / 2 + shy;
+    const margin = Math.max(W, H) / 2 + 90;
+    const vis = (x, y) => Math.abs(x - camX) < margin && Math.abs(y - camY) < margin;
+
+    this.drawBackground(W, H, camX, camY);
+
+    // XP motes — dim pale-green dots
+    for (const m of g.motes) {
+      if (!vis(m.x, m.y)) continue;
+      const x = sx(m.x), y = sy(m.y) + Math.sin(m.bob) * 2;
+      this.glow(x, y, m.radius * 3, '#b6ff9e', 0.3);
+      this.core(x, y, 2, '#b6ff9e');
+    }
+
+    // Player projectiles — warm gold streaks (yours: fast, sharp)
+    for (const p of g.projectiles) {
+      if (!vis(p.x, p.y)) continue;
+      const x = sx(p.x), y = sy(p.y);
+      const ang = Math.atan2(p.vy, p.vx);
+      const r = p.radius;
+      const gs = glowSprite(p.color);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.95;
+      ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1.8, 0.85);
+      ctx.drawImage(gs, -r * 3.4, -r * 3.4, r * 6.8, r * 6.8);
+      ctx.restore();
+      this.core(x, y, r * (p.crit ? 1.15 : 0.9), '#ffffff');
+    }
+
+    // Enemy projectiles — soft puffs (theirs: slow, soft)
+    for (const p of g.enemyProjectiles) {
+      if (!vis(p.x, p.y)) continue;
+      const x = sx(p.x), y = sy(p.y);
+      const r = p.radius;
+      this.glow(x, y, r * 3.2, p.color, 0.85);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = withAlpha(p.color, 0.55);
+      ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(20,0,22,0.6)';
+      ctx.beginPath(); ctx.arc(x, y, r * 0.45, 0, TAU); ctx.fill();
+    }
+
+    for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y)); }
+
+    this.drawPlayer(g.player, sx, sy);
+
+    for (const pt of g.particles) {
+      if (!vis(pt.x, pt.y)) continue;
+      const x = sx(pt.x), y = sy(pt.y);
+      const a = Math.max(0, pt.life / pt.maxLife);
+      this.glow(x, y, pt.size * 3, pt.color, a * 0.9);
+    }
+
+    this.drawForeground(g, W, H, sx, sy);
+  }
+
+  glow(x, y, r, color, alpha) {
+    const ctx = this.ctx;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  core(x, y, r, color) {
+    const ctx = this.ctx;
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  }
+  poly(x, y, r, sides, rot) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    for (let i = 0; i < sides; i++) {
+      const a = rot + (i / sides) * TAU;
+      const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  drawBackground(W, H, camX, camY) {
+    const ctx = this.ctx;
+    const g = this.game;
+    const cx = W / 2, cy = H / 2;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = CFG.palette.bg0;
+    ctx.fillRect(0, 0, W, H);
+
+    let grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.62);
+    grad.addColorStop(0, CFG.palette.bg1);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    // per-depth ambient tint
+    const dc = g.depthColor();
+    grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.55);
+    grad.addColorStop(0, withAlpha(dc, 0.09));
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+
+    // parallax motes
+    ctx.globalCompositeOperation = 'lighter';
+    for (const m of BG_MOTES) {
+      const px = ((m.x * W - camX * m.z) % W + W) % W;
+      const py = ((m.y * H - camY * m.z) % H + H) % H;
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
+      this.glow(px, py, m.r * 4, '#8fb4ff', 0.10 * tw * m.z * 2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    grad = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.75);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.55)');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  }
+
+  drawPlayer(p, sx, sy) {
+    const ctx = this.ctx;
+    for (const t of p.trail) {
+      const x = sx(t.x), y = sy(t.y);
+      this.glow(x, y, p.radius * 3, CFG.palette.player, Math.max(0, t.life / 0.35) * 0.5);
+    }
+    const x = sx(p.x), y = sy(p.y);
+    const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
+    const bodyA = inv ? 0.4 : 1;
+
+    const fx = Math.cos(p.facing), fy = Math.sin(p.facing);
+    const seg = [[0, 1.0], [9, 0.72], [17, 0.5]]; // head + two trailing segments
+    for (let i = seg.length - 1; i >= 0; i--) {
+      const [off, sc] = seg[i];
+      const bx = x - fx * off, by = y - fy * off;
+      const r = p.radius * sc;
+      this.glow(bx, by, r * 3.4, CFG.palette.player, bodyA * (0.9 - i * 0.16));
+      ctx.globalAlpha = bodyA;
+      this.core(bx, by, r * 0.9, i === 0 ? CFG.palette.playerCore : CFG.palette.player);
+      ctx.globalAlpha = 1;
+    }
+    this.glow(x, y, p.radius * 2.2, '#fff6d8', bodyA);
+    ctx.globalAlpha = bodyA;
+    this.core(x + fx * p.radius * 0.4, y + fy * p.radius * 0.4, p.radius * 0.5, '#ffffff');
+    ctx.globalAlpha = 1;
+
+    if (p.hp < p.maxHp) {
+      const frac = p.hp / p.maxHp;
+      ctx.strokeStyle = withAlpha('#ff2244', 0.75);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, p.radius + 8, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
+      ctx.stroke();
+    }
+  }
+
+  drawEnemy(e, x, y) {
+    const ctx = this.ctx;
+    const r = e.radius;
+
+    // Warden telegraph: lerp red -> white-hot, spikes extend
+    let color = e.color;
+    let tele = 0;
+    if (e.kind === 'warden') tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
+    if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
+
+    this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, 0.95);
+
+    switch (e.kind) {
+      case 'mote': {
+        const pulse = 1 + 0.1 * Math.sin(e.t * 5);
+        this.core(x, y, r * 0.7 * pulse, '#ffffff');
+        // short wobble tail
+        for (let i = 1; i <= 2; i++) {
+          const tx = x - Math.cos(e.angle) * i * 5 + Math.sin(e.t * 4 + i) * 2;
+          const ty = y - Math.sin(e.angle) * i * 5 + Math.cos(e.t * 4 + i) * 2;
+          this.glow(tx, ty, 4, color, 0.4 - i * 0.15);
+        }
+        break;
+      }
+      case 'dart': {
+        ctx.save(); ctx.translate(x, y); ctx.rotate(e.angle);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.3, 0); ctx.lineTo(-r * 0.8, r * 0.7); ctx.lineTo(-r * 0.8, -r * 0.7);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+        break;
+      }
+      case 'husk': {
+        const rot = e.t * 0.16;
+        this.core(x, y, r * 0.7, '#ffffff');
+        ctx.strokeStyle = withAlpha(color, 0.9);
+        ctx.lineWidth = 2.5;
+        this.poly(x, y, r * 1.15, 6, rot); ctx.stroke();
+        // cracked core
+        ctx.strokeStyle = withAlpha(color, 0.6);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(x - r * 0.4, y - r * 0.3); ctx.lineTo(x, y + r * 0.2); ctx.lineTo(x + r * 0.4, y - r * 0.2); ctx.stroke();
+        break;
+      }
+      case 'spitter': {
+        const rot = e.angle;
+        this.core(x, y, r * 0.6, '#ffffff');
+        ctx.strokeStyle = withAlpha(color, 0.9);
+        ctx.lineWidth = 2;
+        this.poly(x, y, r * 1.05, 4, rot); ctx.stroke();
+        // mouth node brightens before firing
+        const ready = Math.max(0, 1 - (e.fireCd - 0.4) / 0.6);
+        const mx = x + Math.cos(e.angle) * r * 0.9, my = y + Math.sin(e.angle) * r * 0.9;
+        this.glow(mx, my, r * (0.5 + ready * 0.8), color, 0.5 + ready * 0.5);
+        this.core(mx, my, r * 0.28 * (0.8 + ready * 0.6), '#ffffff');
+        break;
+      }
+      case 'brood': {
+        this.core(x, y, r * 0.55, '#ffffff');
+        for (let i = 0; i < 2; i++) {
+          const a = e.t * 2 + i * Math.PI;
+          const ox = x + Math.cos(a) * r * 1.2, oy = y + Math.sin(a) * r * 1.2;
+          this.glow(ox, oy, r * 1.4, color, 0.7);
+          this.core(ox, oy, r * 0.32, '#ffffff');
+        }
+        break;
+      }
+      case 'warden': {
+        // 8 slow-rotating spikes
+        const spR = r * (1.25 + tele * 0.35);
+        const spIn = r * 1.05;
+        ctx.strokeStyle = withAlpha(color, 0.9);
+        ctx.lineWidth = 4;
+        for (let i = 0; i < 8; i++) {
+          const a = e.t * 0.5 + (i / 8) * TAU;
+          ctx.beginPath();
+          ctx.moveTo(x + Math.cos(a) * spIn, y + Math.sin(a) * spIn);
+          ctx.lineTo(x + Math.cos(a) * spR, y + Math.sin(a) * spR);
+          ctx.stroke();
+        }
+        this.core(x, y, r * 0.75, color);
+        this.glow(x, y, r * 1.2, '#fff2c0', 0.9);
+        this.core(x, y, r * 0.28, '#ffffff'); // white-hot pupil
+        // charge telegraph line
+        if (e.state === 'charge') {
+          const len = CFG.warden.chargeSpeed * 0.14;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha('#ff5252', 0.5);
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(e.charge) * len, y + Math.sin(e.charge) * len);
+          ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        break;
+      }
+    }
+
+    if (e.hitFlash > 0) this.glow(x, y, r * 2.2, '#ffffff', e.hitFlash * 0.8);
+
+    if (e.hp < e.maxHp && e.kind !== 'mote' && e.kind !== 'dart') {
+      const w = r * 2, frac = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      ctx.fillRect(x - w / 2, y - r - 12, w, 4);
+      ctx.fillStyle = color;
+      ctx.fillRect(x - w / 2, y - r - 12, w * frac, 4);
+    }
+  }
+
+  drawForeground(g, W, H, sx, sy) {
+    const ctx = this.ctx;
+
+    // level-up flash ring + white fade
+    if (g.levelRing >= 0 && g.levelRing < 0.5) {
+      const t = g.levelRing;
+      const rr = 20 + t * 800;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(255,255,255,${(0.5 - t) * 0.6})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sx(g.player.x), sy(g.player.y), rr, 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(255,255,255,${Math.max(0, 0.3 - t) * 0.12})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    const frac = g.player.hp / g.player.maxHp;
+    if (g.mode === 'playing' && frac < 0.4) {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
+      const a = (0.4 - frac) * (0.4 + 0.6 * pulse) * 0.9;
+      const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);
+      grad.addColorStop(0, 'rgba(0,0,0,0)');
+      grad.addColorStop(1, `rgba(255,34,68,${a})`);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    }
+
+    if (g.flashA > 0.001) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = withAlpha(g.flashColor, Math.min(0.5, g.flashA));
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+}
