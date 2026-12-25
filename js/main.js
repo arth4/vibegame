@@ -5,7 +5,7 @@ import { Game } from './game.js';
 import { Renderer } from './render.js';
 import { createUI } from './ui.js';
 import { GameAudio } from './audio.js';
-import { input, initInput, clearEdges } from './input.js';
+import { input, initInput, initTouch, clearEdges } from './input.js';
 
 const canvas = document.getElementById('game');
 const root = document.getElementById('ui-root');
@@ -16,6 +16,7 @@ const renderer = new Renderer(canvas, game);
 const ui = createUI(root, game);
 
 initInput();
+initTouch();
 
 function resize() { renderer.resize(); }
 window.addEventListener('resize', resize);
