@@ -18,14 +18,28 @@ browser game: open it and play.
   Your only jobs are **positioning** and **when to dash**.
 - **Feed & evolve** — kills drop light-motes. Collect them to level up; on each
   level-up the world freezes and you pick one of three **mutations**.
+- **Your light is fuel** — your glow decays constantly; kills and motes feed it.
+  The halo around you *is* the meter. When it fails you fade to **dim**: you
+  heal, the swarm loses you, and the Warden goes blind and sweeps the dark
+  until it finds you — but your light strikes weaker while you're unlit. Feed
+  the glow back and you **flare**: a burst of light that scatters the swarm
+  and snaps it back to you.
 - **The beacon** — chain kills without getting hit to build a **beacon**: your
   glow swells, your damage rises, your score climbs. One hit breaks it.
 - **The Warden** — every 90 seconds the depth rises and a **Warden** appears.
   The cave falls quiet, you focus the boss, and when it dies the whole field
   bursts into light. Survive as long as you can.
+- **Lumens** — every death banks part of your score as **Lumens**. Lumens
+  unlock eight permanent new mutation cards, so run two is a different game
+  from run one.
 
-**Pause** `P`/`Esc` · **Mute** `M` · **Pick a mutation** click or `1`/`2`/`3`.
-**Start / retry** — click anywhere or press `Enter`.
+**Pause** `P`/`Esc` (or the pause button on touch) · **Mute** `M` · **Pick a
+mutation** click or `1`/`2`/`3`. **Start / retry** — click anywhere, tap, or
+press `Enter`.
+
+**On a phone**: the left half of the screen is a virtual stick, the right side
+has a dash pad (tap to dash, the ring shows the cooldown), and a pause button.
+Portrait works; landscape reads best.
 
 ## Run it
 
@@ -48,13 +62,16 @@ python -m http.server 8000     # then open http://localhost:8000
 The core simulation is written to run headless in Node, so gameplay logic is
 verified without a browser. It checks the roguelite loop works *and* measures
 key fun properties (the field stays a horde, evolves keep arriving, the Warden
-is a real fight that clears the field, and the beacon is reachable):
+is a real fight that clears the field, the beacon is reachable, and a starved
+player's light fails — the dim state, the blind Warden, and re-lighting all
+behave):
 
 ```
 node test/smoke.mjs
-# -> A sitting-duck | died @~108s ...
+# -> A sitting-duck | died @~98s ...
 #    B invincible   | depth=2 bosses=1 ...
-#    C skilled      | maxConcurrent=17 medianLevelGap=18s wardenFights=[17, 28]s ...
+#    C skilled      | maxConcurrent=~20 medianLevelGap=15s wardenFights=[13, 20]s ...
+#    D glow         | starved dims, killers don't
 #    PASS ✅
 ```
 
@@ -80,11 +97,11 @@ js/
   game.js            the simulation (movement, combat, beacon, Warden heartbeat)
   entities.js        creatures, projectiles, light-motes, particles
   director.js        spawning, difficulty, the Warden cadence
-  mutations.js       the 14 evolution cards
+  mutations.js       the 14 mutation cards (6 starter, 8 lumen-unlockable)
   render.js          canvas renderer (additive neon glow)
   audio.js           procedural WebAudio (music + SFX, no assets)
   ui.js              HUD, title, evolve cards, game-over
-  input.js           keyboard
+  input.js           keyboard + touch (virtual stick, dash pad)
   config.js          all tuning in one place
 test/smoke.mjs       headless gameplay test (Node)
 docs/                design + art direction
