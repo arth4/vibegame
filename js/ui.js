@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b17 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b18 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -90,6 +90,19 @@ export function createUI(root, game, meta) {
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
+
+  // Desktop-site-mode detector (playtest b17): a touch device whose browser
+  // reports a DESKTOP user agent is in "Desktop site" mode — the page lays
+  // out at ~980px and every phone rule silently stops applying. Say so,
+  // plainly, and say how to fix it.
+  const ua = navigator.userAgent || '';
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+  if (coarse && !/Android|iPhone|iPad|iPod|Mobile/i.test(ua) && window.innerWidth >= 800) {
+    const w = document.createElement('div');
+    w.className = 'ua-warn';
+    w.innerHTML = '⚠ <b>DESKTOP MODE</b> — your browser is rendering this page as a desktop site, which breaks the phone layout. Menu (⋮) → turn off <b>“Desktop site”</b> → reload.';
+    el.title.prepend(w);
+  }
 
   // Zone tutorial: on a fresh run, show the center line (MOVE | DASH) until
   // the first touch of that run. The world is HELD by game.start() itself
