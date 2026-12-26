@@ -68,16 +68,46 @@ skill still matters (kiting, saving the dash, baiting packs).
   teaches it in one line.
 - **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
   Warden (boss, each act — hunts you, and hunts your *light*).
-- **Portal act**: the Warden's death is the curtain call. The portal opens on
-  the corpse; the clock stops and nothing spawns — a safe waiting room (no
-  enemies: you cannot be hunted there, though glow keeps decaying, so
-  dawdling costs your light). Walking in advances the depth, changes the
+- **Portal act**: the Warden's death is the curtain call. The **arena**
+  closes around the fight when the Warden arrives (R41: a hard rim,
+  0.75 × half-view-diagonal, centered on you — kiting ends, and the room
+  stands through the waiting room until you descend), and the portal opens a
+  fixed 260 px walk away from you — never on the corpse (R41: you kill the
+  Warden at point-blank range; opening on it put the descent under your feet),
+  always inside the rim. The clock stops and nothing spawns — a safe waiting
+  room (no enemies: you cannot be hunted there, though glow keeps decaying,
+  so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
   the one mid-depth siege, the Warden finale at 90 s).
-- **World themes**: the skin registry (render.js) is a palette table, not a
-  re-implementation — every draw path reads identity from the active skin and
-  falls back to the neon defaults, so geometry and behavior are
-  byte-identical across worlds. Hazard cues stay universal: the Warden's
+- **The dim-deficit doctrine** (R41, player + FE, standing): dim is ALWAYS
+  a deficit, never a reward or a safe haven. The old Hollow Light ("mobs
+  can't touch you while dim") and Dark Drink (dim kills pay 2×) were cut or
+  reworked — the pool may not pay the player to sit in the dark. Hollow is
+  now a combat mode: while dim you can't fire, and your dash cuts 40% wider
+  for 1.5× harder — the unlit donut fights with its body. Lantern is the
+  inverse card (rewards BRIGHTNESS: above 60 glow, your light pushes the
+  swarm back — banked light made spatial). The Warden's death re-lights the
+  cave for free (the clearField motes already carry the +1 glow every mote
+  does; they render hotter) — the climax pays in the game's own currency.
+- **Run texture** (R40/41): a world never repeats the depth after next
+  (A-B-A reads as a loop, not a descent), and Frost never follows Neon
+  (both cool-dark caves read as the same place side by side).
+- **World themes — the 20-world campaign** (R39+, campaign goal: ~20
+  vastly different places: garden/bugs, numbers/Greek-letters, desert,
+  microbe, ant-at-a-picnic, space, …): the skin registry (render.js) is a
+  parameter table, not a re-implementation — every draw path reads identity
+  from the active skin and falls back to the neon defaults, so behavior is
+  byte-identical across worlds; only the surface changes. **Shape work is
+  the ship gate** (R41, player playtest: palette-only read as "glowy blobs
+  in another colour"): every world gets its own silhouettes (mob swarm
+  first — it fills the screen — then Warden, player, projectiles, pickups)
+  and its own visible ground/wall treatment. **The environment must be a
+  visible place** (R41: the player reported the background invisible twice —
+  the old "≤ ~9 ΔL whisper budget" is dead; the gate is naming the place in
+  5 seconds on the player's phone, and the cave bases, wall, dust, beats and
+  vignette all budget to that read). A standing **universal legibility
+  grammar** (enemy / your projectile / pickup / the descent) must survive
+  any art direction — the one constraint creativity may not break. Hazard cues stay universal: the Warden's
   telegraph, charge line, shockwave, and blind orbit keep their red safety
   language in every world (legibility floors, QA-verified); only the body
   art wears the skin. Each world also carries a **signature beat** — one
@@ -100,10 +130,18 @@ skill still matters (kiting, saving the dash, baiting packs).
 - **Projectiles**: speed, size, damage, pierce, lifetime.
 - **Mutations** (20): damage, fire rate, +projectile, pierce, projectile
   size, dash cooldown, max HP, lifesteal, crit, homing bolts, aoe-on-kill,
-  thorns — and the novel set: dim-veil (Hollow), flare dash, kill-hitstop
-  rhythm (Slow Light), dim double-glow (Dark Drink), re-light 2× kill
-  (First Light), kill-cost damage (Black Feast), one-shot revive (Last
-  Light), re-light fever.
+  thorns — and the novel set: dim-veil (Hollow: the unlit fight with their
+  body), flare dash, kill-hitstop rhythm (Slow Light), the light's repel
+  (Lantern), re-light 2× kill (First Light), kill-cost damage (Black Feast),
+  one-shot revive (Last Light), re-light fever. Dark Drink is retired (R41:
+  it paid for being dim — see the dim-deficit doctrine).
+- **Card flavor** (R41): every card speaks the world's vocabulary. The same
+  20 effects, the same math — but the card you're offered in the Ember world
+  is "Molten Core", in the Frost world "Glacier Vein" (js/flavor.js; the
+  neon cave IS the base vocabulary, so it has no table). Content-only: the
+  sim never reads it, the UI falls back to the base names, and Case I gates
+  completeness (every set covers all 20 + Radiance, references no ghost ids,
+  actually renames). Scaling to 20 worlds = adding a row, not code.
 - **The Deep's Offer** (once per run, at the 5th Warden kill — counted kills,
   not spawns): a 0.7 s dark breath, a new SFX, and three cards from the deep
   (never in the level-up pool) + a decline slot:
@@ -118,7 +156,7 @@ skill still matters (kiting, saving the dash, baiting packs).
     corpse's magnet keeps working — same pattern as level-up/deep pauses);
     glow can't re-light from it, so no phantom flare.
   - **Hard Light ◈** — the light never fades; kills feed it +2. The re-light
-    family (Fever/First Light/Dark Drink) dies on this build, and you can no
+    family (Fever/First Light) dies on this build, and you can no
     longer fade out — dim only by spending, and the Warden still goes blind
     while you're spent: a cost legible in the wrong direction, on purpose.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap

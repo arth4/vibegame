@@ -104,6 +104,16 @@ export const CFG = {
   // clamped (it chases; the player is the one who gets cornered).
   arena: {
     scale: 0.75,
+    // R41 Art spec (probe-verified): the wall's shared motion. The static
+    // rim is a DIM definition line (world wall.rimA); the travelling pulse
+    // is the wall's light (wall.pulseA) — together they stay under the
+    // pickup floor in every world (a place, not a protagonist).
+    wall: {
+      riseIn: 0.7,        // s: the ring closes in from r*1.06 -> r, smoothstep
+      sealFlash: 0.35, sealA: 0.30, // "the room seals" rim flash after rise-in
+      pulseSpeed: 0.32,   // rad/s along the rim (slow — ambient, not urgency)
+      pulseWidth: 0.5,    // rad (half-width of the gaussian pulse)
+    },
   },
 
   portal: {
@@ -114,6 +124,22 @@ export const CFG = {
     // noticing"). 260px is a ~1.5-2s walk at base speed — a choice, plus a
     // gathering run through the clearField motes on the way.
     spawnDist: 260,
+    // R41 Art spec: THE DESCENT — the fourth universal legibility cue.
+    // Theme-neutral cool white in every world: the descent belongs to no
+    // theme. The disc is source-over (it OCCLUDES the ground — a hole of
+    // light, a threshold, not a stroke); the ring/halo is the gate's
+    // presence and the brightest thing in the waiting room.
+    visual: {
+      color: '#cfeaff', halo: '#9fd8ff',
+      grow: 0.6,              // s, easeOutBack (the gate pops open)
+      discA: 0.68,            // opening disc, source-over
+      haloA: 0.5, haloR: 3.2, // ×R, breathing
+      breath: 2.1,            // rad/s, amplitude 0.12
+      spin: 1.2, spin2: 1.3,  // outer arc / counter arc, rad/s
+      ringW: 8,               // pre-ss
+      openFlash: { a: 0.3, r: 1.6, life: 0.45 },
+      edge: { m: 34, size: 25, pulse: 5, aBase: 0.6, aAmp: 0.35, glowR: 30 }, // off-screen chevron (cool-white twin of the red threat)
+    },
   },
 
   // World themes (R39): every depth is a different world — pure surface
@@ -132,19 +158,98 @@ export const CFG = {
       candy: 'the Candyland', frost: 'the Frost', circuit: 'the Circuit', myth: 'the Myth',
       pantry: 'the Pantry', starlight: 'the Starlight', inkwell: 'the Inkwell',
     },
-    // Per-world cave identity (headless-safe: descent flash + background).
-    // `neon` is absent here on purpose: it keeps the original per-depth ramp
-    // and depth-9 tint (byte-identical d1). A themed world owns its whole
-    // palette — the "warm is reserved for player+Warden" rule applies WITHIN
-    // a world, and a theme's player/Warden skins carry the contrast
-    // (Art-verified per skin in R40-R42).
+    // Per-world environment (R41 Art spec, probe-verified on the phone
+    // model): brightness is IDENTITY — center pocket L* 26-41, abyss 15-20.
+    // The R37 9-dL ceiling and the R40 12-16 ΔL band are dead: they were
+    // probe-vs-black criteria the player failed twice ("invisible
+    // background" ×2). ground layers: {tile, rgb, alpha (PC base; the phone
+    // pays `vis` ×1.5), s (CSS px at bs 1), z (parallax), drift px/s, add
+    // (false = source-over occluder)}. `neon` is absent here on purpose —
+    // it keeps the per-depth ramp path with the brightened CFG.palette
+    // bases; its environment lives in `neonEnv` below.
     worlds: {
-      ember: { bg0: '#0d0503', bg1: '#200d05', hue: 18 },
-      // R40 (Art probe-verified): pool luminances kept in the same 12-16 ΔL
-      // band so no world reads "brighter", only differently hued.
-      frost: { bg0: '#070d1a', bg1: '#12233f', hue: 218 },
-      abyss: { bg0: '#020809', bg1: '#0a1c20', hue: 191 },
-      inkwell: { bg0: '#0b0906', bg1: '#241a10', hue: 30 },
+      ember: {
+        bg0: '#3a1a08', bg1: '#7a3610', hue: 20, vign: '#120400',
+        // Ground layers: the tile bake (render.js makeTiles) owns the color —
+        // it is baked into the canvas pixels; the table carries layout only.
+        ground: [
+          { tile: 'emberField', alpha: 0.05, s: 440, z: 0.06, drift: [4, 2.6], add: true },
+          { tile: 'emberCrack', alpha: 0.12, s: 640, z: 0.12, drift: [0, 0], add: true },
+        ],
+        dust: { color: '#ffb47a', alpha: 0.065 },
+        wall: {
+          band: [18, 7, 3], bandW: 13, // obsidian with dim magma cracks
+          rim: '#4a8a94', rimA: 0.25, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'crack', detailRgb: '#ff6a2a', detailA: 0.30, detailW: 1.4, detailGap: 34, detailAdd: true,
+          pulse: '#ff9e3d', pulseA: 0.40,
+        },
+      },
+      frost: {
+        bg0: '#16233c', bg1: '#3a5c8c', hue: 215, vign: '#050a12',
+        ground: [
+          // R41 FE: the geode pockets are the farthest, biggest layer — the
+          // non-repeating anchors that break the lattice's wallpaper grid.
+          // 0.05 was invisible on the bright base (ΔL ~+3) — 0.09 reads as
+          // wide soft light pools while staying under the lattice (0.105).
+          { tile: 'geode', alpha: 0.09, s: 900, z: 0.05, drift: [2, 1.5], add: true },
+          { tile: 'frostFern', alpha: 0.075, s: 440, z: 0.06, drift: [4, 3], add: true },
+          { tile: 'iceLattice', alpha: 0.105, s: 560, z: 0.12, drift: [0, 0], add: true },
+        ],
+        dust: { color: '#cfe8ff', alpha: 0.065 },
+        wall: {
+          band: [12, 22, 40], bandW: 12, // a ring of ice pillars
+          rim: '#cfe8ff', rimA: 0.12, rimW: 2.2, rimSide: 'inner', rimAdd: true,
+          detail: 'pillar', detailRgb: '#e8f6ff', detailA: 0.45, detailW: 2.4, detailGap: 26, detailAdd: true,
+          pulse: '#dceeff', pulseA: 0.22,
+        },
+      },
+      abyss: {
+        bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
+        ground: [
+          { tile: 'farLights', alpha: 0.045, s: 900, z: 0.05, drift: [3, 2], add: true },
+          { tile: 'strata', alpha: 0.08, s: 400, z: 0.12, drift: [0, 0], add: true },
+        ],
+        dust: { color: '#6fd8c8', alpha: 0.06 },
+        wall: {
+          band: [1, 6, 7], bandW: 15, // pressure-dark; light bends around it
+          rim: '#4fd2c0', rimA: 0.15, rimW: 2, rimSide: 'outer', rimAdd: true,
+          detail: 'farlight', detailRgb: '#3a9a8c', detailA: 0.25, detailW: 7, detailGap: 0, detailAdd: true,
+          pulse: '#6fe8d8', pulseA: 0.28,
+        },
+      },
+      inkwell: {
+        bg0: '#2b1c0b', bg1: '#5e4222', hue: 35, vign: '#0b0703',
+        ground: [
+          { tile: 'inkGrain', alpha: 0.07, s: 320, z: 0.08, drift: [0, 0], add: true },
+          // the one source-OVER layer in the campaign: near-opaque deep-
+          // indigo ink washes (a source-over darkening can only reach the
+          // wash's own luminance, so the blotches must go deep to read)
+          { tile: 'wash', alpha: 0.85, s: 640, z: 0.10, drift: [0, 0], add: false },
+        ],
+        dust: { color: '#d8c8a8', alpha: 0.065 },
+        wall: {
+          band: [24, 15, 7], bandW: 12, // the edge of the study
+          rim: '#3c3480', rimA: 0.75, rimW: 1.8, rimSide: 'inner', rimAdd: false,
+          detail: 'inkline', detailRgb: '#57509e', detailA: 0.40, detailW: 1, detailGap: 0, detailAdd: false,
+          pulse: '#8f8fd8', pulseA: 0.40,
+        },
+      },
+    },
+    // The Neon Cave (reference): same visibility pass, NO shape change.
+    // Base comes from CFG.palette (brightened; the per-depth ramp stands).
+    neonEnv: {
+      vign: '#03040c',
+      ground: [
+        { tile: 'fracA', alpha: 0.07, s: 440, z: 0.06, drift: [5, 3.2], add: true },
+        { tile: 'fracB', alpha: 0.22, s: 760, z: 0.12, drift: [0, 0], add: true },
+      ],
+      dust: { color: '#8fb4ff', alpha: 0.07 },
+      wall: {
+        band: [6, 9, 26], bandW: 12, // obsidian ring, cool seam
+        rim: '#6f8fff', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
+        detail: 'seam', detailRgb: '#8fb4ff', detailA: 0.30, detailW: 1.2, detailGap: 40, detailAdd: true,
+        pulse: '#9fbfff', pulseA: 0.35,
+      },
     },
   },
 
@@ -214,16 +319,6 @@ export const CFG = {
     killBurst: 14,
   },
 
-  // Cavern-wall fractal texture (render.js drawBackground): PC-base alpha per
-  // layer (the phone pays a `vis` compensation ×1.5 at the 360px band). R37
-  // budget swap: dots (A) stay a whisper — they're the pickup-confusable
-  // element (b19); the hex lattice (B) carries the visible read, since lines
-  // can't read as pickups. Kept far below the motes: texture, never pickups.
-  bg: {
-    fractalA: 0.03,
-    fractalB: 0.04,
-  },
-
   // The deep's moment (R37): after the Nth Warden KILL, once per run, the
   // arena takes a breath of dark and offers one of three strategy-reshaping
   // cards (or a decline). FE R37: the kill — not the spawn — is the release
@@ -239,8 +334,10 @@ export const CFG = {
   },
 
   palette: {
-    bg0: '#04050e',
-    bg1: '#0a0e24',
+    // R41 visibility pass: the reference cave is LAMP-LIT (L* 36.3 center on
+    // the phone), not the near-black state the player reported invisible.
+    bg0: '#182450',
+    bg1: '#2c4a8c',
     player: '#ffd36a',
     playerCore: '#fff3c4',
     mote: '#b6ff9e',

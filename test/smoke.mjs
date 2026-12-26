@@ -16,6 +16,7 @@ import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote } from '../js/entities.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR } from '../js/flavor.js';
+import { SKINS, NEON_SKIN, BEATS } from '../js/render.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -826,6 +827,75 @@ function checkState(g) {
   assert(g.arena === null, 'M: walking through the portal ends the arena');
   checkState(g);
   console.log('M arena rim  | Warden closes the room, the rim clamps, the gate opens inside — all asserted');
+}
+
+// --- N: the art tables (R41) — every active world ships a complete environment ---
+// The visual pass is driven by data tables (config env + render skins). A
+// missing key doesn't crash — it silently renders a half-dressed world
+// (QA R40: the beats were silently dead on every world). Gate the tables.
+{
+  const TILES = new Set(['fracA', 'fracB', 'emberField', 'emberCrack', 'frostFern', 'iceLattice', 'geode', 'farLights', 'strata', 'inkGrain', 'wash']);
+  const DETAILS = new Set(['seam', 'crack', 'pillar', 'farlight', 'inkline']);
+  // detail types that COUNT ticks around the rim (n = TAU·R / detailGap):
+  // a 0 there is a divide-by-zero → n = Infinity → an infinite draw loop.
+  const GAP_DETAILS = new Set(['seam', 'crack', 'pillar']);
+  const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+  const num = (v) => Number.isFinite(v);
+  const checkWall = (w, name) => {
+    assert(w, `N: ${name} has a wall table`);
+    if (!w) return;
+    assert(Array.isArray(w.band) && w.band.length === 3 && num(w.bandW) && w.bandW > 0, `N: ${name} wall band`);
+    assert(hex(w.rim) && num(w.rimA) && num(w.rimW) && (w.rimSide === 'inner' || w.rimSide === 'outer'), `N: ${name} wall rim`);
+    assert(DETAILS.has(w.detail) && hex(w.detailRgb) && num(w.detailA) && num(w.detailW), `N: ${name} wall detail (${w.detail})`);
+    if (GAP_DETAILS.has(w.detail)) assert(num(w.detailGap) && w.detailGap > 0, `N: ${name} wall detailGap > 0 (the tick count divides by it)`);
+    assert(hex(w.pulse) && num(w.pulseA), `N: ${name} wall pulse`);
+  };
+  const checkEnv = (env, name) => {
+    assert(env, `N: ${name} has an environment table`);
+    if (!env) return;
+    assert(Array.isArray(env.ground) && env.ground.length >= 2, `N: ${name} has >=2 ground layers`);
+    for (const L of env.ground || []) {
+      assert(TILES.has(L.tile), `N: ${name} ground tile "${L.tile}" is in the bake set`);
+      // The bake owns the color (baked into the tile canvas); the table is
+      // layout only — a stray rgb here would be dead config (QA R41).
+      assert(!('rgb' in L), `N: ${name} ground "${L.tile}" has a dead rgb (the bake owns color)`);
+      assert(num(L.alpha) && L.alpha > 0 && num(L.s) && L.s > 0 && num(L.z) && Array.isArray(L.drift) && L.drift.length === 2, `N: ${name} ground "${L.tile}" fields`);
+    }
+    assert(env.dust && hex(env.dust.color) && num(env.dust.alpha), `N: ${name} dust`);
+    checkWall(env.wall, name);
+  };
+  const checkSkin = (s, name) => {
+    assert(s, `N: ${name} has a skin`);
+    if (!s) return;
+    for (const k of ['body', 'core', 'heart', 'head']) assert(hex(s.player?.[k]), `N: ${name} player.${k}`);
+    for (const k of ['mote', 'dart', 'husk', 'spitter']) assert(hex(s.enemy?.[k]), `N: ${name} enemy.${k}`);
+    for (const k of ['spore', 'ring', 'void']) assert(hex(s.warden?.[k]), `N: ${name} warden.${k}`);
+    assert(hex(s.proj) && hex(s.mote), `N: ${name} proj + mote colors`);
+    for (const k of ['body', 'core', 'heart', 'head']) assert(hex(s.dim?.[k]), `N: ${name} dim.${k}`);
+    assert(s.relight && hex(s.relight.color) && s.relight.haloMul > 1 && s.relight.coreMul > 1 && s.relight.ring === true, `N: ${name} relight table`);
+    assert(typeof s.shape === 'object' && s.shape !== null, `N: ${name} shape table`);
+  };
+  // neon: the reference cave — env from neonEnv, skin from NEON_SKIN (no
+  // player/enemy tables on purpose: it keeps the shipped CFG.palette look).
+  checkEnv(CFG.themes.neonEnv, 'neon');
+  assert(NEON_SKIN && hex(NEON_SKIN.mote), 'N: neon pickup color');
+  for (const k of ['body', 'core', 'heart', 'head']) assert(hex(NEON_SKIN.dim?.[k]), `N: neon dim.${k}`);
+  assert(NEON_SKIN.relight && NEON_SKIN.relight.ring === true, 'N: neon relight table');
+  assert(NEON_SKIN.shape !== undefined, 'N: neon shape table ({} = shipped geometry)');
+  for (const w of CFG.themes.active) {
+    if (w === 'neon') continue;
+    const tw = CFG.themes.worlds[w];
+    assert(tw && hex(tw.bg0) && hex(tw.bg1) && hex(tw.vign) && num(tw.hue), `N: ${w} base pair + hue + vignette`);
+    checkEnv(tw, w);
+    checkSkin(SKINS[w], w);
+    assert(BEATS[w] && typeof BEATS[w].make === 'function' && BEATS[w].n > 0 && hex(BEATS[w].color), `N: ${w} has a signature beat`);
+  }
+  // THE DESCENT + the room: the two new universal visuals are fully param'd.
+  const V = CFG.portal.visual;
+  assert(V && hex(V.color) && hex(V.halo) && num(V.grow) && V.grow > 0 && num(V.discA) && num(V.haloA) && V.edge && num(V.edge.m), 'N: CFG.portal.visual');
+  const AW = CFG.arena.wall;
+  assert(AW && num(AW.riseIn) && AW.riseIn > 0 && num(AW.sealFlash) && num(AW.pulseSpeed) && num(AW.pulseWidth), 'N: CFG.arena.wall');
+  console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params — all asserted`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

@@ -60,13 +60,14 @@ for (let i = 0; i < 46; i++) {
   BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
 }
 
-// Signature beats (R40): one ambient motion per world — the thing that makes
-// a world a PLACE (FE: "no beat, no ship"). Screen-space like BG_MOTES:
-// seeded once per theme at load, position a pure function of bgTime (no
-// per-frame state, no sim, pauses with the game). Whisper band per the R37
-// wall budget: every point/stroke peak measured <= the wall's phone peak
-// 6.95 ΔL. No bob, no sparkle, no bright core — never pickup-shaped.
-// neon has no beat: the original cave stays exactly as shipped.
+// Signature beats (R40; alphas re-derived R41): one ambient motion per
+// world — the thing that makes a world a PLACE (FE: "no beat, no ship").
+// Screen-space like BG_MOTES: seeded once per theme at load, position a
+// pure function of bgTime (no per-frame state, no sim, pauses with the
+// game). R41 budget: beat peak ΔL ≥ +9 (motion lowers the JND) — the beats
+// must be VISIBLE ambient life on the phone, not a whisper below it. No bob,
+// no sparkle, no bright core — never pickup-shaped.
+// neon has no beat: the original cave's identity is the fractal drift itself.
 const BEATS = {
   // Seed fns take util.rand (two-arg: r(a, b)); zero-arg calls are NaN
   // (QA R40 blocker — the beats were silently dead on every world).
@@ -74,22 +75,23 @@ const BEATS = {
   ember: {
     n: 22, color: '#ff9e3d',
     make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: -(10 + r(0, 1) * 12),
-      r: 2.5 + r(0, 1) * 2, a: 0.016 + r(0, 1) * 0.02, fl: 0.5 + r(0, 1) * 0.8, ph: r(0, 1) * TAU }),
+      r: 2.5 + r(0, 1) * 2, a: 0.07 + r(0, 1) * 0.08, fl: 0.5 + r(0, 1) * 0.8, ph: r(0, 1) * TAU }),
   },
   // Frost — glinting crystals FALLING: 28-50 px/s, sharp ^6 glint once per
-  // 4-10 s (gl is the half-period: sin(π·t/gl)) + a 5-8 px motion streak
+  // 4-10 s (gl is the half-period: sin(π·t/gl)) + a motion streak
   // (a shard, not a dot).
   frost: {
     n: 20, color: '#bfe4ff',
     make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: 28 + r(0, 1) * 22,
-      a: 0.012 + r(0, 1) * 0.010, gl: 2 + r(0, 1) * 3, ph: r(0, 1) * TAU }),
+      a: 0.075 + r(0, 1) * 0.045, gl: 2 + r(0, 1) * 3, ph: r(0, 1) * TAU }),
   },
   // Abyss — plankton SINKING out of the deep (4-11 px/s) + the deep pulse:
-  // a 12 s radial brightness breathing at screen center.
+  // a 12 s radial brightness breathing at screen center (R41: base 0.14,
+  // the breath clears the +9 ΔL floor on the dark base).
   abyss: {
-    n: 26, color: '#6fe8d8', pulse: { period: 12, base: 0.012 },
+    n: 26, color: '#6fe8d8', pulse: { period: 12, base: 0.14 },
     make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 5 - 2.5, vy: 4 + r(0, 1) * 7,
-      r: 1.0 + r(0, 1) * 0.8, a: 0.012 + r(0, 1) * 0.008, fl: 0.05 + r(0, 1) * 0.08, ph: r(0, 1) * TAU }),
+      r: 1.0 + r(0, 1) * 0.8, a: 0.07 + r(0, 1) * 0.04, fl: 0.05 + r(0, 1) * 0.08, ph: r(0, 1) * TAU }),
   },
   // Inkwell — ink wisps: 7 long thin tendrils crossing the study at 3-7 px/s,
   // tail trailing the head on a sine, slow per-wisp opacity breath.
@@ -99,7 +101,7 @@ const BEATS = {
     n: 7, color: '#8f8fd8',
     make: (r) => ({ x: r(0, 1), y: 0.12 + r(0, 1) * 0.76, vx: 3 + r(0, 1) * 4, vy: 0,
       len: 60 + r(0, 1) * 70, amp: 6 + r(0, 1) * 8, k: 0.025 + r(0, 1) * 0.025,
-      wf: 0.5 + r(0, 1) * 0.5, w: 1.3, a: 0.024 + r(0, 1) * 0.010, bf: 0.08 + r(0, 1) * 0.1, bph: r(0, 1) * TAU }),
+      wf: 0.5 + r(0, 1) * 0.5, w: 1.3, a: 0.09 + r(0, 1) * 0.05, bf: 0.08 + r(0, 1) * 0.1, bph: r(0, 1) * TAU }),
   },
 };
 const BEAT_SEEDS = {};
@@ -121,64 +123,131 @@ function beatSeeds(theme) {
 // Hazard cues stay universal (the Warden's telegraph/charge/shockwave/blind
 // lines keep their red safety language — QA-verified legibility floors);
 // only the body art wears the skin.
+// The Neon Cave (reference) skin: shape {} = every default = byte-identical
+// to the shipped neon rendering. `dim` is R41 — the old hardcoded #43536e
+// was BRIGHTER than the new lamp-lit base (the dim worm glowed); the dim
+// worm must recede (darker than the local base by ≥10 L*, probe: −15.3).
+const NEON_SKIN = {
+  dim: { body: '#26324e', core: '#33415e', heart: '#2a3854', head: '#4a5a78' },
+  mote: '#a5ec82',
+  relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+  shape: {},
+};
 const SKINS = {
-  neon: {}, // the original cave: an empty skin means every fallback below
   ember: {
     player: { body: '#ff7a2f', core: '#ffd166', heart: '#fff3d6', head: '#fff8e7' },
-    enemy: { mote: '#ffb347', dart: '#ff8c42', husk: '#e85d2a', spitter: '#ff9e3d' },
+    // R41 FE: crimson (hue ~352) — the old amber enemies (hue ~20) sat ON
+    // the field's own orange and "what is hunting me" went soft. A ~130°
+    // hue break off the field keeps the red hazard language while the
+    // Warden (hue 0, size, telegraph) stays the loudest thing in the cave.
+    enemy: { mote: '#ff5a6a', dart: '#ff4457', husk: '#e03a52', spitter: '#ff7080' },
     // R40 Art fix: the R39 ring (hue 20°, L255 9.9) measured ΔL −1.3 vs the
     // Warden's own red glow — a band with no edge. Mineral-vein teal keeps
     // the dark-ring tell (ΔL −50 below the body) with a 158° hue break.
     warden: { spore: '#ff8a4a', ring: '#2f5a4a', void: '#12241d' },
     proj: '#ffcf6e',
-    mote: '#ffd98c',
+    // R41: brightened warm-gold — the pickup rides the warm "want" channel
+    // in every world (cool pickups in cool worlds blended into the swarm).
+    // R41 FE: pushed toward WHITE — the warm gold still blended into the
+    // orange field; "cooler white" keeps the want channel, breaks the hue.
+    mote: '#fff4d6',
+    dim: { body: '#1c0f05', core: '#2a1808', heart: '#201206', head: '#402814' },
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    // R41 shape language: ANGLULAR AND WARM — spiked everything, long tails.
+    shape: {
+      mote: { spikes: 4, spikeLen: 0.5, pulse: 0.2, tailN: 3, tailGap: 6, tailWig: 3 },
+      dart: { dartLen: 1.35, dartWid: 0.85 },
+      husk: { sides: 5, spikeLen: 0.45, spin: 0.16, cracked: true, facets: 0 },
+      spitter: { sides: 5, spikeLen: 0.5, mouthGlow: 1.3 },
+      warden: { spikes: 10, spikeLenMul: 1.35, spikeWidMul: 0.8 },
+      player: { tailStretch: 1.35 },
+      proj: { stretchMul: 1.25 },
+      pickup: { haloMul: 1.1 },
+    },
   },
-  // R40 (Art spec, probe-verified): in every world the only warm light is
-  // the player (+ universal red Warden) — "warm = you" survives the campaign.
+  // In every world the only warm light is the player (+ universal red
+  // Warden) — "warm = you" survives the campaign.
   frost: {
     player: { body: '#ffc94d', core: '#fff0b3', heart: '#fff7e0', head: '#fffdf4' },
     enemy: { mote: '#6fd2ff', dart: '#8fffe8', husk: '#96a4ff', spitter: '#c07fff' },
     warden: { spore: '#9fd8ff', ring: '#31587e', void: '#101f30' },
     proj: '#ffdf8f',
-    mote: '#cfeaff',
+    // R41: warm gold — the only warm thing in an all-cool swarm (the R40
+    // cool-blue pickup read as a fourth enemy).
+    mote: '#ffe6a3',
+    dim: { body: '#101826', core: '#1a2436', heart: '#16202e', head: '#2c3a52' },
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    // R41 shape language: CRYSTALLINE — diamond segments, faceted husks,
+    // a 12-spike Warden.
+    shape: {
+      mote: { spikes: 5, spikeLen: 0.4, pulse: 0.15, tailN: 2 },
+      dart: { dartLen: 1.5, dartWid: 0.7, tipDot: 1 },
+      husk: { sides: 7, spin: 0.12, cracked: false, facets: 1 },
+      spitter: { sides: 6, spikeLen: 0.5, mouthGlow: 0.9 },
+      warden: { spikes: 12, spikeLenMul: 1.2, spikeWidMul: 0.6 },
+      player: { segShape: 'diamond', tailStretch: 1.1 },
+      proj: { stretchMul: 1.3 },
+      pickup: { haloMul: 1.2 },
+    },
   },
   abyss: {
     player: { body: '#ffd36a', core: '#fff3c4', heart: '#fff6d8', head: '#ffffff' },
     enemy: { mote: '#4fd2ff', dart: '#66ffd8', husk: '#7f9dff', spitter: '#a87fe8' },
     warden: { spore: '#7fe8d0', ring: '#5a4a7e', void: '#2a2140' },
     proj: '#ffd98a',
-    mote: '#8fe8d0',
+    // R41: the LANTERN — warm gold in the deep (the R40 teal dot was another
+    // cool thing in a cool dark).
+    mote: '#ffd36a',
+    dim: { body: '#03100f', core: '#081c1a', heart: '#051615', head: '#12302c' },
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    // R41 shape language: SMOOTH AND DRIFTING — the deep has no hard edges
+    // (spikes 0 everywhere that can go 0), tendrils, a lure, a 6-spike
+    // Warden stretched long.
+    shape: {
+      mote: { spikes: 0, pulse: 0.25, pulseSpeed: 2.5, tendril: 1 },
+      dart: { dartLen: 1.2, dartWid: 1.15, tipDot: 1 },
+      husk: { sides: 8, spin: 0.08, cracked: false, tendrils: 4 },
+      spitter: { sides: 0, mouthGlow: 1.6, lure: 1 },
+      warden: { spikes: 6, spikeLenMul: 1.8, spikeWidMul: 0.5 },
+      player: { tailStretch: 1.4 },
+      proj: { stretchMul: 1.1 },
+      pickup: { haloMul: 1.3 },
+    },
   },
   inkwell: {
     player: { body: '#ffd166', core: '#fff1c0', heart: '#fff7e2', head: '#fffdf4' },
     enemy: { mote: '#9678e6', dart: '#6d8dff', husk: '#be5ae6', spitter: '#d86fce' },
     warden: { spore: '#b48fff', ring: '#5c4488', void: '#241a38' },
     proj: '#f5d97a',
-    mote: '#e8d9a8',
+    // R41: deepened so the (near-white) relight mote separates on paper.
+    mote: '#d9c690',
+    dim: { body: '#140d05', core: '#1e150a', heart: '#181007', head: '#2e2212' },
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    // R41 shape language: BLOTCHY AND BROKEN — soft ink-blot motes, broken
+    // rings, a Warden with wide flat thorns.
+    shape: {
+      mote: { spikes: 0, pulse: 0.08, blob: 1 },
+      dart: { dartLen: 0.9, dartWid: 1.5, tailDot: 1 },
+      husk: { sides: 5, spikeLen: 0.15, spin: 0.10, cracked: false, ringGap: 0.5 },
+      spitter: { sides: 4, spikeLen: 0.6 },
+      warden: { spikes: 8, spikeLenMul: 1.0, spikeWidMul: 1.9 },
+      player: { tailWide: 1.4 },
+      proj: { stretchMul: 1.0, wideMul: 1.3 },
+      pickup: { haloMul: 1.15 },
+    },
   },
 };
 
-// Cavern-wall texture: two 256px tiles, precomputed ONCE and tiled in
+// Ground-structure bakes (R41; math copied verbatim from the probe-verified
+// reference, art-r41/probe/tiles.mjs). One-time, precomputed, tiled in
 // drawBackground with slow camera parallax (per frame: drawImage only).
-// R38 (b37: "just octagon looking things… I was thinking more
-// mandelbrot-esque"): the motifs are real fractal coastlines.
-//   Motif A (whisper, fine, z 0.06): Julia c=-0.8+0.156i — a filament
-//   web around a small bulb body (~17% interior, faintly filled): fine
-//   dendritic texture at background scale, never pickup-shaped.
-//   Motif B (visible read, coarse, z 0.12): Mandelbrot seahorse-valley
-//   zoom — the classic spiral-arm coast view.
-// Each tile is a 128x128 fractal quadrant ping-pong-mirrored into 256px
-// (tile[y,x] = f(min(x,255-x), min(y,255-y))): the edge value is f(0) on
-// both sides, so the wrap step across a seam is EXACTLY 0 — seamless by
-// construction, no content ever cut (R27's edge-safety rule, generalized).
-// Brightness: only a thin near-boundary band (the "coast") glows — a
-// Gaussian peak in the smooth escape iter; the set interior is a faint
-// flat fill. Probe-verified at CFG 0.03/0.04 (kept): phone peak ΔL 6.95
-// (R37 ceiling 9.1), PC peak 4.89 (ceiling 6.1), PC grains (ΔL≥4, ≥8px)
-// 0-2 across parallax offsets (R37: 0; b19's "pattern you notice" line).
-// Findable, not noticeable-as-a-pattern.
-function makeFractalTiles() {
-  const S = 256, Q = 128;
+// Every tile is SEAMLESS BY CONSTRUCTION: fractal tiles are 128px quadrants
+// ping-pong-mirrored to 256 (tile edge value = f(0) on both sides, so the
+// wrap step across a seam is exactly 0 — R27's edge-safety rule); the
+// noise/Voronoi/blob bakes are torus-periodic functions of (u,v).
+// The world tables (CFG.themes.worlds[].ground / neonEnv.ground) are the
+// single source for each tile's color + scale + parallax.
+function makeTiles() {
   // Smooth escape iter: i + 1 - log2(log|z|/log2); -1 = interior.
   const smooth = (zr, zi, cr, ci, maxIt) => {
     let i = 0;
@@ -200,9 +269,24 @@ function makeFractalTiles() {
     const d = v - vstar;
     return Math.min(1, amp * Math.exp(-(d * d) / (2 * sigma * sigma)));
   };
-  // Quadrant view → ping-pong-mirrored 256px tile, per-pixel alpha baked
-  // into the fixed cool fill (the R27 palette; hue locked, alpha only).
-  const buildTile = (view, rgb, fill, amp, vstar, sigma) => {
+  // Canvas tile from a per-pixel alpha fn (rgb baked in).
+  const canvasTile = (S, rgb, fn) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    const d = img.data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const o = (y * S + x) * 4;
+      d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
+      d[o + 3] = Math.round(Math.max(0, Math.min(1, fn(x, y))) * 255);
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  };
+  // Fractal quadrant → ping-pong-mirrored 256px tile.
+  const fractalTile = (view, rgb, fill, amp, vstar, sigma) => {
+    const S = 256, Q = 128;
     const q = new Float32Array(Q * Q);
     const step = view.scale / (Q - 1);
     for (let py = 0; py < Q; py++) {
@@ -211,35 +295,113 @@ function makeFractalTiles() {
         const re = view.cx + (px - (Q - 1) / 2) * step;
         q[py * Q + px] = view.julia
           ? smooth(re, im, view.cx2, view.cy2, view.it) // Julia: z0=point, c fixed
-          : smooth(0, 0, re, im, view.it);               // Mandelbrot: z0=0, c=point
+          : smooth(0, 0, re, im, view.it);              // Mandelbrot: z0=0, c=point
       }
     }
-    const cv = document.createElement('canvas');
-    cv.width = cv.height = S;
-    const ctx = cv.getContext('2d');
-    const img = ctx.createImageData(S, S);
-    const d = img.data;
-    for (let y = 0; y < S; y++) {
-      const my = Math.min(y, S - 1 - y);
-      for (let x = 0; x < S; x++) {
-        const a = alphaOf(q[my * Q + Math.min(x, S - 1 - x)], fill, amp, vstar, sigma);
-        const o = (y * S + x) * 4;
-        d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
-        d[o + 3] = Math.round(a * 255);
-      }
-    }
-    ctx.putImageData(img, 0, 0);
-    return cv;
+    return canvasTile(S, rgb, (x, y) => alphaOf(q[Math.min(y, S - 1 - y) * Q + Math.min(x, S - 1 - x)], fill, amp, vstar, sigma));
   };
-  // A: Julia whisper — coast 0.30 ≈ phone peak ΔL 2.3 (below the ΔL≥4 grain
-  // line on every device; texture, never a pickup — R27's budget swap).
-  const tileA = buildTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
-    [143, 180, 255], 0.05, 0.30, 45, 5);
-  // B: Mandelbrot seahorse valley — the visible read. Coast 0.55 ≈ phone
-  // peak ΔL 5.48 / PC 3.60: in R37's "findable" band, under the b19 line.
-  const tileB = buildTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
-    [150, 168, 240], 0.06, 0.55, 55, 6);
-  return [tileA, tileB];
+  // Torus-wrapped value noise (seamless in the tile).
+  const hash2 = (x, y, seed) => {
+    let h = (x * 374761393 + y * 668265263 + seed * 974634211) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const sm = (t) => t * t * (3 - 2 * t);
+  const pnoise = (x, y, period, seed) => {
+    const xi = Math.floor(x), yi = Math.floor(y);
+    const xf = sm(x - xi), yf = sm(y - yi);
+    const g = (ix, iy) => hash2(((ix % period) + period) % period, ((iy % period) + period) % period, seed);
+    const a = g(xi, yi), b = g(xi + 1, yi), c = g(xi, yi + 1), dd = g(xi + 1, yi + 1);
+    return a + (b - a) * xf + (c - a) * yf + (a - b - c + dd) * xf * yf;
+  };
+  const torusBlob = (S, blobs, rgb) => canvasTile(S, rgb, (x, y) => {
+    const u = x / S, v = y / S;
+    let t = 0;
+    for (const b of blobs) {
+      let du = Math.abs(u - b.x); if (du > 0.5) du = 1 - du;
+      let dv = Math.abs(v - b.y); if (dv > 0.5) dv = 1 - dv;
+      const d = Math.hypot(du, dv) / b.r;
+      t = Math.max(t, b.a * Math.exp(-d * d / 2));
+    }
+    return t;
+  });
+  return {
+    // NEON (R38 bakes, unchanged — the reference cave's identity): Julia
+    // filament web (whisper) + Mandelbrot seahorse valley (the visible read,
+    // now at α 0.22 / 760px — the "invisible background" fix).
+    fracA: fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
+      [143, 180, 255], 0.05, 0.30, 45, 5),
+    fracB: fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
+      [150, 168, 240], 0.06, 0.55, 55, 6),
+    // EMBER: soft 2-octave magma braise (0.35+0.5n — the 0.25+0.75n variant
+    // plate-rejected as a cloud pattern) under a web of FINE hairline cracks
+    // (high escape band vstar 45: low bands read as chunky "crown" wallpaper
+    // at phone scale — probed refusal).
+    emberField: canvasTile(256, [150, 66, 26], (x, y) => {
+      const u = x / 256, v = y / 256;
+      return 0.35 + 0.5 * (0.6 * pnoise(u * 4, v * 4, 4, 11) + 0.4 * pnoise(u * 9, v * 9, 9, 23));
+    }),
+    emberCrack: fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 120, julia: true },
+      [255, 122, 40], 0.0, 1.0, 45, 4.0),
+    // FROST: fine dendritic ice ferns (wider coast + faint set fill — frost
+    // spreads, it doesn't crack) over a Voronoi ice-plate lattice (3×3 cells
+    // — big polygonal plates, the visible read).
+    frostFern: fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
+      [190, 225, 255], 0.05, 0.55, 18, 7),
+    // FROST (R41 FE): three LARGE soft geode pockets per tile — non-repeating
+    // anchors that break the lattice's strict grid ("wallpaper" read).
+    // Huge + soft like the abyss far-lights: shapes the eye lands on, never
+    // a repeatable pattern.
+    geode: torusBlob(512, [
+      { x: 0.22, y: 0.30, r: 0.40, a: 0.5 }, { x: 0.78, y: 0.72, r: 0.50, a: 0.6 },
+      { x: 0.60, y: 0.12, r: 0.34, a: 0.4 },
+    ], [210, 240, 255]),
+    iceLattice: (() => {
+      const cells = 3, edgeW = 2.2, seed = 7;
+      const centers = [];
+      for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++)
+        centers.push([(i + 0.18 + 0.64 * hash2(i, j, seed)) / cells, (j + 0.18 + 0.64 * hash2(j, i, seed + 5)) / cells]);
+      return canvasTile(256, [205, 232, 255], (x, y) => {
+        const u = x / 256, v = y / 256;
+        let d1 = 1e9, d2 = 1e9;
+        for (const [cu, cv] of centers) {
+          let du = Math.abs(u - cu); if (du > 0.5) du = 1 - du;
+          let dv = Math.abs(v - cv); if (dv > 0.5) dv = 1 - dv;
+          const d = Math.hypot(du, dv);
+          if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+        }
+        const gap = d2 - d1; // small near cell boundaries
+        return Math.exp(-((edgeW - gap) ** 2) / (2 * 0.9 * 0.9)) * (gap < edgeW + 1.2 ? 1 : 0);
+      });
+    })(),
+    // ABYSS: 4 huge soft far-lights per 900px tile (bioluminescence in the
+    // distance — deliberately huge+soft, never pickup-shaped) + faint
+    // horizontal pressure strata.
+    farLights: torusBlob(512, [
+      { x: 0.24, y: 0.30, r: 0.30, a: 0.75 }, { x: 0.74, y: 0.62, r: 0.42, a: 0.9 },
+      { x: 0.52, y: 0.12, r: 0.22, a: 0.55 }, { x: 0.16, y: 0.82, r: 0.26, a: 0.6 },
+    ], [90, 220, 200]),
+    strata: canvasTile(256, [70, 160, 150], (x, y) => {
+      const u = x / 256, v = y / 256;
+      return Math.max(0, 0.35 + 0.65 * Math.sin(v * TAU * 2.2 + pnoise(u * 3, v * 0.8, 3, 17) * 1.6));
+    }),
+    // INKWELL: per-pixel paper grain under near-opaque deep-indigo ink
+    // washes (the one source-over layer — a darkening can only reach the
+    // wash's own luminance, so the blotches go deep to read).
+    inkGrain: canvasTile(256, [235, 215, 180], (x, y) => 0.3 + 0.7 * hash2(x, y, 41)),
+    wash: torusBlob(512, [
+      { x: 0.20, y: 0.22, r: 0.20, a: 0.85 }, { x: 0.72, y: 0.16, r: 0.16, a: 0.75 },
+      { x: 0.82, y: 0.68, r: 0.24, a: 0.9 }, { x: 0.38, y: 0.74, r: 0.18, a: 0.8 },
+      { x: 0.50, y: 0.44, r: 0.30, a: 0.6 },
+    ], [40, 36, 92]),
+  };
+}
+
+// easeOutBack (c1 1.70158): the overshoot that makes the gate POP open
+// (R41 Art spec).
+function easeOutBack(t) {
+  const c1 = 1.70158, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 }
 
 export class Renderer {
@@ -249,7 +411,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.bgTime = 0; // background clock; undefined made frame 1 NaN (mote twinkle)
-    this.fractals = null; // wall-texture tiles, built lazily on first draw
+    this.tiles = null; // ground-structure bakes (R41), built lazily on first draw
   }
 
   resize() {
@@ -291,7 +453,9 @@ export class Renderer {
     const ctx = this.ctx;
     const W = g.viewW, H = g.viewH;
     this.bgTime += dt;
-    this.skin = SKINS[g.theme] || {}; // portal acts (R39): the world you're in
+    // The world you're in (R39); neon = the reference skin (R41: dim targets
+    // + relight + shape {}, i.e. every default = byte-identical geometry).
+    this.skin = SKINS[g.theme] || NEON_SKIN;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const camX = g.player.x, camY = g.player.y;
@@ -305,18 +469,45 @@ export class Renderer {
 
     this.drawBackground(W, H, camX, camY);
 
-    // XP motes — dim pale-green dots (skinned: the world's own light)
+    // The arena wall (R41): the Warden-fight rim. Drawn after the full
+    // background, BEFORE all gameplay entities — it occludes the cave but
+    // never swallows a sprite (the player is drawn on top).
+    this.drawArenaWall(g, W, H, sx, sy);
+
+    // XP motes — the world's own light (skinned). The universal pickup cue
+    // is the WARM "want" channel in every world (R41: cool pickups in cool
+    // worlds blended into the swarm). `m.relight` (clearField's burst) is
+    // THE MOMENT's rising light: whiter core, 2.2× halo, pulsing ring.
     const S = this.ss;
     const moteC = this.skin.mote || '#b6ff9e';
+    const relight = this.skin.relight || NEON_SKIN.relight;
+    const pickHalo = ((this.skin.shape || {}).pickup || {}).haloMul || 1;
     for (const m of g.motes) {
       if (!vis(m.x, m.y)) continue;
       const x = sx(m.x), y = sy(m.y) + Math.sin(m.bob) * 2 * S;
-      this.glow(x, y, m.radius * 3, moteC, 0.3);
-      this.core(x, y, 2, moteC);
+      if (m.relight) {
+        this.glow(x, y, m.radius * 3 * relight.haloMul, relight.color, 0.3 * 1.6);
+        this.core(x, y, 2 * relight.coreMul, relight.color);
+        if (relight.ring) {
+          const pulse = 0.6 + 0.4 * Math.sin(this.bgTime * 6);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha(mixHex(relight.color, '#ffffff', 0.5), 0.5 * pulse);
+          ctx.lineWidth = Math.max(1, 1.5 * S);
+          ctx.beginPath(); ctx.arc(x, y, (m.radius + 6) * S, 0, TAU); ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
+        }
+      } else {
+        this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
+        this.core(x, y, 2, moteC);
+      }
     }
 
-    // Player projectiles — warm gold streaks (yours: fast, sharp; skinned)
+    // Player projectiles — warm gold streaks (yours: fast, sharp; skinned).
+    // shape.proj (R41): the world's cut of YOUR light — stretch × wide
+    // (neon shape {} → ×1/×1, byte-identical).
     const projC = this.skin.proj || null;
+    const pshpP = (this.skin.shape || {}).proj || {};
+    const stretchM = pshpP.stretchMul ?? 1, wideM = pshpP.wideMul ?? 1;
     for (const p of g.projectiles) {
       if (!vis(p.x, p.y)) continue;
       const x = sx(p.x), y = sy(p.y);
@@ -326,10 +517,12 @@ export class Renderer {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.95;
-      ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1.8, 0.85);
+      ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1.8 * stretchM, 0.85 * wideM);
       ctx.drawImage(gs, -r * 3.4, -r * 3.4, r * 6.8, r * 6.8);
       ctx.restore();
-      this.core(x, y, r * (p.crit ? 1.15 : 0.9), '#ffffff');
+      // World-unit radius: core() scales by ss internally — passing the
+      // pre-scaled r shrank the core to r·S² on phones (QA R41).
+      this.core(x, y, p.radius * (p.crit ? 1.15 : 0.9), '#ffffff');
     }
 
     // Enemy projectiles — soft puffs (theirs: slow, soft)
@@ -361,21 +554,13 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    // The descent portal (R39): opened on a Warden's death — a gate, not a
-    // pickup (no core, no bob; counter-rotating arcs). Theme-neutral cool
-    // white: the descent belongs to every world, not to one of them.
+    // THE DESCENT (R41): the fourth universal legibility cue. Opened on a
+    // Warden's death — a gate, not a pickup. Theme-neutral cool white in
+    // every world: the descent belongs to every world, not to one of them.
+    // Off-screen: a cool-white edge chevron — the exact twin of the red
+    // threat chevron. "Red = don't go, white = go."
     if (g.portal) {
-      const px = sx(g.portal.x), py = sy(g.portal.y);
-      const grow = Math.min(1, g.portal.t / 0.6);
-      const R = CFG.portal.r * S * (0.4 + 0.6 * grow);
-      const spin = this.bgTime * 1.2;
-      ctx.globalCompositeOperation = 'lighter';
-      this.glow(px, py, R * 2.2, '#9fd8ff', 0.25 * grow);
-      ctx.strokeStyle = withAlpha('#cfeaff', (0.5 + 0.3 * Math.sin(this.bgTime * 3)) * grow);
-      ctx.lineWidth = Math.max(1.5, 4 * S);
-      ctx.beginPath(); ctx.arc(px, py, R, spin, spin + 4.4); ctx.stroke();
-      ctx.beginPath(); ctx.arc(px, py, R * 0.82, -spin * 1.3, -spin * 1.3 + 3.6); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
+      this.drawPortal(g, sx, sy, W, H);
     }
 
     this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.dimT, g.beaconTint());
@@ -434,6 +619,196 @@ export class Renderer {
     }
   }
 
+  // THE DESCENT portal (R41 Art spec, probe-verified): the fourth universal
+  // legibility cue — THE DESCENT. Theme-neutral cool white in every world.
+  //   1. opening disc — source-over: it OCCLUDES the ground (a hole of
+  //      light, a threshold, not a stroke); the edge fades to 0 so the disc
+  //      melts into its halo (a hard rim read as a painted sticker — refused)
+  //   2. breathing halo — the gate's presence, the brightest thing in the
+  //      empty post-kill room
+  //   3. counter-rotating arcs — the gate is alive
+  //   4. tick ring — "a walkable opening, not a dot"
+  //   5. open flash — once, when the grow-in completes
+  // 0.6 s grow-in with a back-overshoot: the gate POPS open.
+  drawPortal(g, sx, sy, W, H) {
+    const ctx = this.ctx;
+    const S = this.ss;
+    const V = CFG.portal.visual;
+    const p = g.portal;
+    const px = sx(p.x), py = sy(p.y);
+    const gr = Math.min(1, p.t / V.grow);
+    const R = CFG.portal.r * S * (0.4 + 0.6 * easeOutBack(gr));
+    const col = V.color;
+    // 1. opening disc (source-over: it eats the ground texture)
+    const grad = ctx.createRadialGradient(px, py, 0, px, py, R * 1.5);
+    grad.addColorStop(0, withAlpha(col, V.discA * 1.15 * gr));
+    grad.addColorStop(0.4, withAlpha(col, V.discA * 0.85 * gr));
+    grad.addColorStop(1, withAlpha(col, 0));
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(px, py, R * 1.5, 0, TAU); ctx.fill();
+    // 2. halo (additive, breathing) — glow() scales by ss, so pass the
+    // pre-ss radius (CFG.portal.r, not the screen-space R)
+    this.glow(px, py, CFG.portal.r * V.haloR * (1 + 0.12 * Math.sin(this.bgTime * V.breath)), V.halo, V.haloA * gr);
+    // 3. counter-rotating arcs (thick, bright)
+    const spin = this.bgTime * V.spin;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = withAlpha(col, 0.9 * gr);
+    ctx.lineWidth = Math.max(2, V.ringW * S);
+    ctx.beginPath(); ctx.arc(px, py, R, spin, spin + 4.4); ctx.stroke();
+    ctx.strokeStyle = withAlpha(col, 0.8 * gr);
+    ctx.beginPath(); ctx.arc(px, py, R * 0.82, -spin * V.spin2, -spin * V.spin2 + 3.6); ctx.stroke();
+    // 4. tick ring: 8 marks just outside the gate
+    ctx.strokeStyle = withAlpha(col, 0.7 * gr);
+    ctx.lineWidth = Math.max(1, 3 * S);
+    for (let i = 0; i < 8; i++) {
+      const a = spin * 0.5 + (i / 8) * TAU;
+      ctx.beginPath();
+      ctx.moveTo(px + Math.cos(a) * R * 1.18, py + Math.sin(a) * R * 1.18);
+      ctx.lineTo(px + Math.cos(a) * R * 1.34, py + Math.sin(a) * R * 1.34);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // 5. open flash: once, at grow completion
+    const openT = p.t - V.grow;
+    if (openT >= 0 && openT < V.openFlash.life) {
+      const k = 1 - openT / V.openFlash.life;
+      this.glow(px, py, CFG.portal.r * V.openFlash.r * (1 + openT * 2), col, V.openFlash.a * k);
+    }
+    // Off-screen: the cool-white twin of the threat chevron. The gate
+    // spawned 260px away — you walk toward it; if you turn around it must
+    // stay findable. (drawOffscreenThreats is the red twin: don't go.)
+    const m = V.edge.m;
+    if (px <= -m || px > W + m || py <= -m || py > H + m) {
+      const cx = Math.max(m, Math.min(W - m, px));
+      const cy = Math.max(m, Math.min(H - m, py));
+      const a = Math.atan2(py - H / 2, px - W / 2);
+      const al = V.edge.aBase + V.edge.aAmp * Math.sin(this.bgTime * V.edge.pulse);
+      this.glow(cx, cy, V.edge.glowR, col, 0.3 * al);
+      ctx.save();
+      ctx.translate(cx, cy); ctx.rotate(a);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = withAlpha(col, al);
+      const sz = V.edge.size * S;
+      ctx.beginPath();
+      ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.36, sz * 0.42); ctx.lineTo(-sz * 0.36, -sz * 0.42);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // The arena wall (R41 Art spec, probe-verified): the Warden-fight rim —
+  // the cave closes a room around the fight. Each world's ground treatment
+  // made literal at the rim (ember: obsidian + magma cracks; frost: ice
+  // pillars; abyss: pressure-dark with light bending around it; inkwell:
+  // the edge of the study; neon: obsidian ring with a cool seam).
+  // ENVIRONMENT by the legibility grammar: never hazard-red, never
+  // pickup-shaped, rim+pulse under the world's pickup floor (probe §6).
+  //   rise-in:  arena.t 0 → riseIn s: the ring closes in from r·1.06 → r,
+  //             smoothstep alpha 0 → 1 (weight, not urgency), then a short
+  //             "the room seals" rim flash.
+  //   ambient:  a slow pulse travels the rim — the wall's own life.
+  //   waiting:  once the gate opens (Warden dead) the pulse eases onto the
+  //             portal's angle over ~3 s and breathes with the gate — the
+  //             light flows to the door.
+  drawArenaWall(g, W, H, sx, sy) {
+    const arena = g.arena;
+    if (!arena) return;
+    const ctx = this.ctx;
+    const S = this.ss;
+    const AW = CFG.arena.wall;
+    const wall = (CFG.themes.worlds[g.theme] || CFG.themes.neonEnv).wall;
+    if (!wall) return;
+    const riseT = Math.min(1, arena.t / AW.riseIn);
+    const ease = riseT * riseT * (3 - 2 * riseT);
+    const R = arena.r * S * (1 + 0.06 * (1 - riseT)); // closes in
+    const ax = sx(arena.x), ay = sy(arena.y);
+    // cull: the ring fully off-screen costs nothing (usually only the near
+    // arc is on screen — the camera follows the player)
+    const m = wall.bandW + 20;
+    if (ax + R + m < 0 || ax - R - m > W || ay + R + m < 0 || ay - R - m > H) return;
+    // structural band (source-over: a solid wall OCCLUDES the background —
+    // probe ΔL −26 to −53 against the lit pocket: the room closes)
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = ease;
+    ctx.strokeStyle = `rgb(${wall.band[0]},${wall.band[1]},${wall.band[2]})`;
+    ctx.lineWidth = wall.bandW;
+    ctx.beginPath(); ctx.arc(ax, ay, R, 0, TAU); ctx.stroke();
+    // per-world surface detail (deterministic per angle: a stone wall, not a pattern)
+    const detail = wall.detail;
+    if (detail === 'seam' || detail === 'crack' || detail === 'pillar') {
+      const n = Math.round((TAU * R) / wall.detailGap);
+      ctx.strokeStyle = wall.detailRgb;
+      ctx.lineWidth = Math.max(0.75, wall.detailW);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + 0.13;
+        const h1 = Math.abs(Math.sin(i * 12.9898 + 78.233) * 43758.5453) % 1;
+        if (detail === 'crack' && h1 > 0.55) continue; // cracks are irregular, sparse
+        const len = (detail === 'pillar' ? 9 + h1 * 9 : 5 + h1 * 5);
+        const r0 = R + (detail === 'seam' ? wall.bandW * 0.45 : -wall.bandW * 0.28);
+        const dr = detail === 'pillar' ? -len : len; // pillars stand inside
+        ctx.globalCompositeOperation = wall.detailAdd ? 'lighter' : 'source-over';
+        ctx.globalAlpha = wall.detailA * ease;
+        ctx.beginPath();
+        ctx.moveTo(ax + Math.cos(a) * r0, ay + Math.sin(a) * r0);
+        ctx.lineTo(ax + Math.cos(a) * (r0 + dr), ay + Math.sin(a) * (r0 + dr));
+        ctx.stroke();
+      }
+    } else if (detail === 'farlight') {
+      // a wide soft outer ring — light bending around the pressure-dark
+      ctx.globalCompositeOperation = wall.detailAdd ? 'lighter' : 'source-over';
+      ctx.globalAlpha = wall.detailA * ease;
+      ctx.strokeStyle = wall.detailRgb;
+      ctx.lineWidth = wall.detailW;
+      ctx.beginPath(); ctx.arc(ax, ay, R + wall.bandW * 0.75, 0, TAU); ctx.stroke();
+    } else if (detail === 'inkline') {
+      // the study's edge: a thin ink line inside the wood/paper band
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = wall.detailA * ease;
+      ctx.strokeStyle = wall.detailRgb;
+      ctx.lineWidth = Math.max(0.75, wall.detailW * 0.6);
+      ctx.beginPath(); ctx.arc(ax, ay, R - wall.bandW * 0.72, 0, TAU); ctx.stroke();
+    }
+    // the static rim is a DIM definition line (bright static rim + pulse
+    // made the wall the protagonist — refused); the pulse is the wall's light
+    const rimRadius = wall.rimSide === 'outer' ? R + wall.bandW * 0.5 : R - wall.bandW * 0.5;
+    ctx.globalCompositeOperation = wall.rimAdd ? 'lighter' : 'source-over';
+    ctx.globalAlpha = wall.rimA * ease;
+    ctx.strokeStyle = wall.rim;
+    ctx.lineWidth = Math.max(1, wall.rimW);
+    ctx.beginPath(); ctx.arc(ax, ay, rimRadius, 0, TAU); ctx.stroke();
+    // travelling pulse
+    const waiting = !!g.portal; // the Warden is dead: the waiting room
+    const portalAngle = waiting ? Math.atan2(g.portal.y - arena.y, g.portal.x - arena.x) : null;
+    let pulseA;
+    let br = 1;
+    if (waiting && portalAngle != null) {
+      // ease onto the portal's angle, then breathe with the gate
+      const base = (this.bgTime * AW.pulseSpeed * 0.3) % TAU;
+      let d = ((portalAngle - base) % TAU + TAU) % TAU;
+      if (d > Math.PI) d -= TAU;
+      const near = Math.max(0, 1 - Math.abs(d) / 1.2);
+      pulseA = base + d * near * near * (0.2 + 0.8 * Math.min(1, Math.max(0, arena.t - 1) / 3));
+      br = 1 + 0.25 * Math.sin(this.bgTime * CFG.portal.visual.breath);
+    } else {
+      pulseA = (this.bgTime * AW.pulseSpeed) % TAU;
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = wall.pulseA * ease * br;
+    ctx.strokeStyle = wall.pulse;
+    ctx.lineWidth = Math.max(1.5, wall.rimW + 1.5);
+    ctx.beginPath(); ctx.arc(ax, ay, rimRadius, pulseA - AW.pulseWidth, pulseA + AW.pulseWidth); ctx.stroke();
+    // the "room seals" flash after the rise-in lands
+    if (arena.t > AW.riseIn && arena.t < AW.riseIn + AW.sealFlash) {
+      const k = 1 - (arena.t - AW.riseIn) / AW.sealFlash;
+      ctx.globalAlpha = AW.sealA * k;
+      ctx.strokeStyle = wall.pulse;
+      ctx.lineWidth = wall.bandW + 8;
+      ctx.beginPath(); ctx.arc(ax, ay, R, 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
   // Radii are PC-pixel sizes, scaled by ss so sprites keep their PC screen
   // fraction on phones (proportional parity). Floors keep them visible.
   glow(x, y, r, color, alpha) {
@@ -462,17 +837,41 @@ export class Renderer {
     }
     ctx.closePath();
   }
+  // n-pointed star (alternating ro/ri radii) — the R41 shape-language
+  // primitive (spiked motes/husks/spitters, the frost diamond segments).
+  star(x, y, n, ro, ri, rot, color, alpha = 1) {
+    const ctx = this.ctx;
+    ro = ro * this.ss; ri = ri * this.ss;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < n * 2; i++) {
+      const a = rot + (i / (n * 2)) * TAU;
+      const rr = i % 2 === 0 ? ro : ri;
+      const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
 
   drawBackground(W, H, camX, camY) {
     const ctx = this.ctx;
     const g = this.game;
     const cx = W / 2, cy = H / 2;
 
-    // Cave base: a themed world (R39) owns its own cave — no per-depth ramp,
-    // no depth-9 tint (the world IS the identity; the descent flash + toast
-    // sell the transition). Neon keeps the original behavior: the biome tint
-    // shifts hue as you descend, t = 0 at depth 1 (byte-identical base).
+    // Cave base: a themed world (R39) owns its own cave — no per-depth ramp
+    // (the world IS the identity; the descent flash + toast sell the
+    // transition). Neon keeps the original behavior: the biome tint shifts
+    // hue as you descend, t = 0 at depth 1. The ENVIRONMENT tables (ground
+    // structure, dust, wall, vignette) come from `neonEnv` for neon and from
+    // the world's own entry otherwise (R41 Art spec, probe-verified):
+    // brightness is identity, and every layer is VISIBLE on the phone —
+    // the "invisible background" reports (×2) killed the old whisper budget.
     const tw = CFG.themes.worlds[g.theme];
+    const env = tw || CFG.themes.neonEnv;
     let bg0, bg1;
     if (tw) {
       bg0 = tw.bg0; bg1 = tw.bg1;
@@ -490,64 +889,50 @@ export class Renderer {
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    // per-depth ambient tint
+    // ambient tint (the world's hue for themed worlds, the depth ramp for neon)
     const dc = g.depthColor();
     grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.55);
     grad.addColorStop(0, withAlpha(dc, 0.09));
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    // Cavern-wall fractal texture: two precomputed tiles tiled with slow
-    // camera parallax — z slower than every mote (0.06/0.12 < 0.15), so this
-    // is the deep wall, not the midground. Layer A drifts; layer B is static
-    // (a counter-rotation was cut: at 0.018 alpha it was never seen — FE).
-    // Scaled by bs like the motes (R26 phone parity); alpha from CFG.bg —
-    // far below the motes, so it never reads as pickups.
-    // R37 (the "empty background" report): the floor is 0.5, not 0.25 — at
-    // 0.25 the tile features were sub-pixel on screen. `vis` is the
-    // small-screen compensation (×1.5 at the 360px band, ×1.0 on PC):
-    // small screens lose contrast + AA coverage, so the wall's alpha pays
-    // for it the way the text floors do.
+    // Ground structure (R41): the world's precomputed tiles, tiled with slow
+    // camera parallax — z slower than every mote (< 0.15), so this is the
+    // deep ground, not the midground. Scaled by bs like the motes (R26 phone
+    // parity); `vis` is the small-screen compensation (×1.5 at the 360px
+    // band, ×1.0 on PC): small screens lose contrast + AA coverage, so the
+    // ground's alpha pays for it the way the text floors do.
     const bs = Math.max(0.5, Math.min(1, W / 1920));
     const vis = 1 + (1 - bs);
-    if (!this.fractals) this.fractals = makeFractalTiles();
-    const [tileA, tileB] = this.fractals;
-    ctx.globalCompositeOperation = 'lighter';
-    {
-      const sA = 440 * bs;
-      const ox = ((camX * 0.06 + this.bgTime * 5) % sA + sA) % sA;
-      const oy = ((camY * 0.06 + this.bgTime * 3.2) % sA + sA) % sA;
-      ctx.globalAlpha = CFG.bg.fractalA * vis;
-      const nx = Math.ceil(W / sA) + 1, ny = Math.ceil(H / sA) + 1;
+    if (!this.tiles) this.tiles = makeTiles();
+    for (const L of env.ground) {
+      const tile = this.tiles[L.tile];
+      const s = L.s * bs;
+      const ox = (((camX * L.z + this.bgTime * L.drift[0]) % s) + s) % s;
+      const oy = (((camY * L.z + this.bgTime * L.drift[1]) % s) + s) % s;
+      ctx.globalCompositeOperation = L.add ? 'lighter' : 'source-over';
+      // Clamp: the canvas spec IGNORES a globalAlpha set outside [0,1] (the
+      // attribute keeps its PREVIOUS value) — on the phone vis=1.5 pushed the
+      // inkwell wash (0.85) to 1.275 and it silently drew at the grain
+      // layer's 0.105: the study's ink blots washed out to flat brown.
+      ctx.globalAlpha = Math.min(1, L.alpha * vis);
+      const nx = Math.ceil(W / s) + 1, ny = Math.ceil(H / s) + 1;
       for (let ix = 0; ix < nx; ix++)
         for (let iy = 0; iy < ny; iy++)
-          ctx.drawImage(tileA, ix * sA - ox, iy * sA - oy, sA, sA);
-
-      const sB = 640 * bs;
-      const oxB = ((camX * 0.12) % sB + sB) % sB;
-      const oyB = ((camY * 0.12) % sB + sB) % sB;
-      ctx.globalAlpha = CFG.bg.fractalB * vis;
-      const nxB = Math.ceil(W / sB) + 1, nyB = Math.ceil(H / sB) + 1;
-      for (let ix = 0; ix < nxB; ix++)
-        for (let iy = 0; iy < nyB; iy++)
-          ctx.drawImage(tileB, ix * sB - oxB, iy * sB - oyB, sB, sB);
+          ctx.drawImage(tile, ix * s - ox, iy * s - oy, s, s);
     }
     ctx.globalAlpha = 1;
 
-    // parallax motes. Screen-space, so they must scale with the screen (bs)
-    // to keep their PC subtlety on phones (playtest b19: "the background
-    // dots are much too big" — they were 5x more prominent at 360px than
-    // 1920px). Dimmed further at b26: with the world sprites now at PC
-    // fraction the dots read as foreground noise and get confused with
-    // pickups/enemies (playtest: "make the background dots a little dimmer").
-    // R37: radius floored at 2.8 (pre-ss) so the smallest mote is a soft
-    // ~2px dust disc on the 360px band instead of a 1px hard dot; alpha pays
-    // the same `vis` compensation. PC (bs=1) is the b26-tuned state.
+    // parallax dust. Screen-space, so it scales with the screen (bs) to keep
+    // its PC subtlety on phones (playtest b19). Radius floored at 2.8 (pre-ss)
+    // so the smallest mote is a soft ~2px dust disc on the 360px band instead
+    // of a 1px hard dot (R37). Color/alpha are the world's (R41): dust peaks
+    // at 4-8 ΔL on every base — present, never pickup-shaped.
     for (const m of BG_MOTES) {
       const px = ((m.x * W - camX * m.z) % W + W) % W;
       const py = ((m.y * H - camY * m.z) % H + H) % H;
-      const tw = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
-      this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), '#8fb4ff', 0.065 * tw * m.z * 2 * vis);
+      const twk = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
+      this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), env.dust.color, env.dust.alpha * twk * m.z * 2 * vis);
     }
     ctx.globalCompositeOperation = 'source-over';
 
@@ -559,7 +944,9 @@ export class Renderer {
     if (beat) {
       if (beat.pulse) { // the deep pulse (abyss): a slow radial breath
         const p = 0.5 + 0.5 * Math.sin(this.bgTime * TAU / beat.pulse.period);
-        const pc = mixHex(hslHex(tw.hue, 0.9, 0.62), '#000000', 0.6);
+        // R41: 0.4 black-mix (was 0.6) — at 0.6 the breath sat at the edge
+        // of perceptibility on the dark base; 0.4 clears the +9 ΔL floor.
+        const pc = mixHex(hslHex(tw.hue, 0.9, 0.62), '#000000', 0.4);
         grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7);
         // alpha = base + base*p (R40 Art spec; FE caught the shipped 0.5x
         // factor — at half amplitude the breath was at the edge of
@@ -577,7 +964,9 @@ export class Renderer {
           const glint = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(Math.PI * this.bgTime / b.gl + b.ph)), 6);
           ctx.globalCompositeOperation = 'lighter';
           ctx.strokeStyle = withAlpha(beat.color, b.a * glint * vis);
-          ctx.lineWidth = Math.max(1, 1.4 * bs);
+          // R41: wider streak (1.5/2.4 bs) — at 1/1.4 the glint line sat
+          // under the beat floor on the phone (probe ΔL 10.7 needs it).
+          ctx.lineWidth = Math.max(1.5, 2.4 * bs);
           ctx.beginPath(); ctx.moveTo(px, py);
           ctx.lineTo(px - b.vx * 0.15, py - b.vy * 0.15); ctx.stroke();
         } else if (g.theme === 'inkwell') {
@@ -600,9 +989,12 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // Edge vignette, tinted by the world (R41): the pocket of light sits on
+    // top of the base, so the edges fall toward the world's own dark, not
+    // neutral black (probe base-edge L* 3-12 per world).
     grad = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.75);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.55)');
+    grad.addColorStop(1, withAlpha(env.vign || '#000000', 0.55));
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
@@ -626,17 +1018,25 @@ export class Renderer {
     const pCore = skp.core || CFG.palette.playerCore;
     const pHeart = skp.heart || '#fff6d8';
     const pHead = skp.head || '#ffffff';
-    const bodyC = dimT > 0.01 ? mixHex(pBody, '#43536e', dimT) : pBody;
-    const coreC = dimT > 0.01 ? mixHex(pCore, '#5b6b8c', dimT) : pCore;
-    const heartC = dimT > 0.01 ? mixHex(pHeart, '#43536e', dimT) : pHeart;
-    const headC = dimT > 0.01 ? mixHex(pHead, '#6f7f9f', dimT) : pHead;
+    // R41: the dim recede blends toward the WORLD's dark (skin.dim), not a
+    // shared steel — the old #43536e was BRIGHTER than the new lamp-lit
+    // bases, so the dim worm glowed instead of receding. Per-world targets
+    // are ≥10 L* below the local base (probe §6).
+    const dim = this.skin.dim || NEON_SKIN.dim;
+    const bodyC = dimT > 0.01 ? mixHex(pBody, dim.body, dimT) : pBody;
+    const coreC = dimT > 0.01 ? mixHex(pCore, dim.core, dimT) : pCore;
+    const heartC = dimT > 0.01 ? mixHex(pHeart, dim.heart, dimT) : pHeart;
+    const headC = dimT > 0.01 ? mixHex(pHead, dim.head, dimT) : pHead;
     if (dimT > 0.01) {
       ga *= 1 - 0.55 * dimT;                                 // the halo recedes ~half
       ga *= 0.82 + 0.18 * Math.sin(this.bgTime * 13.0);      // the gutter (5× the vignette's 2.6 rad/s — one shared 2.42s period, no beating)
     }
+    // shape.player (R41): the world's cut of your trail (neon shape {} → ×1)
+    const pshp = (this.skin.shape || {}).player || {};
+    const tailMul = (pshp.tailStretch || 1) * (pshp.tailWide || 1);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * 3 * beacon * gl, bodyC, Math.max(0, t.life / 0.35) * 0.5 * ga);
+      this.glow(x, y, p.radius * 3 * beacon * gl * tailMul, bodyC, Math.max(0, t.life / 0.35) * 0.5 * ga);
     }
     const x = sx(p.x), y = sy(p.y);
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
@@ -664,12 +1064,17 @@ export class Renderer {
       const r = p.radius * sc;
       this.glow(bx, by, r * 3.4 * beacon * gl, bodyC, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * ga);
       ctx.globalAlpha = bodyA;
-      this.core(bx, by, r * 0.9, i === 0 ? coreC : bodyC);
+      // shape.player.segShape (R41): frost's worm is CRYSTALLINE — diamond
+      // segments instead of round ones (neon default: circles). Enlarged
+      // (R41 FE): at 1/3 scale 0.95r read as the same white glow — the
+      // points must stick out past the halo to say "diamond" in 5 seconds.
+      if (pshp.segShape === 'diamond') this.star(bx, by, 4, r * 1.5, r * 0.8, this.bgTime * 0.6, i === 0 ? coreC : bodyC, bodyA);
+      else this.core(bx, by, r * 0.9, i === 0 ? coreC : bodyC);
       ctx.globalAlpha = 1;
     }
     this.glow(x, y, p.radius * 2.2 * beacon * gl, heartC, bodyA * ga);
     ctx.globalAlpha = bodyA;
-    this.core(x + fx * p.radius * 0.4, y + fy * p.radius * 0.4, p.radius * 0.5, headC);
+    this.core(x + fx * p.radius * 0.4 * S, y + fy * p.radius * 0.4 * S, p.radius * 0.5, headC);
     ctx.globalAlpha = 1;
 
     if (p.hp < p.maxHp) {
@@ -692,6 +1097,9 @@ export class Renderer {
     // wears the skin.
     const skE = this.skin.enemy || {};
     const skW = e.kind === 'warden' ? (this.skin.warden || {}) : null;
+    // shape (R41): the world's shape language — parameter tables consumed
+    // with ?? fallbacks; neon shape {} → every default (shipped geometry).
+    const shape = this.skin.shape || {};
 
     // Warden telegraph: lerp red -> white-hot, spikes extend
     let color = skE[e.kind] || e.color;
@@ -710,58 +1118,128 @@ export class Renderer {
 
     switch (e.kind) {
       case 'mote': {
-        const pulse = 1 + 0.1 * Math.sin(e.t * 5);
-        this.core(x, y, r * 0.7 * pulse, '#ffffff');
-        // short wobble tail
-        for (let i = 1; i <= 2; i++) {
-          const tx = x - Math.cos(e.angle) * i * 5 * S + Math.sin(e.t * 4 + i) * 2 * S;
-          const ty = y - Math.sin(e.angle) * i * 5 * S + Math.cos(e.t * 4 + i) * 2 * S;
-          this.glow(tx, ty, 4, color, 0.4 - i * 0.15);
+        const shp = shape.mote || {};
+        const pulse = 1 + (shp.pulse ?? 0.1) * Math.sin(e.t * (shp.pulseSpeed ?? 5));
+        if (shp.spikes) this.star(x, y, shp.spikes, r * 0.7 * pulse * (1 + shp.spikeLen), r * 0.5 * pulse, e.angle, color, 0.95);
+        else this.core(x, y, r * 0.7 * pulse, color);
+        this.core(x, y, r * 0.4, '#ffffff'); // the white anchor dot: universal enemy cue
+        if (shp.blob) { // ink blotch: a drifting sub-dot (blotchy, not spiky)
+          ctx.globalAlpha = 0.6;
+          this.core(x + Math.cos(e.t * 1.3) * r * 0.5 * S, y + Math.sin(e.t * 1.3) * r * 0.5 * S, r * 0.42, color);
+          ctx.globalAlpha = 1;
+        }
+        if (shp.tendril) { // the deep has no hard edges: a trailing tendril
+          const tx0 = x - Math.cos(e.angle) * r * 1.2 * S, ty0 = y - Math.sin(e.angle) * r * 1.2 * S;
+          ctx.strokeStyle = withAlpha(color, 0.6);
+          ctx.lineWidth = Math.max(0.75, 1.2 * S);
+          ctx.beginPath();
+          ctx.moveTo(tx0, ty0);
+          ctx.lineTo(tx0 - Math.cos(e.angle) * 9 * S + Math.sin(e.t * 3) * 2.5 * S,
+                     ty0 - Math.sin(e.angle) * 9 * S + Math.cos(e.t * 3) * 2.5 * S);
+          ctx.stroke();
+        }
+        // short wobble tail (length/wiggle per world)
+        const tailN = shp.tailN ?? 2;
+        for (let i = 1; i <= tailN; i++) {
+          const tx = x - Math.cos(e.angle) * i * (shp.tailGap ?? 5) * S + Math.sin(e.t * 4 + i) * (shp.tailWig ?? 2) * S;
+          const ty = y - Math.sin(e.angle) * i * (shp.tailGap ?? 5) * S + Math.cos(e.t * 4 + i) * (shp.tailWig ?? 2) * S;
+          this.glow(tx, ty, 4, color, Math.max(0, 0.4 - i * 0.12));
         }
         break;
       }
       case 'dart': {
+        const shp = shape.dart || {};
+        const lenM = shp.dartLen ?? 1, widM = shp.dartWid ?? 1;
         ctx.save(); ctx.translate(x, y); ctx.rotate(e.angle);
-        ctx.fillStyle = '#ffffff';
+        ctx.globalCompositeOperation = 'lighter'; // the body wears the world's skin
+        ctx.fillStyle = color;
         ctx.beginPath();
-        ctx.moveTo(r * 1.3 * S, 0); ctx.lineTo(-r * 0.8 * S, r * 0.7 * S); ctx.lineTo(-r * 0.8 * S, -r * 0.7 * S);
+        ctx.moveTo(r * 1.3 * lenM * S, 0); ctx.lineTo(-r * 0.8 * S, r * 0.7 * widM * S); ctx.lineTo(-r * 0.8 * S, -r * 0.7 * widM * S);
         ctx.closePath(); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
         ctx.restore();
+        if (shp.tipDot) this.core(x + Math.cos(e.angle) * r * 1.0 * lenM * S, y + Math.sin(e.angle) * r * 1.0 * lenM * S, r * 0.3, '#ffffff');
+        if (shp.tailDot) this.core(x - Math.cos(e.angle) * r * 0.8 * S, y - Math.sin(e.angle) * r * 0.8 * S, r * 0.35, mixHex(color, '#000000', 0.4));
         break;
       }
       case 'husk': {
-        const rot = e.t * 0.16;
+        const shp = shape.husk || {};
+        const rot = e.t * (shp.spin ?? 0.16);
+        const gap = shp.ringGap || 0;
+        if (shp.spikeLen > 0) { // spiked husk (ember/inkwell: the world's spikes)
+          this.star(x, y, shp.sides ?? 5, r * 1.15 * (1 + shp.spikeLen), r * 0.85, rot, color, 0.92);
+        } else if (gap > 0) { // broken ring (inkwell: blotchy and broken)
+          ctx.strokeStyle = withAlpha(color, 0.9);
+          ctx.lineWidth = Math.max(0.75, 2.5 * S);
+          ctx.beginPath(); ctx.arc(x, y, r * 1.1 * S, rot + gap, rot + TAU - gap); ctx.stroke();
+        } else { // plain polygon (frost: sides 7 crystal; neon default: 6)
+          ctx.strokeStyle = withAlpha(color, 0.9);
+          ctx.lineWidth = Math.max(0.75, 2.5 * S);
+          this.poly(x, y, r * 1.15, shp.sides ?? 6, rot); ctx.stroke();
+        }
+        if (shp.facets) { // crystal facet: a second, smaller ring inside (frost)
+          ctx.strokeStyle = withAlpha(color, 0.55);
+          ctx.lineWidth = Math.max(0.5, 1.4 * S);
+          this.poly(x, y, r * 0.78, (shp.sides ?? 6) + 1, rot + 0.4); ctx.stroke();
+        }
         this.core(x, y, r * 0.7, '#ffffff');
-        ctx.strokeStyle = withAlpha(color, 0.9);
-        ctx.lineWidth = Math.max(0.75, 2.5 * S);
-        this.poly(x, y, r * 1.15, 6, rot); ctx.stroke();
-        // cracked core
-        ctx.strokeStyle = withAlpha(color, 0.6);
-        ctx.lineWidth = Math.max(0.5, 1.5 * S);
-        ctx.beginPath(); ctx.moveTo(x - r * 0.4 * S, y - r * 0.3 * S); ctx.lineTo(x, y + r * 0.2 * S); ctx.lineTo(x + r * 0.4 * S, y - r * 0.2 * S); ctx.stroke();
+        if (shp.cracked !== false) { // cracked core (frost/abyss: no crack)
+          const cc = mixHex(color, '#ffffff', 0.5);
+          ctx.strokeStyle = withAlpha(cc, 0.6);
+          ctx.lineWidth = Math.max(0.5, 1.5 * S);
+          ctx.beginPath();
+          ctx.moveTo(x - r * 1.2 * S, y - r * 0.9 * S);
+          ctx.lineTo(x, y + r * 0.6 * S);
+          ctx.lineTo(x + r * 1.2 * S, y - r * 0.6 * S);
+          ctx.stroke();
+        }
+        if (shp.tendrils) { // the deep drifts: hanging tendrils (abyss)
+          ctx.strokeStyle = withAlpha(color, 0.55);
+          ctx.lineWidth = Math.max(0.5, 1 * S);
+          for (let k = 0; k < shp.tendrils; k++) {
+            const a = Math.PI / 2 + (k - (shp.tendrils - 1) / 2) * 0.45;
+            const hx = x + Math.cos(a) * r * 0.9 * S, hy = y + Math.sin(a) * r * 0.9 * S;
+            ctx.beginPath();
+            ctx.moveTo(hx, hy);
+            ctx.lineTo(hx + Math.sin(e.t * 1.5 + k) * 2 * S, hy + r * 0.9 * S + Math.cos(e.t * 1.3 + k) * 1.5 * S);
+            ctx.stroke();
+          }
+        }
         break;
       }
       case 'spitter': {
-        const rot = e.angle;
-        this.core(x, y, r * 0.6, '#ffffff');
-        ctx.strokeStyle = withAlpha(color, 0.9);
-        ctx.lineWidth = Math.max(0.75, 2 * S);
-        this.poly(x, y, r * 1.05, 4, rot); ctx.stroke();
-        // mouth node brightens before firing
+        const shp = shape.spitter || {};
         const ready = Math.max(0, 1 - (e.fireCd - 0.4) / 0.6);
+        const n = shp.sides || 4;
+        if (shp.spikeLen > 0) this.star(x, y, n, r * 1.05 * (1 + shp.spikeLen), r * 0.75, e.angle, color, 0.9);
+        else { // smooth body (abyss: the deep has no hard edges)
+          ctx.globalAlpha = 0.9;
+          this.core(x, y, r * 0.95, color);
+          ctx.globalAlpha = 1;
+        }
         const mx = x + Math.cos(e.angle) * r * 0.9 * S, my = y + Math.sin(e.angle) * r * 0.9 * S;
-        this.glow(mx, my, r * (0.5 + ready * 0.8), color, 0.5 + ready * 0.5);
+        if (shp.lure) { // a line from the body to the mouth: it HOOKS you in
+          ctx.strokeStyle = withAlpha(color, 0.7);
+          ctx.lineWidth = Math.max(0.5, 1 * S);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(mx, my); ctx.stroke();
+        }
+        // mouth node brightens before firing (per-world glow reach)
+        this.glow(mx, my, r * (0.5 + ready * 0.8 * (shp.mouthGlow ?? 1)), color, 0.5 + ready * 0.5);
         this.core(mx, my, r * 0.28 * (0.8 + ready * 0.6), '#ffffff');
         break;
       }
       case 'warden': {
-        // 8 slow-rotating spikes
-        const spR = r * (1.25 + tele * 0.35) * S;
+        // slow-rotating spikes — the world's cut of the boss's silhouette
+        // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
+        const wshp = shape.warden || {};
+        const spikes = wshp.spikes ?? 8;
+        const lenMul = wshp.spikeLenMul ?? 1, widMul = wshp.spikeWidMul ?? 1;
+        const spR = r * (1.25 + tele * 0.35) * lenMul * S;
         const spIn = r * 1.05 * S;
         ctx.strokeStyle = withAlpha(color, 0.9 * ph);
-        ctx.lineWidth = Math.max(1, 4 * S);
-        for (let i = 0; i < 8; i++) {
-          const a = e.t * 0.5 + (i / 8) * TAU;
+        ctx.lineWidth = Math.max(1, 4 * S * widMul);
+        for (let i = 0; i < spikes; i++) {
+          const a = e.t * 0.5 + (i / spikes) * TAU;
           ctx.beginPath();
           ctx.moveTo(x + Math.cos(a) * spIn, y + Math.sin(a) * spIn);
           ctx.lineTo(x + Math.cos(a) * spR, y + Math.sin(a) * spR);
@@ -902,3 +1380,7 @@ export class Renderer {
     }
   }
 }
+
+// Exported for the headless completeness gate (smoke Case N): the art
+// tables must be importable in Node (no browser globals at import time).
+export { SKINS, NEON_SKIN, BEATS };
