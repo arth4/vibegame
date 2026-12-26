@@ -101,10 +101,10 @@ html, body {
 .dashfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.08s linear; }
 .dashfill.ready { background: var(--amber-soft); box-shadow: 0 0 10px var(--amber); }
 body.touch #dash { display: none !important; } /* on touch the dash pad wears the cooldown ring */
-@media (max-width: 700px) and (pointer: fine) {
-  /* off the stick thumb's reach, above the dash button where the right thumb lives */
-  #dash { left: auto; right: 24px; bottom: 122px; transform: none; }
-  .dashbar { width: 90px; }
+@media (pointer: fine) {
+  /* small window: off the stick thumb's reach, above the dash marker */
+  body.small #dash { left: auto; right: 24px; bottom: 122px; transform: none; }
+  body.small .dashbar { width: 90px; }
 }
 
 /* -------------------------------------------------------- PINNED BOSS BAR */
@@ -116,7 +116,8 @@ body.touch #dash { display: none !important; } /* on touch the dash pad wears th
 .bosslabel { font-size: 10px; letter-spacing: 0.4em; color: #ff8a8a; }
 .bosstrack { width: 100%; height: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,82,82,0.5); border-radius: 5px; overflow: hidden; }
 .bossfill { height: 100%; width: 100%; background: #ff5252; box-shadow: 0 0 12px rgba(255,82,82,0.7); }
-@media (max-width: 700px) { #bossbar { display: flex; } }
+/* small viewports: the pinned boss bar is on (the Warden is the threat) */
+body.small #bossbar { display: flex; }
 
 /* ----------------------------------------------------------- PAUSE BTN */
 #pause-btn {
@@ -230,27 +231,29 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 .stats .grid label { color: var(--muted); letter-spacing: 0.14em; }
 .stats .grid span { color: var(--ink); font-weight: 700; }
 
-@media (max-width: 560px) {
-  .hpbar { width: 160px; }
-  /* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
-  .hud-right .time, .hud-right .beststat { display: none; }
-  .keys { display: none; }
-  /* the pinned boss bar clears the HP bar + LV/XP row (they overlapped at top:10) */
-  #bossbar { top: 52px; width: 44vw; }
-  .rotate-hint { top: 92px; }
-  /* phone legibility (playtest): the menus and cards were too small to read */
-  .card { width: min(64vw, 260px); padding: 18px 16px 14px; }
-  .card-icon { font-size: 44px; }
-  .card-name { font-size: 16px; }
-  .card-desc { font-size: 13.5px; min-height: 60px; }
-  .card-key { font-size: 12px; }
-  #strand { width: 92vw; }
-  .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
-  .strand-tile { padding: 9px 3px; }
-  .st-icon { font-size: 22px; }
-  .st-name { font-size: 11px; }
-  .st-cost { font-size: 10px; }
-}
+/* Small-viewport rules. Keyed to body.small (SHORT edge < 600px, toggled in
+   main.js) instead of max-width: a phone in LANDSCAPE has a WIDE viewport and
+   must keep its phone legibility — max-width silently stripped it (playtest:
+   "portrait tiny, landscape zoomed in and cropped"). */
+body.small .hpbar { width: 160px; }
+/* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
+body.small .hud-right .time, body.small .hud-right .beststat { display: none; }
+body.small .keys { display: none; }
+/* the pinned boss bar clears the HP bar + LV/XP row (they overlapped at top:10) */
+body.small #bossbar { top: 52px; width: 44vw; }
+body.small .rotate-hint { top: 92px; }
+/* phone legibility (playtest): the menus and cards were too small to read */
+body.small .card { width: min(64vw, 260px); padding: 18px 16px 14px; }
+body.small .card-icon { font-size: 44px; }
+body.small .card-name { font-size: 16px; }
+body.small .card-desc { font-size: 13.5px; min-height: 60px; }
+body.small .card-key { font-size: 12px; }
+body.small #strand { width: min(620px, 92vw); }
+body.small .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
+body.small .strand-tile { padding: 10px 4px; }
+body.small .st-icon { font-size: 24px; }
+body.small .st-name { font-size: 13px; font-weight: 600; }
+body.small .st-cost { font-size: 11px; }
 
 /* ------------------------------------------------------- TOUCH CONTROLS */
 /* Shown only after the first touch (body.touch, set in input.js). */
@@ -261,18 +264,28 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 .stick-base { width: 112px; height: 112px; border: 2px solid rgba(255,211,106,0.3); background: rgba(255,211,106,0.05); }
 .stick-knob { width: 56px; height: 56px; background: rgba(255,211,106,0.45); box-shadow: 0 0 16px rgba(255,211,106,0.5); }
 /* The dash target is the WHOLE RIGHT HALF of the screen while playing
-   (input.js). This is only a faint see-through marker: where to rest the
-   thumb + the cooldown ring. pointer-events none — the window-level zone
-   owns the tap. */
+   (input.js), and the graphic must not argue with that: a button shape
+   "doesn't match the region", and a border on the half-screen was "messy
+   and distracting" (playtest). So the zone has NO chrome at all — the only
+   thing that ever appears is a faint arc in the bottom-right while the
+   cooldown runs (set in ui.js); when ready, it's invisible. The title hint
+   teaches the region. pointer-events: none — the window-level zone owns
+   the tap. */
 .dash-btn {
-  position: fixed; right: 16px; bottom: 24px; width: 84px; height: 84px; border-radius: 50%;
-  display: none; align-items: center; justify-content: center; z-index: 20;
-  border: 2px solid rgba(95,215,255,0.3); background: transparent;
-  color: rgba(232,236,255,0.55); font-size: 11px; letter-spacing: 0.14em;
+  position: fixed; right: 8px; bottom: 24px; width: 84px; height: 84px; border-radius: 50%;
+  display: none; z-index: 20;
+  border: 2px solid rgba(95,215,255,0.16); background: transparent;
   pointer-events: none;
 }
-body.touch .dash-btn { display: flex; }
-.dash-btn.active { border-color: rgba(95,215,255,0.85); color: var(--ink); box-shadow: 0 0 22px rgba(95,215,255,0.35); }
+body.touch .dash-btn { display: block; }
+.dash-btn.active { border-color: rgba(95,215,255,0.85); box-shadow: 0 0 22px rgba(95,215,255,0.35); }
+
+/* The title is taller than a LANDSCAPE phone's short band (playtest: the
+   bottom of it was cropped out of view). Let it scroll on touch: the page
+   itself can never scroll (html/body overflow hidden), so allowing vertical
+   pan is safe — the game reads pointer events, not scroll. */
+body.touch { touch-action: pan-y; }
+html:has(body.touch) { touch-action: pan-y; }
 
 /* ------------------------------------------------------------- STRAND */
 #title { overflow-y: auto; }

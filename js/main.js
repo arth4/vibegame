@@ -44,8 +44,20 @@ const ui = createUI(root, game, meta);
 initInput();
 initTouch(() => game.mode === 'playing'); // right-half dash zone only fires in-run
 
-function resize() { renderer.resize(); }
+function resize() {
+  // Phone legibility can't key off max-width: a landscape phone has a WIDE
+  // viewport. Key the small-screen class to the SHORT edge instead, and refit
+  // the canvas.
+  document.body.classList.toggle('small', Math.min(window.innerWidth, window.innerHeight) < 600);
+  renderer.resize();
+}
 window.addEventListener('resize', resize);
+// Fullscreen entry + orientation lock don't always fire 'resize' with settled
+// dimensions (playtest: fullscreen showed a cropped, zoomed canvas) — refit
+// explicitly on both transitions.
+document.addEventListener('fullscreenchange', () => setTimeout(resize, 100));
+if (screen && screen.orientation && screen.orientation.addEventListener)
+  screen.orientation.addEventListener('change', resize);
 resize();
 
 // Unlock audio on the first user gesture.

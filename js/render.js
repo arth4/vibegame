@@ -70,9 +70,13 @@ export class Renderer {
     this.canvas.style.width = w + 'px';
     this.canvas.style.height = h + 'px';
     // Small viewports zoom out so the phone sees the arena, not a sliver of it
-    // (vs<1 spreads the world). The old inverted ratio zoomed out on desktop
-    // instead — fixed: 390px -> 0.75, 720p -> 1.0.
-    this.vs = Math.min(1, Math.min(w, h) / 520);
+    // (vs<1 spreads the world; sprites keep their screen size). The old
+    // inverted ratio zoomed out on desktop instead — fixed: 390px -> 0.75,
+    // 720p -> 1.0. A landscape phone shows a wide, SHORT band, so zoom out a
+    // bit more there: the arena was reading as cropped/zoomed (playtest).
+    const small = Math.min(w, h);
+    const div = (w > h && small < 600) ? 640 : 520;
+    this.vs = Math.min(1, small / div);
     this.game.setCamera(w, h);
   }
 

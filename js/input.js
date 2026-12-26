@@ -61,7 +61,9 @@ export function clearEdges() {
 // Left half: virtual stick, touch-origin based, analog. Right half: the dash
 // ZONE — playtest: a button was too small to press, so the whole half is the
 // target (a resting thumb can't fire it: the zone only triggers on a fresh
-// touch-down). A faint see-through marker shows where to rest + the cooldown.
+// touch-down). The zone has no chrome (playtest: a button shape "doesn't
+// match the region", a half-screen border was "messy") — a faint arc appears
+// bottom-right only while the cooldown runs (ui.js).
 // Activates on the first touch, so mouse/keyboard players see nothing.
 const STICK_DEAD = 14, STICK_MAX = 56;
 let touchOn = false, stickId = null, stickOX = 0, stickOY = 0, dashTO = null;
@@ -73,7 +75,8 @@ function showTouchUI() {
   document.body.classList.add('touch');
   baseEl = document.createElement('div'); baseEl.className = 'stick-base';
   knobEl = document.createElement('div'); knobEl.className = 'stick-knob';
-  dashEl = document.createElement('div'); dashEl.className = 'dash-btn'; dashEl.textContent = 'DASH';
+  // No text, no label: the zone has no chrome — only the cooldown arc (ui.js).
+  dashEl = document.createElement('div'); dashEl.className = 'dash-btn';
   document.body.append(baseEl, knobEl, dashEl);
 }
 

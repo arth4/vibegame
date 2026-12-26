@@ -46,6 +46,7 @@ export function createUI(root, game, meta) {
     <h2>PAUSED</h2>
     <p class="lsub">P / Esc to resume &middot; M to mute</p>
     <p class="lsub touch-only">tap anywhere to resume</p>
+    <button id="fs-btn-pause" class="fs-btn">&#9974; FULLSCREEN</button>
   </div>
 
   <div id="levelup" class="overlay hidden">
@@ -134,9 +135,12 @@ export function createUI(root, game, meta) {
     const ready = 1 - Math.max(0, p.dashCd) / p.stats.dashCdMax;
     el.dashfill.style.width = (Math.max(0, Math.min(1, ready)) * 100) + '%';
     el.dashfill.classList.toggle('ready', ready >= 1);
-    // The see-through dash marker wears a faint cooldown ring.
+    // The dash zone has no chrome: the ring is invisible when ready and a
+    // faint arc only while the cooldown runs.
     const pad = document.querySelector('.dash-btn');
-    if (pad) pad.style.background = `conic-gradient(rgba(95,215,255,0.3) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.05) 0)`;
+    if (pad) pad.style.background = ready >= 1
+      ? 'transparent'
+      : `conic-gradient(rgba(95,215,255,0.4) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.08) 0)`;
   }
 
   // Lumens: permanent mutation unlocks, shown on the title screen.
@@ -217,7 +221,9 @@ export function createUI(root, game, meta) {
   // Safari allows neither for web pages (video-only fullscreen, no
   // orientation lock), so the button hides itself there; the rotate hint
   // remains the honest answer on iPhone.
-  const fsBtns = [q('#fs-btn-title'), q('#fs-btn-over')];
+  // Title, game-over AND pause: a mid-run fullscreen exit (Android back
+  // button) must have a way back in, and pause is always reachable.
+  const fsBtns = [q('#fs-btn-title'), q('#fs-btn-over'), q('#fs-btn-pause')];
   const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   function syncFs() {
