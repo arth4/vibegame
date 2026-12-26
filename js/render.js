@@ -200,6 +200,20 @@ export class Renderer {
 
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
 
+    // The fired shockwave is a WORLD hazard, not Warden art: it keeps
+    // simulating up to ~0.65s after its caster dies (the most common kill
+    // moment — you're right next to it). Drawn here so it can never vanish
+    // while still lethal. (QA R28: ring drawn in the Warden case was
+    // invisible-damage when the boss dropped mid-ring.)
+    const sw = g.shockwave;
+    if (sw) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#ff5252', Math.max(0, 1 - 0.7 * sw.r / sw.max) * 0.8); // floor 0.24: a player at the zone edge must still see the wave arrive
+      ctx.lineWidth = Math.max(2, 10 * S);
+      ctx.beginPath(); ctx.arc(sx(sw.x), sy(sw.y), Math.max(1, sw.r * S), 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
     this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.dimT);
 
     for (const pt of g.particles) {
@@ -429,11 +443,17 @@ export class Renderer {
     // Warden telegraph: lerp red -> white-hot, spikes extend
     let color = e.color;
     let tele = 0;
-    if (e.kind === 'warden') tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
+    let ph = 1; // overall alpha for the Warden body (1 = solid)
+    if (e.kind === 'warden') {
+      tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
+      // A3 phase: untargetable ghost — a void flicker (it drifts, so it reads
+      // as evading, not a frozen bug). Stays RED: the hue table is reserved.
+      if (e.state === 'phase') ph = 0.25 + 0.15 * Math.sin(this.bgTime * 20);
+    }
     if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
     if (e.blind) color = mixHex(color, '#1a2033', 0.55); // the dark has swallowed it
 
-    this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, e.blind ? 0.5 : 0.95);
+    this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, (e.blind ? 0.5 : 0.95) * ph);
 
     switch (e.kind) {
       case 'mote': {
@@ -485,7 +505,7 @@ export class Renderer {
         // 8 slow-rotating spikes
         const spR = r * (1.25 + tele * 0.35) * S;
         const spIn = r * 1.05 * S;
-        ctx.strokeStyle = withAlpha(color, 0.9);
+        ctx.strokeStyle = withAlpha(color, 0.9 * ph);
         ctx.lineWidth = Math.max(1, 4 * S);
         for (let i = 0; i < 8; i++) {
           const a = e.t * 0.5 + (i / 8) * TAU;
@@ -494,9 +514,40 @@ export class Renderer {
           ctx.lineTo(x + Math.cos(a) * spR, y + Math.sin(a) * spR);
           ctx.stroke();
         }
+        ctx.globalAlpha = ph;
         this.core(x, y, r * 0.75, color);
-        this.glow(x, y, r * 1.2, '#ff8a8a', e.blind ? 0.2 : 0.9); // its own spore color, not the player's cream
         this.core(x, y, r * 0.28, e.blind ? '#ff9a9a' : '#ffffff'); // white-hot pupil (red when blind)
+        ctx.globalAlpha = 1;
+        this.glow(x, y, r * 1.2, '#ff8a8a', (e.blind ? 0.2 : 0.9) * ph); // its own spore color, not the player's cream
+        // Archetype tells: same red silhouette, identity read from the aura.
+        if (e.arch >= 2) { // A2: a dark-red ring a touch beyond the spikes (static)
+          ctx.strokeStyle = withAlpha('#7a1f1f', 0.85 * ph);
+          ctx.lineWidth = Math.max(1, 3 * S);
+          ctx.beginPath(); ctx.arc(x, y, r * 1.7 * S, 0, TAU); ctx.stroke();
+        }
+        if (e.arch >= 3) { // A3: that plus a slow-rotating dashed void ring
+          ctx.save();
+          ctx.globalAlpha = ph;
+          ctx.setLineDash([Math.max(4, 7 * S), Math.max(5, 9 * S)]); // 7px dash is 2.3px at 1/3 scale — too fine to read as dashed on a phone
+          ctx.lineDashOffset = -this.bgTime * 30 * S;
+          ctx.strokeStyle = '#2a0f14';
+          ctx.lineWidth = Math.max(1.5, 2.5 * S); // the dashed ring is A3's only at-a-glance tell vs A2
+          ctx.beginPath(); ctx.arc(x, y, r * 2.05 * S, 0, TAU); ctx.stroke();
+          ctx.restore();
+        }
+        // A2+ shockwave telegraph: the final-radius zone, charging as stateT winds down.
+        // Gated on !e.blind: while the player is dim the blind branch owns the Warden
+        // and the wave can never fire — drawing it would be a phantom that dies.
+        if (e.state === 'shockwave' && !e.blind) {
+          const swT = 1 - Math.max(0, e.stateT) / CFG.warden.shockwave.telegraph;
+          // A faint filled disc sells "the GROUND is the zone" (the charge telegraph
+          // is a line; this is an area). Floors raised over the depth-6+ green tint.
+          ctx.fillStyle = withAlpha('#ff5252', (0.04 + 0.10 * swT) * ph);
+          ctx.beginPath(); ctx.arc(x, y, CFG.warden.shockwave.radius * S, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#ff5252', (0.18 + 0.32 * swT) * ph);
+          ctx.lineWidth = Math.max(1, 5 * S);
+          ctx.beginPath(); ctx.arc(x, y, CFG.warden.shockwave.radius * S, 0, TAU); ctx.stroke();
+        }
         const pp = this.game.player;
         // wind-up: a dashed line that tracks you, so the charge is dodgeable
         if (e.state === 'telegraph') {

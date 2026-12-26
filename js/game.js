@@ -58,7 +58,17 @@ export class Game {
   }
 
   depthColorHue() {
-    return (200 + (this.depth - 1) * 34) % 360;
+    // The old linear ramp ran through the RESERVED warm window (0-90°) at
+    // d6-d8 — the art doc allows warm only for the player + Warden, never for
+    // the full-screen cave fill (FE-ordered fix). d1-5 keep the cool ramp
+    // (d1 unchanged: 200); d6+ cycles teal -> green inside the cool band, so
+    // no depth can ever repaint the cave warm. The 336 -> 170 jump at d6 is
+    // covered by the depth flash — the "crossing into a new zone" beat.
+    const d = this.depth;
+    if (d <= 5) return 200 + (d - 1) * 34;
+    // 18-step (not 20): a 20-step cycle lands d10 on 90° — the exact edge of
+    // the reserved warm window. 170/152/134/116/98 stays unambiguously cool.
+    return 170 - 18 * ((d - 6) % 5);
   }
 
   depthColor() {
@@ -100,6 +110,7 @@ export class Game {
     this.dim = false;    // glow failed: heal + hide, at a cost
     this.dimT = 0;       // visual dim blend 0..1 (~300 ms): the ghost state is seen, not just flagged
     this.flareRing = -1; // seconds since the flare ring; <0 = inactive
+    this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
     this.mutCount = {};
     this.enemies = [];
     this.projectiles = [];
@@ -202,6 +213,7 @@ export class Game {
     // Enemies
     for (const e of this.enemies) updateEnemy(e, this, dt);
     this.handleContacts();
+    this.updateShockwave(dt);
 
     // Player projectiles
     for (const p of this.projectiles) {
@@ -413,6 +425,7 @@ export class Game {
     let best = null, bestD2 = range * range;
     for (const e of this.enemies) {
       if (e.dead) continue;
+      if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost: auto-fire must not burn bullets on it
       const dx = e.x - p.x, dy = e.y - p.y;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD2) { bestD2 = d2; best = e; }
@@ -447,6 +460,7 @@ export class Game {
     const pl = this.player;
     for (const e of this.enemies) {
       if (e.dead || p.hit.has(e)) continue;
+      if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is untargetable — a shot passes through
       const rr = p.radius + e.radius;
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
@@ -457,6 +471,24 @@ export class Game {
         if (p.pierce < 0) { p.dead = true; break; }
       }
     }
+  }
+
+  // The Warden's shockwave (A2+): one expanding ground ring, one field —
+  // only one boss exists at a time. Ticked in the sim block (not the
+  // always-on effects block) so it freezes with the game on pause/level-up.
+  updateShockwave(dt) {
+    const sw = this.shockwave;
+    if (!sw) return;
+    sw.r += sw.speed * dt;
+    const pl = this.player;
+    // Same guard as contact damage (handleContacts): i-frames + dash make
+    // you safe, so the wave can't double-dip through invulnerability.
+    if (!sw.hit && pl.invuln <= 0 && !pl.dashActive &&
+        Math.abs(dist(pl.x, pl.y, sw.x, sw.y) - sw.r) < pl.radius + 14) {
+      sw.hit = true;
+      this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null); // base dmg × the Warden's own depthScale multiplier
+    }
+    if (sw.r > sw.max) this.shockwave = null;
   }
 
   handleContacts() {

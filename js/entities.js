@@ -185,10 +185,26 @@ function updateWarden(e, game, dt, ang) {
     // Bright kiting is self-defeating anyway: no kills -> no glow -> dim in ~30-45s.
     moveToward(e, p, e.speed * (far ? 2.8 : 1), dt);
     if (e.stateT <= 0) {
+      // Verb pool by archetype: A1 = today's Warden; A2 adds shockwave; A3 adds
+      // phase. Weights per arch: A2 0.30/0.25/0.20/0.25,
+      // A3 0.25/0.20/0.15/0.20/0.20 (charge/radial/phase/shockwave/summon).
       const roll = Math.random();
-      if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }
-      else if (roll < 0.7) { e.state = 'radial'; e.stateT = 0.2; }
-      else { e.state = 'summon'; e.stateT = 0.3; }
+      if (e.arch >= 3) {
+        if (roll < 0.15) { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
+        else if (roll < 0.40) { e.state = 'telegraph'; e.stateT = 0.7; }
+        else if (roll < 0.60) { e.state = 'radial'; e.stateT = 0.2; }
+        else if (roll < 0.80) { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }
+        else { e.state = 'summon'; e.stateT = 0.3; }
+      } else if (e.arch === 2) {
+        if (roll < 0.30) { e.state = 'telegraph'; e.stateT = 0.7; }
+        else if (roll < 0.55) { e.state = 'radial'; e.stateT = 0.2; }
+        else if (roll < 0.75) { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }
+        else { e.state = 'summon'; e.stateT = 0.3; }
+      } else {
+        if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }
+        else if (roll < 0.7) { e.state = 'radial'; e.stateT = 0.2; }
+        else { e.state = 'summon'; e.stateT = 0.3; }
+      }
     }
     return;
   }
@@ -242,6 +258,29 @@ function updateWarden(e, game, dt, ang) {
     game.audio.play('boss');
     e.state = 'chase';
     e.stateT = rand(2, 3);
+    return;
+  }
+
+  if (e.state === 'shockwave') {
+    // A2+ "don't be HERE": it stops moving (a readable wind-up), then fires the
+    // expanding ground ring. The ring itself is a single game field, ticked in
+    // game.updateShockwave — only one boss exists at a time.
+    if (e.stateT <= 0) {
+      game.shockwave = { x: e.x, y: e.y, r: 0, max: CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+      game.audio.play('shockwave');
+      game.addShake(6);
+      e.state = 'chase';
+      e.stateT = rand(1.6, 2.6);
+    }
+    return;
+  }
+
+  if (e.state === 'phase') {
+    // A3: untargetable for a moment (see game.js projectile/aim skips). It
+    // drifts at 0.4x toward the player rather than freezing — a frozen
+    // untargetable boss reads as a bug, a drifting one reads as evading.
+    moveToward(e, p, e.speed * 0.4, dt);
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4); }
     return;
   }
 

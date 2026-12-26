@@ -91,6 +91,11 @@ export const CFG = {
     summon: 6,
     summonAtPlayer: 0.3, // chance a summon drops near the player (so you can't hide)
     blindSummon: { every: 3, n: 2 }, // while blind it stirs the dark: killable motes, so a dimmed player can re-light mid-fight
+    // Archetype verbs: each depth band adds ONE verb to the shared pool (A1 d1-3 /
+    // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the
+    // same three moves with a new HP bar" (FE variety directive). Same red silhouette.
+    shockwave: { radius: 300, speed: 460, telegraph: 0.7, dmg: 16 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire
+    phase: { duration: 1.2 }, // A3 only: untargetable drift — evasion, not a freeze (a frozen ghost reads as a bug)
   },
 
   fx: {

@@ -27,6 +27,8 @@ export class GameAudio {
     this._killLive = 0;
     this._dimmed = false; // the dim state darkens the whole music bed
     this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
+    this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
+    this._lastShock = -1;    // shockwave boom: one per ring
   }
 
   // Call from the first user gesture; creates/resumes the context lazily. Repeat-safe.
@@ -171,6 +173,51 @@ export class GameAudio {
           lfo.connect(lg); lg.connect(g.gain);
           o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this._master);
           [o1, o2, lfo].forEach((o) => { o.start(t); o.stop(t + 1.1); });
+          break;
+        }
+        case 'shockwaveTelegraph': {
+          // A2+ ground-ring wind-up: ~0.7s of chest pressure, NOT an attack.
+          // One call per state entry; the interval guard stops same-frame
+          // double-calls from stacking a second rumble.
+          if (t - this._lastShockTel < 0.6) return;
+          this._lastShockTel = t;
+          // Slow 40→90Hz rise with a 0.2s onset: pressure building under you
+          this._tone({ t, type: 'sine', f0: 40, f1: 90, dur: 0.7, gain: 0.34, attack: 0.2 });
+          // Faint detuned triangle thickens the rumble; the low noise bed that
+          // opens from 90→260Hz is the "gravel in the floor"
+          this._tone({ t: t + 0.06, type: 'triangle', f0: 44, f1: 88, dur: 0.64, gain: 0.07, attack: 0.25 });
+          this._noiseHit({ t, dur: 0.7, gain: 0.045, type: 'lowpass', f0: 90, f1: 260 });
+          break;
+        }
+        case 'shockwave': {
+          // The ring detonates: sub-thump, louder than 'boss' but ~0.4s — the
+          // short decay is what keeps the 'hurt' audible when the ring
+          // crosses you moments after the boom.
+          if (t - this._lastShock < 0.5) return; // one boom per ring
+          this._lastShock = t;
+          this._tone({ t, type: 'sine', f0: 120, f1: 30, dur: 0.4, gain: 0.6, attack: 0.003 });
+          // low-band gravel crash, fast decay + a brief high-band crackle
+          this._noiseHit({ t, dur: 0.28, gain: 0.26, type: 'lowpass', f0: 700, f1: 110 });
+          this._noiseHit({ t, dur: 0.1, gain: 0.09, type: 'highpass', f0: 1500, q: 0.7 });
+          break;
+        }
+        case 'phase': {
+          // A3 void flicker: a "reversed" whoosh — bandpass sweeps up while the
+          // gain snaps OFF instead of fading — plus a tiny detuned high-sine
+          // pair. Subtle: a reality glitch, not a jumpscare.
+          const ctx = this._ctx;
+          const src = ctx.createBufferSource(); src.buffer = this._noise();
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.2;
+          f.frequency.setValueAtTime(500, t);
+          f.frequency.exponentialRampToValueAtTime(4200, t + 0.22);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.15, t + 0.2);
+          g.gain.setValueAtTime(0.0001, t + 0.24); // hard cut = the reversed snap
+          src.connect(f); f.connect(g); g.connect(this._master);
+          src.start(t); src.stop(t + 0.3);
+          this._tone({ t, type: 'sine', f0: 2489, dur: 0.3, gain: 0.05, attack: 0.05 });
+          this._tone({ t, type: 'sine', f0: 2520, dur: 0.3, gain: 0.05, attack: 0.05 });
           break;
         }
         case 'gameover':

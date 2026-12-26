@@ -11,6 +11,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
+import { makeEnemy } from '../js/entities.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -195,6 +196,38 @@ function checkState(g) {
     assert(dimFrames < frames * 0.1, `D: a killing player rarely dims (${dimFrames}/${frames} frames)`);
   }
   console.log(`D glow     | (see asserts) starved dims, killers don't`);
+}
+
+// --- E: Warden shockwave — the A2 signature verb must actually fire (R28) ----
+// Without this, a regression that stops the wave from ever firing (or from ever
+// dealing damage) would pass A-D silently. Deterministic: force the wind-up.
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  const w = makeEnemy('warden', p.x + 120, p.y, 1);
+  w.arch = 2;                      // A2 owns the shockwave verb
+  w.state = 'shockwave';           // force the wind-up (stateT 0.05 -> fires in ~3 frames)
+  w.stateT = 0.05;
+  g.enemies.push(w);
+  const dt = 1 / 60;
+  let guard = 0;
+  while (!g.shockwave && guard++ < 10) g.update(dt);
+  assert(!!g.shockwave, 'E: the shockwave fires (game.shockwave set)');
+  // The player stands 120px out: the ring's hit band (r ± 26) crosses them.
+  const expect = CFG.warden.shockwave.dmg * g.depthScale.dmg;
+  // Kill the boss mid-ring: the wave is a world hazard and must survive its caster.
+  if (g.shockwave) g.damageEnemy(w, 1e9);
+  assert(!!g.shockwave, 'E: a fired ring survives its boss dying');
+  const hp0 = p.hp;
+  let frames = 0;
+  while (g.shockwave && frames++ < 120) g.update(dt);
+  assert(g.shockwave === null, `E: the ring expires after r > max (${frames} frames)`);
+  // depthScale.dmg creeps up with time, so compare with a small tolerance
+  assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
+  checkState(g);
+  console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, survived the boss, expired`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

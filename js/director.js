@@ -90,6 +90,7 @@ function spawnWarden(game) {
   const x = game.player.x + Math.cos(a) * game.spawnRadius;
   const y = game.player.y + Math.sin(a) * game.spawnRadius;
   const e = makeEnemy('warden', x, y, 1);
+  e.arch = Math.min(3, Math.ceil(game.depth / 3)); // A1 d1-3, A2 d4-6, A3 d7+ — each archetype adds one verb (FE variety)
   e.hp = c.hp * Math.pow(CFG.warden.hpGrowth, game.depth - 1); // exponential: see config comment
   e.maxHp = e.hp;
   e.speed = c.speed * game.depthScale.speed;
