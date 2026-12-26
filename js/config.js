@@ -101,6 +101,14 @@ export const CFG = {
     killBurst: 14,
   },
 
+  // Cavern-wall fractal texture (render.js drawBackground): peak alpha per
+  // layer. Kept far below the parallax motes so the wall reads as texture,
+  // never as pickups (R26).
+  bg: {
+    fractalA: 0.022,
+    fractalB: 0.018,
+  },
+
   palette: {
     bg0: '#04050e',
     bg1: '#0a0e24',

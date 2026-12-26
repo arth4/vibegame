@@ -20,6 +20,11 @@ The most important seat at the table is the **Fun Evaluator**.
 
 - Its one question is the only question that matters: *"Is this actually fun
   to play?"* Fun, satisfying, engaging, compelling — in that order of value.
+- Its second question: *"Does it stay interesting on repeat?"* — the
+  **Variety** audit: boss fights must not be the same three moves with a
+  new HP bar, the environment must change as you descend, and combat needs
+  rhythm (pressure and release) rather than one texture forever. A
+  variety finding is a first-class directive, same as a fun finding.
 - It is invoked **often, at every meaningful gameplay milestone** — a new
   playable slice, each new system, every balance pass, and before any claim of
   "done". It is *never* a final sign-off only.
@@ -44,7 +49,7 @@ enjoyment.
 | **Gameplay Developer** | Implements the systems that run the game | `js/game.js`, `js/entities.js`, `js/director.js`, `js/mutations.js` | Feature + bug work |
 | **Art Director** | Visual identity, graphics, silhouettes, UI look | `docs/art-direction.md`, `js/render.js`, `css/style.css` | New/changed visuals |
 | **Audio Designer** | Music, SFX, the audio experience | `js/audio.js` | New sounds, intensity curve |
-| **Fun Evaluator** | Judges enjoyment; challenges bloat, pretension, boring mechanics | Nothing to own — **verdict only** | **Every milestone. Often. Respect its calls.** |
+| **Fun Evaluator** | Judges enjoyment; challenges bloat, pretension, boring mechanics. **Secondary mandate: Variety** — audit whether repeated play feels samey: do boss fights vary, does the environment change, does combat have rhythm (surge/siege/calm) instead of one texture forever? | Nothing to own — **verdict only** | **Every milestone. Often. Respect its calls.** |
 | **QA Engineer** | Tests, finds bugs, ensures reliability | `test/smoke.mjs`, bug reports | Before "done", after big changes |
 
 ## The loop (how work actually happens)

@@ -28,6 +28,13 @@ function mixHex(a, b, t) {
   const bl = Math.round(A[2] + (B[2] - A[2]) * t);
   return `#${((1 << 24) | (r << 16) | (gg << 8) | bl).toString(16).slice(1)}`;
 }
+// hsl (h: 0-360, s/l: 0..1) -> hex, for the depth-tint mix targets
+function hslHex(h, s, l) {
+  const k = (n) => (n + h / 30) % 12;
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return `#${((1 << 24) | (f(0) << 16) | (f(8) << 8) | f(4)).toString(16).slice(1)}`;
+}
 
 const glowCache = new Map();
 function glowSprite(color) {
@@ -53,12 +60,52 @@ for (let i = 0; i < 46; i++) {
   BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
 }
 
+// Cavern-wall texture: two 256px tiles, precomputed ONCE and tiled in
+// drawBackground with slow camera parallax (per frame: drawImage only).
+// Motif A: phyllotaxis bloom (golden-angle spiral of soft dots).
+// Motif B: self-similar nested hex rings. Content never crosses the tile
+// edge, so tiling produces no seams.
+function makeFractalTiles() {
+  const S = 256, c = S / 2;
+  const tileA = document.createElement('canvas');
+  tileA.width = tileA.height = S;
+  const ga = tileA.getContext('2d');
+  ga.fillStyle = 'rgba(143,180,255,1)'; // same cool family as the motes
+  const C = 12.45; // max radius ~118 + dot < 128, so no dot crosses the tile edge
+  for (let i = 0; i < 90; i++) {
+    const ang = i * 2.399963, r = C * Math.sqrt(i);
+    ga.beginPath();
+    ga.arc(c + Math.cos(ang) * r, c + Math.sin(ang) * r, 0.8 + (i / 89) * 0.8, 0, TAU);
+    ga.fill();
+  }
+  const tileB = document.createElement('canvas');
+  tileB.width = tileB.height = S;
+  const gb = tileB.getContext('2d');
+  gb.strokeStyle = 'rgba(150,168,240,1)';
+  gb.lineWidth = 1.2;
+  let rr = 112;
+  for (let k = 0; k < 4; k++) { // each level rotated a touch, radius ~halved
+    gb.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a2 = k * Math.PI / 12 + (i / 6) * TAU;
+      const px = c + Math.cos(a2) * rr, py = c + Math.sin(a2) * rr;
+      i ? gb.lineTo(px, py) : gb.moveTo(px, py);
+    }
+    gb.closePath();
+    gb.stroke();
+    rr *= 0.52;
+  }
+  return [tileA, tileB];
+}
+
 export class Renderer {
   constructor(canvas, game) {
     this.canvas = canvas;
     this.game = game;
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.bgTime = 0; // background clock; undefined made frame 1 NaN (mote twinkle)
+    this.fractals = null; // wall-texture tiles, built lazily on first draw
   }
 
   resize() {
@@ -242,12 +289,19 @@ export class Renderer {
     const ctx = this.ctx;
     const g = this.game;
     const cx = W / 2, cy = H / 2;
+
+    // Depth biome tint: the cave wall itself shifts hue as you descend.
+    // t = 0 at depth 1 (byte-identical base palette), ramping to 0.3 by depth
+    // 9 — a mood shift, not a repaint (the depth flash sells the transition).
+    const t = Math.min(1, (g.depth - 1) / 8) * 0.3;
+    const bg0 = t ? mixHex(CFG.palette.bg0, hslHex(g.depthColorHue(), 0.45, 0.3), t) : CFG.palette.bg0;
+    const bg1 = t ? mixHex(CFG.palette.bg1, hslHex(g.depthColorHue(), 0.5, 0.16), t) : CFG.palette.bg1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = CFG.palette.bg0;
+    ctx.fillStyle = bg0;
     ctx.fillRect(0, 0, W, H);
 
     let grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.62);
-    grad.addColorStop(0, CFG.palette.bg1);
+    grad.addColorStop(0, bg1);
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
@@ -258,14 +312,43 @@ export class Renderer {
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    // parallax motes. Screen-space, so they must scale with the screen to
-    // keep their PC subtlety on phones (playtest b19: "the background dots
-    // are much too big" — they were 5x more prominent at 360px than 1920px).
-    // Dimmed further at b26: with the world sprites now at PC fraction the
-    // dots read as foreground noise and get confused with pickups/enemies
-    // (playtest: "make the background dots a little dimmer").
+    // Cavern-wall fractal texture: two precomputed tiles tiled with slow
+    // camera parallax — z slower than every mote (0.06/0.12 < 0.15), so this
+    // is the deep wall, not the midground. Layer A drifts; layer B is static
+    // (a counter-rotation was cut: at 0.018 alpha it was never seen — FE).
+    // Scaled by bs like the motes (R26 phone parity); alpha from CFG.bg —
+    // far below the motes, so it never reads as pickups.
     const bs = Math.max(0.25, Math.min(1, W / 1920));
+    if (!this.fractals) this.fractals = makeFractalTiles();
+    const [tileA, tileB] = this.fractals;
     ctx.globalCompositeOperation = 'lighter';
+    {
+      const sA = 440 * bs;
+      const ox = ((camX * 0.06 + this.bgTime * 5) % sA + sA) % sA;
+      const oy = ((camY * 0.06 + this.bgTime * 3.2) % sA + sA) % sA;
+      ctx.globalAlpha = CFG.bg.fractalA;
+      const nx = Math.ceil(W / sA) + 1, ny = Math.ceil(H / sA) + 1;
+      for (let ix = 0; ix < nx; ix++)
+        for (let iy = 0; iy < ny; iy++)
+          ctx.drawImage(tileA, ix * sA - ox, iy * sA - oy, sA, sA);
+
+      const sB = 640 * bs;
+      const oxB = ((camX * 0.12) % sB + sB) % sB;
+      const oyB = ((camY * 0.12) % sB + sB) % sB;
+      ctx.globalAlpha = CFG.bg.fractalB;
+      const nxB = Math.ceil(W / sB) + 1, nyB = Math.ceil(H / sB) + 1;
+      for (let ix = 0; ix < nxB; ix++)
+        for (let iy = 0; iy < nyB; iy++)
+          ctx.drawImage(tileB, ix * sB - oxB, iy * sB - oyB, sB, sB);
+    }
+    ctx.globalAlpha = 1;
+
+    // parallax motes. Screen-space, so they must scale with the screen (bs)
+    // to keep their PC subtlety on phones (playtest b19: "the background
+    // dots are much too big" — they were 5x more prominent at 360px than
+    // 1920px). Dimmed further at b26: with the world sprites now at PC
+    // fraction the dots read as foreground noise and get confused with
+    // pickups/enemies (playtest: "make the background dots a little dimmer").
     for (const m of BG_MOTES) {
       const px = ((m.x * W - camX * m.z) % W + W) % W;
       const py = ((m.y * H - camY * m.z) % H + H) % H;

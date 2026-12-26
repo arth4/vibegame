@@ -57,9 +57,12 @@ export class Game {
     this.cullR = this.spawnRadius + 240;
   }
 
+  depthColorHue() {
+    return (200 + (this.depth - 1) * 34) % 360;
+  }
+
   depthColor() {
-    const hue = (200 + (this.depth - 1) * 34) % 360;
-    return `hsl(${hue}, 90%, 62%)`; // comma syntax so withAlpha() can append alpha safely
+    return `hsl(${this.depthColorHue()}, 90%, 62%)`; // comma syntax so withAlpha() can append alpha safely
   }
 
   recomputeScale() {
