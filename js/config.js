@@ -74,6 +74,32 @@ export const CFG = {
     calm: 2.5,           // seconds of no normal spawns after a Warden dies (breath, then refill)
   },
 
+  // Within-depth rhythm: pressure and release around each Warden. The 90s
+  // between bosses used to be one flat texture (FE); with the wardens varied
+  // (R28) and the environment shifting (R27), within-depth pacing was the last
+  // samey spot. A RATE envelope on normal spawns over the post-boss window
+  // (Warden death -> next Warden; depth 1 has no boss, so the window IS the
+  // depth — depthTimer from 0):
+  //   quiet: x0.5 for `quiet` s — the exhale; continues the 2.5s post-kill
+  //          calm (no spawns at all) so the release reads as a real breath
+  //   surge: ramps 0.5 -> 1.25 over `surge` s — pressure building
+  //   siege: ONE heavy batch of 4-6 (tanky-weighted) at `siegeAt` of the
+  //          window — the single visible "wall you break" that makes the arc
+  //          legible. No repeats.
+  //   hold:  x1.1 until the Warden lands as the finale.
+  // The multiplier only ever SHRINKS the spawn interval toward intervalFloor
+  // (it's divided in before the floor clamp, see director.js), so it cannot
+  // push the horde past what the floor already allows.
+  rhythm: {
+    quiet: 12,         // s of x0.5 from the Warden's death
+    quietMul: 0.5,
+    surge: 20,         // s to ramp 0.5 -> 1.25
+    surgeMul: 1.25,
+    siegeAt: 0.55,     // fraction of the window where the one-shot siege lands
+    siegeN: 5,         // batch size (spawned 4-6)
+    holdMul: 1.1,
+  },
+
   creatures: {
     mote:    { hp: 16,  speed: 94,  dmg: 14, radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
     dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 9,  xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 },
