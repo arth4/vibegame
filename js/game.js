@@ -111,6 +111,8 @@ export class Game {
     this.dimT = 0;       // visual dim blend 0..1 (~300 ms): the ghost state is seen, not just flagged
     this.flareRing = -1; // seconds since the flare ring; <0 = inactive
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
+    this.seeds = [];      // Seed Dash light seeds {x, y, life, max} (Art draws them)
+    this.feverT = 0;      // Re-light Fever: seconds left of 2x damage + fire rate
     this.mutCount = {};
     this.enemies = [];
     this.projectiles = [];
@@ -131,7 +133,8 @@ export class Game {
       xp: 0,
       xpNext: CFG.xp.basePerLevel,
       invuln: 0,
-      dashT: 0, dashCd: 0, dashActive: false, dashDir: { x: 1, y: 0 }, trailT: 0,
+      lastLightSpent: false,
+      dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
       facing: 0,
       trail: [],
       stats: {
@@ -152,6 +155,12 @@ export class Game {
         aoeRadius: 0,
         aoeDmg: 0,
         thorns: 0,
+        dimVeil: 0,   // Hollow Light: 1 = dim is harmless vs mobs (no firing)
+        dashFlare: 0, // Flare Dash: 1 = 40+ glow dashes burn 30 for a wide hit
+        seedN: 0,     // Seed Dash stacks (seed life = 2 + 2*seedN seconds)
+        blackFeast: 0,// Black Feast: 1 = kills cost glow, missing glow = damage
+        lastLight: 0, // Last Light: 1 = once, dying at 50+ glow revives you
+        feverMax: 0,  // Re-light Fever: seconds of 2x after each re-light
       },
     };
   }
@@ -214,6 +223,10 @@ export class Game {
     for (const e of this.enemies) updateEnemy(e, this, dt);
     this.handleContacts();
     this.updateShockwave(dt);
+    // Sim-ticked (not the always-on effects block) so these freeze with the game.
+    for (const s of this.seeds) s.life -= dt;
+    this.seeds = this.seeds.filter((s) => s.life > 0);
+    this.feverT = Math.max(0, this.feverT - dt);
 
     // Player projectiles
     for (const p of this.projectiles) {
@@ -225,7 +238,7 @@ export class Game {
       updateEProj(p, this, dt);
       const pl = this.player;
       if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
-        if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null); }
+        if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null, !!p.boss); }
         p.dead = true;
       }
     }
@@ -271,6 +284,15 @@ export class Game {
       p.invuln = Math.max(p.invuln, CFG.dash.invuln);
       this.audio.play('dash');
       this.addShake(3);
+      // Flare Dash: at 40+ glow the dash IS a flare (reuses the flare ring
+      // visual). Burning 30 at 40-59 glow drops you into dim — power with teeth.
+      p.dashBig = !!p.stats.dashFlare && this.glow >= 40;
+      if (p.dashBig) { this.gainGlow(-30); this.flareRing = 0; }
+      // Seed Dash: plant a light seed where the dash started.
+      if (p.stats.seedN > 0) {
+        const life = 2 + 2 * p.stats.seedN; // 4s first stack, 6s at two
+        this.seeds.push({ x: p.x, y: p.y, life, max: life });
+      }
     }
 
     let tvx, tvy;
@@ -280,7 +302,7 @@ export class Game {
       tvy = p.dashDir.y * p.stats.speed * CFG.dash.speedMul;
       p.trailT -= dt;
       if (p.trailT <= 0) { p.trailT = CFG.dash.trailEvery; p.trail.push({ x: p.x, y: p.y, life: 0.35 }); }
-      if (p.dashT <= 0) p.dashActive = false;
+      if (p.dashT <= 0) { p.dashActive = false; p.dashBig = false; }
     } else {
       tvx = mx * p.stats.speed;
       tvy = my * p.stats.speed;
@@ -324,6 +346,8 @@ export class Game {
       this.dim = false;
       this.emit('dim', false);
       this.flare();
+      // Re-light Fever: the survival chore is the DPS metronome.
+      if (this.player.stats.feverMax > 0) this.feverT = this.player.stats.feverMax;
     }
     if (this.dim) this.player.hp = Math.min(this.player.maxHp, this.player.hp + G.dimHeal * dt);
   }
@@ -356,17 +380,19 @@ export class Game {
   dashHit() {
     const p = this.player;
     if (!p.dashActive || !p.dashHit) return;
-    const reach = p.radius + 18;
+    const big = !!p.dashBig; // Flare Dash: wider reach, much harder hit
+    const reach = p.radius + (big ? 58 : 18);
+    const kb = big ? 620 : CFG.dash.knockback;
     for (const e of this.enemies) {
       if (e.dead || p.dashHit.has(e)) continue;
       const rr = e.radius + reach;
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
         p.dashHit.add(e);
-        this.damageEnemy(e, p.stats.damage * 1.5); // scales with your weapon, so it never becomes the flat "safe" answer
+        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5)); // scales with your weapon, so it never becomes the flat "safe" answer
         const d = Math.hypot(dx, dy) || 1;
-        e.kbx += (dx / d) * CFG.dash.knockback;
-        e.kby += (dy / d) * CFG.dash.knockback;
+        e.kbx += (dx / d) * kb;
+        e.kby += (dy / d) * kb;
         e.hitFlash = 1;
         spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
       }
@@ -408,10 +434,11 @@ export class Game {
 
   updateFiring(dt) {
     const p = this.player;
+    if (this.dim && p.stats.dimVeil) { this.fireT = 0; return; } // Hollow Light: the unlit don't fire
     const target = this.nearestTarget();
     if (!target) { this.fireT = 0; return; }
     this.fireT += dt;
-    const interval = 1 / p.stats.fireRate;
+    const interval = 1 / (p.stats.fireRate * (this.feverT > 0 ? 2 : 1)); // fever: 2x pulse rate
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;
@@ -437,7 +464,11 @@ export class Game {
     const p = this.player;
     const s = p.stats;
     const base = angleTo(p.x, p.y, target.x, target.y);
-    const dmgBoost = (1 + this.streakMult * CFG.combo.maxDamageBonus) * (this.dim ? CFG.glow.dimDmgMul : 1); // beacon power, dulled while dim
+    // Beacon power, dulled while dim. Black Feast: every missing glow point is
+    // +1% damage (cap +100%, dim's 0.6x still applies). Fever: 2x for the window.
+    const feast = s.blackFeast ? 1 + Math.min(1, 0.01 * (CFG.glow.max - this.glow)) : 1;
+    const fever = this.feverT > 0 ? 2 : 1;
+    const dmgBoost = (1 + this.streakMult * CFG.combo.maxDamageBonus) * feast * fever * (this.dim ? CFG.glow.dimDmgMul : 1);
     const n = s.projCount;
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
@@ -486,7 +517,7 @@ export class Game {
     if (!sw.hit && pl.invuln <= 0 && !pl.dashActive &&
         Math.abs(dist(pl.x, pl.y, sw.x, sw.y) - sw.r) < pl.radius + 14) {
       sw.hit = true;
-      this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null); // base dmg × the Warden's own depthScale multiplier
+      this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true); // Warden-originated: base dmg × the Warden's own depthScale multiplier
     }
     if (sw.r > sw.max) this.shockwave = null;
   }
@@ -500,7 +531,7 @@ export class Game {
       const dx = e.x - pl.x, dy = e.y - pl.y;
       if (dx * dx + dy * dy <= rr * rr) {
         e.contactCd = 0.6;
-        this.damagePlayer(e.dmg, e);
+        this.damagePlayer(e.dmg, e, !!e.boss); // Warden contact keeps its teeth (Hollow Light)
         break; // one hit per frame
       }
     }
@@ -530,7 +561,9 @@ export class Game {
     this.kills++;
     this.streak++;
     this.streakT = 0;
-    this.gainGlow(e.boss ? CFG.glow.gainWarden : CFG.glow.gainKill); // the deep feeds your light
+    // The deep feeds your light — unless Black Feast, where kills COST glow
+    // (the Warden keeps its +80 dump: the built-in anti-snowball).
+    this.gainGlow(e.boss ? CFG.glow.gainWarden : (this.player.stats.blackFeast ? -3 : CFG.glow.gainKill));
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
     this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
@@ -557,8 +590,12 @@ export class Game {
     }
   }
 
-  damagePlayer(amount, src) {
+  damagePlayer(amount, src, bossHit = false) {
     const p = this.player;
+    // Hollow Light: while dim, mob damage is void — but the Warden's teeth
+    // (bossHit) still land. Checked FIRST: no i-frames, streak reset, or
+    // hurt feedback for a hit that never happens.
+    if (this.dim && p.stats.dimVeil && !bossHit) return;
     p.hp -= amount;
     this.streak = 0; // a hit breaks the beacon
     this.streakT = 0;
@@ -568,7 +605,16 @@ export class Game {
     burst(this, p.x, p.y, '#ff6b81', 12, 200, 0.4);
     this.audio.play('hurt');
     if (src && p.stats.thorns > 0) this.damageEnemy(src, amount * p.stats.thorns);
-    if (p.hp <= 0) this.die();
+    if (p.hp <= 0) {
+      // Last Light: once per run, dying at 50+ glow burns it all and re-lights you.
+      if (p.stats.lastLight && !p.lastLightSpent && this.glow >= 50) {
+        p.lastLightSpent = true;
+        this.glow = 0;
+        p.hp = Math.ceil(p.maxHp * 0.5);
+        p.invuln = 3;
+        this.flare(); // the re-light nuke: flash, ring, knockback, burst
+      } else this.die();
+    }
   }
 
   die() {

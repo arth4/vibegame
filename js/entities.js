@@ -147,7 +147,7 @@ function updateWarden(e, game, dt, ang) {
       e.sweepT = 2.5;
       for (let i = 0; i < CFG.warden.radialShots; i++) {
         const a = (i / CFG.warden.radialShots) * TAU;
-        spawnEProj(game, e.lsx, e.lsy, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a' });
+        spawnEProj(game, e.lsx, e.lsy, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
       }
       // Two-level cue: does the ring (spores 150px/s × 3.2s ≈ 480px) reach the player?
       game.audio.play(Math.hypot(p.x - e.lsx, p.y - e.lsy) < 460 ? 'searchNear' : 'search');
@@ -232,7 +232,7 @@ function updateWarden(e, game, dt, ang) {
     const n = CFG.warden.radialShots;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU;
-      spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a' });
+      spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
     }
     game.audio.play('boss');
     game.addShake(8);
@@ -361,6 +361,7 @@ export function makeEProj(x, y, angle, o) {
     life: o.life,
     color: o.color,
     angle,
+    boss: !!o.boss, // Warden spores: forwarded to damagePlayer so the Warden's teeth pierce Hollow Light
   };
 }
 export function spawnEProj(game, x, y, angle, o) {
@@ -395,6 +396,17 @@ export function updateMote(m, game, dt) {
     const pull = CFG.xp.magnetPull * (1 - d / magnet) + 200;
     m.vx += (dx / d) * pull * dt;
     m.vy += (dy / d) * pull * dt;
+  }
+  // Seed Dash: light seeds pull motes the player's own magnet can't reach
+  // (110px, same pull curve) — self-limiting harvest.
+  if (game.seeds) for (const s of game.seeds) {
+    const sdx = s.x - m.x, sdy = s.y - m.y;
+    const sd = Math.hypot(sdx, sdy) || 1;
+    if (sd < 110) {
+      const pull = CFG.xp.magnetPull * (1 - sd / 110) + 200;
+      m.vx += (sdx / sd) * pull * dt;
+      m.vy += (sdy / sd) * pull * dt;
+    }
   }
   // damping so they don't rocket
   m.vx *= Math.pow(0.9, dt * 60);

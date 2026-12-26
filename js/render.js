@@ -169,6 +169,22 @@ export class Renderer {
       this.core(x, y, 2, '#b6ff9e');
     }
 
+    // Light seed (Seed Dash): the player's light left where a dash began.
+    // Warm gold, like the player (warm = you) — never the motes' pale green.
+    // Static with a slow pulse: a working harvester, not a bobbing pickup.
+    // Alpha tracks remaining life, so it fades out instead of popping off.
+    if (g.seeds) {
+      for (const s of g.seeds) {
+        if (!vis(s.x, s.y)) continue;
+        const a = Math.max(0, s.life / s.max);
+        const x = sx(s.x), y = sy(s.y);
+        this.glow(x, y, 9 + 1.5 * Math.sin(this.bgTime * 3 + s.x), '#ffd36a', 0.65 * a);
+        ctx.globalAlpha = a;
+        this.core(x, y, 2.5, '#fff3c4');
+        ctx.globalAlpha = 1;
+      }
+    }
+
     // Player projectiles — warm gold streaks (yours: fast, sharp)
     for (const p of g.projectiles) {
       if (!vis(p.x, p.y)) continue;

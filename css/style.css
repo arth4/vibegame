@@ -302,20 +302,24 @@ html:has(body.touch) { touch-action: pan-y; }
 /* The fullscreen landscape band is 2.1:1 (360px tall). With the --us
    scale the title stack is ~240px — it fits. Keep it TOP-anchored
    (playtest: "the title isn't even at the top") and compress the strand to
-   ONE row of 15 tiles: 7 columns don't read in a 360px band.
+   TWO rows of 9 tiles: 7 columns don't read in a 360px band, and 18 in one
+   row can't hold the tile names (~84px of the band for the two rows).
    Scoped to body.small: a full-size PC window keeps the normal title. */
 @media (orientation: landscape) {
   body.small #title { justify-content: flex-start; }
   body.small #title > :first-child { margin-top: 0; }   /* top-anchored, not centered */
   body.small #title #strand { width: 100%; margin: 0; }
-  body.small #title .strand-grid { grid-template-columns: repeat(15, 1fr); gap: 4px; }
-  body.small #title .strand-tile { padding: 3px 1px; }
+  body.small #title .strand-grid { grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  body.small #title .strand-tile { padding: 2px 1px; }
 }
 #strand { margin: 6px 0 2px; width: min(560px, 86vw); }
 .strand-head { font-size: max(9px, calc(11px * var(--us, 1))); letter-spacing: 0.3em; color: var(--muted); text-align: center; margin-bottom: calc(8px * var(--us, 1)); }
 .lumen-count { color: var(--amber-soft); font-weight: 700; }
+/* 3×6 at 18 tiles: the old 7 columns (sized for 15) went ragged 7+7+4.
+   Also covers the portrait phone: 6 tiles fit a 360px column (~50px each)
+   with room for the names. */
 .strand-grid {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(6px * var(--us, 1));
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(6px * var(--us, 1));
 }
 .strand-tile {
   display: flex; flex-direction: column; align-items: center; gap: calc(2px * var(--us, 1));

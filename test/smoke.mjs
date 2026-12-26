@@ -11,7 +11,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy } from '../js/entities.js';
+import { makeEnemy, makeMote } from '../js/entities.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -35,6 +35,20 @@ function scriptedInput(g, i, t) {
   g.input.right = vx > 0.15; g.input.left = vx < -0.15;
   g.input.down = vy > 0.15; g.input.up = vy < -0.15;
   g.input.dash = (i % 150) < 4;
+}
+
+// C and D measure the core kill->light economy ("killers keep their glow").
+// Three cards' designed cost is the glow economy (Black Feast: kills cost
+// glow; Flare Dash: dashes burn 30; Hollow: while dim you can't fire, so a
+// dim stretches) — a real player picks those knowing the trade, so the
+// auto-pick skips them. Their cost is the card's design, not an economy
+// regression; B still picks fully at random and exercises them.
+const GLOW_COST = new Set(['blackfeast', 'flaredash', 'hollow']);
+function pickMutation(g) {
+  const opts = g.levelUpOptions;
+  const ok = [];
+  for (let i = 0; i < opts.length; i++) if (!GLOW_COST.has(opts[i].id)) ok.push(i);
+  g.chooseMutation(ok.length ? ok[(Math.random() * ok.length) | 0] : (Math.random() * opts.length) | 0);
 }
 
 function checkState(g) {
@@ -114,16 +128,16 @@ function checkState(g) {
     scriptedInput(g, i, t);
     g.update(dt);
     t += dt;
-    if (g.mode === 'levelup') { levelTimes.push(t); g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
+    if (g.mode === 'levelup') { levelTimes.push(t); pickMutation(g); }
     maxConc = Math.max(maxConc, g.enemies.length);
     maxBeacon = Math.max(maxBeacon, g.streakMult);
     if (g.mode === 'gameover') break;
   }
   // A real player clicks through any pending level-ups; do the same for a clean end state.
   let guard = 0;
-  while (g.mode === 'levelup' && guard++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+  while (g.mode === 'levelup' && guard++ < 60) pickMutation(g);
   for (let i = 0; i < 120; i++) g.update(dt);
-  guard = 0; while (g.mode === 'levelup' && guard++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (Warden-clear XP)
+  guard = 0; while (g.mode === 'levelup' && guard++ < 60) pickMutation(g); // settle can trigger fresh level-ups (Warden-clear XP)
   checkState(g);
 
   const gaps = [];
@@ -191,7 +205,7 @@ function checkState(g) {
     for (let i = 0; i < frames; i++) {
       scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
       if (g.dim) dimFrames++;
-      if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+      if (g.mode === 'levelup') pickMutation(g);
     }
     assert(dimFrames < frames * 0.1, `D: a killing player rarely dims (${dimFrames}/${frames} frames)`);
   }
@@ -228,6 +242,82 @@ function checkState(g) {
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
   checkState(g);
   console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, survived the boss, expired`);
+}
+
+// --- F: the novel cards (R29) — forced-state checks for the new mechanics ---
+// The random pick in B exercises these for crash-safety; F asserts each one's
+// CORE effect deterministically, so a silent regression (dropped boss flag,
+// missing clamp, fever granted by the wrong flare) can't pass the gate green.
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9; // no level-ups, no heal
+  const dt = 1 / 60;
+
+  // Hollow Light: mobs voided while dim, the Warden still lands (FE-cleared fix #1).
+  p.stats.dimVeil = 1;
+  g.glow = 10; g.dim = true;
+  const hv0 = p.hp;
+  g.damagePlayer(20, null);            // a mob
+  assert(p.hp === hv0, 'F: hollow — a mob hit is voided while dim');
+  g.damagePlayer(20, null, true);      // Warden-originated
+  assert(p.hp === hv0 - 20, 'F: hollow — the Warden still lands while dim');
+
+  // Flare Dash: 40+ glow dash burns 30 and sets dashBig.
+  p.stats.dashFlare = 1;
+  g.glow = 60;
+  g.input.dash = true;
+  g.update(dt);                         // dash triggers (dashCd 0, not active)
+  assert(p.dashBig === true, 'F: flare dash — the big dash triggers at 40+ glow');
+  assert(Math.abs(g.glow - 30) < 1, `F: flare dash — burns 30 glow (${g.glow.toFixed(0)})`);
+  for (let i = 0; i < 20; i++) g.update(dt); // let the dash end
+  assert(p.dashBig === false, 'F: flare dash — dashBig clears when the dash ends');
+
+  // Seed Dash: a dash plants a seed at its start; a mote is pulled to it.
+  p.stats.seedN = 1;
+  g.glow = 60;
+  for (let i = 0; i < 60 && p.dashCd > 0; i++) g.update(dt); // wait out the dash CD
+  g.input.dash = true;
+  g.update(dt);
+  g.input.dash = false;
+  assert(g.seeds.length === 1 && g.seeds[0].max === 4, 'F: seed dash — plants a 4s seed at dash start');
+  const s0 = g.seeds[0];
+  p.x += 400; // walk away: the seed's pull is now the only force on a nearby mote
+  const mote = makeMote(s0.x + 60, s0.y, 1);
+  g.motes.push(mote);
+  for (let i = 0; i < 60; i++) { g.update(dt); if (mote.dead) break; }
+  const dSeed = Math.hypot(mote.x - s0.x, mote.y - s0.y);
+  assert(dSeed < 55, `F: seed dash — the seed pulls motes (60 -> ${dSeed.toFixed(0)}px)`);
+
+  // Black Feast: a kill costs 3 glow (not +8).
+  p.stats.blackFeast = 1;
+  g.glow = 50;
+  const m = makeEnemy('mote', p.x + 10, p.y, 1);
+  g.enemies.push(m);
+  g.damageEnemy(m, 1e9);
+  assert(Math.abs(g.glow - 47) < 0.5, `F: black feast — a kill costs 3 glow (${g.glow.toFixed(1)})`);
+
+  // Re-light Fever: the dim->bright transition grants the window.
+  p.stats.feverMax = 2;
+  for (let i = 0; i < 5 && g.hitstop > 0; i++) g.update(dt); // the feast kill's hitstop skips sim frames
+  g.glow = 10; g.dim = true;
+  g.update(dt);
+  g.glow = 45;
+  g.update(dt);                         // re-light
+  assert(g.feverT > 1.5, `F: fever — re-light grants the window (${g.feverT.toFixed(1)}s)`);
+
+  // Last Light: dying at 50+ glow revives once; the second death is real.
+  p.stats.lastLight = 1;
+  g.dim = false; g.glow = 60; p.hp = 1;
+  g.damagePlayer(5, null);
+  assert(p.hp === Math.ceil(p.maxHp * 0.5) && g.glow === 0 && p.lastLightSpent,
+    'F: last light — dying bright burns the glow and re-lights you');
+  g.glow = 60; p.hp = 1;
+  g.damagePlayer(5, null);
+  assert(g.mode === 'gameover', 'F: last light — the second death is a real death');
+  checkState(g);
+  console.log('F novel cards| hollow, flare dash, seed, feast, fever, last light — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

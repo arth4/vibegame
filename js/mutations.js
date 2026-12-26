@@ -30,11 +30,6 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
   },
   {
-    id: 'haste', name: 'Haste', icon: '➤', max: 5,
-    desc: 'Move 10% faster.',
-    apply: (g) => { g.player.stats.speed *= 1.1; },
-  },
-  {
     id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5, cost: 10,
     desc: 'Dash cooldown −15%.',
     apply: (g) => { g.player.stats.dashCdMax *= 0.85; },
@@ -43,11 +38,6 @@ export const MUTATIONS = [
     id: 'bulwark', name: 'Chitin', icon: '⛨', max: 6,
     desc: '+25 max vitality, heal 25.',
     apply: (g) => { g.player.maxHp = Math.round(g.player.maxHp * 1.25 + 10); g.player.hp = Math.min(g.player.maxHp, g.player.hp + 25); },
-  },
-  {
-    id: 'regen', name: 'Regrowth', icon: '✚', max: 4,
-    desc: 'Regenerate 4 vitality each second.',
-    apply: (g) => { g.player.stats.regen += 4; },
   },
   {
     id: 'leech', name: 'Sap', icon: '⌬', max: 5, cost: 15,
@@ -73,6 +63,37 @@ export const MUTATIONS = [
     id: 'thorns', name: 'Thorns', icon: '◬', max: 3, cost: 20,
     desc: 'Reflect 30% of damage from creatures that touch you.',
     apply: (g) => { g.player.stats.thorns += 0.3; },
+  },
+  // --- Novel-mechanic set (FE-cleared specs, desc strings final) ------------
+  {
+    id: 'hollow', name: 'Hollow Light', icon: '◌', max: 1, cost: 25,
+    desc: 'While dim: mobs can\'t touch you. You can\'t fire; dashes cut.',
+    apply: (g) => { g.player.stats.dimVeil = 1; },
+  },
+  {
+    id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 1, cost: 20,
+    desc: 'With 40+ glow, your dash blazes wide and costs 30.',
+    apply: (g) => { g.player.stats.dashFlare = 1; },
+  },
+  {
+    id: 'seeddash', name: 'Seed Dash', icon: '❋', max: 2,
+    desc: 'Dashes plant a 4s seed that sucks in nearby motes.',
+    apply: (g) => { g.player.stats.seedN += 1; },
+  },
+  {
+    id: 'blackfeast', name: 'Black Feast', icon: '◑', max: 1, cost: 25,
+    desc: 'Kills cost 3 glow; each missing glow point is +1% damage.',
+    apply: (g) => { g.player.stats.blackFeast = 1; },
+  },
+  {
+    id: 'lastlight', name: 'Last Light', icon: '❂', max: 1, cost: 30,
+    desc: 'Once: dying at 50+ glow burns it all, re-lighting you.',
+    apply: (g) => { g.player.stats.lastLight = 1; },
+  },
+  {
+    id: 'fever', name: 'Re-light Fever', icon: '☄', max: 2, cost: 20,
+    desc: 'After each re-light: 2s of double damage and fire rate.',
+    apply: (g) => { g.player.stats.feverMax += 2; },
   },
 ];
 
