@@ -13,7 +13,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy } from '../js/entities.js';
+import { makeEnemy, makeMote } from '../js/entities.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 
 let failures = 0;
@@ -590,6 +590,31 @@ function checkState(g) {
   g4.damageEnemy(h1, 1e9);
   assert(Math.abs(g4.glow - 52) < 0.5, `J: hard light — a kill feeds +2, not +8 (${g4.glow.toFixed(1)})`);
   console.log('J deep offers | trigger once-per-run + crown/remembered/hardlight — all asserted');
+}
+
+// --- K: magnet lock (R38) — a pull that started is a pull that finishes ------
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0;
+  const dt = 1 / 60;
+  const m = makeMote(p.x + 100, p.y, 1, CFG.palette.mote); // 100px < the 120px magnet
+  g.motes.push(m);
+  for (let i = 0; i < 10; i++) g.update(dt);
+  assert(m.locked === true, `K: the magnet caught the mote (locked=${m.locked})`);
+  // Now flee far beyond the pull radius — a caught mote must not drop.
+  p.x += 500;
+  let frames = 0;
+  while (!m.dead && frames++ < 15 * 60) g.update(dt);
+  assert(m.dead, `K: a started pull always collects (frames ${frames})`);
+  // A mote that was never caught stays un-locked until it enters the radius.
+  const m2 = makeMote(p.x + 500, p.y, 1, CFG.palette.mote);
+  g.motes.push(m2);
+  for (let i = 0; i < 30; i++) g.update(dt);
+  assert(m2.locked !== true, `K: distant motes are not prematurely locked`);
+  checkState(g);
+  console.log('K magnet lock | a started pull is a finished pull — asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

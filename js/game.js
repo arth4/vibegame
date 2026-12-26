@@ -298,7 +298,10 @@ export class Game {
     this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || dist(e.x, e.y, this.player.x, this.player.y) < this.cullR));
     this.projectiles = this.projectiles.filter((p) => !p.dead && p.life > 0);
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => !p.dead && p.life > 0);
-    this.motes = this.motes.filter((m) => !m.dead && dist(m.x, m.y, this.player.x, this.player.y) < this.cullR);
+    // Locked (mid-pull) motes are cull-exempt like bosses: sustained movement
+    // is slower than the lock speed, so a started pull always collects even if
+    // the player keeps running (QA R38: a dash-kiter used to drop them).
+    this.motes = this.motes.filter((m) => !m.dead && (m.locked || dist(m.x, m.y, this.player.x, this.player.y) < this.cullR));
     if (this.motes.length > CFG.fx.maxMotes) this.motes.splice(0, this.motes.length - CFG.fx.maxMotes);
     this.particles = this.particles.filter((p) => p.life > 0);
 

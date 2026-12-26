@@ -408,14 +408,27 @@ export function updateMote(m, game, dt) {
   const dx = p.x - m.x, dy = p.y - m.y;
   const d = Math.hypot(dx, dy) || 1;
   const magnet = p.stats.magnet;
-  if (d < magnet) {
-    const pull = CFG.xp.magnetPull * (1 - d / magnet) + 200;
-    m.vx += (dx / d) * pull * dt;
-    m.vy += (dy / d) * pull * dt;
+  if (m.locked) {
+    // A pull that started is a pull that finishes (R38 playtest): once the
+    // magnet catches a mote it commits — the mote homes at a FIXED speed,
+    // faster than any sustained movement, so a started pull always collects.
+    // Damping below is skipped for locked motes (it ran after the overwrite
+    // before, making the "fixed" speed frame-rate dependent: 259-306 px/s
+    // across 30-144fps — QA R38), and locked motes are exempt from the
+    // distance cull (game.js cleanup), so even a dash-kiter can't drop one.
+    m.vx = (dx / d) * CFG.xp.magnetLockSpeed;
+    m.vy = (dy / d) * CFG.xp.magnetLockSpeed;
+  } else {
+    if (d < magnet) {
+      m.locked = true;
+      const pull = CFG.xp.magnetPull * (1 - d / magnet) + 200;
+      m.vx += (dx / d) * pull * dt;
+      m.vy += (dy / d) * pull * dt;
+    }
+    // damping so they don't rocket
+    m.vx *= Math.pow(0.9, dt * 60);
+    m.vy *= Math.pow(0.9, dt * 60);
   }
-  // damping so they don't rocket
-  m.vx *= Math.pow(0.9, dt * 60);
-  m.vy *= Math.pow(0.9, dt * 60);
   m.x += m.vx * dt;
   m.y += m.vy * dt;
   m.bob += dt * 6;

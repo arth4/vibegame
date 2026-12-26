@@ -62,43 +62,85 @@ for (let i = 0; i < 46; i++) {
 
 // Cavern-wall texture: two 256px tiles, precomputed ONCE and tiled in
 // drawBackground with slow camera parallax (per frame: drawImage only).
-// Motif A: phyllotaxis bloom (golden-angle spiral of soft dots).
-// Motif B: self-similar nested hex rings. Content never crosses the tile
-// edge, so tiling produces no seams.
+// R38 (b37: "just octagon looking things… I was thinking more
+// mandelbrot-esque"): the motifs are real fractal coastlines.
+//   Motif A (whisper, fine, z 0.06): Julia c=-0.8+0.156i — a filament
+//   web around a small bulb body (~17% interior, faintly filled): fine
+//   dendritic texture at background scale, never pickup-shaped.
+//   Motif B (visible read, coarse, z 0.12): Mandelbrot seahorse-valley
+//   zoom — the classic spiral-arm coast view.
+// Each tile is a 128x128 fractal quadrant ping-pong-mirrored into 256px
+// (tile[y,x] = f(min(x,255-x), min(y,255-y))): the edge value is f(0) on
+// both sides, so the wrap step across a seam is EXACTLY 0 — seamless by
+// construction, no content ever cut (R27's edge-safety rule, generalized).
+// Brightness: only a thin near-boundary band (the "coast") glows — a
+// Gaussian peak in the smooth escape iter; the set interior is a faint
+// flat fill. Probe-verified at CFG 0.03/0.04 (kept): phone peak ΔL 6.95
+// (R37 ceiling 9.1), PC peak 4.89 (ceiling 6.1), PC grains (ΔL≥4, ≥8px)
+// 0-2 across parallax offsets (R37: 0; b19's "pattern you notice" line).
+// Findable, not noticeable-as-a-pattern.
 function makeFractalTiles() {
-  const S = 256, c = S / 2;
-  const tileA = document.createElement('canvas');
-  tileA.width = tileA.height = S;
-  const ga = tileA.getContext('2d');
-  ga.fillStyle = 'rgba(143,180,255,1)'; // same cool family as the motes
-  const C = 12.45; // max radius ~118 + dot < 128, so no dot crosses the tile edge
-  for (let i = 0; i < 90; i++) {
-    const ang = i * 2.399963, r = C * Math.sqrt(i);
-    ga.beginPath();
-    // R37: dot radius 1.2→2.2 (was 0.8→1.6) — at the phone draw scale the
-    // old range was 0.34-0.69px on screen (sub-pixel, anti-aliased away:
-    // the "empty background" report). New: 1.03-1.90px phone / 2.06-3.78px PC.
-    // Max extent 117.5 + 2.2 < 128 — tiling stays seamless.
-    ga.arc(c + Math.cos(ang) * r, c + Math.sin(ang) * r, 1.2 + (i / 89) * 1.0, 0, TAU);
-    ga.fill();
-  }
-  const tileB = document.createElement('canvas');
-  tileB.width = tileB.height = S;
-  const gb = tileB.getContext('2d');
-  gb.strokeStyle = 'rgba(150,168,240,1)';
-  gb.lineWidth = 1.6; // R37: was 1.2 → 0.5px on screen (sub-pixel); now 2.0px phone / 4.0px PC
-  let rr = 112;
-  for (let k = 0; k < 4; k++) { // each level rotated a touch, radius ~halved
-    gb.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a2 = k * Math.PI / 12 + (i / 6) * TAU;
-      const px = c + Math.cos(a2) * rr, py = c + Math.sin(a2) * rr;
-      i ? gb.lineTo(px, py) : gb.moveTo(px, py);
+  const S = 256, Q = 128;
+  // Smooth escape iter: i + 1 - log2(log|z|/log2); -1 = interior.
+  const smooth = (zr, zi, cr, ci, maxIt) => {
+    let i = 0;
+    for (; i < maxIt; i++) {
+      const t = zr * zr - zi * zi + cr;
+      zi = 2 * zr * zi + ci;
+      zr = t;
+      if (zr * zr + zi * zi > 16) break;
     }
-    gb.closePath();
-    gb.stroke();
-    rr *= 0.52;
-  }
+    if (i >= maxIt) return -1;
+    const r2 = zr * zr + zi * zi;
+    if (!Number.isFinite(r2) || r2 <= 0) return -1; // overflow guard: report interior, never NaN (QA R38)
+    return i + 1 - Math.log2(Math.log(r2) / 2 / Math.LN2);
+  };
+  // Alpha profile: faint set body (v<0) + thin glowing coast — a Gaussian
+  // peak of the smooth iter at vstar (band half-width sigma).
+  const alphaOf = (v, fill, amp, vstar, sigma) => {
+    if (v < 0) return fill;
+    const d = v - vstar;
+    return Math.min(1, amp * Math.exp(-(d * d) / (2 * sigma * sigma)));
+  };
+  // Quadrant view → ping-pong-mirrored 256px tile, per-pixel alpha baked
+  // into the fixed cool fill (the R27 palette; hue locked, alpha only).
+  const buildTile = (view, rgb, fill, amp, vstar, sigma) => {
+    const q = new Float32Array(Q * Q);
+    const step = view.scale / (Q - 1);
+    for (let py = 0; py < Q; py++) {
+      const im = view.cy + (py - (Q - 1) / 2) * step;
+      for (let px = 0; px < Q; px++) {
+        const re = view.cx + (px - (Q - 1) / 2) * step;
+        q[py * Q + px] = view.julia
+          ? smooth(re, im, view.cx2, view.cy2, view.it) // Julia: z0=point, c fixed
+          : smooth(0, 0, re, im, view.it);               // Mandelbrot: z0=0, c=point
+      }
+    }
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    const d = img.data;
+    for (let y = 0; y < S; y++) {
+      const my = Math.min(y, S - 1 - y);
+      for (let x = 0; x < S; x++) {
+        const a = alphaOf(q[my * Q + Math.min(x, S - 1 - x)], fill, amp, vstar, sigma);
+        const o = (y * S + x) * 4;
+        d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2];
+        d[o + 3] = Math.round(a * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  };
+  // A: Julia whisper — coast 0.30 ≈ phone peak ΔL 2.3 (below the ΔL≥4 grain
+  // line on every device; texture, never a pickup — R27's budget swap).
+  const tileA = buildTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
+    [143, 180, 255], 0.05, 0.30, 45, 5);
+  // B: Mandelbrot seahorse valley — the visible read. Coast 0.55 ≈ phone
+  // peak ΔL 5.48 / PC 3.60: in R37's "findable" band, under the b19 line.
+  const tileB = buildTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
+    [150, 168, 240], 0.06, 0.55, 55, 6);
   return [tileA, tileB];
 }
 

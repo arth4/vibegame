@@ -84,7 +84,9 @@ skill still matters (kiting, saving the dash, baiting packs).
     of dying — burn all your glow, be absent 4 s (the world runs; the Warden
     goes blind on your light), re-form where you shattered at half HP + 3 s
     invuln, emerging dim. Not a re-light: no fever. Gate order: Last Light
-    (50+) → Remembered (20+) → death.
+    (50+) → Remembered (20+) → death. Motes still collect while absent (the
+    corpse's magnet keeps working — same pattern as level-up/deep pauses);
+    glow can't re-light from it, so no phantom flare.
   - **Hard Light ◈** — the light never fades; kills feed it +2. The re-light
     family (Fever/First Light/Dark Drink) dies on this build, and you can no
     longer fade out — dim only by spending, and the Warden still goes blind
@@ -113,12 +115,13 @@ Deep indigo/black cavern. Additive neon glow everywhere. Player = warm amber
 with a bright head and a fading trail — dark steel while dim (R37: the old
 bright ghost read as "the same or lighter" on the dark bg; the dim worm now
 recedes, same hue family as the HUD's dim fill). Creatures =
-cyan/teal/violet/magenta. Motes = pale green. The cavern wall is a
-two-layer fractal tile (dot grain + hex lattice) with drifting dust motes
-above it: texture the eye can find but never mistake for pickups — lines
-carry the visible read, dots stay a whisper, and small screens pay a ×1.5
-alpha compensation (features were sub-pixel at the 360 px band; R37 made the
-wall actually visible on the phone without it becoming a pattern).
+cyan/teal/violet/magenta. Motes = pale green. The cavern wall is two layers
+of real fractal coastlines — a fine Julia filament web (whisper) over a
+Mandelbrot seahorse-valley arm pattern (the visible read; R38: the R37
+dots+hex lattice read as "just octagons", the player asked for
+mandelbrot-esque) — with drifting dust motes above it: texture the eye can
+find but never mistake for pickups (only a thin "coast" band glows, far
+under pickup brightness; small screens pay a ×1.5 alpha compensation).
 Everything rendered procedurally on canvas (no image assets) → fully static,
 fast, cohesive.
 

@@ -42,6 +42,10 @@ export const CFG = {
     growth: 1.22,        // softened so evolves keep arriving (was 1.32)
     magnetBase: 120,       // light-mote pull radius (playtest: 78 felt small on a phone)
     magnetPull: 1100,
+    // A caught mote's homing speed (R38): the pull that started can't be
+    // dropped. Faster than any creature's drift so the commit reads as
+    // "the light takes it", not "it's still falling".
+    magnetLockSpeed: 320,
     depthXpScale: 0.5,   // +50% xp per depth past the first, so power keeps pace
   },
 
