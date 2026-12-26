@@ -253,34 +253,31 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 .stats .grid span { color: var(--ink); font-weight: 700; }
 
 /* Small-viewport rules. Keyed to body.small (SHORT edge < 600px, toggled in
-   main.js) instead of max-width: a phone in LANDSCAPE has a WIDE viewport and
-   must keep its phone legibility — max-width silently stripped it (playtest:
-   "portrait tiny, landscape zoomed in and cropped"). */
-body.small .hpbar { width: 140px; }
-/* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
-body.small .hud-right .time, body.small .hud-right .beststat { display: none; }
-body.small .keys { display: none; }
-/* the pinned boss bar clears the HP bar + LV/XP row (they overlapped at top:10) */
-body.small #bossbar { top: 52px; width: 44vw; }
-body.small .rotate-hint { top: 92px; }
-/* Evolve cards stack on phones: three side-by-side cards cannot fit a
-   360px viewport (playtest b19). The R10b phone font bumps are GONE — they
-   were tuned against the desktop-mode 55% shrink and read "huge, 8x PC" in
-   normal mode (playtest b20): desktop base sizes ARE the phone sizes.
-   #levelup scrolls if the stack is taller than the screen. */
-body.small .cards { flex-direction: column; align-items: center; width: 100%; gap: 10px; }
-body.small .card { width: min(72vw, 220px); }
-/* The landscape band is short: compress the title so it needs little or no
-   scrolling (scrolling still works — see the .overflow rule on .overlay). */
-@media (orientation: landscape) {
-  body.small h1 { font-size: clamp(28px, 5vw, 42px); }
-  body.small .overlay { gap: 10px; padding: 14px 16px; }
+   main.js) instead of max-width: a phone in LANDSCAPE has a WIDE viewport
+   and must keep the small-screen treatment — max-width silently stripped it
+   (playtest: "portrait tiny, landscape zoomed in and cropped").
+   R23: a LANDSCAPE phone runs the UNMODIFIED PC layout — its 764px width
+   fits every PC row (3x208px cards, full HUD, 7-col strand), and the player
+   asked for landscape to be "very close to PC". Only PORTRAIT compacts,
+   with the one sanctioned exception: stacked cards ("portrait maybe show
+   the cards vertically"). */
+body.small .keys { display: none; }            /* no keyboard on touch */
+body.small #bossbar { top: 52px; }             /* clears the top HUD both orientations */
+@media (orientation: portrait) {
+  body.small .hpbar { width: 140px; }
+  /* phone portrait HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
+  body.small .hud-right .time, body.small .hud-right .beststat { display: none; }
+  body.small #bossbar { width: 44vw; }
+  body.small .rotate-hint { top: 92px; }
+  /* Evolve cards stack in portrait: three 208px cards cannot fit a 360px
+     row (player-sanctioned). #levelup scrolls if the stack is taller. */
+  body.small .cards { flex-direction: column; align-items: center; width: 100%; gap: 10px; }
+  body.small .card { width: min(72vw, 220px); }
+  /* Strand: 7 columns don't fit a 360px row — 5 do. Sizes stay at the base
+     (desktop) values, which read fine at phone scale. */
+  body.small #strand { width: min(620px, 92vw); }
+  body.small .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
 }
-
-/* Strand: 7 columns don't fit a 360px row — 5 do. Sizes stay at the base
-   (desktop) values, which read fine at phone scale (see card note above). */
-body.small #strand { width: min(620px, 92vw); }
-body.small .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
 
 /* ------------------------------------------------------- TOUCH CONTROLS */
 /* Shown only after the first touch (body.touch, set in input.js). */
