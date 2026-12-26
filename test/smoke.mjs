@@ -872,7 +872,10 @@ function checkState(g) {
     // R43 solid-object bakes (ocean/garden/myth/pantry)
     'godRays', 'seaFloor', 'coral', 'meadow', 'dirtPath', 'flowers', 'marble', 'greekeye', 'columns', 'tablecloth', 'crumbs', 'utensils',
     // R44 bakes (numbers/desert/microbe/space; starField is b42's)
-    'chalkDust', 'equations', 'duneRipples', 'sandCracks', 'cacti', 'agarBase', 'agarRings', 'colonies', 'nebulaHaze', 'farPlanet']);
+    'chalkDust', 'equations', 'duneRipples', 'sandCracks', 'cacti', 'agarBase', 'agarRings', 'colonies', 'nebulaHaze', 'farPlanet',
+    // b45 bakes (storm/swamp/crystal/mecha — the 20-world goal)
+    'stormMottle', 'cumulus', 'puddles', 'mudBlobs', 'lilyPads', 'glowPool',
+    'facetMottle', 'crystalVeins', 'geodeDots', 'plateGrid', 'pipes', 'oilStains']);
   const DETAILS = new Set(['seam', 'crack', 'pillar', 'farlight', 'inkline']);
   // detail types that COUNT ticks around the rim (n = TAU·R / detailGap):
   // a 0 there is a divide-by-zero → n = Infinity → an infinite draw loop.
@@ -926,21 +929,32 @@ function checkState(g) {
   const SWARM_OBJ = new Set(['gummy', 'candyArrow', 'lollipop', 'wrap', 'star5', 'starDart', 'moon', 'cometSpit', 'chipS', 'via', 'chip', 'cap', 'sardine', 'sardineDart', 'jelly', 'puffer', 'aphid', 'mite', 'worm', 'beetle', 'shadow', 'harpy', 'golem', 'trident', 'crumb', 'sugar', 'cookie', 'pepper',
     // R44 (numbers/desert/microbe/space)
     'digit', 'digitDart', 'piSym', 'percentSym', 'pepperBeetle', 'desertAnt', 'tickBug', 'thornBug',
-    'bacillus', 'rodDart', 'coccus', 'vibrio', 'asteroid', 'asteroidDart', 'boulder', 'meteor']);
+    'bacillus', 'rodDart', 'coccus', 'vibrio', 'asteroid', 'asteroidDart', 'boulder', 'meteor',
+    // b45 (storm/swamp/crystal/mecha)
+    'raindrop', 'rainStreak', 'rainBlob', 'cloudSpit', 'midge', 'mosquito', 'gnat', 'sporeMoth',
+    'prism', 'shardDart', 'geodeChunk', 'crystalSpit', 'boltNut', 'screw', 'gearChunk', 'weldSpit']);
   const WARDEN_OBJ = new Set(['candyStriped', 'pulsar', 'cpu', 'shark', 'hornet', 'gorgon', 'spoon',
     // R44
     'infinity', 'scorpion', 'virus', 'redGiant',
     // b44 rep pass (object Wardens in glow worlds)
-    'leviathan', 'glacier']);
+    'leviathan', 'glacier',
+    // b45 (the 20-world goal)
+    'thunderbird', 'heron', 'gemCore', 'pillarMachine']);
   const PICKUP_OBJ = new Set(['wrapCandy', 'starPick', 'padPick', 'pearl', 'berry', 'coin', 'sugarCube',
     // R44
-    'chalkStick', 'cactusFruit', 'nutrientDrop', 'cometShard']);
+    'chalkStick', 'cactusFruit', 'nutrientDrop', 'cometShard',
+    // b45
+    'stormDrop', 'glowMushroom', 'gemSliver', 'oilDrop']);
   const PORTAL_OBJ = new Set(['candyGate', 'starGate', 'socketGate', 'currentGate', 'flowerGate', 'columnGate', 'plateGate',
     // R44
-    'tombGate', 'cactusGate', 'colonyGate', 'ringGate']);
+    'tombGate', 'cactusGate', 'colonyGate', 'ringGate',
+    // b45
+    'stormEye', 'lilyGate', 'geodeGate', 'gearGate']);
   const SEG_SHAPE = new Set(['diamond', 'gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant',
     // R44
-    'sigma', 'lizard', 'ciliate', 'moon']);
+    'sigma', 'lizard', 'ciliate', 'moon',
+    // b45
+    'wisp', 'firefly', 'shard', 'gearbot']);
   const checkShapeNames = (s, name) => {
     if (!s || !s.shape) return;
     for (const k of ['mote', 'dart', 'husk', 'spitter']) {

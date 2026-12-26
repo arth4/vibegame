@@ -173,6 +173,33 @@ const BEATS = {
     make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: 30 + r(0, 1) * 40, vy: (r(0, 1) * 8 - 4) * 0.3,
       r: 2 + r(0, 1) * 2, a: 0.06 + r(0, 1) * 0.06, len: 20 + r(0, 1) * 25, fl: 0.3 + r(0, 1) * 0.5, ph: r(0, 1) * TAU }),
   },
+  // b45 beats — storm: rain + a rare lightning bolt (bolt:1, a sin^4 window
+  // like the starlight comet); swamp: drifting fireflies (the campaign's
+  // only GLOW beat — it justifies the hybrid form); crystal: drifting
+  // glints; mecha: falling weld sparks.
+  storm: {   // steep short rain streaks; ~10% of seeds are lightning
+    n: 28, color: '#c8e0e8',
+    make: (r) => (r(0, 1) < 0.10
+      ? { x: r(0, 1), y: r(0, 1), vx: 0, vy: 0, gl: 5 + r(0, 1) * 5, ph: r(0, 1) * TAU, a: 0.85, bolt: 1 }
+      : { x: r(0, 1), y: r(0, 1), vx: 15 + r(0, 1) * 12, vy: 210 + r(0, 1) * 90,
+          len: 14 + r(0, 1) * 12, a: 0.10 + r(0, 1) * 0.06, ph: r(0, 1) * TAU }),
+  },
+  swamp: {   // fireflies: meandering glow specks, slow flicker
+    n: 20, color: '#d8f090',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 6 - 3, vy: r(0, 1) * 6 - 3,
+      r: 1.6 + r(0, 1) * 1.4, a: 0.5 + r(0, 1) * 0.4, fl: 0.25 + r(0, 1) * 0.3, ph: r(0, 1) * TAU,
+      sw: 6 + r(0, 1) * 8, sf: 0.3 + r(0, 1) * 0.4 }),
+  },
+  crystal: {   // glints: drifting 4-point sparkles
+    n: 18, color: '#e8d0ff',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: r(0, 1) * 4 - 2,
+      ro: 2.2 + r(0, 1) * 2.4, rot: r(0, 1) * TAU, a: 0.5 + r(0, 1) * 0.4, fl: 0.4 + r(0, 1) * 0.5, ph: r(0, 1) * TAU }),
+  },
+  mecha: {   // sparks: falling weld sparks, fast flicker
+    n: 14, color: '#ffcf70',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 16 - 8, vy: 45 + r(0, 1) * 40,
+      len: 5 + r(0, 1) * 6, a: 0.7 + r(0, 1) * 0.3, fl: 0.5 + r(0, 1) * 0.6, ph: r(0, 1) * TAU }),
+  },
 };
 const BEAT_SEEDS = {};
 function beatSeeds(theme) {
@@ -571,6 +598,110 @@ const SKINS = {
       portal: { object: 'ringGate' },
     },
   },
+  // b45 — the final four skins (all material 'object': solid draws, the
+  // bloom fold carries the player's glow).
+  // STORM — the Tempest. AC directive: NOT a fourth navy — bruised slate-
+  // VIOLET at low saturation (weather, not amethyst; crystal owns the
+  // saturated violet). Enemies are PALE (rain reads pale on a bruised sky).
+  storm: {
+    material: 'object',
+    // THE WISP — a small wind vortex: 2-3 tapering arcs sweeping back from a
+    // bright gold head (warm = you).
+    player: { body: '#ffd84d', core: '#fff2c0', heart: '#fffbe8', head: '#fffef4' },
+    dim: { body: '#20180a', core: '#2e2410', heart: '#261e0e', head: '#362c14' },
+    // pale rain drops — the threat is the weather itself
+    enemy: { mote: '#c8e0e8', dart: '#d8ecf2', husk: '#a8c8d8', spitter: '#e0f0f8' },
+    warden: { spore: '#8a92a8', ring: '#1c2030', void: '#12141c' },
+    proj: '#cfe8f0',
+    mote: '#e8f4f8',
+    relight: { color: '#f4feff', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'raindrop' },     dart: { object: 'rainStreak' },
+      husk: { object: 'rainBlob' },      spitter: { object: 'cloudSpit' },
+      warden: { object: 'thunderbird' },
+      player: { segShape: 'wisp', tailStretch: 1.2 },
+      proj: { stretchMul: 1.0, wideMul: 0.8 },
+      pickup: { object: 'stormDrop' },
+      portal: { object: 'stormEye' },
+    },
+  },
+  // SWAMP — the Bog. The campaign's only glow+object HYBRID: the glow
+  // channel (firefly lantern, glow-pool rim, the firefly beat) is LIFE on a
+  // cold muddy-brown ground; the object channel is the lily pad.
+  swamp: {
+    material: 'object',
+    // THE FIREFLY — a small DARK beetle body with a gold-glowing tail
+    // lantern + 2 wing stubs. The only player whose signature is a glow on
+    // a solid body.
+    player: { body: '#3a2a14', core: '#ffd84d', heart: '#fff4d8', head: '#4a3618' },
+    dim: { body: '#14100a', core: '#6a5a28', heart: '#4a3c1c', head: '#1c160c' },
+    // warm amber midges — warm danger on the cold dark (desert logic inverted)
+    enemy: { mote: '#8a6a38', dart: '#9a7840', husk: '#7a5c30', spitter: '#b08848' },
+    warden: { spore: '#4a5a54', ring: '#141c18', void: '#0c100e' },
+    proj: '#d8e8a0',
+    mote: '#e8f4b0',
+    relight: { color: '#f8ffe8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'midge' },        dart: { object: 'mosquito' },
+      husk: { object: 'gnat' },          spitter: { object: 'sporeMoth' },
+      warden: { object: 'heron' },
+      player: { segShape: 'firefly', tailStretch: 0.9 },
+      proj: { stretchMul: 1.0, wideMul: 1.0 },
+      pickup: { object: 'glowMushroom' },
+      portal: { object: 'lilyGate' },
+    },
+  },
+  // CRYSTAL — the Geode. The campaign's only saturated-violet ground;
+  // hard-edged FACETS, not glow (AC directive). Cool-teal enemies pop on
+  // violet (the complementary threat channel).
+  crystal: {
+    material: 'object',
+    // THE SHARD — an elongated gold crystal: 6-pt polygon along facing, a
+    // bright facet on the leading face, a white core facet.
+    player: { body: '#e0c050', core: '#fff2c0', heart: '#fffbe8', head: '#fffef4' },
+    dim: { body: '#221830', core: '#2e2440', heart: '#261e36', head: '#362c48' },
+    enemy: { mote: '#7fe0d0', dart: '#98ecd8', husk: '#68c8b8', spitter: '#a8f0e0' },
+    // gem body stays hazard-red (the Warden grammar); the facets are the
+    // identity (a brighter red for the facet tops)
+    warden: { spore: '#ff7868', ring: '#300808', void: '#180404' },
+    proj: '#f0d8ff',
+    mote: '#f8ecff',
+    relight: { color: '#fff4ff', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'prism' },        dart: { object: 'shardDart' },
+      husk: { object: 'geodeChunk' },    spitter: { object: 'crystalSpit' },
+      warden: { object: 'gemCore' },
+      player: { segShape: 'shard', tailStretch: 1.1 },
+      proj: { stretchMul: 1.15, wideMul: 0.7 },
+      pickup: { object: 'gemSliver' },
+      portal: { object: 'geodeGate' },
+    },
+  },
+  // MECHA — the Foundry. AC directive: CHUNKY object-scale industrial,
+  // steel grey + RUST (Circuit's green/gold never touched rust). The
+  // campaign's only boxy Warden.
+  mecha: {
+    material: 'object',
+    // THE GEARBOT — a small gold gear: disc + 10 teeth on a ring, a hub
+    // with one bright eye dot on the facing side. The eye blinks.
+    player: { body: '#d8a840', core: '#ffe8a8', heart: '#fff6e0', head: '#fffef0' },
+    dim: { body: '#1a1610', core: '#28221a', heart: '#221c14', head: '#30281e' },
+    // cool steel hardware on the warm dark metal
+    enemy: { mote: '#8898b0', dart: '#98a8c0', husk: '#7888a0', spitter: '#a8b8d0' },
+    warden: { spore: '#b89860', ring: '#1c1814', void: '#100e0c' },
+    proj: '#ffcf70',
+    mote: '#fff0d0',
+    relight: { color: '#fff8e8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'boltNut' },      dart: { object: 'screw' },
+      husk: { object: 'gearChunk' },     spitter: { object: 'weldSpit' },
+      warden: { object: 'pillarMachine' },
+      player: { segShape: 'gearbot', tailStretch: 0.9 },
+      proj: { stretchMul: 1.1, wideMul: 0.9 },
+      pickup: { object: 'oilDrop' },
+      portal: { object: 'gearGate' },
+    },
+  },
 };
 
 // Ground-structure bakes (R41; math copied verbatim from the probe-verified
@@ -675,10 +806,15 @@ function makeTiles() {
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   };
   const sm = (t) => t * t * (3 - 2 * t);
-  const pnoise = (x, y, period, seed) => {
+  // Torus-wrapped value noise. Each axis wraps on its OWN period: an axis is
+  // seam-free only when its frequency is a multiple of its period, so
+  // anisotropic fields (fx ≠ fy) must pass py explicitly (R45 seam catch:
+  // one shared period left a luminance jump on the low-frequency axis).
+  const pnoise = (x, y, period, seed, py) => {
+    py = py || period;
     const xi = Math.floor(x), yi = Math.floor(y);
     const xf = sm(x - xi), yf = sm(y - yi);
-    const g = (ix, iy) => hash2(((ix % period) + period) % period, ((iy % period) + period) % period, seed);
+    const g = (ix, iy) => hash2(((ix % period) + period) % period, ((iy % py) + py) % py, seed);
     const a = g(xi, yi), b = g(xi + 1, yi), c = g(xi, yi + 1), dd = g(xi + 1, yi + 1);
     return a + (b - a) * xf + (c - a) * yf + (a - b - c + dd) * xf * yf;
   };
@@ -1519,8 +1655,10 @@ function makeTiles() {
       const grain = hash2(x, y, 191);
       // 3x2 blob field (not 4x4): fewer, broader patches — a 4x4 of soft
       // blobs is its own visible grid (re-shoot player fold).
-      const scrub = pnoise(u * 3, v * 2, 3, 211);
-      const patch = pnoise(u * 9 + 40, v * 2, 3, 97);
+      // R45 seam fix: the v*2 axis needs its own period (py 2), not the x
+      // axis' 3 — a shared period left a luminance jump at the tile seam.
+      const scrub = pnoise(u * 3, v * 2, 3, 211, 2);
+      const patch = pnoise(u * 9 + 40, v * 2, 3, 97, 2);
       const smudge = Math.max(0, scrub - 0.60) * Math.max(0, patch - 0.42);
       return (grain > 0.88 ? (grain - 0.88) * 3.0 : 0) * 0.6 + smudge * 1.5;
     }),
@@ -1778,6 +1916,399 @@ function makeTiles() {
         const e = Math.hypot(lx / rx, ly / ry);
         if (Math.abs(e - 1) < 0.03) return [0.55, 0.53, 0.65, 0.22];
         return [0, 0, 0, 0];
+      });
+    },
+    // ================= b45 — the final four (storm/swamp/crystal/mecha) ==
+    // The all-theme tiling rule (R44, AGENTS.md) applies: no lockable period,
+    // per-cell flip + jitter for discrete object fields (margin > jit),
+    // noflip for continuous mottles, aperiodic noise for fields.
+    // STORM — bruised sky mottle (the anchor): 2-octave pnoise, 8:5 anisotropy
+    // = stretched weather streaks, never a round-blob field. R45: per-axis
+    // periods (px=fx, py=fy) — one shared period seams the y axis.
+    stormMottle: () => canvasTile(512, [105, 108, 150], (x, y) => {
+      const u = x / 512, v = y / 512;
+      return 0.3 + 0.5 * (0.6 * pnoise(u * 8, v * 5, 8, 71, 5) + 0.4 * pnoise(u * 13, v * 7, 13, 83, 7));
+    }),
+    // STORM — cumulus (the fingerprint): 5 DIVERSE clouds per 900 tile,
+    // 170px margin (per-cell flip + jit 25 keeps neighbours apart). A cloud
+    // is puffy OVERLAPPING DISCS with a FLAT BASE — a silhouette, not a
+    // glow. Disc edges (2px AA) keep the reach exact, so the margin is
+    // tight (reach = 0.45w + 1.05h + 4 <= 137 < 170).
+    cumulus: () => {
+      const S = 900, rng = mulberry32(137);
+      const clouds = [];
+      for (let i = 0; i < 5; i++) {
+        const w = 110 + rng() * 60, h = 34 + rng() * 20;
+        const cx = 170 + rng() * (S - 340), cy = 200 + rng() * (S - 400);
+        const n = 3 + ((rng() * 3) | 0), lobes = [];
+        for (let k = 0; k < n; k++) {
+          const fx = k / (n - 1);
+          lobes.push({ dx: (fx - 0.5) * w * 0.9, dy: (rng() - 0.5) * h * 0.3,
+            r: h * (0.55 + 0.4 * Math.sin(Math.PI * fx)) * (0.9 + rng() * 0.2) });
+        }
+        clouds.push({ cx, cy, h, lobes, a: 0.75 + rng() * 0.15,
+          reach: w * 0.45 + h * 1.1 + 4 });
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => {
+          if (al <= 0.003) return;
+          R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+          A = al + A * (1 - al);
+        };
+        for (const cl of clouds) {
+          if (Math.abs(x - cl.cx) > cl.reach || Math.abs(y - cl.cy) > cl.reach) continue;
+          let al = 0, top = 0;
+          for (const l of cl.lobes) {
+            const d = Math.hypot(x - (cl.cx + l.dx), y - (cl.cy + l.dy));
+            if (d < l.r) { al = Math.max(al, cl.a); top = Math.max(top, cl.a * Math.max(0, 1 - (y - (cl.cy + l.dy)) / (l.r * 0.9))); }
+            else if (d < l.r + 2) al = Math.max(al, cl.a * (1 - (d - l.r) / 2)); // 2px AA
+          }
+          if (al <= 0.004) continue;
+          // flat base: the cloud floor cuts the lobes (a cumulus, not a blob)
+          const base = cl.cy + cl.h * 0.38;
+          if (y > base) {
+            al *= Math.max(0, 1 - (y - base) / (cl.h * 0.28));
+            if (al <= 0.004) continue;
+          }
+          let c = [0.58, 0.62, 0.75];                                   // slate cloud body
+          c = [c[0] + 0.3 * top, c[1] + 0.3 * top, c[2] + 0.24 * top]; // lit top
+          over(c, al);
+        }
+        return [R, G, B, A];
+      });
+    },
+    // STORM — puddles (detail): 3 dark ellipses with a bright sky-reflection
+    // rim, 80px margin (jit 15). Torus-safe by containment.
+    puddles: () => {
+      const S = 480, rng = mulberry32(149);
+      const pud = [];
+      for (let i = 0; i < 3; i++) {
+        const rx = 26 + rng() * 40, ry = 10 + rng() * 15;
+        pud.push({ x: 100 + rng() * (S - 200), y: 100 + rng() * (S - 200),
+          rx, ry, m: rx * 1.3 + 4 }); // the rim ring runs to e=1.12 (m covers it)
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        for (const p of pud) {
+          if (Math.abs(x - p.x) > p.m || Math.abs(y - p.y) > p.m) continue;
+          const e = Math.hypot((x - p.x) / p.rx, (y - p.y) / p.ry);
+          if (e < 0.94) { R = 0.04; G = 0.05; B = 0.09; A = 1; }        // dark wet fill
+          else if (e < 1.12) {                                          // bright rim
+            const t = Math.exp(-((e - 1.03) * (e - 1.03)) / (2 * 0.045 * 0.045));
+            R = 0.75 * t + R * (1 - t); G = 0.82 * t + G * (1 - t); B = 0.95 * t + B * (1 - t);
+            A = Math.max(A, t);
+          }
+        }
+        return [R, G, B, A];
+      });
+    },
+    // SWAMP — muddy water mottle (anchor): 2-octave pnoise, brown-black.
+    mudBlobs: () => canvasTile(512, [58, 60, 36], (x, y) => {
+      const u = x / 512, v = y / 512;
+      return 0.3 + 0.5 * (0.6 * pnoise(u * 5, v * 5, 5, 101) + 0.4 * pnoise(u * 11, v * 9, 11, 113, 9));
+    }),
+    // SWAMP — lily pads (the fingerprint, the DOMINANT ground object per
+    // the AC directive): 7-9 pads per 900 tile, varied size, flat dark
+    // disc + wedge notch (a form the batch hasn't had), 150px margin
+    // (jit 20). Aperiodic scatter + per-cell flip.
+    lilyPads: () => {
+      const S = 900, rng = mulberry32(151);
+      const pads = [];
+      const n = 7 + ((rng() * 3) | 0);
+      for (let i = 0; i < n; i++) {
+        const r = 35 + rng() * 55;
+        pads.push({ x: 150 + rng() * (S - 300), y: 150 + rng() * (S - 300), r,
+          notch: rng() * TAU, notchW: 0.45 + rng() * 0.3, rot: rng() * TAU, m: r + 4 });
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        for (const p of pads) {
+          if (Math.abs(x - p.x) > p.m || Math.abs(y - p.y) > p.m) continue;
+          const d = Math.hypot(x - p.x, y - p.y);
+          if (d > p.r + 2) continue;
+          // the wedge notch (the pad's torn edge)
+          let na = Math.atan2(y - p.y, x - p.x) - p.notch;
+          na = ((na % TAU) + TAU) % TAU;
+          if (na < p.notchW || na > TAU - p.notchW) continue;
+          const edge = d > p.r - 2 ? (p.r - d + 2) / 4 : 1;
+          let c = [0.24, 0.30, 0.17];                                   // muted green-brown
+          const vein = Math.abs(Math.sin((Math.atan2(y - p.y, x - p.x) - p.rot) * 3)) < 0.06 && d < p.r * 0.85;
+          c = vein ? [0.16, 0.21, 0.12] : [c[0] - 0.1 * (d / p.r), c[1] - 0.1 * (d / p.r), c[2] - 0.07 * (d / p.r)];
+          const al = Math.min(0.95, edge);
+          R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+          A = al + A * (1 - al);
+        }
+        return [R, G, B, A];
+      });
+    },
+    // SWAMP — glow pools (detail, additive): the pools WHISPER — a faint
+    // green fill + a bright rim ring. The firefly beat carries the glow.
+    // 2 pools per 900 tile, 150px margin (jit 20).
+    glowPool: () => {
+      const S = 900, rng = mulberry32(163);
+      const pools = [];
+      for (let i = 0; i < 2; i++) {
+        const rx = 48 + rng() * 34, ry = 22 + rng() * 18;
+        pools.push({ x: 160 + rng() * (S - 320), y: 160 + rng() * (S - 320),
+          rx, ry, m: rx * 1.3 + 4 }); // the rim ring runs to e~1.15 (m covers it)
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        for (const p of pools) {
+          if (Math.abs(x - p.x) > p.m || Math.abs(y - p.y) > p.m) continue;
+          const e = Math.hypot((x - p.x) / p.rx, (y - p.y) / p.ry);
+          if (e < 0.9) { R = 0.3; G = 0.6; B = 0.25; A = Math.max(A, 0.12); }
+          else if (e < 1.3) {
+            const t = Math.exp(-((e - 1.02) * (e - 1.02)) / (2 * 0.07 * 0.07));
+            if (t > 0.004) { R = 0.55 * t; G = 0.85 * t; B = 0.35 * t; A = Math.max(A, t * 0.5); }
+          }
+        }
+        return [R, G, B, A];
+      });
+    },
+    // CRYSTAL — facet mottle (the anchor): pnoise QUANTISED to 4 flat
+    // levels — angular flat facets with per-facet VALUE contrast (the AC's
+    // "facets, not glow"; aperiodic noise, no grid). noflip: continuous
+    // field. Baked at 900 so the facet edges stay hard at phone scale.
+    facetMottle: () => {
+      const LV = [[0.14, 0.09, 0.22], [0.21, 0.14, 0.32], [0.30, 0.20, 0.44], [0.41, 0.28, 0.57]];
+      return objTile(900, (u, v) => {
+        const n = 0.6 * pnoise(u * 5, v * 5, 5, 131) + 0.4 * pnoise(u * 11, v * 9, 11, 137, 9);
+        const c = LV[Math.min(3, (n * 4) | 0)];
+        return [c[0], c[1], c[2], 1];
+      });
+    },
+    // CRYSTAL — veins (the fingerprint): 4 jagged bright veins per 900
+    // tile — 3-4-seg random walks that BOUNCE off the 150px margin box
+    // (containment keeps the torus exact), bright core + wide under-glow
+    // (additive). Frost-fern bbox-skip recipe.
+    crystalVeins: () => {
+      const S = 900, rng = mulberry32(173), M = 150;
+      const veins = [];
+      for (let f = 0; f < 4; f++) {
+        let x = M + rng() * (S - 2 * M), y = M + rng() * (S - 2 * M), ang = rng() * TAU;
+        const nodes = [[x, y]];
+        const nSeg = 3 + ((rng() * 2) | 0);
+        for (let s = 0; s < nSeg; s++) {
+          const len = 50 + rng() * 70;
+          let x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+          if (x2 < M) x2 = 2 * M - x2; else if (x2 > S - M) x2 = 2 * (S - M) - x2;
+          if (y2 < M) y2 = 2 * M - y2; else if (y2 > S - M) y2 = 2 * (S - M) - y2;
+          ang = Math.atan2(y2 - y, x2 - x) + (rng() - 0.5) * 1.1;
+          nodes.push([x2, y2]); x = x2; y = y2;
+        }
+        let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+        for (const [nx, ny] of nodes) {
+          mnx = Math.min(mnx, nx - 14); mxx = Math.max(mxx, nx + 14);
+          mny = Math.min(mny, ny - 14); mxy = Math.max(mxy, ny + 14);
+        }
+        veins.push({ nodes, mnx, mxx, mny, mxy });
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => {
+          if (al <= 0.003) return;
+          R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+          A = al + A * (1 - al);
+        };
+        for (const F of veins) {
+          if (x < F.mnx || x > F.mxx || y < F.mny || y > F.mxy) continue;
+          for (let i = 1; i < F.nodes.length; i++) {
+            const [x0, y0] = F.nodes[i - 1], [x1, y1] = F.nodes[i];
+            const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1;
+            let t2 = ((x - x0) * dx + (y - y0) * dy) / L2;
+            t2 = t2 < 0 ? 0 : t2 > 1 ? 1 : t2;
+            const d = Math.hypot(x - (x0 + dx * t2), y - (y0 + dy * t2));
+            if (d < 2.4) over([0.92, 0.82, 1.0], 0.9);
+            else if (d < 10) over([0.55, 0.38, 0.85], 0.28 * (1 - (d - 2.4) / 7.6));
+          }
+          for (const [nx, ny] of F.nodes) {
+            const d = Math.hypot(x - nx, y - ny);
+            if (d < 3.2) over([0.95, 0.88, 1.0], 0.95);
+            else if (d < 7) over([0.6, 0.45, 0.9], 0.3 * (1 - (d - 3.2) / 3.8));
+          }
+        }
+        return [R, G, B, A];
+      });
+    },
+    // CRYSTAL — geodes (detail): 3 small geodes per 480 tile — dark disc +
+    // bright inner ring + a centre glint. 80px margin (jit 15).
+    geodeDots: () => {
+      const S = 480, rng = mulberry32(181);
+      const ge = [];
+      for (let i = 0; i < 3; i++)
+        ge.push({ x: 85 + rng() * (S - 170), y: 85 + rng() * (S - 170), r: 17 + rng() * 13 });
+      for (const p of ge) p.m = p.r + 4;
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        for (const p of ge) {
+          if (Math.abs(x - p.x) > p.m || Math.abs(y - p.y) > p.m) continue;
+          const d = Math.hypot(x - p.x, y - p.y);
+          if (d < p.r * 0.72) { R = 0.10; G = 0.06; B = 0.16; A = 1; }      // dark rock
+          else if (d < p.r) {                                               // bright crystal ring
+            const t = Math.exp(-((d - p.r * 0.86) * (d - p.r * 0.86)) / (2 * 1.6 * 1.6));
+            R = 0.78 * t + R * (1 - t); G = 0.58 * t + G * (1 - t); B = 0.98 * t + B * (1 - t);
+            A = Math.max(A, 0.35 + 0.6 * t);
+          }
+        }
+        return [R, G, B, A];
+      });
+    },
+    // MECHA — plate grid (the anchor): BIG plates — 1-2 seams per axis,
+    // cell-hash plate sizes/tones, 2-3px seams + bevel + torus-even rivets
+    // (marble-slab class: regularity IS the subject, the exemption holds).
+    // Full tile, no jitter; the per-cell FLIP mirrors the seam layout so no
+    // two neighbours match.
+    plateGrid: () => {
+      const S = 900, rng = mulberry32(191);
+      const nX = 1 + ((rng() * 2) | 0), nY = 1 + ((rng() * 2) | 0);
+      const xs = [], ys = [];
+      for (let i = 0; i < nX; i++) xs.push(S * (0.18 + 0.64 * (i / nX) + (rng() - 0.5) * 0.3 / nX));
+      for (let i = 0; i < nY; i++) ys.push(S * (0.18 + 0.64 * (i / nY) + (rng() - 0.5) * 0.3 / nY));
+      xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+      // torus-even rivet positions per seam (even spacing across the seam),
+      // pre-stamped into a lookup (QA timing #5: 20 per-pixel torus checks ×
+      // 810k px was the mecha hitch — a 9×9 stamp per rivet is 1620 ops total)
+      const rivX = (off, n) => Array.from({ length: n }, (_, i) => (i * S / n + off) % S);
+      const riv = new Float32Array(S * S); // 0 = none, 1 = dark rim, 2 = head
+      const stampRiv = (rx, ry) => {
+        for (let oy = -4; oy <= 4; oy++) for (let ox = -4; ox <= 4; ox++) {
+          const d = Math.hypot(ox, oy);
+          if (d > 3.6) continue;
+          const px = ((rx + ox) % S + S) % S, py = ((ry + oy) % S + S) % S;
+          riv[py * S + px] = d < 2.6 ? 2 : 1;
+        }
+      };
+      for (let k = 0; k < ys.length; k++)
+        for (const rx of rivX(rng() * 90, 10)) stampRiv(Math.round(rx), Math.round(ys[k]));
+      for (let k = 0; k < xs.length; k++)
+        for (const ry of rivX(rng() * 90, 10)) stampRiv(Math.round(xs[k]), Math.round(ry));
+      const spanIdx = (v, cuts) => { let i = 0; for (const c of cuts) if (v > c) i++; return i; };
+      return objTile(S, (u, v, x, y) => {
+        const i = spanIdx(x, xs), j = spanIdx(y, ys);
+        const seed = i * 73 + j * 151;
+        const shade = 0.86 + 0.28 * hash2(seed, 7, 211);
+        const brush = 0.94 + 0.12 * pnoise(u * 3, v * 3, 3, 223);
+        let R = 0.17 * shade * brush, G = 0.16 * shade * brush, B = 0.15 * shade * brush, A = 1;
+        // seams: dark gap + a bright bevel on one side
+        for (const c of xs) {
+          let d = Math.abs(x - c); if (d > S / 2) d = S - d;
+          if (d < 2.2) { R = 0.05; G = 0.05; B = 0.06; A = 1; }
+          else if (d < 3.6 && (x > c || x < c - S / 2)) { R = 0.42; G = 0.40; B = 0.36; A = 1; }
+        }
+        for (const c of ys) {
+          let d = Math.abs(y - c); if (d > S / 2) d = S - d;
+          if (d < 2.2) { R = 0.05; G = 0.05; B = 0.06; A = 1; }
+          else if (d < 3.6 && (y > c || y < c - S / 2)) { R = 0.42; G = 0.40; B = 0.36; A = 1; }
+        }
+        // rivets along the seams (pre-stamped; torus-even so the row is seamless)
+        const rv = riv[y * S + x];
+        if (rv === 2) { R = 0.38; G = 0.35; B = 0.30; A = 1; }
+        else if (rv === 1) { R = 0.10; G = 0.09; B = 0.08; A = Math.max(A, 0.8); }
+        return [R, G, B, A];
+      });
+    },
+    // MECHA — pipes (the fingerprint): 1 horizontal + 1 vertical pipe per
+    // 900 tile — bands with flange rings at regular spacing (natural-
+    // repetition class), 170px margin keeps both ends off the seams
+    // (jit 18).
+    pipes: () => {
+      const S = 900, rng = mulberry32(197), M = 170;
+      const mk = (horiz) => {
+        const len = 220 + rng() * 160;
+        const p0 = M + rng() * (S - 2 * M - len);
+        const c = M + rng() * (S - 2 * M);
+        return { horiz, p0, p1: p0 + len, c, hw: 12 + rng() * 6 };
+      };
+      const pipes = [mk(true), mk(false)];
+      for (const p of pipes) {
+        p.mnx = p.horiz ? p.p0 - 10 : p.c - p.hw - 12;
+        p.mxx = p.horiz ? p.p1 + 10 : p.c + p.hw + 12;
+        p.mny = p.horiz ? p.c - p.hw - 12 : p.p0 - 10;
+        p.mxy = p.horiz ? p.c + p.hw + 12 : p.p1 + 10;
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => {
+          if (al <= 0.003) return;
+          R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+          A = al + A * (1 - al);
+        };
+        for (const p of pipes) {
+          if (x < p.mnx || x > p.mxx || y < p.mny || y > p.mxy) continue;
+          const along = p.horiz ? x : y, across = p.horiz ? y : x;
+          const d = Math.abs(across - p.c);
+          const inLen = along > p.p0 && along < p.p1;
+          if (!inLen) continue;
+          // flange rings every ~48px (the natural-repetition class)
+          const ft = ((along - p.p0) % 48 + 48) % 48;
+          const inFl = ft < 9 || ft > 39;
+          if (d < p.hw + (inFl ? 6 : 0)) {
+            let c = inFl ? [0.13, 0.13, 0.16] : [0.24, 0.24, 0.28]; // steel
+            const hi = Math.abs(across - (p.c - p.hw * 0.45));
+            if (hi < 2.5) c = inFl ? [0.42, 0.42, 0.50] : [0.45, 0.46, 0.54]; // lit top
+            over(c, 1);
+          }
+          // end caps: a thick flange at each end
+          for (const cap of [p.p0, p.p1]) {
+            if (Math.abs(along - cap) < 8 && d < p.hw + 8) over([0.11, 0.11, 0.14], 1);
+          }
+        }
+        return [R, G, B, A];
+      });
+    },
+    // MECHA — oil + rust (detail, source-over): 3 dark mottled stains +
+    // 2 rust streaks, 90px margin (containment = torus-safe). The
+    // inkwell-wash class (passed at 640px with noflip).
+    oilStains: () => {
+      const S = 640, rng = mulberry32(211), M = 90;
+      const stains = [];
+      for (let i = 0; i < 3; i++) {
+        const r0 = 26 + rng() * 18; // keep the full gaussian reach inside the margin
+        const reach = r0 * 3.6 + 8;
+        const cx = reach + 6 + rng() * (S - 2 * (reach + 6)), cy = reach + 6 + rng() * (S - 2 * (reach + 6));
+        const lobes = [];
+        for (let k = 0; k < 3; k++)
+          lobes.push({ dx: (rng() - 0.5) * r0, dy: (rng() - 0.5) * r0 * 0.6, r: r0 * (0.5 + rng() * 0.35) });
+        stains.push({ cx, cy, lobes, a: 0.45 + rng() * 0.25, m: reach });
+      }
+      const streaks = [];
+      for (let i = 0; i < 2; i++) {
+        const x0 = M + rng() * (S - 2 * M), y0 = M + rng() * (S - 2 * M);
+        const ang = rng() * TAU;
+        let x1 = x0 + Math.cos(ang) * 110, y1 = y0 + Math.sin(ang) * 110;
+        x1 = Math.max(M, Math.min(S - M, x1)); y1 = Math.max(M, Math.min(S - M, y1));
+        streaks.push({ x0, y0, x1, y1, w: 3 + rng() * 4,
+          mnx: Math.min(x0, x1) - 12, mxx: Math.max(x0, x1) + 12,
+          mny: Math.min(y0, y1) - 12, mxy: Math.max(y0, y1) + 12 });
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => {
+          if (al <= 0.003) return;
+          R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+          A = al + A * (1 - al);
+        };
+        for (const s of stains) {
+          if (Math.abs(x - s.cx) > s.m || Math.abs(y - s.cy) > s.m) continue;
+          let t = 0;
+          for (const l of s.lobes) {
+            const dx = (x - (s.cx + l.dx)) / (l.r * 1.2), dy = (y - (s.cy + l.dy)) / l.r;
+            t = Math.max(t, s.a * Math.exp(-(dx * dx + dy * dy) / 2));
+          }
+          if (t > 0.01) over([0.03, 0.03, 0.04], Math.min(1, t * 1.4));
+        }
+        for (const s of streaks) {
+          if (x < s.mnx || x > s.mxx || y < s.mny || y > s.mxy) continue;
+          const dx = s.x1 - s.x0, dy = s.y1 - s.y0, L2 = dx * dx + dy * dy || 1;
+          let t = ((x - s.x0) * dx + (y - s.y0) * dy) / L2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const d = Math.hypot(x - (s.x0 + dx * t), y - (s.y0 + dy * t));
+          if (d < s.w) over([0.54, 0.29, 0.16], 0.7);
+          else if (d < s.w + 3) over([0.54, 0.29, 0.16], 0.25);
+        }
+        return [R, G, B, A];
       });
     },
   };
@@ -2359,6 +2890,69 @@ export class Renderer {
       const ma = t * 0.5;
       corePx(ctx, Math.cos(ma) * r * 0.85, Math.sin(ma) * r * 0.26, r * 0.09, '#fff0c0', 0.9 * gr);
       ctx.restore();
+    } else if (obj === 'stormEye') { // the eye of the storm: a calm dark disc inside a rotating spiral rim
+      const rot = t * 0.4;
+      for (const [rad, ph, al] of [[1.05, 0, 0.85], [0.85, 2.1, 0.7], [0.68, 4.2, 0.55]]) { // the spiral
+        ctx.strokeStyle = withAlpha('#c8d8f0', al * gr);
+        ctx.lineWidth = Math.max(1, 2.6 * S);
+        ctx.beginPath(); ctx.arc(px, py, r * rad, rot + ph, rot + ph + 4.4); ctx.stroke();
+      }
+      const eye = discPts(px, py, r * 0.55);
+      fillPoly(ctx, eye, '#0a0d16', 0.95 * gr);
+      strokePoly(ctx, eye, Math.max(1, 2 * S), '#5a6a8a', 0.8 * gr);
+      corePx(ctx, px, py, r * 0.14, '#8fa8c8', 0.7 * gr);
+    } else if (obj === 'lilyGate') { // a ring of lily pads around a calm pool
+      const rot = t * 0.15;
+      for (let i = 0; i < 9; i++) {
+        const a = rot + (i / 9) * TAU;
+        const cx2 = px + Math.cos(a) * r * 0.7, cy2 = py + Math.sin(a) * r * 0.7;
+        const pr = r * (0.2 + 0.06 * Math.sin(i * 2.4));
+        ctx.beginPath(); // the pad: a disc with a wedge notch facing the centre
+        ctx.moveTo(cx2, cy2);
+        ctx.arc(cx2, cy2, pr, a + Math.PI + 0.35, a + Math.PI - 0.35 + TAU);
+        ctx.closePath();
+        ctx.fillStyle = withAlpha('#3a4a2a', 0.9 * gr); ctx.fill();
+        ctx.strokeStyle = withAlpha('#222e18', 0.8 * gr); ctx.lineWidth = Math.max(0.75, 1.5 * S); ctx.stroke();
+      }
+      const pool = discPts(px, py, r * 0.42);
+      fillPoly(ctx, pool, '#101408', 0.95 * gr);
+      ctx.globalCompositeOperation = 'lighter'; // the pool's faint glow
+      strokeArc(ctx, px, py, r * 0.42, 0, TAU, Math.max(1, 1.6 * S), '#b8e880', 0.35 * gr, true);
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (obj === 'geodeGate') { // a geode cross-section: inward crystal spikes around a dark well
+      const rot = t * 0.2;
+      const rock = discPts(px, py, r * 0.95);
+      fillPoly(ctx, rock, '#241636', 0.95 * gr);
+      strokePoly(ctx, rock, Math.max(1, 2.5 * S), '#140a20', 0.9 * gr);
+      for (let i = 0; i < 10; i++) { // the inward-pointing spikes
+        const a = rot + (i / 10) * TAU;
+        const L = r * (0.45 + 0.1 * Math.sin(i * 1.7));
+        const bx = px + Math.cos(a) * r * 0.88, by = py + Math.sin(a) * r * 0.88;
+        const tx = px + Math.cos(a) * (r * 0.88 - L), ty = py + Math.sin(a) * (r * 0.88 - L);
+        const ox = -Math.sin(a) * r * 0.16, oy = Math.cos(a) * r * 0.16;
+        fillPoly(ctx, [[bx + ox, by + oy], [bx - ox, by - oy], [tx, ty]], i % 2 ? '#9a6ad0' : '#b888e8', 0.9 * gr);
+      }
+      const well = discPts(px, py, r * 0.3);
+      fillPoly(ctx, well, '#0c0614', 0.95 * gr);
+      corePx(ctx, px, py, r * 0.1, '#c8a0f0', 0.6 * gr);
+    } else if (obj === 'gearGate') { // a large rotating gear with a dark center hole — descend through the core
+      const rot = -t * 0.3;
+      const R = r * 0.95;
+      for (let k = 0; k < 12; k++) { // the teeth
+        const a = rot + (k / 12) * TAU;
+        line(ctx, px + Math.cos(a) * R * 0.88, py + Math.sin(a) * R * 0.88,
+          px + Math.cos(a) * R * 1.15, py + Math.sin(a) * R * 1.15, Math.max(2, 5 * S), '#8a7050', 0.9 * gr);
+      }
+      fillPoly(ctx, discPts(px, py, R), '#5a5044', 0.95 * gr);
+      strokePoly(ctx, discPts(px, py, R), Math.max(1, 2.5 * S), '#2e2822', 0.9 * gr);
+      for (let k = 0; k < 6; k++) { // the spokes
+        const a = rot + (k / 6) * TAU;
+        line(ctx, px + Math.cos(a) * R * 0.5, py + Math.sin(a) * R * 0.5,
+          px + Math.cos(a) * R * 0.86, py + Math.sin(a) * R * 0.86, Math.max(1.5, 3.5 * S), '#6a5a44', 0.85 * gr);
+      }
+      fillPoly(ctx, discPts(px, py, R * 0.45), '#0c0a08', 0.98 * gr); // the dark center hole
+      strokePoly(ctx, discPts(px, py, R * 0.45), Math.max(1, 2 * S), '#6a5a44', 0.8 * gr);
+      corePx(ctx, px, py, r * 0.08, '#e8a848', 0.8 * gr);
     }
   }
 
@@ -2428,6 +3022,35 @@ export class Renderer {
       const pts = starPts(x, y, 4, r * 1.05, r * 0.4, t * 0.5);
       fillPoly(ctx, pts, col); strokePoly(ctx, pts, Math.max(0.75, S), edge);
       corePx(ctx, x, y, r * 0.25, '#ffffff');
+    } else if (pk.object === 'stormDrop') { // a collected drop: a pale teardrop with a gloss
+      fillPoly(ctx, triPts([x, y - r * 0.95], [x - r * 0.55, y + r * 0.1], [x + r * 0.55, y + r * 0.1]), col);
+      const body = discPts(x, y + r * 0.15, r * 0.8);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.25, y, r * 0.28, '#ffffff');
+    } else if (pk.object === 'glowMushroom') { // a small mushroom: stem + a GLOWING cap rim (the pickup channel is the glow)
+      const stem = roundedRectPts(x, y + r * 0.35, r * 0.45, r * 0.75, r * 0.2);
+      fillPoly(ctx, stem, mixHex(col, '#ffffff', 0.4));
+      strokePoly(ctx, stem, Math.max(0.75, 0.8 * S), mixHex(col, '#000000', 0.3), 0.8);
+      ctx.beginPath(); ctx.ellipse(x, y + r * 0.15, r * 1.1, r * 0.75, 0, Math.PI, TAU); ctx.closePath(); // the cap dome
+      ctx.fillStyle = withAlpha(col, 1); ctx.fill();
+      ctx.strokeStyle = withAlpha(edge, 0.9); ctx.lineWidth = Math.max(0.75, S); ctx.stroke();
+      ctx.globalCompositeOperation = 'lighter'; // the glowing rim
+      ctx.strokeStyle = withAlpha('#f4ffc8', 0.75);
+      ctx.lineWidth = Math.max(1, 1.8 * S);
+      ctx.beginPath(); ctx.ellipse(x, y + r * 0.15, r * 1.12, r * 0.77, 0, Math.PI, TAU); ctx.stroke();
+      corePx(ctx, x, y - r * 0.05, r * 0.3, '#f8ffd8');
+      ctx.globalCompositeOperation = 'source-over';
+    } else if (pk.object === 'gemSliver') { // a small faceted sliver, bright
+      const pts = starPts(x, y, 4, r * 1.15, r * 0.45, t * 0.5 + 0.4);
+      fillPoly(ctx, pts, col); strokePoly(ctx, pts, Math.max(0.75, S), edge);
+      fillPoly(ctx, triPts([x, y - r * 0.95], [x + r * 0.45, y], [x, r * 0.2]), mixHex(col, '#ffffff', 0.5), 0.8); // the bright facet
+      corePx(ctx, x - r * 0.15, y - r * 0.2, r * 0.22, '#ffffff');
+    } else if (pk.object === 'oilDrop') { // a glossy amber drop — the foundry's lifeblood
+      fillPoly(ctx, triPts([x, y - r * 0.9], [x - r * 0.5, y + r * 0.15], [x + r * 0.5, y + r * 0.15]), col);
+      const body = discPts(x, y + r * 0.2, r * 0.78);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.22, y + r * 0.05, r * 0.26, '#ffffff');
+      corePx(ctx, x + r * 0.2, y + r * 0.4, r * 0.12, '#ffffff', 0.7); // the second gloss (oil sheen)
     }
   }
 
@@ -2868,6 +3491,64 @@ export class Renderer {
           const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
           ctx.globalCompositeOperation = 'source-over';
           fillPoly(ctx, discPts(px, py, Math.max(b.r * bs, 1.2)), beat.color, b.a * (0.5 + 0.5 * fl) * vis);
+        } else if (g.theme === 'storm') { // rain: steep short streaks; ~10% of seeds are lightning bolts
+          if (b.bolt) {
+            // a sin^4 flash window (the starlight comet pattern) reveals a
+            // jagged FILLED polygon bolt (AC directive: a polygon, not a
+            // glow stroke) + a white core along the centreline
+            const gl = Math.pow(Math.max(0, Math.sin(Math.PI * this.bgTime / b.gl + b.ph)), 4);
+            if (gl > 0.004) {
+              ctx.globalCompositeOperation = 'lighter';
+              const n = 4, wdt = 2.8 * bs * (0.4 + 0.6 * gl);
+              let X = px, Y = py - 52 * bs;
+              const verts = [];
+              for (let k = 0; k < n; k++) {
+                X += (k % 2 ? -1 : 1) * (8 + 8 * Math.abs(Math.sin(b.ph * 7 + k * 2.1))) * bs
+                  + 5 * bs * Math.sin(b.ph * 3 + k);
+                Y += (11 + 3 * Math.sin(b.ph * 5 + k * 1.3)) * bs;
+                verts.push([X, Y]);
+              }
+              const pts = [[px - wdt, py - 52 * bs], [px + wdt, py - 52 * bs]];
+              for (const [vx, vy] of verts) pts.push([vx + wdt, vy], [vx - wdt, vy]);
+              fillPoly(ctx, pts, '#dceeff', 0.85 * gl);
+              let x0 = px, y0 = py - 52 * bs;
+              for (const [vx, vy] of verts) {
+                line(ctx, x0, y0, vx, vy, Math.max(0.8, 1.3 * bs * gl), '#ffffff', 0.8 * gl, true);
+                x0 = vx; y0 = vy;
+              }
+            }
+          } else {
+            const m = Math.hypot(b.vx, b.vy) || 1;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = withAlpha(beat.color, b.a * vis);
+            ctx.lineWidth = Math.max(0.75, 1.1 * bs);
+            ctx.beginPath(); ctx.moveTo(px, py);
+            ctx.lineTo(px - (b.vx / m) * b.len * bs, py - (b.vy / m) * b.len * bs); ctx.stroke();
+          }
+        } else if (g.theme === 'swamp') { // fireflies: meandering glow specks — the campaign's only GLOW beat
+          const mx = Math.sin(this.bgTime * b.sf * TAU + b.ph) * b.sw * bs;
+          const my = Math.cos(this.bgTime * b.sf * 0.77 * TAU + b.ph * 1.3) * b.sw * 0.7 * bs;
+          const fl = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU * 2 + b.ph), 2);
+          ctx.globalCompositeOperation = 'lighter';
+          this.glow(px + mx, py + my, Math.max(b.r * bs * 3.2, 3), beat.color, b.a * fl * vis);
+          corePx(ctx, px + mx, py + my, Math.max(b.r * bs, 1.2), '#f8ffc8', b.a * (0.5 + 0.5 * fl) * vis);
+        } else if (g.theme === 'crystal') { // glints: drifting 4-pt sparkles, twinkling (the "sparkling" beat)
+          const tw = Math.pow(0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph), 3);
+          if (tw > 0.01) {
+            ctx.globalCompositeOperation = 'lighter';
+            fillPoly(ctx, starPts(px, py, 4, b.ro * bs * (0.7 + 0.5 * tw), b.ro * 0.28 * bs, b.rot + this.bgTime * 0.2),
+              beat.color, b.a * tw * vis);
+            corePx(ctx, px, py, Math.max(0.6, b.ro * 0.16 * bs), '#ffffff', b.a * tw * vis);
+          }
+        } else if (g.theme === 'mecha') { // sparks: falling weld sparks — short bright streaks, fast flicker
+          const fl = 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU * 3 + b.ph), 2);
+          const m = Math.hypot(b.vx, b.vy) || 1;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha(beat.color, b.a * fl * vis);
+          ctx.lineWidth = Math.max(0.75, 1.3 * bs);
+          ctx.beginPath(); ctx.moveTo(px, py);
+          ctx.lineTo(px - (b.vx / m) * b.len * bs, py - (b.vy / m) * b.len * bs); ctx.stroke();
+          corePx(ctx, px, py, Math.max(0.8, 1.4 * bs), '#fff0c8', b.a * fl * vis);
         } else { // ember / abyss: soft rising/sinking speck
           const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
           this.glow(px, py, Math.max(b.r * bs, 1.5), beat.color, b.a * (0.4 + 0.6 * fl) * vis);
@@ -2928,7 +3609,7 @@ export class Renderer {
     // 1.2×) and the shape is enlarged so it reaches PAST the rim — the
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
-    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon'].includes(pshp.segShape);
+    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot'].includes(pshp.segShape);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
       this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, bodyC,
@@ -3127,6 +3808,64 @@ export class Renderer {
           for (const [ox, oy, rr] of [[-0.5, -0.4, 0.5], [0.45, 0.15, 0.38], [0.1, -0.75, 0.3]])
             corePx(ctx, bx + ox * rPx, by + oy * rPx, rPx * rr, mixHex(bodyC, '#000000', 0.45), 0.85);
           if (i === 0) corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // b45: accent
+        } else if (pshp.segShape === 'wisp') {            // THE WISP — a wind vortex: tapering arcs sweeping back from a bright head
+          ctx.save(); ctx.translate(bx, by); ctx.rotate(p.facing + Math.sin(t * 3 + i) * 0.15);
+          for (const [rad, w, al] of [[1.15, 2.6, 0.85], [1.5, 1.9, 0.6], [1.85, 1.3, 0.4]]) {
+            ctx.strokeStyle = withAlpha(bodyC, al);
+            ctx.lineWidth = Math.max(0.8, w * S);
+            ctx.beginPath(); ctx.arc(0, 0, rPx * rad, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke();
+          }
+          const hd = discPts(rPx * 0.35, 0, rPx * 0.75);
+          fillPoly(ctx, hd, segC);
+          strokePoly(ctx, hd, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.3), 0.9);
+          ctx.restore();
+          if (i === 0) corePx(ctx, bx + fx * rPx * 0.55, by + fy * rPx * 0.55, rPx * 0.22, '#ffffff'); // b45: accent
+        } else if (pshp.segShape === 'firefly') {         // THE FIREFLY — a dark beetle: capsule body, wing stubs, a gold tail lantern
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          for (const off of [-1, 1]) { // flickering wing stubs
+            const flap = 0.3 + 0.35 * Math.abs(Math.sin(t * 14 + i * 1.3));
+            line(ctx, bx - s * off * rPx * 0.35, by + c * off * rPx * 0.35,
+              bx - s * off * rPx * (0.85 + flap), by + c * off * rPx * (0.85 + flap),
+              Math.max(0.6, 1.1 * S), mixHex(bodyC, '#ffffff', 0.35), 0.8);
+          }
+          const body = roundedRectPts(bx, by, rPx * 1.7, rPx * 1.0, rPx * 0.5, a);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+          if (i === 0) { // head: a small dark cap + a white eye
+            const hd = discPts(bx + c * rPx * 0.9, by + s * rPx * 0.9, rPx * 0.5);
+            fillPoly(ctx, hd, bodyC); strokePoly(ctx, hd, Math.max(0.75, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+            corePx(ctx, bx + c * rPx * 1.1, by + s * rPx * 1.1, rPx * 0.16, '#ffffff');
+          } else if (i === 2) { // the TAIL wears the lantern — the firefly's signature: a glow on a dark body
+            const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
+            corePx(ctx, bx - c * rPx * 0.7, by - s * rPx * 0.7, rPx * 0.38 * (0.85 + 0.3 * lp), segC, 0.95);
+          } else corePx(ctx, bx - c * rPx * 0.4, by - s * rPx * 0.4, rPx * 0.16, segC, 0.8);
+        } else if (pshp.segShape === 'shard') {           // THE SHARD — an elongated gold crystal, pointy leading face + bright facet
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
+          const k = rPx * (i === 0 ? 1.15 : 0.85);
+          const pts = [[1.5, 0], [0.95, 0.6], [-0.35, 0.75], [-1.15, 0.4], [-1.15, -0.4], [-0.35, -0.75]].map(([lx, ly]) => P(lx * k, ly * k));
+          fillPoly(ctx, pts, segC);
+          strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(segC, '#000000', 0.35), 0.9);
+          // the bright leading facet (the light runs the front face)
+          const fac = [[1.5, 0], [0.95, 0.6], [0.3, 0.2], [0.55, -0.25]].map(([lx, ly]) => P(lx * k, ly * k));
+          fillPoly(ctx, fac, mixHex(segC, '#ffffff', 0.45), 0.85);
+          if (i === 0) { const [fx0, fy0] = P(0.5 * k, 0); corePx(ctx, fx0, fy0, rPx * 0.2, '#ffffff'); }
+          else corePx(ctx, bx - c * rPx * 0.3, by - s * rPx * 0.3, rPx * 0.16, segC, 0.8);
+        } else if (pshp.segShape === 'gearbot') {         // THE GEARBOT — a small gold gear: teeth on a ring, a hub, a blinking eye
+          const R = rPx * 1.05;
+          ctx.save(); ctx.translate(bx, by); ctx.rotate(p.facing + t * 1.2);
+          for (let k2 = 0; k2 < 10; k2++) { // tooth stubs
+            const a2 = (k2 / 10) * TAU;
+            line(ctx, Math.cos(a2) * R * 0.85, Math.sin(a2) * R * 0.85,
+              Math.cos(a2) * R * 1.32, Math.sin(a2) * R * 1.32,
+              Math.max(1, R * 0.42), mixHex(bodyC, '#000000', 0.2), 0.95);
+          }
+          fillPoly(ctx, discPts(0, 0, R), bodyC);
+          strokePoly(ctx, discPts(0, 0, R), Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+          fillPoly(ctx, discPts(0, 0, R * 0.45), mixHex(bodyC, '#000000', 0.35), 0.9); // the hub
+          ctx.restore();
+          const blink = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.7); // the eye blinks
+          corePx(ctx, bx + fx * rPx * 0.75, by + fy * rPx * 0.75, rPx * 0.24,
+            i === 0 ? segC : mixHex(segC, '#000000', 0.3), 0.5 + 0.5 * blink);
         } else {                                          // a gold square, crisp
           // R42 fold (FE closing: "make the circuit player actually gold"):
           // the body wears the GOLD body colour like the gummy — the head
@@ -3888,6 +4627,138 @@ export class Renderer {
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.3 * S), edge);
         corePx(ctx, x + c * r * 0.4, y + s * r * 0.4, r * 0.18 * (0.8 + ready * 0.6) * (0.7 + 0.3 * hot), '#ffffff');
         break; }
+      // ---- b45 — the final four swarms (the R42 form directive: the swarm
+      // IS the weather / the insects / the prisms / the hardware) ----
+      // STORM — the rain itself is the swarm (the triad says rain)
+      case 'raindrop': { // a teardrop, swaying slightly
+        const swy = Math.sin(t * 3 + r) * r * 0.15;
+        fillPoly(ctx, triPts([x + swy, y - r * 1.5], [x + swy - r * 0.6, y + r * 0.1], [x + swy + r * 0.6, y + r * 0.1]), color, 0.9);
+        const body = discPts(x + swy, y + r * 0.15, r * 0.72);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge, 0.9);
+        corePx(ctx, x + swy - r * 0.2, y - r * 0.05, r * 0.16, light, 0.8);
+        break; }
+      case 'rainStreak': { // a thin slanted streak — the fastest drop
+        const a = e.angle;
+        line(ctx, x - Math.cos(a) * r * 1.6, y - Math.sin(a) * r * 1.6,
+          x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2, Math.max(1, 2.2 * S), color, 0.95);
+        corePx(ctx, x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2, r * 0.3, light, 0.9);
+        break; }
+      case 'rainBlob': { // a fat round drop, slow and heavy
+        const body = discPts(x, y, r * 1.15);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge, 0.9);
+        corePx(ctx, x - r * 0.3, y - r * 0.35, r * 0.28, light, 0.8);
+        break; }
+      case 'cloudSpit': { // a small puffy cumulus with a down-spout + bright mouth
+        for (const [ox, oy, rr] of [[-0.5, -0.2, 0.55], [0.15, -0.45, 0.6], [0.6, -0.15, 0.5], [0, 0.05, 0.62]])
+          fillPoly(ctx, discPts(x + ox * r, y + oy * r, r * rr), color);
+        fillPoly(ctx, [[x - r * 0.45, y + r * 0.25], [x - r * 0.12, y + r * 1.15], [x + r * 0.12, y + r * 1.15], [x + r * 0.45, y + r * 0.25]],
+          mixHex(color, '#ffffff', 0.25), 0.9);
+        strokePoly(ctx, discPts(x, y - r * 0.2, r * 0.7), Math.max(0.75, 1.2 * S), edge, 0.6);
+        corePx(ctx, x, y + r * 0.35, r * 0.2 * (0.7 + ready * 0.6), light, 0.95); // the mouth (brightens as it charges)
+        break; }
+      // SWAMP — midges: solid dark insects, warm amber-brown
+      case 'midge': { // a tiny dark fly, wings as two flickering half-arcs
+        const flap = 0.3 * Math.sin(t * 24 + r * 3);
+        for (const off of [-1, 1]) {
+          ctx.strokeStyle = withAlpha(light, 0.7);
+          ctx.lineWidth = Math.max(0.6, 1 * S);
+          ctx.beginPath();
+          ctx.arc(x, y - r * 0.1, r * (0.8 + flap * 0.4), off > 0 ? -0.4 - flap : Math.PI + 0.4 + flap, off > 0 ? 1.1 - flap : Math.PI + 1.1 + flap);
+          ctx.stroke();
+        }
+        fillPoly(ctx, discPts(x, y, r * 0.55), color);
+        break; }
+      case 'mosquito': { // a slim body + a thin proboscis, dart-fast
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        line(ctx, x + c * r * 0.8, y + s * r * 0.8, x + c * r * 1.9, y + s * r * 1.9, Math.max(0.6, 1 * S), color, 0.9);
+        line(ctx, x - c * r * 1.1, y - s * r * 1.1, x + c * r * 0.8, y + s * r * 0.8, Math.max(0.9, 1.8 * S), color, 0.95);
+        for (const off of [-1, 1])
+          line(ctx, x, y, x - s * off * r * 1.2, y + c * off * r * 1.2 - c * r * 0.3, Math.max(0.5, 0.9 * S), light, 0.7);
+        break; }
+      case 'gnat': { // a fat round gnat
+        const body = discPts(x, y, r * 1.05);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge, 0.9);
+        corePx(ctx, x + r * 0.3, y - r * 0.2, r * 0.18, light, 0.7);
+        break; }
+      case 'sporeMoth': { // a small moth: two wing lobes + a bright spore dot
+        const flap = 0.8 + 0.2 * Math.sin(t * 9 + r);
+        for (const off of [-1, 1]) {
+          ctx.save(); ctx.translate(x, y); ctx.rotate(e.angle + off * (1.0 - flap * 0.25));
+          fillPoly(ctx, discPts(r * 0.7, 0, r * 0.62 * flap), color, 0.95);
+          ctx.restore();
+        }
+        fillPoly(ctx, discPts(x, y, r * 0.4), mixHex(color, '#000000', 0.2), 0.95);
+        corePx(ctx, x, y, r * 0.22 * (0.7 + ready * 0.5), light, 0.95); // the spore dust
+        break; }
+      // CRYSTAL — prism motes: faceted polygons, angular, zero blobs
+      case 'prism': { // a small triangle crystal with one bright facet
+        const rot = e.angle + Math.sin(t * 1.5 + r) * 0.2;
+        const pts = [0, 1, 2].map(k => [x + Math.cos(rot + k * TAU / 3) * r, y + Math.sin(rot + k * TAU / 3) * r]);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge, 0.9);
+        fillPoly(ctx, [[x + Math.cos(rot) * r * 0.9, y + Math.sin(rot) * r * 0.9],
+          [x + Math.cos(rot + TAU / 3) * r * 0.5, y + Math.sin(rot + TAU / 3) * r * 0.5], [x, y]], light, 0.7);
+        break; }
+      case 'shardDart': { // a thin needle kite, fast
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const pts = [[x + c * r * 1.7, y + s * r * 1.7], [x - s * r * 0.35, y + c * r * 0.35],
+          [x - c * r * 0.9, y - s * r * 0.9], [x + s * r * 0.35, y - c * r * 0.35]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
+        corePx(ctx, x + c * r * 1.3, y + s * r * 1.3, r * 0.14, light, 0.9);
+        break; }
+      case 'geodeChunk': { // a 2-3 spike cluster
+        for (const [ox, oy, aa, L] of [[0, 0, 0, 1.1], [0.55, 0.25, 0.9, 0.85], [-0.5, 0.35, -0.8, 0.75]]) {
+          const a2 = e.angle + aa;
+          const bx = x + ox * r, by = y + oy * r;
+          const tx = bx + Math.cos(a2) * r * L * 1.4, ty = by + Math.sin(a2) * r * L * 1.4;
+          const px = -Math.sin(a2) * r * 0.3, py = Math.cos(a2) * r * 0.3;
+          fillPoly(ctx, [[tx, ty], [bx - px, by - py], [bx + px, by + py]], color);
+        }
+        strokePoly(ctx, discPts(x, y, r * 0.75), Math.max(0.75, 1.2 * S), edge, 0.8);
+        corePx(ctx, x, y, r * 0.2, light, 0.8);
+        break; }
+      case 'crystalSpit': { // a small crystal with a glowing tip
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const pts = [[x + c * r * 1.5, y + s * r * 1.5],
+          [x - c * r * 0.5 - s * r * 0.6, y - s * r * 0.5 + c * r * 0.6],
+          [x - c * r * 0.5 + s * r * 0.6, y - s * r * 0.5 - c * r * 0.6]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
+        corePx(ctx, x + c * r * 1.5, y + s * r * 1.5, r * 0.24 * (0.7 + ready * 0.6), light, 0.95); // the glowing tip
+        break; }
+      // MECHA — nuts & bolts: small hardware, cool steel on warm dark metal
+      case 'boltNut': { // a hex nut
+        const rot = e.angle + t * 0.4;
+        const pts = [0, 1, 2, 3, 4, 5].map(k => [x + Math.cos(rot + k * TAU / 6) * r, y + Math.sin(rot + k * TAU / 6) * r]);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge, 0.9);
+        fillPoly(ctx, discPts(x, y, r * 0.45), mixHex(color, '#000000', 0.55), 0.95); // the hole
+        break; }
+      case 'screw': { // a round head with a slot line + a slim shaft tail
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        line(ctx, x - c * r * 0.4, y - s * r * 0.4, x - c * r * 1.6, y - s * r * 1.6, Math.max(0.8, 1.6 * S), mixHex(color, '#000000', 0.15), 0.9);
+        fillPoly(ctx, discPts(x + c * r * 0.3, y + s * r * 0.3, r * 0.75), color);
+        strokePoly(ctx, discPts(x + c * r * 0.3, y + s * r * 0.3, r * 0.75), Math.max(0.75, 1.1 * S), edge, 0.9);
+        line(ctx, x + c * r * 0.3 - s * r * 0.5, y + s * r * 0.3 + c * r * 0.5,
+          x + c * r * 0.3 + s * r * 0.5, y + s * r * 0.3 - c * r * 0.5, Math.max(0.6, 1 * S), edge, 0.9); // the slot
+        break; }
+      case 'gearChunk': { // a small toothed gear
+        const rot = e.angle + t * 0.5, R = r * 0.85;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+        for (let k = 0; k < 7; k++) {
+          const a2 = (k / 7) * TAU;
+          line(ctx, Math.cos(a2) * R * 0.8, Math.sin(a2) * R * 0.8,
+            Math.cos(a2) * R * 1.3, Math.sin(a2) * R * 1.3, Math.max(1, R * 0.5), color, 0.95);
+        }
+        fillPoly(ctx, discPts(0, 0, R), color);
+        strokePoly(ctx, discPts(0, 0, R), Math.max(0.75, 1.1 * S), edge, 0.9);
+        fillPoly(ctx, discPts(0, 0, R * 0.4), mixHex(color, '#000000', 0.5), 0.95); // the hub hole
+        ctx.restore();
+        break; }
+      case 'weldSpit': { // a bolt head with a glowing weld tip (spits sparks)
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        fillPoly(ctx, discPts(x, y, r * 0.85), color); strokePoly(ctx, discPts(x, y, r * 0.85), Math.max(0.75, 1.2 * S), edge, 0.9);
+        ctx.globalCompositeOperation = 'lighter';
+        corePx(ctx, x + c * r * 1.1, y + s * r * 1.1, r * (0.3 + 0.25 * ready) * (0.75 + 0.25 * Math.sin(t * 18)), '#ffd880', 0.9);
+        ctx.globalCompositeOperation = 'source-over';
+        break; }
     }
   }
 
@@ -4205,6 +5076,126 @@ export class Renderer {
       strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
       // the photosphere limb — continuous, hugging the disc (additive)
       strokeArc(ctx, x, y, R * 0.98, 0, TAU, Math.max(1.5, 2.5 * S), '#ffb060', 0.55, true);
+    } else if (obj === 'thunderbird') { // THE THUNDERBIRD — a wide angular storm bird
+      // b45 (AC directive 5: a real object body): the WARDEN is the
+      // lightning's maker — two long pointed wings (flat polygons, the
+      // world's cloud grey), a hazard-red diamond body, a hooked beak, and
+      // a lightning FORK at the tail (jagged bright stroke, additive).
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const wing = (skW && skW.spore) || '#8a92a8';
+      const wingEdge = mixHex(wing, '#000000', 0.45);
+      const flap = Math.sin(t * 2.2) * 0.18; // slow, heavy wing beat
+      for (const off of [-1, 1]) {
+        const f = off * (1 + flap * 2);
+        const pts = [
+          [r * 0.5, off * r * 0.25],
+          [r * 0.15, off * r * 1.35 * f],
+          [-r * 0.25, off * r * 2.0 * f],    // the pointed tip
+          [-r * 0.45, off * r * 1.55 * f],   // the stepped trailing edge
+          [-r * 0.6, off * r * 1.85 * f],
+          [-r * 0.75, off * r * 0.8 * f],
+          [-r * 0.45, off * r * 0.3],
+        ];
+        fillPoly(ctx, pts, wing, 0.95);
+        strokePoly(ctx, pts, Math.max(1, 2 * S), wingEdge, 0.9);
+      }
+      const body = [[r * 1.0, 0], [r * 0.25, r * 0.5], [-r * 0.8, r * 0.35], [-r * 1.15, 0], [-r * 0.8, -r * 0.35], [r * 0.25, -r * 0.5]];
+      fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2.5 * S), edgeC);
+      // the hooked beak toward +x
+      fillPoly(ctx, [[r * 1.0, r * 0.02], [r * 1.75, r * 0.22], [r * 1.6, r * 0.5], [r * 1.1, r * 0.36]], light, 0.95);
+      // the lightning fork at the tail (jagged 3-seg, bright, additive)
+      const fz = 0.55 + 0.45 * Math.abs(Math.sin(t * 5 + ang));
+      ctx.globalCompositeOperation = 'lighter';
+      line(ctx, -r * 1.15, 0, -r * 1.7, r * 0.3, Math.max(1, 2 * S), '#e8f2ff', 0.7 * fz, true);
+      line(ctx, -r * 1.7, r * 0.3, -r * 2.35, r * 0.05, Math.max(1, 1.6 * S), '#e8f2ff', 0.6 * fz, true);
+      line(ctx, -r * 1.7, r * 0.3, -r * 2.25, r * 0.85, Math.max(1, 1.6 * S), '#e8f2ff', 0.6 * fz, true);
+      ctx.globalCompositeOperation = 'source-over';
+      corePx(ctx, r * 0.45, 0, r * 0.16, '#ffffff', 0.9);
+      ctx.restore();
+    } else if (obj === 'heron') { // THE HERON — a tall thin S: long neck, long beak, long legs
+      // a museum-diorama silhouette: the dark teal-grey of the bog, the red
+      // hazard code stays on the universal ring + telegraph.
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const hb = (skW && skW.spore) || '#4a5a54';
+      const hbEdge = mixHex(hb, '#000000', 0.4);
+      const hbLight = mixHex(hb, '#ffffff', 0.3);
+      const sway = Math.sin(t * 1.4) * 0.06;
+      for (const off of [-1, 1]) { // two long legs, a knee bend each
+        line(ctx, off * r * 0.15, r * 0.3, off * r * 0.35, r * 0.95, Math.max(1, 1.8 * S), hb, 0.9);
+        line(ctx, off * r * 0.35, r * 0.95, off * r * 0.28 + sway * r, r * 1.6, Math.max(1, 1.4 * S), hb, 0.9);
+      }
+      // the plump body + a pointed tail
+      fillPoly(ctx, discPts(0, 0, r * 0.9), hb);
+      fillPoly(ctx, triPts([-r * 0.7, -r * 0.15], [-r * 1.5, r * 0.1], [-r * 0.7, r * 0.35]), hb, 0.95);
+      strokePoly(ctx, discPts(0, 0, r * 0.9), Math.max(1, 2 * S), hbEdge, 0.9);
+      // the long S-neck: two segments rising, curving forward
+      const n1x = r * 0.55, n1y = -r * 0.9;
+      const hx = r * 0.3 + sway * 2 * r, hy = -r * 1.45;
+      line(ctx, r * 0.35, -r * 0.2, n1x, n1y, Math.max(1.5, 2.6 * S), hb, 0.95);
+      line(ctx, n1x, n1y, hx, hy, Math.max(1.5, 2.2 * S), hb, 0.95);
+      // the small head + the long thin beak toward +x
+      fillPoly(ctx, discPts(hx, hy, r * 0.22), hb);
+      strokePoly(ctx, discPts(hx, hy, r * 0.22), Math.max(0.75, 1.4 * S), hbEdge, 0.9);
+      fillPoly(ctx, [[hx + r * 0.15, hy - r * 0.08], [hx + r * 1.05, hy + r * 0.06], [hx + r * 0.15, hy + r * 0.16]], hbLight, 0.95);
+      corePx(ctx, hx + r * 0.05, hy - r * 0.05, r * 0.06, '#ffffff', 0.9);
+      ctx.restore();
+    } else if (obj === 'gemCore') { // THE GEM CORE — a big faceted diamond cut, slowly rotating
+      // the gem's body stays hazard-red (the Warden grammar); the FACETS are
+      // the identity — five panels, each a different value of the gem red,
+      // each shimmering on its own phase.
+      const rot = t * 0.35;
+      const P = (lx, ly) => {
+        const ca = Math.cos(rot), sa = Math.sin(rot);
+        return [x + lx * r * ca - ly * r * sa, y + lx * r * sa + ly * r * ca];
+      };
+      const OUT = [[0, -1.15], [0.95, -0.35], [0.6, 0.95], [-0.6, 0.95], [-0.95, -0.35]]; // the kite
+      const pts = OUT.map(([lx, ly]) => P(lx, ly));
+      fillPoly(ctx, pts, bodyC);
+      strokePoly(ctx, pts, Math.max(1, 2.5 * S), edgeC);
+      const sp = (skW && skW.spore) || '#ff7868';
+      for (let i = 0; i < 5; i++) {
+        const shimmer = 0.22 + 0.2 * Math.sin(t * 1.8 + i * 1.25);
+        const c = i % 2 ? mixHex(sp, '#ffffff', 0.3) : mixHex(sp, '#000000', 0.12);
+        fillPoly(ctx, [P(OUT[i][0], OUT[i][1]), P(OUT[(i + 1) % 5][0], OUT[(i + 1) % 5][1]), P(0, 0)], c, shimmer);
+      }
+      for (let i = 0; i < 5; i++) {
+        const [ax, ay] = P(OUT[i][0], OUT[i][1]);
+        line(ctx, ax, ay, x, y, Math.max(0.75, 1.2 * S), edgeC, 0.7);
+      }
+      corePx(ctx, x, y, r * 0.28 * (0.85 + 0.25 * Math.sin(t * 2.4)), '#ffffff', 0.95); // the gem's heart
+    } else if (obj === 'pillarMachine') { // THE PILLAR MACHINE — a big industrial press
+      // the campaign's only BOXY Warden — machinery, not a creature: a
+      // rectangular column, a glowing core window, two hydraulic arms, and
+      // a hazard-red piston head that thuds toward +x with two clamp arms.
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const steel = mixHex((skW && skW.spore) || '#b89860', '#000000', 0.45);
+      const steelHi = mixHex((skW && skW.spore) || '#b89860', '#ffffff', 0.25);
+      const press = Math.abs(Math.sin(t * 1.1)); // the piston's thud cycle
+      const col = roundedRectPts(-r * 0.45, 0, r * 0.9, r * 2.3, r * 0.12);
+      fillPoly(ctx, col, steel); strokePoly(ctx, col, Math.max(1, 2.4 * S), edgeC);
+      for (const [ox, oy] of [[-0.38, -0.85], [0.38, -0.85], [-0.38, 0.55], [0.38, 0.55]])
+        corePx(ctx, ox * r, oy * r, r * 0.06, steelHi, 0.8);
+      // the glowing core window
+      const win = roundedRectPts(-r * 0.45, -r * 0.15, r * 0.5, r * 0.5, r * 0.08);
+      fillPoly(ctx, win, (skW && skW.void) || '#100e0c');
+      strokePoly(ctx, win, Math.max(0.75, 1.4 * S), edgeC, 0.9);
+      corePx(ctx, -r * 0.45, -r * 0.15, r * 0.16 * (0.8 + 0.3 * Math.sin(t * 3)), (skW && skW.spore) || '#b89860', 0.95);
+      // two hydraulic arms along the sides (they extend with the thud)
+      for (const off of [-1, 1]) {
+        const tip = r * (1.7 + 0.35 * press);
+        line(ctx, off * r * 0.4, off * r * 1.0, off * r * 0.4, off * tip, Math.max(2, 4 * S), steel, 0.95);
+        line(ctx, off * r * 0.4, off * tip, off * r * 0.08, off * tip, Math.max(1.5, 2.5 * S), steelHi, 0.9);
+      }
+      // the piston head toward +x: a square with two clamp arms
+      const hx2 = r * (1.05 + 0.3 * press);
+      const head = roundedRectPts(hx2, 0, r * 0.6, r * 1.1, r * 0.1);
+      fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(1, 2.2 * S), edgeC);
+      for (const off of [-1, 1]) {
+        line(ctx, hx2 + r * 0.3, off * r * 0.45, hx2 + r * 0.85, off * r * 0.75, Math.max(1.5, 3 * S), bodyC, 0.95);
+        line(ctx, hx2 + r * 0.85, off * r * 0.75, hx2 + r * 0.85, off * r * (0.75 - 0.35 * press), Math.max(1.5, 3 * S), bodyC, 0.95);
+      }
+      corePx(ctx, hx2, 0, r * 0.14, '#ffffff', 0.85);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }

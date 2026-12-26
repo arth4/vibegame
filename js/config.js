@@ -161,7 +161,9 @@ export const CFG = {
     // typographic pattern world (numbers), two solid-object worlds (desert,
     // microbe), and the campaign's celestial-glow world (space). space is the
     // second `tune:` consumer.
-    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit', 'ocean', 'garden', 'myth', 'pantry', 'numbers', 'desert', 'microbe', 'space'],
+    // R45: +4 (storm/swamp/crystal/mecha) — the campaign reaches its
+    // 20-world goal. storm is the third `tune:` consumer (dense + fast).
+    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit', 'ocean', 'garden', 'myth', 'pantry', 'numbers', 'desert', 'microbe', 'space', 'storm', 'swamp', 'crystal', 'mecha'],
     // Place nouns (FE's R40 condition): a name you can die "in". The R43
     // object batch gets real places — "the Myth" was an abstraction.
     names: {
@@ -169,6 +171,7 @@ export const CFG = {
       candy: 'the Candyland', frost: 'the Frost Hollow', circuit: 'the Circuit', myth: 'the Marble Temple',
       pantry: 'the Picnic', starlight: 'the Starlight', inkwell: 'the Inkwell', ocean: 'the Open Water',
       numbers: 'the Blackboard', desert: 'the Dune Sea', microbe: 'the Petri Dish', space: 'the Asteroid Belt',
+      storm: 'the Tempest', swamp: 'the Bog', crystal: 'the Geode', mecha: 'the Foundry',
     },
     // Per-world environment (R41 Art spec, probe-verified on the phone
     // model): brightness is IDENTITY — center pocket L* 26-41, abyss 15-20.
