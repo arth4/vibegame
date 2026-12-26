@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b16</div>
+    <div class="build-tag">b17 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -56,6 +56,7 @@ export function createUI(root, game, meta) {
     <p class="lsub">P / Esc to resume &middot; M to mute</p>
     <p class="lsub touch-only">tap anywhere to resume</p>
     <button id="fs-btn-pause" class="fs-btn">&#9974; FULLSCREEN</button>
+    <div class="vinfo">–</div>
   </div>
 
   <div id="levelup" class="overlay hidden">

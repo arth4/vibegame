@@ -202,6 +202,8 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 
 /* Playtest build marker: which build is actually on the device. */
 .build-tag { font-size: 10px; letter-spacing: 0.24em; color: rgba(138,146,184,0.55); }
+/* Live viewport diagnostics (title + pause). */
+.vinfo { font-size: 11px; letter-spacing: 0.06em; color: rgba(138,146,184,0.6); font-variant-numeric: tabular-nums; }
 @keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* --------------------------------------------------------------- CARDS */

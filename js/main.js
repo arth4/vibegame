@@ -63,7 +63,7 @@ window.addEventListener('pointerdown', () => { if (game.held) game.setHeld(false
 // fullscreen viewport comes in narrower, re-issue the viewport meta with an
 // initial-scale that restores the original layout size. Restored on exit.
 const vwMeta = document.querySelector('meta[name="viewport"]');
-let refShort = 0, lastVw = '';
+let refShort = 0, lastVw = '', pinScale = 0;
 function applyVw(content) {
   if (vwMeta && lastVw !== content) { lastVw = content; vwMeta.setAttribute('content', content); }
 }
@@ -72,9 +72,11 @@ function pinViewport() {
   const s = Math.min(window.innerWidth, window.innerHeight);
   if (!isFs) {
     refShort = s;
+    pinScale = 0;
     applyVw('width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
   } else if (refShort > 0 && s < refShort - 4) {
-    const k = (s / refShort).toFixed(3);
+    pinScale = s / refShort;
+    const k = pinScale.toFixed(3);
     applyVw(`width=device-width, initial-scale=${k}, maximum-scale=${k}, user-scalable=no`);
   }
 }
@@ -86,6 +88,11 @@ function resize() {
   // the canvas.
   document.body.classList.toggle('small', Math.min(window.innerWidth, window.innerHeight) < 600);
   renderer.resize();
+  // Live viewport diagnostics (title + pause): viewport size, device scale,
+  // camera zoom, and whether the fullscreen pin engaged. For playtest
+  // comparison — normal vs fullscreen.
+  const info = `${window.innerWidth}×${window.innerHeight} · dpr ${renderer.dpr} · vs ${renderer.vs.toFixed(2)}${pinScale ? ' · pin ' + pinScale.toFixed(3) : ''}`;
+  document.querySelectorAll('.vinfo').forEach((n) => { n.textContent = info; });
 }
 window.addEventListener('resize', resize);
 // Fullscreen entry + orientation lock don't always fire 'resize' with settled
