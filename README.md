@@ -39,7 +39,11 @@ press `Enter`.
 
 **On a phone**: the left half of the screen is a virtual stick, and the right
 half is the dash zone — tap anywhere there to dash (a faint marker shows the
-cooldown). Plus a pause button. Portrait works; landscape reads best.
+cooldown). Plus a pause button. Portrait works; landscape reads best. A
+**FULLSCREEN** button on the title and game-over screens puts an Android
+phone into landscape fullscreen (browser bar hidden); iOS Safari doesn't
+allow web pages to do that, so the button hides itself there and a gentle
+rotate hint applies instead.
 
 ## Run it
 

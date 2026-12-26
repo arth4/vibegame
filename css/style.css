@@ -179,6 +179,17 @@ body.touch .controls > div:not(.touch-only) { display: none; }
   animation: pulse 1.6s ease-in-out infinite;
 }
 .cta b { letter-spacing: 0.12em; }
+
+/* Fullscreen button (title + game-over): a phone affordance — hidden on
+   precise pointers and (in ui.js) on browsers without document fullscreen. */
+.fs-btn {
+  pointer-events: auto;
+  margin-top: 2px; min-height: 44px; padding: 10px 20px;
+  background: transparent; border: 1px solid rgba(95,215,255,0.4); border-radius: 22px;
+  color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.2em; cursor: pointer;
+}
+.fs-btn.on { color: var(--ink); border-color: rgba(95,215,255,0.8); }
+@media (pointer: fine) { .fs-btn { display: none; } }
 @keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* --------------------------------------------------------------- CARDS */

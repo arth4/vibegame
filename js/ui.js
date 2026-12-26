@@ -39,6 +39,7 @@ export function createUI(root, game, meta) {
       <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap anywhere on the right</div>
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
+    <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -57,6 +58,7 @@ export function createUI(root, game, meta) {
     <h2 id="go-title">You faded into the dark</h2>
     <div class="stats"></div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend again</div>
+    <button id="fs-btn-over" class="fs-btn">&#9974; FULLSCREEN</button>
   </div>
   `;
 
@@ -208,6 +210,43 @@ export function createUI(root, game, meta) {
   el.pauseBtn.addEventListener('pointerdown', (e) => e.stopPropagation()); // don't fire the right-half dash zone
   el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
   el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
+
+  // Fullscreen + landscape lock — the phone button (playtest request).
+  // Android Chrome: hides the browser chrome AND may lock landscape (the lock
+  // is only legal while fullscreen, so it's requested after entry). iOS
+  // Safari allows neither for web pages (video-only fullscreen, no
+  // orientation lock), so the button hides itself there; the rotate hint
+  // remains the honest answer on iPhone.
+  const fsBtns = [q('#fs-btn-title'), q('#fs-btn-over')];
+  const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function syncFs() {
+    const on = isFs();
+    fsBtns.forEach((b) => { b.textContent = (on ? '⛶ EXIT FULLSCREEN' : '⛶ FULLSCREEN'); b.classList.toggle('on', on); });
+  }
+  if (fsSupported) {
+    fsBtns.forEach((b) => {
+      b.addEventListener('pointerdown', (e) => e.stopPropagation()); // must not start the run
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try {
+          if (isFs()) {
+            (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+            if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+          } else {
+            const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+            const p = req.call(document.documentElement);
+            if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape'); } catch (e2) {} }).catch(() => {});
+          }
+        } catch (err) {}
+      });
+    });
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+    syncFs();
+  } else {
+    fsBtns.forEach((b) => b.classList.add('hidden'));
+  }
 
   // Teach the identity state once: the first time the glow fails.
   let taughtDim = false;
