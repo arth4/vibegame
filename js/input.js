@@ -58,13 +58,14 @@ export function clearEdges() {
 }
 
 // --- Touch (phones/tablets) -----------------------------------------------
-// Left half: virtual stick, touch-origin based, digital 8-way into the same
-// booleans as the keyboard. Right side: a real DASH button (not a whole-half
-// zone, so a resting thumb never fires it). Activates on the first touch, so
-// mouse/keyboard players see nothing.
+// Left half: virtual stick, touch-origin based, analog. Right half: the dash
+// ZONE — playtest: a button was too small to press, so the whole half is the
+// target (a resting thumb can't fire it: the zone only triggers on a fresh
+// touch-down). A faint see-through marker shows where to rest + the cooldown.
+// Activates on the first touch, so mouse/keyboard players see nothing.
 const STICK_DEAD = 14, STICK_MAX = 56;
 let touchOn = false, stickId = null, stickOX = 0, stickOY = 0, dashTO = null;
-let baseEl, knobEl, dashEl;
+let baseEl, knobEl, dashEl, dashEnabled = () => false;
 
 function showTouchUI() {
   if (touchOn) return;
@@ -74,14 +75,17 @@ function showTouchUI() {
   knobEl = document.createElement('div'); knobEl.className = 'stick-knob';
   dashEl = document.createElement('div'); dashEl.className = 'dash-btn'; dashEl.textContent = 'DASH';
   document.body.append(baseEl, knobEl, dashEl);
-  // Tap-to-dash: one press = one dash (the Game no-ops during cooldown anyway).
-  dashEl.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    input.dash = true;
-    dashEl.classList.add('active');
-    clearTimeout(dashTO);
-    dashTO = setTimeout(() => { input.dash = false; dashEl.classList.remove('active'); }, 180);
-  });
+}
+
+// One press = one dash (the Game no-ops during cooldown anyway).
+function dashTap() {
+  input.dash = true;
+  if (dashEl) dashEl.classList.add('active');
+  clearTimeout(dashTO);
+  dashTO = setTimeout(() => {
+    input.dash = false;
+    if (dashEl) dashEl.classList.remove('active');
+  }, 180);
 }
 
 function stickVisual(ox, oy, dx, dy) {
@@ -100,15 +104,24 @@ function stickFrom(dx, dy) {
   input.down = ny > 0.3; input.up = ny < -0.3;
 }
 
-export function initTouch() {
+export function initTouch(isPlaying) {
   if (typeof window === 'undefined') return;
+  if (isPlaying) dashEnabled = isPlaying;
+  // Left half: touch-origin virtual stick. Right half: the dash ZONE — huge
+  // and see-through (the faint pad marker is only an affordance, not the
+  // target). The zone is only live while playing, so evolve-card taps on the
+  // right side never dash.
   window.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || e.clientX >= window.innerWidth / 2) return;
+    if (e.pointerType !== 'touch') return;
     showTouchUI();
-    if (stickId !== null) return;
-    stickId = e.pointerId; stickOX = e.clientX; stickOY = e.clientY;
-    baseEl.style.opacity = knobEl.style.opacity = 1;
-    stickVisual(stickOX, stickOY, 0, 0);
+    if (e.clientX < window.innerWidth / 2) {
+      if (stickId !== null) return;
+      stickId = e.pointerId; stickOX = e.clientX; stickOY = e.clientY;
+      baseEl.style.opacity = knobEl.style.opacity = 1;
+      stickVisual(stickOX, stickOY, 0, 0);
+    } else if (dashEnabled()) {
+      dashTap();
+    }
   });
   window.addEventListener('pointermove', (e) => {
     if (e.pointerId !== stickId) return;

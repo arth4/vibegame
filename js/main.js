@@ -42,7 +42,7 @@ const meta = {
 const ui = createUI(root, game, meta);
 
 initInput();
-initTouch();
+initTouch(() => game.mode === 'playing'); // right-half dash zone only fires in-run
 
 function resize() { renderer.resize(); }
 window.addEventListener('resize', resize);

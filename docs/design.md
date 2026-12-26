@@ -15,7 +15,7 @@ the combo) makes you a beacon — and everything wants to reach the light.
 ## Controls
 - Move: WASD / Arrow keys (8-way) — or the left-half virtual stick on touch
 - Dash: Space / Shift (short burst + brief invulnerability, on a cooldown)
-  — or the dash pad on touch
+  — or, on touch, a tap anywhere on the right half of the screen
 - Pause: P / Esc — or the pause button on touch (tap the screen to resume)
 - Mute: M
 - Start / Retry: Enter or click (any tap)
@@ -57,8 +57,9 @@ skill still matters (kiting, saving the dash, baiting packs).
 - **Mutations** (14): damage, fire rate, +projectile, pierce, projectile
   size, move speed, dash cooldown, max HP, regen, lifesteal, crit, homing
   bolts, aoe-on-kill, thorns.
-- **Touch**: left-half virtual stick (analog), dash pad with cooldown ring,
-  pause button; the game targets any screen size and zooms out on small ones.
+- **Touch**: left-half virtual stick (analog), right-half dash zone (tap
+  anywhere to dash; a faint see-through marker shows the cooldown), pause
+  button; the game targets any screen size and zooms out on small ones.
 - **Juice**: particles, screen shake, hit-stop, hit flash, additive glow,
   vignette, drifting background motes, procedural music that intensifies.
 

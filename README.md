@@ -37,9 +37,9 @@ browser game: open it and play.
 mutation** click or `1`/`2`/`3`. **Start / retry** — click anywhere, tap, or
 press `Enter`.
 
-**On a phone**: the left half of the screen is a virtual stick, the right side
-has a dash pad (tap to dash, the ring shows the cooldown), and a pause button.
-Portrait works; landscape reads best.
+**On a phone**: the left half of the screen is a virtual stick, and the right
+half is the dash zone — tap anywhere there to dash (a faint marker shows the
+cooldown). Plus a pause button. Portrait works; landscape reads best.
 
 ## Run it
 

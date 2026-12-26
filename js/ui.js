@@ -36,7 +36,7 @@ export function createUI(root, game, meta) {
       <div><b>MOVE</b> WASD / Arrows</div>
       <div><b>DASH</b> Space / Shift</div>
       <div><b>PAUSE</b> P&nbsp;&nbsp;<b>MUTE</b> M</div>
-      <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap the ring on the right</div>
+      <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap anywhere on the right</div>
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
   </div>
@@ -132,9 +132,9 @@ export function createUI(root, game, meta) {
     const ready = 1 - Math.max(0, p.dashCd) / p.stats.dashCdMax;
     el.dashfill.style.width = (Math.max(0, Math.min(1, ready)) * 100) + '%';
     el.dashfill.classList.toggle('ready', ready >= 1);
-    // The touch dash pad wears the cooldown ring.
+    // The see-through dash marker wears a faint cooldown ring.
     const pad = document.querySelector('.dash-btn');
-    if (pad) pad.style.background = `conic-gradient(rgba(95,215,255,0.75) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.12) 0)`;
+    if (pad) pad.style.background = `conic-gradient(rgba(95,215,255,0.3) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.05) 0)`;
   }
 
   // Lumens: permanent mutation unlocks, shown on the title screen.
@@ -205,6 +205,7 @@ export function createUI(root, game, meta) {
   });
 
   // Phone: pause button, and tap-anywhere-to-resume on the pause overlay.
+  el.pauseBtn.addEventListener('pointerdown', (e) => e.stopPropagation()); // don't fire the right-half dash zone
   el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
   el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
 
