@@ -310,6 +310,19 @@ html:has(body.touch) { touch-action: pan-y; }
 .touch-only { display: none; }
 body.touch .touch-only { display: block; }
 
+/* Zone tutorial: a center line splits the two control regions at the start
+   of a run — MOVE (amber, the stick side) left, DASH (cyan, the ring side)
+   right. The first touch hides it. Faint by design; it should read in a
+   glance, not compete with the arena. */
+#zone-hint { position: absolute; inset: 0; pointer-events: none; }
+.zh-line {
+  position: absolute; left: 50%; top: 6%; bottom: 6%; width: 1px;
+  background: linear-gradient(rgba(138,146,184,0) 0%, rgba(138,146,184,0.45) 22%, rgba(138,146,184,0.45) 78%, rgba(138,146,184,0) 100%);
+}
+.zh-label { position: absolute; top: 50%; font-size: 13px; font-weight: 700; letter-spacing: 0.34em; }
+.zh-move { left: 25%; transform: translate(-50%, -50%); color: rgba(255,211,106,0.6); }
+.zh-dash { right: 25%; transform: translate(50%, -50%); color: rgba(95,215,255,0.6); }
+
 /* Gentle rotate hint: portrait still plays (the camera zooms out), but landscape
    is where the arena reads best. Non-blocking. */
 .rotate-hint {

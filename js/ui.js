@@ -27,6 +27,14 @@ export function createUI(root, game, meta) {
   <button id="pause-btn" class="hidden">&#10074;&#10074;</button>
   <div id="depth-toast"></div>
 
+  <!-- Zone tutorial (touch only): shown at the start of a run, gone on the
+       first touch. Behind the overlays (DOM order) so a card pick covers it. -->
+  <div id="zone-hint" class="hidden">
+    <div class="zh-line"></div>
+    <span class="zh-label zh-move">MOVE</span>
+    <span class="zh-label zh-dash">DASH</span>
+  </div>
+
   <div id="title" class="overlay">
     <h1>GLOWWORM</h1>
     <p class="tag">Feed&nbsp;&middot;&nbsp;Glow&nbsp;&middot;&nbsp;Survive</p>
@@ -75,11 +83,18 @@ export function createUI(root, game, meta) {
     title: q('#title'), titleBest: q('.tb'), strand: q('#strand'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), stats: q('.stats'),
-    toast: q('#depth-toast'),
+    toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
   };
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
+
+  // Zone tutorial: on a fresh run, show the center line (MOVE | DASH) until
+  // the first touch of that run. Touch only — mouse players read the keys.
+  let zhOn = false;
+  window.addEventListener('pointerdown', (e) => {
+    if (zhOn && e.pointerType === 'touch') { zhOn = false; show(el.zoneHint, false); }
+  }, true);
 
   function setMode() {
     const m = game.mode;
@@ -93,6 +108,10 @@ export function createUI(root, game, meta) {
     show(el.pause, m === 'paused');
     show(el.levelup, m === 'levelup');
     show(el.gameover, m === 'gameover');
+    if (m === 'playing' && !zhOn && document.body.classList.contains('touch')) {
+      zhOn = true;
+      show(el.zoneHint, true);
+    }
     if (m === 'title') {
       el.titleBest.textContent = String(game.best);
       if (meta) renderStrand();
