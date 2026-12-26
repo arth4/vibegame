@@ -220,7 +220,6 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 .stats .grid span { color: var(--ink); font-weight: 700; }
 
 @media (max-width: 560px) {
-  .card { width: 46vw; max-width: 200px; }
   .hpbar { width: 160px; }
   /* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
   .hud-right .time, .hud-right .beststat { display: none; }
@@ -228,6 +227,18 @@ body.touch .controls > div:not(.touch-only) { display: none; }
   /* the pinned boss bar clears the HP bar + LV/XP row (they overlapped at top:10) */
   #bossbar { top: 52px; width: 44vw; }
   .rotate-hint { top: 92px; }
+  /* phone legibility (playtest): the menus and cards were too small to read */
+  .card { width: min(64vw, 260px); padding: 18px 16px 14px; }
+  .card-icon { font-size: 44px; }
+  .card-name { font-size: 16px; }
+  .card-desc { font-size: 13.5px; min-height: 60px; }
+  .card-key { font-size: 12px; }
+  #strand { width: 92vw; }
+  .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
+  .strand-tile { padding: 9px 3px; }
+  .st-icon { font-size: 22px; }
+  .st-name { font-size: 11px; }
+  .st-cost { font-size: 10px; }
 }
 
 /* ------------------------------------------------------- TOUCH CONTROLS */
@@ -239,13 +250,14 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 .stick-base { width: 112px; height: 112px; border: 2px solid rgba(255,211,106,0.3); background: rgba(255,211,106,0.05); }
 .stick-knob { width: 56px; height: 56px; background: rgba(255,211,106,0.45); box-shadow: 0 0 16px rgba(255,211,106,0.5); }
 .dash-btn {
-  position: fixed; right: 24px; bottom: 36px; width: 76px; height: 76px; border-radius: 50%;
+  position: fixed; right: 16px; bottom: 24px; width: 64px; height: 64px; border-radius: 50%;
   display: none; align-items: center; justify-content: center; z-index: 20;
   border: 2px solid rgba(95,215,255,0.5); background: rgba(95,215,255,0.1);
-  color: var(--ink); font-size: 11px; letter-spacing: 0.14em; touch-action: none;
+  color: var(--ink); font-size: 10px; letter-spacing: 0.14em; touch-action: none;
+  opacity: 0.55; transition: opacity 0.15s ease; /* playtest: out of the way until touched */
 }
 body.touch .dash-btn { display: flex; }
-.dash-btn.active { background: rgba(95,215,255,0.3); box-shadow: 0 0 22px rgba(95,215,255,0.55); }
+.dash-btn.active { background: rgba(95,215,255,0.3); box-shadow: 0 0 22px rgba(95,215,255,0.55); opacity: 1; }
 
 /* ------------------------------------------------------------- STRAND */
 #title { overflow-y: auto; }

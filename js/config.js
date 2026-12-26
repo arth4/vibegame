@@ -33,7 +33,7 @@ export const CFG = {
   xp: {
     basePerLevel: 6,
     growth: 1.22,        // softened so evolves keep arriving (was 1.32)
-    magnetBase: 78,
+    magnetBase: 120,       // light-mote pull radius (playtest: 78 felt small on a phone)
     magnetPull: 1100,
     depthXpScale: 0.5,   // +50% xp per depth past the first, so power keeps pace
   },
