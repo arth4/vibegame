@@ -256,39 +256,31 @@ body.touch .controls > div:not(.touch-only) { display: none; }
    main.js) instead of max-width: a phone in LANDSCAPE has a WIDE viewport and
    must keep its phone legibility — max-width silently stripped it (playtest:
    "portrait tiny, landscape zoomed in and cropped"). */
-body.small .hpbar { width: 160px; }
+body.small .hpbar { width: 140px; }
 /* phone HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
 body.small .hud-right .time, body.small .hud-right .beststat { display: none; }
 body.small .keys { display: none; }
 /* the pinned boss bar clears the HP bar + LV/XP row (they overlapped at top:10) */
 body.small #bossbar { top: 52px; width: 44vw; }
 body.small .rotate-hint { top: 92px; }
-/* phone legibility (playtest): the menus and cards were too small to read */
-/* Evolve cards stack full-width on phones: three 64vw cards cannot sit
-   side-by-side in a 360px viewport (playtest b19: "they can't even all
-   fit on the screen"). #levelup scrolls if the stack is taller. */
-body.small .cards { flex-direction: column; align-items: center; width: 100%; }
-body.small .card { width: min(80vw, 320px); padding: 18px 16px 14px; }
-body.small .card-icon { font-size: 44px; }
-body.small .card-name { font-size: 16px; }
-body.small .card-desc { font-size: 13.5px; min-height: 60px; }
-body.small .card-key { font-size: 12px; }
+/* Evolve cards stack on phones: three side-by-side cards cannot fit a
+   360px viewport (playtest b19). The R10b phone font bumps are GONE — they
+   were tuned against the desktop-mode 55% shrink and read "huge, 8x PC" in
+   normal mode (playtest b20): desktop base sizes ARE the phone sizes.
+   #levelup scrolls if the stack is taller than the screen. */
+body.small .cards { flex-direction: column; align-items: center; width: 100%; gap: 10px; }
+body.small .card { width: min(72vw, 220px); }
 /* The landscape band is short: compress the title so it needs little or no
    scrolling (scrolling still works — see the .overflow rule on .overlay). */
 @media (orientation: landscape) {
-  body.small h1 { font-size: clamp(34px, 6vw, 54px); }
+  body.small h1 { font-size: clamp(28px, 5vw, 42px); }
   body.small .overlay { gap: 10px; padding: 14px 16px; }
-  body.small .strand-tile { padding: 7px 3px; }
-  body.small .st-icon { font-size: 20px; }
-  body.small .st-name { font-size: 11px; }
 }
 
+/* Strand: 7 columns don't fit a 360px row — 5 do. Sizes stay at the base
+   (desktop) values, which read fine at phone scale (see card note above). */
 body.small #strand { width: min(620px, 92vw); }
 body.small .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
-body.small .strand-tile { padding: 10px 4px; }
-body.small .st-icon { font-size: 24px; }
-body.small .st-name { font-size: 13px; font-weight: 600; }
-body.small .st-cost { font-size: 11px; }
 
 /* ------------------------------------------------------- TOUCH CONTROLS */
 /* Shown only after the first touch (body.touch, set in input.js). */

@@ -26,6 +26,7 @@ export class Game {
     this.viewW = 1280;
     this.viewH = 720;
     this.spawnRadius = Math.hypot(this.viewW, this.viewH) / 2 + 80;
+    this.cullR = this.spawnRadius + 240; // enemies/motes beyond this stop simulating
     this.best = 0;
     this.holdOnStart = false; // main.js sets this on touch devices: fresh runs start HELD under the zone hint
     this.reset();
@@ -40,10 +41,20 @@ export class Game {
     if (l) for (const cb of l) cb(...a);
   }
 
-  setCamera(w, h) {
+  setCamera(w, h, vs) {
     this.viewW = w;
     this.viewH = h;
-    this.spawnRadius = Math.hypot(w, h) / 2 + 80;
+    // Spawn just beyond the VIEW corner, in world units. vs<1 on phones
+    // means the view spans more world than the CSS pixels — a ring sized
+    // from CSS px spawned well inside the view's far corners and enemies
+    // crept up unseen (playtest b20: "I don't see them until they're
+    // almost on top of me" — on PC the same formula at vs=1 reads as
+    // "enemies closing in from all directions", which is the target feel).
+    const z = vs || 1;
+    this.spawnRadius = Math.hypot(w / z, h / z) / 2 + 80;
+    // Cull just beyond the spawn ring — always outside what the camera
+    // can show, so nothing pops in on-screen.
+    this.cullR = this.spawnRadius + 240;
   }
 
   depthColor() {
@@ -210,10 +221,10 @@ export class Game {
 
     // Cleanup
     // Bosses are exempt from the distance cull so a player can't out-run a Warden to make it vanish.
-    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || dist(e.x, e.y, this.player.x, this.player.y) < this.spawnRadius + 240));
+    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || dist(e.x, e.y, this.player.x, this.player.y) < this.cullR));
     this.projectiles = this.projectiles.filter((p) => !p.dead && p.life > 0);
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => !p.dead && p.life > 0);
-    this.motes = this.motes.filter((m) => !m.dead && dist(m.x, m.y, this.player.x, this.player.y) < this.spawnRadius + 120);
+    this.motes = this.motes.filter((m) => !m.dead && dist(m.x, m.y, this.player.x, this.player.y) < this.cullR);
     if (this.motes.length > CFG.fx.maxMotes) this.motes.splice(0, this.motes.length - CFG.fx.maxMotes);
     this.particles = this.particles.filter((p) => p.life > 0);
 

@@ -83,7 +83,7 @@ export class Renderer {
     // viewport jump is countered upstream by main.js pinViewport.)
     const div = small < 600 ? 760 : 520;
     this.vs = Math.min(1, small / div);
-    this.game.setCamera(w, h);
+    this.game.setCamera(w, h, this.vs);
   }
 
   draw(dt) {
