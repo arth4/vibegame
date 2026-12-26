@@ -67,8 +67,11 @@ export const MUTATIONS = [
   },
   // --- Novel-mechanic set (FE-cleared specs, desc strings final) ------------
   {
+    // R41 rework (player + FE ruling): the safe-haven half ("mobs can't
+    // touch you") is GONE — dim is a deficit, never a room to sit in. What
+    // remains is a combat mode: the unlit donut fights with its body.
     id: 'hollow', name: 'Hollow Light', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
-    desc: 'While dim: mobs can\'t touch you. You can\'t fire; dashes cut.',
+    desc: 'While dim: you can\'t fire; your dash cuts wider.',
     apply: (g) => { g.player.stats.dimVeil = 1; },
   },
   {
@@ -84,13 +87,6 @@ export const MUTATIONS = [
     id: 'slowlight', name: 'Slow Light', icon: '✱', max: 2, tint: '#d6fbb6', hue: 196,
     desc: 'Every kill holds the world for a beat; chained kills hold less.',
     apply: (g) => { g.player.stats.slowLight += 1; },
-  },
-  {
-    // Dark Drink — the veil pays: while dim, kills give double glow. The
-    // Hollow vs blind-Warden retreat becomes an investment, not just a brake.
-    id: 'darkdrink', name: 'Dark Drink', icon: '◒', max: 1, tint: '#cafbb6', hue: 232,
-    desc: 'While dim, kills give double light.',
-    apply: (g) => { g.player.stats.darkDrink = 1; },
   },
   {
     // First Light — the survival chore ends with a punch: the first kill
@@ -109,6 +105,14 @@ export const MUTATIONS = [
     id: 'lastlight', name: 'Last Light', icon: '❂', max: 1, tint: '#c3fbb6', hue: 250,
     desc: 'Once: dying at 50+ glow burns it all, re-lighting you.',
     apply: (g) => { g.player.stats.lastLight = 1; },
+  },
+  {
+    // R41: backfills Dark Drink's slot (cut — it paid for BEING dim). The
+    // inverse card: rewards BRIGHTNESS. Banked glow becomes a visible ring
+    // of pushed-back cave — the light economy made spatial (FE spec).
+    id: 'lantern', name: 'Lantern', icon: '◍', max: 3, tint: '#ffe9b6', hue: 50,
+    desc: 'Above 60 glow: your light pushes the swarm back.',
+    apply: (g) => { g.player.stats.lantern += 1; },
   },
   {
     id: 'fever', name: 'Re-light Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,

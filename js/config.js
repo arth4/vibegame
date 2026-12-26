@@ -64,6 +64,18 @@ export const CFG = {
     gainMote: 1, gainKill: 8, gainWarden: 80,
   },
 
+  // Lantern (R41): the banked-light repel aura. A gentle push, not a
+  // vacuum: at level 3 (push 150) a husk (55) can't close in, a mote (94)
+  // barely can, a dart (172) still gets through — bright is a position,
+  // not a wall.
+  lantern: {
+    glowAt: 60,     // above this the light holds; below it the aura collapses
+    radius: 100,    // level 1 rim (plus the enemy's radius)
+    radiusStep: 40, // per extra level
+    push: 70,       // px/s at the core, level 1
+    pushStep: 40,   // per extra level
+  },
+
   // Kill streak -> "beacon": keeps good play feeling like power.
   combo: {
     window: 2.6,         // seconds between kills before the streak breaks
@@ -83,7 +95,26 @@ export const CFG = {
   // clock is frozen and nothing spawns: a true breath, no pressure to enter.
   // The 90s Warden heartbeat is preserved: each act ends with the Warden at
   // the 90s mark of that depth (director.js).
-  portal: { r: 55 },
+  // Arena (R41, player directive): when the Warden arrives the cave closes a
+  // hard rim around the fight. It ends kiting ("stop me from just running
+  // away") and keeps the player in reach of the portal, which must open
+  // inside it. Radius = fraction of the half-view diagonal, so the rim sits
+  // just beyond what the camera shows — visible when you get close, and a
+  // full sprint from the center takes ~1.3s on a phone. The Warden is never
+  // clamped (it chases; the player is the one who gets cornered).
+  arena: {
+    scale: 0.75,
+  },
+
+  portal: {
+    r: 55,
+    // R41: how far from the PLAYER the gate opens on a Warden's death. You
+    // kill the Warden at point-blank range; opening on its corpse put the
+    // descent under your feet (player: "almost immediately went in without
+    // noticing"). 260px is a ~1.5-2s walk at base speed — a choice, plus a
+    // gathering run through the clearField motes on the way.
+    spawnDist: 260,
+  },
 
   // World themes (R39): every depth is a different world — pure surface
   // reskin (player, enemies, Warden, projectiles, motes, background); the

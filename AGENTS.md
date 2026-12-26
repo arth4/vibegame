@@ -101,8 +101,14 @@ design a slice → build a PLAYABLE slice →
 
 ## Guardrails
 
-- **Keep it simple.** The Fun Evaluator's job is to cut what isn't earning its
-  place. YAGNI is a value, not a shortcut.
+- **Keep it simple — in the build, not the vision.** The Fun Evaluator's job
+  is to cut what isn't earning its place; YAGNI is a value, not a shortcut.
+  **Ponytail (lazy-minimalism mode) is OFF** — player directive, R41: the
+  campaign's whole point is ambitious creative output (ten genuinely
+  different worlds, a visible living cave). Do not cut scope to save effort;
+  when a "cheaper" and a "richer" option both clear the gates, prefer the
+  richer one that serves the player's stated vision. Simplicity still governs
+  the implementation (clean, testable, no wasted machinery).
 - **Test early.** The core sim is written to run headless in Node
   (`test/smoke.mjs`) so logic is verified without a browser. Keep it that way.
 - **Browser-only code** (`render.js`, `ui.js`, `main.js`, `audio.js`) must

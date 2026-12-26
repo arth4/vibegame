@@ -15,6 +15,7 @@ import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote } from '../js/entities.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
+import { CARD_FLAVOR } from '../js/flavor.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -56,8 +57,9 @@ function towardPortal(g, p) {
   return true;
 }
 
-// Case B only (R40): the portal opens on the Warden's corpse, so B must kill
-// the Warden. Two stall mechanisms were captured by probe, both 1-in-200:
+// Case B only (R40; R41: the portal now opens a fixed walk away from the
+// player, not on the corpse — B still must kill the Warden, it just walks to
+// the gate afterwards). Two stall mechanisms were captured by probe, both 1-in-200:
 // (1) a LIT B stalls in the 672-900px band (outside projectile reach —
 // 480 px/s x 1.4s life — inside its 900px aim range: shots expire in flight,
 // Warden charges aim at B's stale position); (2) a DIM B with a randomly
@@ -86,7 +88,7 @@ function towardWarden(g, p) {
 // dim stretches) — a real player picks those knowing the trade, so the
 // auto-pick skips them. Their cost is the card's design, not an economy
 // regression; B still picks fully at random and exercises them.
-const GLOW_COST = new Set(['blackfeast', 'flaredash', 'hollow', 'darkdrink']);
+const GLOW_COST = new Set(['blackfeast', 'flaredash', 'hollow']);
 function pickMutation(g) {
   const opts = g.levelUpOptions;
   const ok = [];
@@ -340,14 +342,51 @@ function checkState(g) {
   p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9; // no level-ups, no heal
   const dt = 1 / 60;
 
-  // Hollow Light: mobs voided while dim, the Warden still lands (FE-cleared fix #1).
+  // Hollow Light (R41 rework): the safe-haven half is GONE. While dim, mob
+  // hits LAND (no more voiding), the Warden lands, and the unlit don't fire —
+  // but the dash is the weapon: wider reach, harder cut.
   p.stats.dimVeil = 1;
   g.glow = 10; g.dim = true;
   const hv0 = p.hp;
-  g.damagePlayer(20, null);            // a mob
-  assert(p.hp === hv0, 'F: hollow — a mob hit is voided while dim');
+  g.damagePlayer(20, null);            // a mob — no longer voided
+  assert(p.hp === hv0 - 20, 'F: hollow — a mob hit LANDS while dim (no safe room)');
+  p.hurtChain = 0;                     // reset the R32 chained-hurt escalation so the
+  const hv1 = p.hp;                    // second hit measures at flat 20, not pain-scaled
   g.damagePlayer(20, null, true);      // Warden-originated
-  assert(p.hp === hv0 - 20, 'F: hollow — the Warden still lands while dim');
+  assert(p.hp === hv1 - 20, 'F: hollow — the Warden still lands while dim');
+  // The gun is gone while dim + veiled... and only because of the card:
+  // plain dim (no veil) still fires, just short.
+  // 400px out: inside the dim aim range (450), and the shot is still in
+  // flight when the window ends (the target chases at 94 px/s). Invincible:
+  // a kill here would cost a 0.03s hitstop that steals the next section's
+  // first frame (the R41 flare-dash probe caught exactly this).
+  const fh = makeEnemy('mote', p.x + 400, p.y, 1);
+  fh.hp = 1e4; fh.maxHp = 1e4;
+  g.enemies.push(fh);
+  for (let i = 0; i < 40; i++) g.update(dt);
+  assert(g.projectiles.length === 0, 'F: hollow — the unlit don\'t fire while dim');
+  p.stats.dimVeil = 0;
+  for (let i = 0; i < 40; i++) g.update(dt);
+  assert(g.projectiles.length > 0, 'F: hollow — without the veil, plain dim still fires');
+  // The dim dash is the weapon: reach 18 -> 25.2 (1.4x). A target 21px out
+  // from the body is outside plain reach, inside the dim reach.
+  const mr = CFG.creatures.mote.radius;
+  const dr1 = makeEnemy('mote', p.x + p.radius + mr + 21, p.y, 1);
+  dr1.hp = 1e4; dr1.maxHp = 1e4;
+  const dr2 = makeEnemy('mote', p.x + p.radius + mr + 12, p.y, 1);
+  dr2.hp = 1e4; dr2.maxHp = 1e4;
+  g.enemies.push(dr1, dr2);
+  p.dashActive = true; p.dashT = 0; p.dashHit = new Set(); p.dashBig = false;
+  p.stats.dimVeil = 1;
+  g.dashHit();
+  assert(p.dashHit.has(dr1), 'F: hollow — the dim dash reach widens (21px out: beyond plain 18)');
+  p.stats.dimVeil = 0;
+  p.dashHit = new Set();
+  g.dashHit();
+  assert(!p.dashHit.has(dr1), 'F: hollow — without the veil the same target is out of reach');
+  assert(p.dashHit.has(dr2), 'F: hollow — the plain dash still reaches a close target');
+  p.dashActive = false; p.dashT = 0; p.dashHit = null;
+  g.dim = false;
 
   // Flare Dash: 40+ glow dash burns 30 and sets dashBig.
   p.stats.dashFlare = 1;
@@ -380,13 +419,22 @@ function checkState(g) {
   g.damageEnemy(s3, 1e9);
   assert(Math.abs(g.hitstop - 0.11) < 1e-9, `F: slow light — a fresh chain starts back at the full hold (${g.hitstop})`);
 
-  // Dark Drink: while dim, a mob kill pays double light (the veil invests).
-  p.stats.darkDrink = 1;
-  g.dim = true; g.glow = 25;
-  const d1 = makeEnemy('mote', p.x + 40, p.y, 1);
-  g.enemies.push(d1);
-  g.damageEnemy(d1, 1e9);
-  assert(Math.abs(g.glow - 41) < 0.5, `F: dark drink — a dim kill pays 16 glow (${g.glow.toFixed(1)})`);
+  // Lantern (R41 backfill — Dark Drink is cut): banked light pushes the
+  // swarm back. Tested in isolation via updateLantern so the creatures' own
+  // AI can't pollute the measurement.
+  p.stats.lantern = 1;
+  const la = makeEnemy('mote', p.x + 50, p.y, 1);
+  const lb = makeEnemy('warden', p.x + 120, p.y, 1);
+  g.enemies.push(la, lb);
+  g.glow = 80; g.dim = false;
+  const ax0 = la.x, bx0 = lb.x;
+  g.updateLantern(0.1);
+  assert(la.x > ax0 + 1, `F: lantern — the aura pushes the swarm (${(la.x - ax0).toFixed(1)}px in 0.1s)`);
+  assert(Math.abs(lb.x - bx0) < 1e-9, 'F: lantern — the Warden is immune');
+  g.glow = 59;
+  const ax1 = la.x;
+  g.updateLantern(0.1);
+  assert(Math.abs(la.x - ax1) < 1e-9, 'F: lantern — below 60 glow the aura collapses');
 
   // First Light: the first kill after each re-light hits 2x and is consumed.
   p.stats.firstLight = 1;
@@ -544,8 +592,23 @@ function checkState(g) {
   // gate (the "same mutations" report was the 5-card starter pool, not RNG).
   assert(MUTATIONS.length === 20, `I: the deck is 20 cards (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
-  for (const id of ['slowlight', 'darkdrink', 'firstlight'])
+  for (const id of ['slowlight', 'lantern', 'firstlight'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
+  assert(!MUTATIONS.some((m) => m.id === 'darkdrink'), 'I: Dark Drink retired (it paid for being dim)');
+  // R41: the per-world flavor table (theme engine) — every set covers the
+  // 20 cards + the Radiance fallback, references no ghost ids, and actually
+  // renames (a set matching the base names is a no-op skin, not a world's
+  // vocabulary). Effect text stays mechanical; the nouns carry the theme.
+  const allIds = [...MUTATIONS.map((m) => m.id), 'radiance'];
+  const baseName = (id) => { const m = MUTATIONS.find((x) => x.id === id); return m ? m.name : 'Radiance'; };
+  for (const [theme, set] of Object.entries(CARD_FLAVOR)) {
+    for (const id of allIds)
+      assert(set[id] && set[id].name && set[id].desc, `I: flavor — ${theme} covers ${id}`);
+    for (const id of Object.keys(set))
+      assert(allIds.includes(id), `I: flavor — ${theme} references a real card (${id})`);
+    for (const id of allIds)
+      assert(set[id].name !== baseName(id) && set[id].name.length <= 20, `I: flavor — ${theme}/${id} is actually renamed`);
+  }
   assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
   // Maxed cards leave the pool (unchanged rule).
   g.mutCount.beam = 8; // Focal Beam max
@@ -686,6 +749,13 @@ function checkState(g) {
   assert(g.bossAlive(), 'L: the Warden arrives at the 90s mark');
   g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
   assert(g.portal, 'L: the Warden’s death opens the portal');
+  // R41: the gate opens a fixed walk away from the PLAYER, not on the
+  // corpse — you killed the Warden at point-blank range, so opening on it
+  // put the descent under your feet (player: "went in without noticing").
+  {
+    const pd = Math.hypot(g.portal.x - p.x, g.portal.y - p.y);
+    assert(Math.abs(pd - CFG.portal.spawnDist) < 1, `L: the gate opens a walk away (${pd.toFixed(0)}px vs ${CFG.portal.spawnDist}px)`);
+  }
   const px0 = g.portal.x, py0 = g.portal.y;
   // Waiting room: the clock is frozen, nothing spawns.
   const t0 = g.depthTimer;
@@ -711,8 +781,51 @@ function checkState(g) {
   assert(portal2, 'L: the 2nd Warden death reopens the portal');
   for (let i = 0; i < 60 && g.portal; i++) { p.x = portal2.x; p.y = portal2.y; g.update(dt); }
   assert(g.depth === 3 && g.theme !== th2, `L: no immediate repeat (d3 theme=${g.theme}, was ${th2})`);
+  // Run texture (FE R40 two-liner): no A-B-A — the world from two descents
+  // back (neon, the starting cave) can't return at d3.
+  assert(g.theme !== 'neon', `L: no A-B-A (d3=${g.theme}, d1=neon)`);
   checkState(g);
   console.log('L portal act | death opens the descent, themed worlds, no repeats — all asserted');
+}
+
+// --- M: the arena rim (R41) — the Warden fight happens in a room ----------
+// Player directive: an infinite plane lets a player kiting the Warden run
+// forever, and the portal can be ignored by accident. A hard rim closes
+// around the fight, stands through the waiting room, and ends at the descent.
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0; p.stats.damage = 1e6;
+  const dt = 1 / 60;
+  assert(!g.arena, 'M: no arena before the Warden arrives');
+  const w = makeEnemy('warden', p.x + 300, p.y, 1);
+  g.enemies.push(w);
+  g.update(dt);
+  assert(g.arena, 'M: the Warden\'s arrival closes the arena');
+  const expR = Math.hypot(1280, 720) / 2 * CFG.arena.scale; // setCamera(1280,720), vs=1
+  assert(Math.abs(g.arena.r - expR) < 1, `M: the arena is sized from the view (${g.arena.r.toFixed(0)} vs ${expR.toFixed(0)})`);
+  // The rim is a hard wall: teleport well past it, one frame brings you back.
+  p.vx = 0; p.vy = 0;
+  p.x = g.arena.x + g.arena.r + 300; p.y = g.arena.y;
+  g.update(dt);
+  const dOut = Math.hypot(p.x - g.arena.x, p.y - g.arena.y);
+  assert(dOut <= g.arena.r - p.radius + 0.5, `M: the rim clamps the player (${dOut.toFixed(0)} <= ${(g.arena.r - p.radius).toFixed(0)})`);
+  // The gate opens INSIDE the rim (a gate beyond it would be unreachable —
+  // the player is clamped). Deterministic: the spawn has a guaranteed
+  // fallback, so this can never be a RNG flake.
+  g.damageEnemy(w, 1e9);
+  assert(g.portal, 'M: the Warden\'s death opens the portal (arena still standing)');
+  const pdIn = Math.hypot(g.portal.x - g.arena.x, g.portal.y - g.arena.y);
+  assert(pdIn <= g.arena.r - 40 + 0.5, `M: the portal opens inside the rim (${pdIn.toFixed(0)} <= ${(g.arena.r - 40).toFixed(0)})`);
+  // The waiting room keeps the walls up...
+  for (let i = 0; i < 120; i++) g.update(dt);
+  assert(g.arena, 'M: the walls stay up in the waiting room');
+  // ...until the descent, which ends the room.
+  for (let i = 0; i < 60 && g.portal; i++) { p.x = g.portal.x; p.y = g.portal.y; g.update(dt); }
+  assert(g.arena === null, 'M: walking through the portal ends the arena');
+  checkState(g);
+  console.log('M arena rim  | Warden closes the room, the rim clamps, the gate opens inside — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

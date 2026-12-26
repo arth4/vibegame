@@ -5,6 +5,7 @@
 import { fmtTime } from './util.js';
 import { CFG } from './config.js';
 import { MUTATIONS, DEEP_CARDS } from './mutations.js';
+import { cardFlavor } from './flavor.js';
 
 export function createUI(root, game) {
   root.innerHTML = `
@@ -250,12 +251,15 @@ export function createUI(root, game) {
     el.cards.innerHTML = '';
     options.forEach((m, i) => {
       const taken = game.mutCount[m.id] || 0;
+      // Per-world card names (R41): same effect, the world's vocabulary
+      // (neon has no table — the base name IS neon's word for it).
+      const fl = cardFlavor(game.theme, m.id);
       const card = document.createElement('button');
       card.className = 'card';
       card.innerHTML = `
         <div class="card-icon">${m.icon}</div>
-        <div class="card-name">${m.name}${taken && isFinite(m.max) ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
-        <div class="card-desc">${m.desc}</div>
+        <div class="card-name">${fl ? fl.name : m.name}${taken && isFinite(m.max) ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
+        <div class="card-desc">${fl ? fl.desc : m.desc}</div>
         <div class="card-key">${i + 1}</div>`;
       card.addEventListener('click', () => game.chooseMutation(i));
       el.cards.appendChild(card);

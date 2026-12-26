@@ -31,6 +31,7 @@ export class Game {
     this._cbs = {};
     this.viewW = 1280;
     this.viewH = 720;
+    this.viewScale = 1; // vs passed to setCamera: world units per CSS px
     this.spawnRadius = Math.hypot(this.viewW, this.viewH) / 2 + 80;
     this.cullR = this.spawnRadius + 240; // enemies/motes beyond this stop simulating
     this.best = 0;
@@ -57,6 +58,7 @@ export class Game {
     // almost on top of me" — on PC the same formula at vs=1 reads as
     // "enemies closing in from all directions", which is the target feel).
     const z = vs || 1;
+    this.viewScale = z;
     this.spawnRadius = Math.hypot(w / z, h / z) / 2 + 80;
     // Cull just beyond the spawn ring — always outside what the camera
     // can show, so nothing pops in on-screen.
@@ -93,13 +95,24 @@ export class Game {
   flash(a, color) { this.flashA = Math.max(this.flashA, a); this.flashColor = color; }
   bossAlive() { return this.enemies.some((e) => e.boss && !e.dead); }
 
+  // Arena (R41): the room the Warden fight happens in. Centered on the
+  // player at the Warden's arrival, sized from the view (world units), so
+  // the rim is just beyond the camera's reach on every screen.
+  openArena() {
+    const p = this.player;
+    const r = Math.hypot(this.viewW / this.viewScale, this.viewH / this.viewScale) / 2 * CFG.arena.scale;
+    this.arena = { x: p.x, y: p.y, r, t: 0 };
+  }
+
   reset() {
     this.mode = 'title';
     this.time = 0;
     this.depth = 1;
     this.depthTimer = 0;
     this.portal = null;   // portal acts (R39): open on a Warden's death — walk in to descend
+    this.arena = null;    // R41: the rim around the Warden fight + waiting room (a room, not a plane)
     this.theme = 'neon';  // the world you're in (depth 1 = the original cave)
+    this.prevTheme = null; // the world from two descents back (run texture: no A-B-A)
     this.kills = 0;
     this.score = 0;
     this.newBest = false;
@@ -182,10 +195,10 @@ export class Game {
         aoeRadius: 0,
         aoeDmg: 0,
         thorns: 0,
-        dimVeil: 0,   // Hollow Light: 1 = dim is harmless vs mobs (no firing)
+        dimVeil: 0,   // Hollow Light: 1 = while dim you can't fire; the dash IS the weapon (wider, harder)
         dashFlare: 0, // Flare Dash: 1 = 40+ glow dashes burn 30 for a wide hit
         slowLight: 0, // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
-        darkDrink: 0, // Dark Drink: 1 = dim kills give double glow
+        lantern: 0,   // Lantern: stacks (max 3) — above 60 glow, banked light pushes the swarm back
         firstLight: 0,// First Light: 1 = first kill after each re-light hits 2x + flares
         nova: 0,      // Crown of Light (deep card): 1 = the worm IS the weapon
         remembered: 0,// Remembered (deep card): 1 = shatter, not die (glow is the life bank)
@@ -281,10 +294,15 @@ export class Game {
     }
 
     directorUpdate(this.director, this, dt);
+    // Arena (R41): the Warden's arrival closes the room. It stands through
+    // the kill + the waiting room and ends only at the descent.
+    if (this.arena) this.arena.t += dt;
+    if (!this.arena && this.bossAlive()) this.openArena();
     this.updateFiring(dt);
 
     // Enemies
     for (const e of this.enemies) updateEnemy(e, this, dt);
+    this.updateLantern(dt);
     this.handleContacts();
     this.updateShockwave(dt);
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
@@ -390,6 +408,15 @@ export class Game {
     p.vy = damp(p.vy, tvy, 16, dt);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    // The arena rim (R41): a hard wall, no bounce — kiting ends here. A
+    // dash can overshoot the rim; the clamp simply brings you back.
+    if (this.arena) {
+      const a = this.arena;
+      const dx = p.x - a.x, dy = p.y - a.y;
+      const d = Math.hypot(dx, dy);
+      const rim = a.r - p.radius;
+      if (d > rim) { p.x = a.x + (dx / d) * rim; p.y = a.y + (dy / d) * rim; }
+    }
     if (moving) p.facing = Math.atan2(my, mx);
     for (const g of p.trail) g.life -= dt;
     p.trail = p.trail.filter((g) => g.life > 0);
@@ -465,7 +492,11 @@ export class Game {
     const p = this.player;
     if (!p.dashActive || !p.dashHit) return;
     const big = !!p.dashBig; // Flare Dash: wider reach, much harder hit
-    const reach = p.radius + (big ? 58 : 18);
+    // Hollow Light (R41 rework): while dim the dash IS the weapon — 40%
+    // wider reach, 1.5x cut. Dim has no safe room to sit in; it has a
+    // high-skill melee state (FE ruling; the old contact-nullify is gone).
+    const hollowDim = !big && this.dim && !!p.stats.dimVeil;
+    const reach = p.radius + (big ? 58 : 18 * (hollowDim ? 1.4 : 1));
     const kb = big ? 620 : CFG.dash.knockback;
     for (const e of this.enemies) {
       if (e.dead || p.dashHit.has(e)) continue;
@@ -473,12 +504,36 @@ export class Game {
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
         p.dashHit.add(e);
-        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5)); // scales with your weapon, so it never becomes the flat "safe" answer
+        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5 * (hollowDim ? 1.5 : 1))); // scales with your weapon, so it never becomes the flat "safe" answer
         const d = Math.hypot(dx, dy) || 1;
         e.kbx += (dx / d) * kb;
         e.kby += (dy / d) * kb;
         e.hitFlash = 1;
         spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
+      }
+    }
+  }
+
+  // Lantern: banked light is a PRESENCE. Above the threshold the aura pushes
+  // the swarm back — full force at the core, zero at the rim. The Warden is
+  // immune (boss rule: the anchor isn't pushed, the swarm is). Below the
+  // threshold the aura collapses: spending your light shrinks your light.
+  updateLantern(dt) {
+    const n = this.player.stats.lantern;
+    if (!n || this.glow < CFG.lantern.glowAt) return;
+    const L = CFG.lantern;
+    const p = this.player;
+    const r = L.radius + (n - 1) * L.radiusStep;
+    const push = L.push + (n - 1) * L.pushStep;
+    for (const e of this.enemies) {
+      if (e.dead || e.boss) continue;
+      const dx = e.x - p.x, dy = e.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const rim = r + e.radius;
+      if (d < rim && d > 0.001) {
+        const f = 1 - d / rim;
+        e.x += (dx / d) * push * f * dt;
+        e.y += (dy / d) * push * f * dt;
       }
     }
   }
@@ -497,7 +552,10 @@ export class Game {
       if (dropped < cap) {
         const n = dropped < cap - 20 ? 2 : 1;
         for (let i = 0; i < n && dropped < cap; i++) {
-          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 5, color: CFG.palette.mote, bob: rand(0, TAU) });
+          // R41: these are the re-light field — the Warden's death lights
+          // the cave (they already carry the +1 glow every mote does; the
+          // flag is render-only, so the field reads HOTTER than XP motes).
+          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 5, color: CFG.palette.mote, bob: rand(0, TAU), relight: true });
           dropped++;
         }
       }
@@ -517,7 +575,9 @@ export class Game {
     this.motes = [];
     this.depth++;
     this.theme = this.pickTheme(from);
+    this.prevTheme = from;
     this.portal = null;
+    this.arena = null; // the room ends when you walk through the door (R41)
     this.depthTimer = 0;
     this.recomputeScale();
     const d = this.director;
@@ -531,9 +591,14 @@ export class Game {
     this.emit('descend', { depth: this.depth, theme: this.theme, from });
   }
 
-  // The next world: a random themed world, never the one you're leaving.
+  // The next world: a random themed world, never the one you're leaving,
+  // never the one from two steps back (A-B-A reads as a loop, not a
+  // descent — FE run-texture), and never Frost straight off Neon (both are
+  // cool-dark caves; side by side they read as the same place — FE R40).
   pickTheme(exclude) {
-    const pool = CFG.themes.active.filter((t) => t !== exclude);
+    const pool = CFG.themes.active.filter(
+      (t) => t !== exclude && t !== this.prevTheme && !(t === 'frost' && exclude === 'neon')
+    );
     return pool.length ? choice(pool) : 'neon';
   }
 
@@ -725,7 +790,7 @@ export class Game {
     // Recorded design call (R37 QA N3): on the Hard Light + Black Feast combo,
     // Feast's −3 wins over Hard Light's +2 — two max-1 inversions, and the
     // bleed identity is the one that survives the collision.
-    const killGlow = e.boss ? CFG.glow.gainWarden : (S.blackFeast ? -3 : (this.dim && S.darkDrink ? killBase * 2 : killBase));
+    const killGlow = e.boss ? CFG.glow.gainWarden : (S.blackFeast ? -3 : killBase);
     this.gainGlow(killGlow);
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
@@ -767,10 +832,38 @@ export class Game {
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.clearField(); // the release: the whole field becomes light, then the arena breathes
-      // Portal acts (R39): the descent is a place you walk into — the portal
-      // opens where the Warden fell. While it stands, the director stands down
-      // (frozen clock, no spawns); stepping in calls descendPortal().
-      this.portal = { x: e.x, y: e.y, t: 0 };
+      // Portal acts (R39): the descent is a place you walk into. R41: it
+      // used to open on the Warden's corpse — but you kill the Warden at
+      // point-blank range, so the gate opened under your feet and the
+      // descent was a stumble, not a choice (player report). It now opens a
+      // fixed walk away from the player, in a random direction: the cleared
+      // field + the gate become a gathering run, and the descent is a
+      // deliberate step. While it stands, the director stands down (frozen
+      // clock, no spawns); stepping in calls descendPortal().
+      {
+        // R41 walls: the gate must open INSIDE the arena rim — the player
+        // is clamped to the rim, so a gate beyond it would be unreachable.
+        // Random direction first (variety), with a guaranteed fallback:
+        // 260px toward the arena's center is always inside the rim.
+        const p0 = this.player;
+        const inArena = (x, y) => !this.arena ||
+          Math.hypot(x - this.arena.x, y - this.arena.y) <= this.arena.r - 40;
+        let a = rand(0, TAU);
+        let x = p0.x + Math.cos(a) * CFG.portal.spawnDist;
+        let y = p0.y + Math.sin(a) * CFG.portal.spawnDist;
+        for (let i = 0; i < 16 && !inArena(x, y); i++) {
+          a = rand(0, TAU);
+          x = p0.x + Math.cos(a) * CFG.portal.spawnDist;
+          y = p0.y + Math.sin(a) * CFG.portal.spawnDist;
+        }
+        if (!inArena(x, y)) {
+          const cx = this.arena.x - p0.x, cy = this.arena.y - p0.y;
+          const cd = Math.hypot(cx, cy) || 1;
+          x = p0.x + (cx / cd) * CFG.portal.spawnDist;
+          y = p0.y + (cy / cd) * CFG.portal.spawnDist;
+        }
+        this.portal = { x, y, t: 0 };
+      }
       // The deep's moment (R37): the 5th Warden KILL — count kills, not
       // spawns, so any future bossEvery change keeps the trigger honest.
       // Once per run; the offer queues here and speaks after the breath.
@@ -808,10 +901,9 @@ export class Game {
     // Remembered: while absent the worm doesn't exist — nothing can hit it,
     // and a second shatter/true-death mid-absence is impossible by this gate.
     if (p.absentT > 0) return;
-    // Hollow Light: while dim, mob damage is void — but the Warden's teeth
-    // (bossHit) still land. Checked FIRST: no i-frames, streak reset, or
-    // hurt feedback for a hit that never happens.
-    if (this.dim && p.stats.dimVeil && !bossHit) return;
+    // (R41: Hollow Light's contact-nullify is GONE — the veil no longer
+    // makes dim a safe haven. Dim is a deficit in every state; the card
+    // now trades your gun for a harder, wider dash instead.)
     // Chained-hurt pain (R32): hits landing inside the window escalate, so a
     // swarm closing in feels like a spiral, not uniform chip.
     p.hurtChain += 1;
