@@ -264,7 +264,11 @@ body.small .keys { display: none; }
 body.small #bossbar { top: 52px; width: 44vw; }
 body.small .rotate-hint { top: 92px; }
 /* phone legibility (playtest): the menus and cards were too small to read */
-body.small .card { width: min(64vw, 260px); padding: 18px 16px 14px; }
+/* Evolve cards stack full-width on phones: three 64vw cards cannot sit
+   side-by-side in a 360px viewport (playtest b19: "they can't even all
+   fit on the screen"). #levelup scrolls if the stack is taller. */
+body.small .cards { flex-direction: column; align-items: center; width: 100%; }
+body.small .card { width: min(80vw, 320px); padding: 18px 16px 14px; }
 body.small .card-icon { font-size: 44px; }
 body.small .card-name { font-size: 16px; }
 body.small .card-desc { font-size: 13.5px; min-height: 60px; }

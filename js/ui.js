@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b19 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b20 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">

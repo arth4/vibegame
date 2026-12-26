@@ -74,11 +74,14 @@ export class Renderer {
     // 720p -> 1.0. A landscape phone shows a wide, SHORT band, so zoom out a
     // bit more there: the arena was reading as cropped/zoomed (playtest).
     const small = Math.min(w, h);
-    const div = (w > h && small < 600) ? 640 : 520;
-    // (The R15 "zoom may only go out" clamp is gone: it also killed the
-    // landscape zoom-out and made fullscreen landscape read ~20% bigger —
-    // playtest b16. The fullscreen viewport jump is countered upstream by
-    // main.js pinViewport, which keeps the layout size constant instead.)
+    // Phone viewports: one fixed divisor for portrait AND landscape, so every
+    // phone class sees the same world scale. 760 (playtest b19: "the camera
+    // shows a much smaller area than PC, like a big factor") — ~2x the arena
+    // area of the old 520/640. This is near the playability floor: below
+    // ~0.4 zoom the 5px bullets and motes go sub-pixel on a 720p screen.
+    // (The R15 "zoom may only go out" clamp is long gone; the fullscreen
+    // viewport jump is countered upstream by main.js pinViewport.)
+    const div = small < 600 ? 760 : 520;
     this.vs = Math.min(1, small / div);
     this.game.setCamera(w, h);
   }
@@ -238,13 +241,16 @@ export class Renderer {
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
 
-    // parallax motes
+    // parallax motes. Screen-space, so they must scale with the screen to
+    // keep their PC subtlety on phones (playtest b19: "the background dots
+    // are much too big" — they were 5x more prominent at 360px than 1920px).
+    const bs = Math.max(0.25, Math.min(1, W / 1920));
     ctx.globalCompositeOperation = 'lighter';
     for (const m of BG_MOTES) {
       const px = ((m.x * W - camX * m.z) % W + W) % W;
       const py = ((m.y * H - camY * m.z) % H + H) % H;
       const tw = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
-      this.glow(px, py, m.r * 4, '#8fb4ff', 0.10 * tw * m.z * 2);
+      this.glow(px, py, m.r * 4 * bs, '#8fb4ff', 0.10 * tw * m.z * 2);
     }
     ctx.globalCompositeOperation = 'source-over';
 
