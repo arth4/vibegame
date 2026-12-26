@@ -5,7 +5,7 @@
 import { fmtTime } from './util.js';
 import { CFG } from './config.js';
 import { MUTATIONS, DEEP_CARDS } from './mutations.js';
-import { cardFlavor } from './flavor.js';
+import { cardFlavor, placeName } from './flavor.js';
 
 export function createUI(root, game) {
   root.innerHTML = `
@@ -52,7 +52,7 @@ export function createUI(root, game) {
     <p class="deepdims">The deep dims — kills feed your light; in the dark you heal but strike weak</p>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b40 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b42 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -80,6 +80,7 @@ export function createUI(root, game) {
   <div id="gameover" class="overlay hidden">
     <h2 id="go-title">You faded into the dark</h2>
     <div id="go-cause" class="go-cause"></div>
+    <div id="go-path" class="go-path"></div>
     <div class="stats"></div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend again</div>
     <button id="fs-btn-over" class="fs-btn">&#9974; FULLSCREEN</button>
@@ -99,7 +100,7 @@ export function createUI(root, game) {
     glowfill: q('.glowfill'), glowtext: q('.glowtext'), dimgtag: q('.dimgtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
-    gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), stats: q('.stats'),
+    gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goPath: q('#go-path'), stats: q('.stats'),
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
   };
 
@@ -269,6 +270,10 @@ export function createUI(root, game) {
   function showGameOver(stats, best, newBest) {
     el.goTitle.textContent = newBest ? 'A new record in the deep' : 'You faded into the dark';
     el.goCause.textContent = stats.cause ? '— ' + stats.cause : '';
+    // The world-path line (R41 FE): name the route you fell through, last
+    // entry = where you died. "the Neon Cave → the Ember Deep → the Study".
+    const path = stats.path && stats.path.length ? stats.path : [game.theme];
+    el.goPath.textContent = path.map(placeName).join('  →  ');
     el.stats.innerHTML = `
       <div class="big">${stats.score.toLocaleString()}</div>
       <div class="newbest ${newBest ? 'on' : ''}">${newBest ? 'NEW BEST' : 'BEST ' + best.toLocaleString()}</div>

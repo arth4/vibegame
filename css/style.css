@@ -226,6 +226,9 @@ h1 {
 h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 800; letter-spacing: 0.24em; color: var(--ink); }
 /* Cause of death (R32): the small story line under the game-over title. */
 .go-cause { margin: calc(6px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(11px, calc(17px * var(--us, 1))); font-style: italic; color: var(--muted); letter-spacing: 0.08em; }
+/* The world-path line: the route you fell through. Warm (the story is yours),
+   a step under the cause line. */
+.go-path { margin: calc(-8px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(10px, calc(13.5px * var(--us, 1))); color: var(--amber-soft); opacity: 0.75; letter-spacing: 0.05em; }
 .tag { margin: 0; font-size: max(10px, calc(15px * var(--us, 1))); letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
 .lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: max(10px, calc(14px * var(--us, 1))); }
 .lsub .keys { color: var(--amber); }

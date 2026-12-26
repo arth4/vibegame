@@ -109,6 +109,81 @@ export const CARD_FLAVOR = {
     fever:     { name: 'Red Ink',        desc: 'After each re-light: 2s of double damage and fire rate.' },
     radiance:  { name: 'Eraser',         desc: 'Flare up: heal 50 vitality.' },
   },
+
+  // CANDY — Candyland: sugar, candy, sweet (R42 — the solid-object batch).
+  candy: {
+    beam:      { name: 'Caramel Bolt',   desc: 'Your light hits 30% sweeter.' },
+    rapid:     { name: 'Sugar Rush',     desc: 'Pulse 20% faster.' },
+    split:     { name: 'Twin Lollipop',  desc: '+1 candy beam, fanned out.' },
+    pierce:    { name: 'Licorice Whip',  desc: 'Beams pass through +1 creature.' },
+    oversize:  { name: 'Gumdrop Heart',  desc: 'Beams are 35% bigger and hit harder.' },
+    phase:     { name: 'Cotton Step',    desc: 'Dash cooldown −15%.' },
+    bulwark:   { name: 'Candy Shell',    desc: '+25 max vitality, heal 25.' },
+    leech:     { name: 'Sugar Pull',     desc: 'Heal 8% of the damage you deal.' },
+    crit:      { name: 'Sparkling Flare', desc: '+15% chance to flare for double damage.' },
+    seeker:    { name: 'Sticky Candy',   desc: 'Also fire a slow homing candy.' },
+    aoe:       { name: 'Candy Burst',    desc: 'Kills erupt, sprinkling nearby creatures.' },
+    thorns:    { name: 'Sprinkle Skin',  desc: 'Reflect 30% of damage from creatures that touch you.' },
+    hollow:    { name: 'Melt',           desc: 'While dim: you can\'t fire; your dash cuts wider.' },
+    flaredash: { name: 'Sugar Dash',     desc: 'With 40+ glow, your dash blazes wide and costs 30.' },
+    slowlight: { name: 'Caramel Hold',   desc: 'Every kill sets the world a beat; chained kills set less.' },
+    firstlight:{ name: 'First Bite',     desc: 'First kill after re-lighting hits 2× and flares.' },
+    blackfeast:{ name: 'Diet Light',     desc: 'Kills cost 3 glow; each missing glow point is +1% damage.' },
+    lastlight: { name: 'Last Sweet',     desc: 'Once: dying at 50+ glow burns it all, re-lighting you.' },
+    lantern:   { name: 'Candy Lantern',  desc: 'Above 60 glow: your light pushes the swarm back.' },
+    fever:     { name: 'Sugar High',     desc: 'After each re-light: 2s of double damage and fire rate.' },
+    radiance:  { name: 'Sweet Tooth',    desc: 'Flare up: heal 50 vitality.' },
+  },
+
+  // STARLIGHT — the night sky: stars, comets, the long bright dark.
+  starlight: {
+    beam:      { name: 'Star Vein',      desc: 'Your light bites 30% deeper.' },
+    rapid:     { name: 'Stellar Pulse',  desc: 'Pulse 20% faster.' },
+    split:     { name: 'Twin Star',      desc: '+1 star beam, fanned out.' },
+    pierce:    { name: 'Comet Lance',    desc: 'Beams pass through +1 creature.' },
+    oversize:  { name: 'Supernova',      desc: 'Beams are 35% bigger and hit harder.' },
+    phase:     { name: 'Gravity Glide',  desc: 'Dash cooldown −15%.' },
+    bulwark:   { name: 'Moon Shell',     desc: '+25 max vitality, heal 25.' },
+    leech:     { name: 'Starlight Siphon', desc: 'Heal 8% of the damage you deal.' },
+    crit:      { name: 'Flare Star',     desc: '+15% chance to flare for double damage.' },
+    seeker:    { name: 'Shooting Star',  desc: 'Also fire a slow homing star.' },
+    aoe:       { name: 'Constellation',  desc: 'Kills go nova, burning nearby creatures.' },
+    thorns:    { name: 'Stardust Edge',  desc: 'Reflect 30% of damage from creatures that touch you.' },
+    hollow:    { name: 'Eclipse',        desc: 'While dim: you can\'t fire; your dash cuts wider.' },
+    flaredash: { name: 'Comet Dash',     desc: 'With 40+ glow, your dash blazes wide and costs 30.' },
+    slowlight: { name: 'Still Night',    desc: 'Every kill holds the world for a beat; chained kills hold less.' },
+    firstlight:{ name: 'Morning Star',   desc: 'First kill after re-lighting hits 2× and flares.' },
+    blackfeast:{ name: 'Starved Sky',    desc: 'Kills cost 3 glow; each missing glow point is +1% damage.' },
+    lastlight: { name: 'Last Star',      desc: 'Once: dying at 50+ glow burns it all, re-lighting you.' },
+    lantern:   { name: 'Beacon Star',    desc: 'Above 60 glow: your light pushes the swarm back.' },
+    fever:     { name: 'Solar Flare',    desc: 'After each re-light: 2s of double damage and fire rate.' },
+    radiance:  { name: 'Moonlight',      desc: 'Flare up: heal 50 vitality.' },
+  },
+
+  // CIRCUIT — the board: data, clock, copper (R42 — the solid-object batch).
+  circuit: {
+    beam:      { name: 'Copper Trace',   desc: 'Your light deals +30% damage.' },
+    rapid:     { name: 'Overclock',      desc: 'Pulse 20% faster.' },
+    split:     { name: 'Split Bus',      desc: '+1 data beam, fanned out.' },
+    pierce:    { name: 'Bus Tunnel',     desc: 'Beams pass through +1 creature.' },
+    oversize:  { name: 'Power Core',     desc: 'Beams are 35% bigger and hit harder.' },
+    phase:     { name: 'Clock Cycle',    desc: 'Dash cooldown −15%.' },
+    bulwark:   { name: 'Solder Plating', desc: '+25 max vitality, heal 25.' },
+    leech:     { name: 'Power Siphon',   desc: 'Heal 8% of the damage you deal.' },
+    crit:      { name: 'Voltage Spike',  desc: '+15% chance to spike for double damage.' },
+    seeker:    { name: 'Data Packet',    desc: 'Also fire a slow homing packet.' },
+    aoe:       { name: 'Short Circuit',  desc: 'Kills discharge, shocking nearby creatures.' },
+    thorns:    { name: 'Ground Plane',   desc: 'Reflect 30% of damage from creatures that touch you.' },
+    hollow:    { name: 'Brownout',       desc: 'While dim: you can\'t fire; your dash cuts wider.' },
+    flaredash: { name: 'Burst Mode',     desc: 'With 40+ glow, your dash blazes wide and costs 30.' },
+    slowlight: { name: 'Cache Hold',     desc: 'Every kill holds the world for a beat; chained kills hold less.' },
+    firstlight:{ name: 'Power On',       desc: 'First kill after re-lighting hits 2× and flares.' },
+    blackfeast:{ name: 'Low Power',      desc: 'Kills cost 3 glow; each missing glow point is +1% damage.' },
+    lastlight: { name: 'Last Cycle',     desc: 'Once: dying at 50+ glow burns it all, re-lighting you.' },
+    lantern:   { name: 'Signal Tower',   desc: 'Above 60 glow: your light pushes the swarm back.' },
+    fever:     { name: 'Overdrive',      desc: 'After each re-light: 2s of double damage and fire rate.' },
+    radiance:  { name: 'Full Charge',    desc: 'Flare up: heal 50 vitality.' },
+  },
 };
 
 // The UI's one lookup: themed name+desc for a card in a world, or null to
@@ -116,4 +191,23 @@ export const CARD_FLAVOR = {
 export function cardFlavor(theme, id) {
   const set = CARD_FLAVOR[theme];
   return (set && set[id]) || null;
+}
+
+// PLACE-NOUN names (R41 FE condition, verbatim): "the Frost" is weather,
+// not a place → "the Frost Hollow". The game-over world-path line names the
+// route you fell through; the last entry is where you died ("You died in
+// the Study"). Content only — the sim tracks theme ids, never these.
+export const PLACE_NAMES = {
+  neon: 'the Neon Cave',
+  ember: 'the Ember Deep',
+  frost: 'the Frost Hollow',
+  abyss: 'the Hadal',
+  inkwell: 'the Study',
+  candy: 'the Candyland',
+  starlight: 'the Starlight',
+  circuit: 'the Circuit',
+};
+
+export function placeName(theme) {
+  return PLACE_NAMES[theme] || ('the ' + theme);
 }

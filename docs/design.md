@@ -41,16 +41,20 @@ skill still matters (kiting, saving the dash, baiting packs).
    row). A world reskins everything that has an identity — player, swarm,
    Warden, projectiles, motes, and the cave itself — while the simulation
    underneath stays byte-identical (same creatures, same verbs, same
-   numbers). The campaign is 11 worlds; R39 ships the architecture + the
-   Ember Deep, R40–R42 add the rest (Garden, Abyss, Candyland, Frost,
-   Circuit, Myth, Pantry, Starlight, Inkwell).
+   numbers). Eight worlds are shipped (neon, ember, frost, abyss, inkwell,
+    candy, starlight, circuit);
+    the campaign targets ~20 (see "World themes" below).
 6. On the **5th Warden kill** (once per run): the field's release plays, then
    the dark breathes for a beat and **THE DEEP OFFERS** — pick 1 of 3 deep
    cards, or keep your light (declining is a real branch). The deep's cards
    are rule-inversions, not stat bumps: they re-shape the rest of the run.
    (The offer and the portal are independent beats: the 5th kill opens both,
    you resolve the cards, then walk through.)
-7. Die → game over with stats + best score (localStorage). Retry in one tap.
+7. Die → game over with stats + best score (localStorage). The game-over
+    screen names the route you fell through — the world-path line
+    ("the Neon Cave → the Ember Deep → the Study"), last entry = where you
+    died. The names are place nouns ("the Frost Hollow", not "the Frost" —
+    FE's condition). Retry in one tap.
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
@@ -115,7 +119,32 @@ skill still matters (kiting, saving the dash, baiting packs).
   (Ember's rising embers, Frost's falling glint shards, the Abyss's sinking
   plankton + 12s deep pulse, Inkwell's drifting ink wisps; the neon cave has
   none, it's the reference). A world that can't show its beat in a 10-second
-  arrival is a costume change, not a place (FE's ship gate).
+  arrival is a costume change, not a place (FE's ship gate). **Form is a
+  first-class axis of variety** (R42, player directive: "avoid all themes
+  looking like glowy blobs — some should be different shapes or actual
+  objects"): the first five worlds all read as glowing silhouettes on a
+  dark field, which at a distance is "the same glow in a new colour". The
+  campaign must mix *material languages* — glow (neon/abyss), pattern
+  (inkwell/frost), and solid objects (recognizable things: candy, stars,
+  circuit traces, mushrooms, gears…) drawn with edges and fill, minimal
+  halo. No batch of worlds may ship where every entry is a recoloured glow.
+  **Every world is a job description** (R42, player directive: "make sure
+  they are all extremely unique and compelling" — e.g. "a theme where the
+  player is a fish avoiding sharks, so enemies get bigger and fewer"):
+  before a world's art starts it must answer three questions — (1) **who are
+  you here?** the player wears the world's identity as a real shape (frost's
+  worm is crystalline, the ocean's worm is a *fish* — the 3-segment body
+  reads as head + tail); (2) **what hunts you?** the swarm and the Warden
+  are the world's creatures (sardines + a great white, gummy bears + a
+  lollipop, …), each with its own silhouette; (3) **how does the feel
+  change?** a world may carry a small **tuning block** —
+  `tune: { spawn: 0.7, scale: 1.3 }` in its env table — that adjusts spawn
+  density / creature scale so bigger or slower creatures stay balanced
+  (player-authorized exception to the byte-identical sim: the *rules* stay
+  identical, the knob is data, and Case N smoke-gates its range so a
+  tuning block can't quietly break balance). The roster now names the
+  player's **OCEAN** world: you are a fish, the swarm is the school, the
+  Warden is the great white — bigger, slower, fewer.
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your

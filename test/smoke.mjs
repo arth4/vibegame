@@ -15,7 +15,7 @@ import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote } from '../js/entities.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
-import { CARD_FLAVOR } from '../js/flavor.js';
+import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS } from '../js/render.js';
 
 let failures = 0;
@@ -152,6 +152,9 @@ function checkState(g) {
   guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (magnet)
   checkState(g);
   assert(g.depth >= 2, `B: crossed into depth 2+ (depth ${g.depth})`);
+  // The world-path line's data: one entry per depth, neon first (R41 FE).
+  assert(Array.isArray(g.worldPath) && g.worldPath.length === g.depth && g.worldPath[0] === 'neon',
+    `B: worldPath tracks the descent (${(g.worldPath || []).join('>')})`);
   assert(ev.boss >= 1, `B: a Warden spawned (boss events ${ev.boss})`);
   assert(g.mode === 'playing', `B: still alive (mode ${g.mode})`);
   console.log(`B invincible | t=${t.toFixed(0)}s depth=${g.depth} kills=${g.kills} bosses=${ev.boss}`);
@@ -270,10 +273,6 @@ function checkState(g) {
   }
   // And a killing player rarely dims: kills + motes outpace the decay.
   {
-    const { g } = makeGame();
-    g.start();
-    const p = g.player;
-    p.maxHp = 1e6; p.hp = 1e6;
     // A COMPETENT killer (R37 hardening): kill-splash keeps kill income
     // reliable across random builds. The case measures the economy (kill
     // income vs 5/s decay), not kiting luck — a bare kiter's kill rate has a
@@ -287,15 +286,30 @@ function checkState(g) {
     // competent killer drops the Warden in one hit: the tail becomes the
     // designed release — kill, portal, descent, refill — and the economy
     // is measured across a real act boundary.
-    Object.assign(p.stats, { aoeRadius: 50, aoeDmg: 10, damage: 6000 });
-    let dimFrames = 0, t = 0;
+    // Measured 3× (b42; QA F-flake follow-up): the run is live-sim
+    // stochastic (random spawns + random card picks) and still carries a
+    // rare ~2-3% tail that trips the 10% threshold (a 14.5% run caught on
+    // the b42 gauntlet). The MEDIAN of 3 runs is the economy property — a
+    // real regression dims all three, a tail event dims one.
     const frames = 120 * 60;
-    for (let i = 0; i < frames; i++) {
-      if (!towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
-      if (g.dim) dimFrames++;
-      if (g.mode === 'levelup') pickMutation(g);
+    const dimFracs = [];
+    for (let run = 0; run < 3; run++) {
+      const { g } = makeGame();
+      g.start();
+      const p = g.player;
+      p.maxHp = 1e6; p.hp = 1e6;
+      Object.assign(p.stats, { aoeRadius: 50, aoeDmg: 10, damage: 6000 });
+      let dimFrames = 0, t = 0;
+      for (let i = 0; i < frames; i++) {
+        if (!towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
+        if (g.dim) dimFrames++;
+        if (g.mode === 'levelup') pickMutation(g);
+      }
+      dimFracs.push(dimFrames / frames);
     }
-    assert(dimFrames < frames * 0.1, `D: a killing player rarely dims (${dimFrames}/${frames} frames)`);
+    dimFracs.sort((a, b) => a - b);
+    const med = dimFracs[1];
+    assert(med < 0.1, `D: a killing player rarely dims (median ${Math.round(med * 100)}% of frames; runs ${dimFracs.map((f) => Math.round(f * 100) + '%').join('/')})`);
   }
   console.log(`D glow     | (see asserts) starved dims, killers don't`);
 }
@@ -398,6 +412,18 @@ function checkState(g) {
   assert(Math.abs(g.glow - 30) < 1, `F: flare dash — burns 30 glow (${g.glow.toFixed(0)})`);
   for (let i = 0; i < 20; i++) g.update(dt); // let the dash end
   assert(p.dashBig === false, 'F: flare dash — dashBig clears when the dash ends');
+
+  // Hermetic window (QA b42 — Case F flaked ~5%): the deterministic checks
+  // below can't survive a stray kill. A director-spawned stray killed by
+  // auto-fire inside the chain window resets slowChain (the s3 kill then
+  // reads k=3, hitstop 0.04 ≠ 0.11), and a stray on the re-light frame is
+  // slain by the re-light flare, which consumes the first-light arm the
+  // same frame it's asserted. Stand the director down (the case runs ~4s
+  // of sim — a Warden at the 90s mark can't arrive anyway) and pin every
+  // existing stray to invulnerable hp; the enemies this case pushes after
+  // this line are deliberately killable.
+  g.director.timer = 1e9; g.director.sieged = true;
+  for (const e of g.enemies) { e.hp = 1e4; e.maxHp = 1e4; }
 
   // Slow Light: the kill is the beat. First kill of a chain = full hold
   // (base 0.03 + 0.08), a chained kill holds half (0.03 + 0.04), and a
@@ -834,7 +860,9 @@ function checkState(g) {
 // missing key doesn't crash — it silently renders a half-dressed world
 // (QA R40: the beats were silently dead on every world). Gate the tables.
 {
-  const TILES = new Set(['fracA', 'fracB', 'emberField', 'emberCrack', 'frostFern', 'iceLattice', 'geode', 'farLights', 'strata', 'inkGrain', 'wash']);
+  const TILES = new Set(['fracA', 'fracB', 'emberField', 'emberCrack', 'frostFern', 'iceLattice', 'geode', 'farLights', 'strata', 'inkGrain', 'wash',
+    // R42 solid-object bakes (candy/starlight/circuit)
+    'gumdrops', 'candyFudge', 'sprinkles', 'starField', 'constellations', 'nebula', 'traces', 'chipGlow', 'chipAnchors']);
   const DETAILS = new Set(['seam', 'crack', 'pillar', 'farlight', 'inkline']);
   // detail types that COUNT ticks around the rim (n = TAU·R / detailGap):
   // a 0 there is a divide-by-zero → n = Infinity → an infinite draw loop.
@@ -895,6 +923,10 @@ function checkState(g) {
   assert(V && hex(V.color) && hex(V.halo) && num(V.grow) && V.grow > 0 && num(V.discA) && num(V.haloA) && V.edge && num(V.edge.m), 'N: CFG.portal.visual');
   const AW = CFG.arena.wall;
   assert(AW && num(AW.riseIn) && AW.riseIn > 0 && num(AW.sealFlash) && num(AW.pulseSpeed) && num(AW.pulseWidth), 'N: CFG.arena.wall');
+  // The game-over path line: every active world has a place-noun name
+  // ("the Frost Hollow", not "the Frost" — FE R40 condition c). A world
+  // added to `active` without a name lands here, not on a player's tombstone.
+  for (const w of CFG.themes.active) assert(typeof PLACE_NAMES[w] === 'string' && PLACE_NAMES[w].length > 0, `N: ${w} has a place-noun name`);
   console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params — all asserted`);
 }
 

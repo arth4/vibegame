@@ -109,6 +109,17 @@ design a slice → build a PLAYABLE slice →
   when a "cheaper" and a "richer" option both clear the gates, prefer the
   richer one that serves the player's stated vision. Simplicity still governs
   the implementation (clean, testable, no wasted machinery).
+- **Not everything is a glowy blob** — player directive, R42. The neon/ember/
+  frost/abyss/inkwell worlds all render as *glowing silhouettes on a dark
+  field*, and at a distance that reads as "glowy blobs in another colour".
+  The ~20-world campaign must vary **form and object**, not just palette:
+  some worlds should be built from **distinct shapes or actual objects**
+  (a recognizable thing — a mushroom, a gear, a candy, a star, a circuit
+  trace) rather than a soft glow. The legibility grammar (enemy / projectile
+  / pickup / descent) still has to survive the new form, but *how* the world
+  is drawn — glow vs. solid object vs. pattern — is a first-class axis of
+  variety. A batch of worlds that are all "the same glow in a new colour" is
+  a failure even if each one passes its individual legibility floor.
 - **Test early.** The core sim is written to run headless in Node
   (`test/smoke.mjs`) so logic is verified without a browser. Keep it that way.
 - **Browser-only code** (`render.js`, `ui.js`, `main.js`, `audio.js`) must

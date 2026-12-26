@@ -113,6 +113,7 @@ export class Game {
     this.arena = null;    // R41: the rim around the Warden fight + waiting room (a room, not a plane)
     this.theme = 'neon';  // the world you're in (depth 1 = the original cave)
     this.prevTheme = null; // the world from two descents back (run texture: no A-B-A)
+    this.worldPath = ['neon']; // the route you fell through (game-over path line, R41 FE)
     this.kills = 0;
     this.score = 0;
     this.newBest = false;
@@ -576,6 +577,7 @@ export class Game {
     this.depth++;
     this.theme = this.pickTheme(from);
     this.prevTheme = from;
+    this.worldPath.push(this.theme); // the descent adds a place to the route
     this.portal = null;
     this.arena = null; // the room ends when you walk through the door (R41)
     this.depthTimer = 0;
@@ -956,6 +958,7 @@ export class Game {
       score: this.score, kills: this.kills,
       time: this.time, level: this.player.level, depth: this.depth,
       cause: this.lastCause, // the last hit that landed (the killing blow)
+      path: this.worldPath.slice(), // the route: the last entry is where you fell
     });
   }
 

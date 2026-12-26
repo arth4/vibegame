@@ -103,6 +103,27 @@ const BEATS = {
       len: 60 + r(0, 1) * 70, amp: 6 + r(0, 1) * 8, k: 0.025 + r(0, 1) * 0.025,
       wf: 0.5 + r(0, 1) * 0.5, w: 1.3, a: 0.09 + r(0, 1) * 0.05, bf: 0.08 + r(0, 1) * 0.1, bph: r(0, 1) * TAU }),
   },
+  // R42 object beats — a THING moving through the place (solid form, no
+  // halo): the candy cave gets lollipops, the sky gets twinkles + a rare
+  // comet, the board gets data packets.
+  candy: {   // a solid lollipop drifts across the cave, slowly rotating
+    n: 3, color: '#9fffd8',
+    make: (r) => ({ x: r(0, 1), y: 0.12 + r(0, 1) * 0.76, vx: 9 + r(0, 1) * 8, vy: 0,
+      r: 9 + r(0, 1) * 5, spin: 0.35 + r(0, 1) * 0.3, a: 0.8 }),
+  },
+  starlight: {   // flat stars twinkle in place; a comet crosses on a sin^4 window
+    n: 26, color: '#dfe8ff',
+    make: (r) => (r(0, 1) < 0.09
+      ? { x: r(0, 1), y: r(0, 1), vx: 150, vy: 85, gl: 9 + r(0, 1) * 6, ph: r(0, 1) * TAU,
+           len: 70 + r(0, 1) * 30, a: 0.75, comet: 1 }
+      : { x: r(0, 1), y: r(0, 1), vx: 0, vy: 0, ro: 1.4 + r(0, 1) * 1.3, rot: r(0, 1) * TAU,
+           a: 0.5 + r(0, 1) * 0.4, fl: 0.05 + r(0, 1) * 0.1, ph: r(0, 1) * TAU }),
+  },
+  circuit: {   // a data packet: solid square head + bright trail, along the board
+    n: 8, color: '#6fe8d8',
+    make: (r) => ({ x: r(0, 1), y: 0.08 + r(0, 1) * 0.84, vx: (r(0, 1) < 0.5 ? 1 : -1) * (60 + r(0, 1) * 50), vy: 0,
+      r: 2.5 + r(0, 1) * 1.5, trail: 22 + r(0, 1) * 14, a: 0.7 + r(0, 1) * 0.25 }),
+  },
 };
 const BEAT_SEEDS = {};
 function beatSeeds(theme) {
@@ -236,6 +257,79 @@ const SKINS = {
       pickup: { haloMul: 1.15 },
     },
   },
+  // R42 — the SOLID-OBJECT batch (player directive: not everything is a
+  // glowy blob). material:'object' routes the swarm mobs to
+  // drawObjectSwarm (fill + edge + flat shade, no halo), swaps the Warden's
+  // body art (drawObjectWarden — the arch rings + hazard code stay
+  // universal), and takes the solid pickup branch in the motes loop.
+  // Design call: the PLAYER KEEPS ITS GLOW — "you are the only light in a
+  // solid world" is what makes the solid places read as dark and physical.
+  // Identity triad: candy = THE GUMMY (the CANDY swarm, THE PEPPERMINT);
+  // starlight = THE COMET (the STAR swarm, THE PULSAR); circuit = THE
+  // PACKET (the CHIP swarm, THE CORRUPT CORE).
+  candy: {
+    material: 'object',
+    player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
+    dim: { body: '#2a0a20', core: '#3a1430', heart: '#321028', head: '#4a1e3e' },
+    // cool mint/aqua/lilac swarm — the cool side of a pink world; the warm
+    // things are the player (gold) + the pickup (gold-white) + red.
+    enemy: { mote: '#7dffc4', dart: '#8adfff', husk: '#c08aff', spitter: '#a5d8ff' },
+    // the Warden's ring is dark BERRY (a wrapper foil) — the ΔL −50
+    // dark-ring tell against the red body, a 150° hue break.
+    warden: { spore: '#ff9a9a', ring: '#471526', void: '#1f0d16' },
+    proj: '#ffe9a8',
+    // warm-gold-white pickup (solid wrapped-candy object): the only warm
+    // "want" light in the candy cave.
+    mote: '#fff3c4',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'gummy' },      dart: { object: 'candyArrow' },
+      husk: { object: 'lollipop' },   spitter: { object: 'wrap' },
+      warden: { object: 'candyStriped' },
+      player: { segShape: 'gummy', tailStretch: 1.1, tailWide: 1.1 },
+      proj: { stretchMul: 1.15, wideMul: 1.1 },
+      pickup: { object: 'wrapCandy' },
+      portal: { object: 'candyGate' },
+    },
+  },
+  starlight: {
+    material: 'object',
+    player: { body: '#ffc94d', core: '#fff0b3', heart: '#fff7e0', head: '#fffdf4' },
+    dim: { body: '#0e1028', core: '#181c3e', heart: '#141836', head: '#262c52' },
+    enemy: { mote: '#cfe4ff', dart: '#a8c8ff', husk: '#8fa8e8', spitter: '#b8ccff' },
+    warden: { spore: '#9fb8ff', ring: '#252a52', void: '#101226' },
+    proj: '#ffdf8f',
+    mote: '#ffe6a3',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'star5' },      dart: { object: 'starDart' },
+      husk: { object: 'moon' },       spitter: { object: 'cometSpit' },
+      warden: { object: 'pulsar' },
+      player: { segShape: 'star', tailStretch: 1.5 }, // the longest tail of the campaign
+      proj: { stretchMul: 1.35, wideMul: 0.9 },
+      pickup: { object: 'starPick' },
+      portal: { object: 'starGate' },
+    },
+  },
+  circuit: {
+    material: 'object',
+    player: { body: '#ffd36a', core: '#fff3c4', heart: '#fff6d8', head: '#ffffff' },
+    dim: { body: '#0a1f18', core: '#123026', heart: '#0e2a20', head: '#1c4436' },
+    enemy: { mote: '#7ad8ff', dart: '#8fa8ff', husk: '#b48aff', spitter: '#9fd8ff' },
+    warden: { spore: '#ff8a8a', ring: '#2a3a4a', void: '#101a22' },
+    proj: '#ffe9a8',
+    mote: '#ffe9a8',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'chipS' },      dart: { object: 'via' },
+      husk: { object: 'chip' },       spitter: { object: 'cap' },
+      warden: { object: 'cpu' },
+      player: { segShape: 'square', tailWide: 1.15 },
+      proj: { stretchMul: 1.4, wideMul: 0.8 },
+      pickup: { object: 'padPick' },
+      portal: { object: 'socketGate' },
+    },
+  },
 };
 
 // Ground-structure bakes (R41; math copied verbatim from the probe-verified
@@ -283,6 +377,39 @@ function makeTiles() {
     }
     ctx.putImageData(img, 0, 0);
     return cv;
+  };
+  // Canvas tile from a per-pixel FULL-COLOUR fn (r,g,b,a each 0..1) — the
+  // R42 object bakes own their colour per pixel (a gumdrop is pink on top
+  // and shaded-berry below; a trace is copper with a dark solder edge).
+  // Composites through the same ground loop as the alpha tiles (drawImage
+  // + globalAlpha + the layer's composite mode).
+  const objTile = (S, fn) => {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const ctx = cv.getContext('2d');
+    const img = ctx.createImageData(S, S);
+    const d = img.data;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const [r, g, b, a] = fn(x / S, y / S, x, y);
+      const o = (y * S + x) * 4;
+      d[o] = Math.round(Math.max(0, Math.min(1, r)) * 255);
+      d[o + 1] = Math.round(Math.max(0, Math.min(1, g)) * 255);
+      d[o + 2] = Math.round(Math.max(0, Math.min(1, b)) * 255);
+      d[o + 3] = Math.round(Math.max(0, Math.min(1, a)) * 255);
+    }
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  };
+  // deterministic rng (the R42 bakes are seeded so the measured plates are
+  // reproducible — art-b42 probe lib)
+  const mulberry32 = (seed) => {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
   };
   // Fractal quadrant → ping-pong-mirrored 256px tile.
   const fractalTile = (view, rgb, fill, amp, vstar, sigma) => {
@@ -394,6 +521,304 @@ function makeTiles() {
       { x: 0.82, y: 0.68, r: 0.24, a: 0.9 }, { x: 0.38, y: 0.74, r: 0.18, a: 0.8 },
       { x: 0.50, y: 0.44, r: 0.30, a: 0.6 },
     ], [40, 36, 92]),
+    // ================= R42 — SOLID-OBJECT WORLDS (art-b42 probe, verbatim) =
+    // The object bakes bake FILL + EDGE + flat shade into the pixel — a
+    // gumdrop you could lick, a star with points, a copper trace with a via
+    // pad. Full-colour where the object has several colours (objTile);
+    // alpha+rgb where one colour tints a structure (canvasTile).
+    // CANDYLAND — gumdrops (the non-repeating anchor): 3 HUGE flat-shaded
+    // pastel mounds per 512 tile, crisp rim + hard shaded base + top
+    // highlight — a solid mound, not a glow.
+    gumdrops: objTile(512, (u, v) => {
+      const domes = [
+        { x: 0.22, y: 0.30, r: 0.42, a: 0.70, col: [0.98, 0.62, 0.80] },   // strawberry
+        { x: 0.76, y: 0.66, r: 0.50, a: 0.68, col: [0.50, 0.90, 0.70] },  // mint
+        { x: 0.58, y: 0.10, r: 0.34, a: 0.66, col: [0.74, 0.64, 0.95] },  // lilac
+      ];
+      const q8 = (t) => Math.max(0, Math.min(1, t));
+      const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      let R = 0, G = 0, B = 0, A = 0;
+      for (const b of domes) {
+        let du = Math.abs(u - b.x); if (du > 0.5) du = 1 - du;
+        let dv = Math.abs(v - b.y); if (dv > 0.5) dv = 1 - dv;
+        const d = Math.hypot(du, dv) / b.r;
+        if (d > 1) continue;
+        const edge = q8((1 - d) * 14);
+        const al = b.a * edge;
+        if (al <= 0.003) continue;
+        const base = 0.55 * q8((dv / b.r - 0.45) / 0.35);  // hard shaded bottom band
+        const hi = 0.22 * q8(1 - Math.hypot(du / (b.r * 0.75), (dv / b.r + 0.45) * 1.7) / 0.5);
+        let c = mix3(b.col, [0.42, 0.07, 0.26], base);
+        c = mix3(c, [1, 1, 1], hi);
+        R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+        A = al + A * (1 - al);
+      }
+      return [R, G, B, A];
+    }),
+    // CANDYLAND — fudge floor: 2-octave warm mottle (0.35+0.5n — a mottle,
+    // never a cloud pattern), the probe's measured braise.
+    candyFudge: canvasTile(256, [168, 74, 118], (x, y) => {
+      const u = x / 256, v = y / 256;
+      return 0.35 + 0.5 * (0.6 * pnoise(u * 4, v * 4, 4, 31) + 0.4 * pnoise(u * 9, v * 9, 9, 37));
+    }),
+    // CANDYLAND — sprinkles (THE fingerprint): 34 thin rounded capsules
+    // ("jimmies") in FIVE pastels — the colour variety is what reads as
+    // candy, not bone (all-cream probed as bone/lichen). Each: flat pastel
+    // body + same-hue dark 1px edge + a tiny white shine. Kept inside a
+    // margin — seamless by construction.
+    sprinkles: (() => {
+      const S = 256, rng = mulberry32(13);
+      const N = 34, margin = 10;
+      const pastels = [
+        [1.0, 0.96, 0.85],  // cream
+        [0.72, 1.0, 0.87],  // mint
+        [0.87, 0.80, 1.0],  // lilac
+        [0.76, 0.90, 1.0],  // sky
+        [1.0, 0.80, 0.88],  // strawberry
+      ];
+      const sp = [];
+      for (let i = 0; i < N; i++) {
+        const body = pastels[(rng() * pastels.length) | 0];
+        sp.push({
+          x: margin + rng() * (S - 2 * margin), y: margin + rng() * (S - 2 * margin),
+          ang: rng() * Math.PI, len: 8 + rng() * 6, w: 2.7 + rng() * 1.1,
+          body, edge: [body[0] * 0.55, body[1] * 0.38, body[2] * 0.5],
+        });
+      }
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        for (const s of sp) {
+          const dx0 = x - s.x, dy0 = y - s.y;
+          const c = Math.cos(-s.ang), sn = Math.sin(-s.ang);
+          const lx = dx0 * c - dy0 * sn, ly = dx0 * sn + dy0 * c;
+          const hx = Math.abs(lx) - s.len / 2, hy = Math.abs(ly) - s.w / 2;
+          const d = Math.hypot(Math.max(hx, 0), Math.max(hy, 0)) + Math.min(Math.max(hx, hy), 0);
+          let col = null, al = 0;
+          if (d < s.w - 0.7) { col = s.body; al = 1; }             // flat pastel body
+          else if (d < s.w + 0.35) { col = s.edge; al = 0.85; }    // dark edge
+          const sdx = lx + s.len * 0.24, sdy = ly;                 // shine dot
+          if (Math.hypot(sdx, sdy) < 0.9) { col = [1, 1, 1]; al = 0.9; }
+          if (col) { R = Math.max(R, col[0]); G = Math.max(G, col[1]); B = Math.max(B, col[2]); A = Math.max(A, al); }
+        }
+        return [R, G, B, A];
+      });
+    })(),
+    // STARLIGHT — star field (THE fingerprint): 110 small CRISP flat 5-point
+    // stars + 8 bright 4-pointed stars per 256 tile — 0.5px AA edge, NO
+    // halo. Points, not glows (R42).
+    starField: (() => {
+      const S = 256, rng = mulberry32(21);
+      const stars = [];
+      for (let i = 0; i < 110; i++)
+        stars.push({ x: rng() * S, y: rng() * S, ro: 1.0 + rng() * 1.2, n: 5, ri: 0, b: 0.4 + rng() * 0.5, rot: rng() * TAU });
+      for (let i = 0; i < 8; i++)
+        stars.push({ x: rng() * S, y: rng() * S, ro: 3.2 + rng() * 2.2, n: 4, ri: 0.32, b: 1.0, rot: rng() * TAU });
+      for (const s of stars) if (s.ri === 0) s.ri = s.ro * 0.45;
+      const col = [0.91, 0.94, 1.0];
+      return objTile(S, (u, v, x, y) => {
+        let t = 0;
+        for (const s of stars) {
+          let dx = Math.abs(x - s.x); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - s.y); if (dy > S / 2) dy = S - dy;
+          const d = Math.hypot(dx, dy);
+          if (d > s.ro + 1) continue;
+          // star angular radius at this angle (0 at a spike, 1 at a valley)
+          const th = Math.atan2(dy, dx) - s.rot;
+          const seg = ((th * s.n / Math.PI + s.n * 2) % 2 + 2) % 2;
+          const rr = s.ro + (s.ri - s.ro) * Math.min(1, Math.abs(seg - 1));
+          t = Math.max(t, d < rr ? s.b : (d < rr + 0.5 ? s.b * 0.45 : 0)); // flat + 0.5px AA
+        }
+        return [col[0], col[1], col[2], t];
+      });
+    })(),
+    // STARLIGHT — constellations: 14 nodes + a winding link chain + 3 chords,
+    // 1px gaussian lines + node dots — a real line-drawing in the sky.
+    // Torus-exact per-segment distance (9 endpoint offsets).
+    constellations: (() => {
+      const S = 512, rng = mulberry32(29);
+      const nodes = [];
+      for (let i = 0; i < 14; i++) nodes.push([rng() * S, rng() * S]);
+      const links = [];
+      let prev = 0;
+      for (let i = 1; i < 14; i++) { links.push([prev, i]); prev = i; } // random winding chain
+      links.push([3, 9], [5, 11], [0, 12]); // a few chords
+      return canvasTile(S, [205, 215, 255], (x, y) => {
+        let t = 0;
+        for (const [i0, i1] of links) {
+          const [x0, y0] = nodes[i0], [x1, y1] = nodes[i1];
+          let best = 1e9;
+          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+            const X0 = x0 + ox, Y0 = y0 + oy, X1 = x1 + ox, Y1 = y1 + oy;
+            const dx = X1 - X0, dy = Y1 - Y0;
+            const L2 = dx * dx + dy * dy || 1;
+            let tt = ((x - X0) * dx + (y - Y0) * dy) / L2;
+            tt = tt < 0 ? 0 : tt > 1 ? 1 : tt;
+            const d = Math.hypot(x - (X0 + dx * tt), y - (Y0 + dy * tt));
+            if (d < best) best = d;
+          }
+          t = Math.max(t, Math.exp(-(best * best) / (2 * 0.75 * 0.75)));
+        }
+        for (const [nx, ny] of nodes) {
+          let dx = Math.abs(x - nx); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - ny); if (dy > S / 2) dy = S - dy;
+          const d = Math.hypot(dx, dy);
+          t = Math.max(t, Math.exp(-(d * d) / (2 * 2.4 * 2.4)));
+        }
+        return t;
+      });
+    })(),
+    // STARLIGHT — nebula (the anchor): R42 fold — the soft additive pools
+    // read as a glow (the player's exact complaint). Now a FLAT milky-way
+    // band: two diagonal gaussian streaks, wrap-exact (integer frequency
+    // only — sin(TAU·(nu + mv − c)) has period 1 in both axes), drawn
+    // source-over by the ground loop. A solid shape in the sky.
+    nebula: canvasTile(512, [150, 160, 255], (x, y) => {
+      const u = x / 512, v = y / 512;
+      const band = (a, b, c, w) => {
+        const d = Math.sin(TAU * (a * u + b * v - c));
+        return Math.exp(-(d * d) / (2 * w * w));
+      };
+      return Math.max(0.7 * band(1, 1, 0.32, 0.055), 0.4 * band(2, -1, 0.71, 0.09));
+    }),
+    // CIRCUIT — traces (THE fingerprint): 13 Manhattan walks (2-4
+    // axis-aligned segments) — copper body + dark solder edge + VIA PADS
+    // (bright ring, dark hole). Right-angle routing is the fingerprint.
+    // Torus-exact axis-aligned segment distance.
+    traces: (() => {
+      const S = 256, rng = mulberry32(53);
+      const segs = [], vias = [];
+      const N = 13;
+      for (let i = 0; i < N; i++) {
+        let x = 10 + rng() * (S - 20), y = 10 + rng() * (S - 20);
+        vias.push([x, y]);
+        const nSeg = 2 + Math.floor(rng() * 3);
+        for (let s = 0; s < nSeg; s++) {
+          const horiz = rng() < 0.5;
+          const len = (14 + rng() * 30) * (rng() < 0.5 ? 1 : -1);
+          const nx = horiz ? x + len : x, ny = horiz ? y : y + len;
+          segs.push([x, y, nx, ny]);
+          x = nx; y = ny;
+        }
+        vias.push([x, y]);
+      }
+      const copper = [0.86, 0.66, 0.34], edge = [0.42, 0.33, 0.16], pad = [0.95, 0.78, 0.42], hole = [0.05, 0.12, 0.09];
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
+        for (const [x0, y0, x1, y1] of segs) {
+          const horiz = Math.abs(x0 - x1) >= Math.abs(y0 - y1);
+          let best = 1e9;
+          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+            const X0 = x0 + ox, Y0 = y0 + oy, X1 = x1 + ox, Y1 = y1 + oy;
+            let d;
+            if (horiz) { const lo = Math.min(X0, X1), hi = Math.max(X0, X1); d = Math.hypot(x - Math.max(lo, Math.min(x, hi)), y - Y0); }
+            else { const lo = Math.min(Y0, Y1), hi = Math.max(Y0, Y1); d = Math.hypot(x - X0, y - Math.max(lo, Math.min(y, hi))); }
+            if (d < best) best = d;
+          }
+          if (best < 1.15) over(copper, 1);
+          else if (best < 2.1) over(edge, 0.8);
+        }
+        for (const [vx, vy] of vias) {
+          let dx = Math.abs(x - vx); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - vy); if (dy > S / 2) dy = S - dy;
+          const d = Math.hypot(dx, dy);
+          if (d < 1.4) over(hole, 0.9);
+          else if (d < 3.2) over(pad, 0.95);
+          else if (d < 4.0) over(edge, 0.5);
+        }
+        return [R, G, B, A];
+      });
+    })(),
+    // CIRCUIT — chip glow (the anchor): 3 huge soft rounded-square "die"
+    // light pools per 512 tile — the macro-motherboard's far glow
+    // (rounded-rect SDF, torus offsets, gaussian edge).
+    chipGlow: canvasTile(512, [120, 210, 180], (x, y) => {
+      const u = x / 512, v = y / 512;
+      const chips = [
+        { x: 0.25, y: 0.30, w: 0.40, h: 0.34, cr: 0.10, a: 0.55 },
+        { x: 0.75, y: 0.68, w: 0.48, h: 0.42, cr: 0.12, a: 0.7 },
+        { x: 0.62, y: 0.14, w: 0.30, h: 0.26, cr: 0.08, a: 0.45 },
+      ];
+      let t = 0;
+      for (const ch of chips) {
+        let best = 1e9;
+        for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) {
+          const dx = u - (ch.x + ox), dy = v - (ch.y + oy);
+          const qx = Math.abs(dx) - (ch.w / 2 - ch.cr);
+          const qy = Math.abs(dy) - (ch.h / 2 - ch.cr);
+          const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - ch.cr;
+          if (d < best) best = d;
+        }
+        t = Math.max(t, ch.a * Math.exp(-(Math.max(0, best) ** 2) / (2 * 0.075 * 0.075)));
+      }
+      return t;
+    }),
+    // CIRCUIT — chip anchors (R42 fold, FE: "give the circuit 2-3 big
+    // anchor components — one big chip package, a resistor strip, a
+    // silkscreen label"). Flat fills + dark edges, kept in a 60px margin
+    // (seamless by construction, like sprinkles). The macro-motherboard's
+    // BIG things — without them the traces read as wallpaper.
+    chipAnchors: (() => {
+      const S = 512;
+      const CX = 0.52 * S, CY = 0.40 * S, CW = 150, CH = 128, CR = 10;
+      const RX = 0.27 * S, RY = 0.78 * S, RW = 92, RH = 20, RA = -0.35;
+      const dark = [0.10, 0.10, 0.13], pin = [0.72, 0.55, 0.25], die = [0.85, 0.68, 0.30];
+      const tan = [0.80, 0.66, 0.42], leads = [0.65, 0.50, 0.25];
+      const bands = [[0.12, 0.12, 0.12], [0.70, 0.12, 0.12], [0.80, 0.60, 0.15], [0.42, 0.15, 0.42]];
+      const silkC = [0.85, 0.92, 0.85];
+      const rrDist = (px, py, cx, cy, w, h, cr) => {
+        const qx = Math.abs(px - cx) - (w / 2 - cr), qy = Math.abs(py - cy) - (h / 2 - cr);
+        return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - cr;
+      };
+      const resLocal = (x, y) => {
+        const dx = x - RX, dy = y - RY, c = Math.cos(-RA), s = Math.sin(-RA);
+        return [dx * c - dy * s, dx * s + dy * c];
+      };
+      const silk = [{ x: 0.52, y: 0.165, w: 120, h: 3 }, { x: 0.52, y: 0.205, w: 80, h: 3 }];
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => {
+          if (al <= 0.003) return;
+          R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
+          A = al + A * (1 - al);
+        };
+        // chip pins — 10 per long side, 8 per short side (gold, flat)
+        for (let i = 0; i < 10; i++) {
+          const px = CX - CW / 2 + ((i + 0.5) / 10) * CW;
+          if (Math.abs(x - px) < 6 && Math.abs(y - (CY - CH / 2 - 7)) < 7) over(pin, 1);
+          if (Math.abs(x - px) < 6 && Math.abs(y - (CY + CH / 2 + 7)) < 7) over(pin, 1);
+        }
+        for (let i = 0; i < 8; i++) {
+          const py = CY - CH / 2 + ((i + 0.5) / 8) * CH;
+          if (Math.abs(y - py) < 6 && Math.abs(x - (CX - CW / 2 - 7)) < 7) over(pin, 1);
+          if (Math.abs(y - py) < 6 && Math.abs(x - (CX + CW / 2 + 7)) < 7) over(pin, 1);
+        }
+        // chip body + lit die + notch dot
+        const dChip = rrDist(x, y, CX, CY, CW, CH, CR);
+        if (dChip < 0) over(dark, 1); else if (dChip < 1.5) over(dark, 0.5);
+        const dDie = rrDist(x, y, CX, CY, 74, 62, 6);
+        if (dDie < 0) {
+          over(die, 0.95);
+          if (Math.hypot(x - (CX - 22), y - (CY - 20)) < 5) over([0.05, 0.05, 0.07], 0.9);
+        }
+        // resistor: copper leads + tan body + four colour bands
+        const [lx, ly] = resLocal(x, y);
+        if (Math.abs(ly) < 3 && lx > RW / 2 && lx < RW / 2 + 26) over(leads, 1);
+        if (Math.abs(ly) < 3 && lx < -RW / 2 && lx > -RW / 2 - 26) over(leads, 1);
+        const dRes = rrDist(lx, ly, 0, 0, RW, RH, 4);
+        if (dRes < 0) over(tan, 1); else if (dRes < 1) over(tan, 0.5);
+        for (let i = 0; i < 4; i++) {
+          const bx = -RW / 2 + 18 + i * 18;
+          if (Math.abs(lx - bx) < 5 && Math.abs(ly) < RH / 2 + 1) over(bands[i], 0.9);
+        }
+        // silkscreen label bars (the board's white printing)
+        for (const bar of silk) {
+          const bx = bar.x * S, by = bar.y * S;
+          if (Math.abs(x - bx) < bar.w / 2 && Math.abs(y - by) < bar.h / 2 + 0.5) over(silkC, 0.55);
+        }
+        return [R, G, B, A];
+      });
+    })(),
   };
 }
 
@@ -402,6 +827,98 @@ function makeTiles() {
 function easeOutBack(t) {
   const c1 = 1.70158, c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+// --- object-draw primitives (R42: the solid-object worlds) -----------------
+// candy/starlight/circuit draw FILL + EDGE + flat shade, not halos: the
+// shape IS the read (player directive: not everything is a glowy blob).
+// Every builder below is PURE CSS-px math — the canvas is in CSS px
+// (setTransform(dpr) at the top of draw()), so these are the probe's
+// builders verbatim (art-b42 spec §5.1). The fill/stroke helpers take a
+// MULTIPLICATIVE alpha on top of the ambient ctx.globalAlpha (it composes
+// with the invuln blink bodyA and the Warden phase ph, like the ambient
+// alpha already composes with this.core/this.star).
+function starPts(x, y, n, ro, ri, rot) {
+  const pts = [];
+  for (let i = 0; i < n * 2; i++) {
+    const a = rot + (i / (n * 2)) * Math.PI * 2;
+    const rr = i % 2 === 0 ? ro : ri;
+    pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]);
+  }
+  return pts;
+}
+// disc points (n-gon approximation of a circle)
+function discPts(x, y, r, n = 40) {
+  const pts = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  return pts;
+}
+// rounded-rect points (w×h centred, corner radius cr, rotated)
+function roundedRectPts(x, y, w, h, cr, rot = 0) {
+  cr = Math.min(cr, w / 2, h / 2);
+  const hw = w / 2, hh = h / 2;
+  const local = (lx, ly) => { const c = Math.cos(rot), s = Math.sin(rot); return [x + lx * c - ly * s, y + lx * s + ly * c]; };
+  const pts = []; const corner = (cx, cy, a0) => { for (let i = 0; i <= 4; i++) { const a = a0 + (i / 4) * (Math.PI / 2); pts.push(local(cx + Math.cos(a) * cr, cy + Math.sin(a) * cr)); } };
+  corner(-hw + cr, -hh + cr, Math.PI); corner(hw - cr, -hh + cr, 1.5 * Math.PI);
+  corner(hw - cr, hh - cr, 0);         corner(-hw + cr, hh - cr, 0.5 * Math.PI);
+  return pts;
+}
+// bottom-half disc points (the flat lower-half shade, lit from above)
+function semiDiscPts(x, y, r, n = 24) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI; pts.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+  return pts;
+}
+// wedge (annular pie slice) points — the candy Warden's stripes
+function wedgePts(x, y, r0, r1, a0, a1, n = 12) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) pts.push([x + Math.cos(a0 + ((a1 - a0) * i) / n) * r1, y + Math.sin(a0 + ((a1 - a0) * i) / n) * r1]);
+  for (let i = n; i >= 0; i--) pts.push([x + Math.cos(a0 + ((a1 - a0) * i) / n) * r0, y + Math.sin(a0 + ((a1 - a0) * i) / n) * r0]);
+  return pts;
+}
+// tapered triangle (comet tail) from three points
+const triPts = (p1, p2, p3) => [p1, p2, p3];
+
+// flat-fill a simple polygon (nonzero), optional additive
+function fillPoly(ctx, pts, c, alpha = 1, add = false) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, ctx.globalAlpha * alpha); ctx.globalCompositeOperation = add ? 'lighter' : 'source-over';
+  ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.fill(); ctx.restore();
+}
+// stroke a polygon outline, width w (CSS px), optional additive
+function strokePoly(ctx, pts, w, c, alpha = 1, add = false) {
+  ctx.save(); ctx.globalAlpha = Math.min(1, ctx.globalAlpha * alpha); ctx.globalCompositeOperation = add ? 'lighter' : 'source-over';
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+  ctx.closePath(); ctx.stroke(); ctx.restore();
+}
+// the white sticker / gloss dot — a CSS-px circle. Use this, NOT the
+// Renderer's core() (which scales its radius by ss internally → double shrink).
+function corePx(ctx, x, y, r, c, alpha = 1) {
+  if (alpha <= 0 || r <= 0) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, ctx.globalAlpha * alpha);
+  ctx.fillStyle = c;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// a line (CSS px). OPEN path.
+function line(ctx, x1, y1, x2, y2, w, c, alpha = 1, add = false) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, ctx.globalAlpha * alpha); ctx.globalCompositeOperation = add ? 'lighter' : 'source-over';
+  ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.restore();
+}
+// an arc segment (CSS px), a0→a1 radians. OPEN path.
+function strokeArc(ctx, x, y, r, a0, a1, w, c, alpha = 1, add = false) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = Math.min(1, ctx.globalAlpha * alpha); ctx.globalCompositeOperation = add ? 'lighter' : 'source-over';
+  ctx.strokeStyle = c; ctx.lineWidth = w;
+  ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
+  ctx.restore();
 }
 
 export class Renderer {
@@ -485,20 +1002,51 @@ export class Renderer {
     for (const m of g.motes) {
       if (!vis(m.x, m.y)) continue;
       const x = sx(m.x), y = sy(m.y) + Math.sin(m.bob) * 2 * S;
+      const pk = (this.skin.shape || {}).pickup || {};
       if (m.relight) {
-        this.glow(x, y, m.radius * 3 * relight.haloMul, relight.color, 0.3 * 1.6);
-        this.core(x, y, 2 * relight.coreMul, relight.color);
-        if (relight.ring) {
-          const pulse = 0.6 + 0.4 * Math.sin(this.bgTime * 6);
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = withAlpha(mixHex(relight.color, '#ffffff', 0.5), 0.5 * pulse);
-          ctx.lineWidth = Math.max(1, 1.5 * S);
-          ctx.beginPath(); ctx.arc(x, y, (m.radius + 6) * S, 0, TAU); ctx.stroke();
-          ctx.globalCompositeOperation = 'source-over';
+        if (pk.object) {
+          // R42 fold (FE: the moment frame's white orbs): THE MOMENT's
+          // rising light wears the world's form — the field converts to the
+          // world's objects (candy/stars/chips), not white orbs. The white
+          // pulse ring keeps "light is returning" as the event cue.
+          const r = Math.max(m.radius * S * 1.8, 2.2);
+          this.glow(x, y, (r * 2.2) / S, relight.color, 0.25);
+          this.drawPickupObject(ctx, x, y, r, pk, this.skin.mote || '#b6ff9e');
+          if (relight.ring) {
+            const pulse = 0.6 + 0.4 * Math.sin(this.bgTime * 6);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = withAlpha(mixHex(relight.color, '#ffffff', 0.5), 0.5 * pulse);
+            ctx.lineWidth = Math.max(1, 1.5 * S);
+            ctx.beginPath(); ctx.arc(x, y, (m.radius + 6) * S, 0, TAU); ctx.stroke();
+            ctx.globalCompositeOperation = 'source-over';
+          }
+        } else {
+          this.glow(x, y, m.radius * 3 * relight.haloMul, relight.color, 0.3 * 1.6);
+          this.core(x, y, 2 * relight.coreMul, relight.color);
+          if (relight.ring) {
+            const pulse = 0.6 + 0.4 * Math.sin(this.bgTime * 6);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = withAlpha(mixHex(relight.color, '#ffffff', 0.5), 0.5 * pulse);
+            ctx.lineWidth = Math.max(1, 1.5 * S);
+            ctx.beginPath(); ctx.arc(x, y, (m.radius + 6) * S, 0, TAU); ctx.stroke();
+            ctx.globalCompositeOperation = 'source-over';
+          }
         }
       } else {
-        this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
-        this.core(x, y, 2, moteC);
+        if (pk.object) {
+          // B42 solid pickup: a warm "want" OBJECT + a whisper of rim light
+          // (a solid world may borrow a little glow — never a halo). A
+          // solid object is smaller than a glow halo for the same radius,
+          // so ×1.8 keeps the "want" target at the glow worlds' visual size
+          // (probe: without it candy's pickup failed the +40 floor, 35.5).
+          const col = this.skin.mote || '#b6ff9e';
+          const r = Math.max(m.radius * S * 1.8, 2.2);            // CSS px (probe-verified)
+          this.glow(x, y, (r * 2.2) / S, col, 0.15);             // rim light (glow scales by S internally)
+          this.drawPickupObject(ctx, x, y, r, pk, col);
+        } else {
+          this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
+          this.core(x, y, 2, moteC);
+        }
       }
     }
 
@@ -639,16 +1187,28 @@ export class Renderer {
     const gr = Math.min(1, p.t / V.grow);
     const R = CFG.portal.r * S * (0.4 + 0.6 * easeOutBack(gr));
     const col = V.color;
-    // 1. opening disc (source-over: it eats the ground texture)
-    const grad = ctx.createRadialGradient(px, py, 0, px, py, R * 1.5);
-    grad.addColorStop(0, withAlpha(col, V.discA * 1.15 * gr));
-    grad.addColorStop(0.4, withAlpha(col, V.discA * 0.85 * gr));
-    grad.addColorStop(1, withAlpha(col, 0));
-    ctx.fillStyle = grad;
-    ctx.beginPath(); ctx.arc(px, py, R * 1.5, 0, TAU); ctx.fill();
+    const pObj = ((this.skin.shape || {}).portal || {}).object;
+    const isObj = this.skin.material === 'object';
+    if (isObj && pObj) {
+      // R42 fold (FE: "the white-hot blob — the last blob in the game"):
+      // the moment frame's white orb was THIS disc. In the solid worlds the
+      // gate wears the world's form — a flat object, not a hole of white
+      // light. The flat fill occludes the ground like the disc did.
+      this.drawPortalObject(px, py, R, gr, pObj);
+    } else {
+      // 1. opening disc (source-over: it eats the ground texture)
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, R * 1.5);
+      grad.addColorStop(0, withAlpha(col, V.discA * 1.15 * gr));
+      grad.addColorStop(0.4, withAlpha(col, V.discA * 0.85 * gr));
+      grad.addColorStop(1, withAlpha(col, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(px, py, R * 1.5, 0, TAU); ctx.fill();
+    }
     // 2. halo (additive, breathing) — glow() scales by ss, so pass the
-    // pre-ss radius (CFG.portal.r, not the screen-space R)
-    this.glow(px, py, CFG.portal.r * V.haloR * (1 + 0.12 * Math.sin(this.bgTime * V.breath)), V.halo, V.haloA * gr);
+    // pre-ss radius (CFG.portal.r, not the screen-space R). Object worlds:
+    // a TIGHT rim, not a halo — the solid gate is the read (R42 fold).
+    const haloMul = isObj ? 0.45 : 1, haloRMul = isObj ? 0.65 : 1;
+    this.glow(px, py, CFG.portal.r * V.haloR * haloRMul * (1 + 0.12 * Math.sin(this.bgTime * V.breath)), V.halo, V.haloA * haloMul * gr);
     // 3. counter-rotating arcs (thick, bright)
     const spin = this.bgTime * V.spin;
     ctx.globalCompositeOperation = 'lighter';
@@ -668,11 +1228,16 @@ export class Renderer {
       ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
-    // 5. open flash: once, at grow completion
+    // 5. open flash: once, at grow completion. Object worlds: a FLAT
+    // expanding ring — the gate still POPS, without a white orb (R42 fold).
     const openT = p.t - V.grow;
     if (openT >= 0 && openT < V.openFlash.life) {
       const k = 1 - openT / V.openFlash.life;
-      this.glow(px, py, CFG.portal.r * V.openFlash.r * (1 + openT * 2), col, V.openFlash.a * k);
+      if (isObj) {
+        ctx.strokeStyle = withAlpha(col, 0.55 * k);
+        ctx.lineWidth = Math.max(1, (2 + 5 * k) * S);
+        ctx.beginPath(); ctx.arc(px, py, R * (1.05 + openT * 2), 0, TAU); ctx.stroke();
+      } else this.glow(px, py, CFG.portal.r * V.openFlash.r * (1 + openT * 2), col, V.openFlash.a * k);
     }
     // Off-screen: the cool-white twin of the threat chevron. The gate
     // spawned 260px away — you walk toward it; if you turn around it must
@@ -693,6 +1258,76 @@ export class Renderer {
       ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.36, sz * 0.42); ctx.lineTo(-sz * 0.36, -sz * 0.42);
       ctx.closePath(); ctx.fill();
       ctx.restore();
+    }
+  }
+
+  // THE DESCENT gate object (R42 fold): the portal's core in the solid
+  // worlds — the fourth universal cue wears the world's form. Flat fill
+  // (source-over, occludes the ground like the old disc did) + constant
+  // dark edge; the universal gate grammar (halo rim, counter-rotating
+  // arcs, tick ring, off-screen chevron) stays around it. R is the
+  // screen-space gate radius (eased); the body sits inside the arcs.
+  drawPortalObject(px, py, R, gr, obj) {
+    const ctx = this.ctx;
+    const S = this.ss;
+    const t = this.bgTime;
+    const r = R * 0.8;
+    if (obj === 'candyGate') { // a giant lollipop — the descent, unwrapped
+      const body = discPts(px, py, r);
+      fillPoly(ctx, body, '#fff4f6', 0.95 * gr);
+      const rot = t * 0.4;
+      for (let i = 0; i < 5; i++)
+        fillPoly(ctx, wedgePts(px, py, r * 0.18, r * 0.9, rot + i * TAU / 5, rot + i * TAU / 5 + 0.5), '#ff9ac4', 0.85 * gr);
+      strokePoly(ctx, body, Math.max(1, 2.5 * S), '#471526', 0.9 * gr);
+      corePx(ctx, px, py, r * 0.25, '#ffffff', 0.95 * gr);
+    } else if (obj === 'starGate') { // a star gate — 12 flat two-tone rays + a gold star
+      for (let i = 0; i < 12; i++) {
+        const a = t * 0.5 + (i / 12) * TAU;
+        const x0 = px + Math.cos(a) * r * 0.5, y0 = py + Math.sin(a) * r * 0.5;
+        const x1 = px + Math.cos(a) * r * 1.08, y1 = py + Math.sin(a) * r * 1.08;
+        line(ctx, x0, y0, x1, y1, Math.max(2, 5 * S), '#101226', 0.7 * gr, false);
+        line(ctx, x0, y0, x1, y1, Math.max(1, 2.5 * S), '#cfeaff', 0.9 * gr, false);
+      }
+      const pts = starPts(px, py, 4, r * 0.66, r * 0.32, t * 0.6);
+      fillPoly(ctx, pts, '#ffc94d', 0.95 * gr);
+      strokePoly(ctx, pts, Math.max(1, 1.5 * S), '#252a52', 0.9 * gr);
+      corePx(ctx, px, py, r * 0.22, '#ffffff', 0.95 * gr);
+    } else if (obj === 'socketGate') { // a gold socket — plug into the descent
+      const half = r * 0.72;
+      const pinC = '#b78c40', edgeC = '#101a22';
+      for (const o of [-0.55, 0, 0.55]) {
+        for (const s of [-1, 1]) {
+          fillPoly(ctx, roundedRectPts(px + o * half, py + s * (half + r * 0.16), r * 0.16, r * 0.26, r * 0.05), pinC, 0.95 * gr);
+          fillPoly(ctx, roundedRectPts(px + s * (half + r * 0.16), py + o * half, r * 0.26, r * 0.16, r * 0.05), pinC, 0.95 * gr);
+        }
+      }
+      const body = roundedRectPts(px, py, half * 2, half * 2, r * 0.16);
+      fillPoly(ctx, body, '#c9a052', 0.95 * gr);
+      strokePoly(ctx, body, Math.max(1, 2.5 * S), edgeC, 0.9 * gr);
+      fillPoly(ctx, roundedRectPts(px, py, r * 0.55, r * 0.55, r * 0.08), '#fff8e0', 0.9 * gr);
+    }
+  }
+
+  // The solid pickup object (B42; R42: shared by the steady pickup and the
+  // relight burst — THE MOMENT's rising light wears the world's form).
+  // r CSS px.
+  drawPickupObject(ctx, x, y, r, pk, col) {
+    const S = this.ss;
+    const t = this.bgTime;
+    const edge = mixHex(col, '#000000', 0.35);
+    if (pk.object === 'wrapCandy') {
+      fillPoly(ctx, triPts([x - r, y], [x - r * 1.6, y - r * 0.55], [x - r * 1.6, y + r * 0.55]), mixHex(col, '#000000', 0.2));
+      const body = discPts(x, y, r);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.45, '#ffffff');
+    } else if (pk.object === 'starPick') {
+      const pts = starPts(x, y, 5, r * 1.15, r * 0.5, t * 0.5);
+      fillPoly(ctx, pts, col); strokePoly(ctx, pts, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.25, y - r * 0.3, r * 0.32, '#ffffff');
+    } else if (pk.object === 'padPick') {
+      const sq = roundedRectPts(x, y, r * 1.5, r * 1.5, r * 0.4, t * 0.3);
+      fillPoly(ctx, sq, col); strokePoly(ctx, sq, Math.max(0.75, S), edge);
+      fillPoly(ctx, roundedRectPts(x, y, r * 0.7, r * 0.7, r * 0.2, t * 0.3), mixHex(col, '#ffffff', 0.5), 0.9);
     }
   }
 
@@ -981,6 +1616,34 @@ export class Renderer {
             j ? ctx.lineTo(px - off, ty) : ctx.moveTo(px - off, ty);
           }
           ctx.stroke();
+        } else if (g.theme === 'candy') { // a solid lollipop drifts across the cave, slowly rotating
+          const R = b.r, rot = this.bgTime * b.spin;
+          const ed = mixHex(beat.color, '#000000', 0.4);
+          line(ctx, px, py + R * 0.9, px, py + R * 1.7, Math.max(1, 2 * bs), ed, b.a);
+          fillPoly(ctx, discPts(px, py, R), beat.color, b.a);
+          strokePoly(ctx, discPts(px, py, R), Math.max(0.75, 2 * bs), ed, b.a);
+          strokeArc(ctx, px, py, R * 0.66, rot, rot + 4.2, Math.max(1, 1.5 * bs), '#fff4e0', b.a, false);
+          strokeArc(ctx, px, py, R * 0.42, rot * 1.3 + 1, rot * 1.3 + 5.2, Math.max(1, 1.4 * bs), '#fff4e0', b.a, false);
+          corePx(ctx, px - R * 0.35, py - R * 0.4, R * 0.2, '#ffffff', b.a);
+        } else if (g.theme === 'starlight') { // flat stars twinkle in place; a comet crosses on a sin^4 window
+          if (b.comet) {
+            const gl = Math.pow(Math.max(0, Math.sin(Math.PI * this.bgTime / b.gl + b.ph)), 4);
+            if (gl > 0.004) {
+              const ang = Math.atan2(b.vy, b.vx);
+              fillPoly(ctx, triPts([px, py],
+                [px - Math.cos(ang) * b.len - Math.sin(ang) * 3, py - Math.sin(ang) * b.len + Math.cos(ang) * 3],
+                [px - Math.cos(ang) * b.len + Math.sin(ang) * 3, py - Math.sin(ang) * b.len - Math.cos(ang) * 3]), beat.color, b.a * gl);
+              corePx(ctx, px, py, 2.4, '#ffffff', b.a * gl);
+            }
+          } else {
+            const tw = 0.3 + 0.7 * Math.pow(0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph), 2);
+            fillPoly(ctx, starPts(px, py, 4, b.ro, b.ro * 0.4, b.rot), beat.color, b.a * tw);
+          }
+        } else if (g.theme === 'circuit') { // a data packet: solid square head + bright trail, running along the board
+          line(ctx, px - Math.sign(b.vx) * b.trail, py, px, py, Math.max(1, 2 * bs), beat.color, b.a * 0.45, true);
+          const sq = roundedRectPts(px, py, b.r * 2, b.r * 2, b.r * 0.5);
+          fillPoly(ctx, sq, beat.color, b.a);
+          strokePoly(ctx, sq, Math.max(0.75, bs), mixHex(beat.color, '#000000', 0.4), b.a);
         } else { // ember / abyss: soft rising/sinking speck
           const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
           this.glow(px, py, Math.max(b.r * bs, 1.5), beat.color, b.a * (0.4 + 0.6 * fl) * vis);
@@ -1034,13 +1697,26 @@ export class Renderer {
     // shape.player (R41): the world's cut of your trail (neon shape {} → ×1)
     const pshp = (this.skin.shape || {}).player || {};
     const tailMul = (pshp.tailStretch || 1) * (pshp.tailWide || 1);
+    // R42 fold (player: "the player looks like a blob of light — exactly
+    // what we want to avoid"): in the object worlds the FLAT SHAPE is the
+    // read. Every halo on the worm shrinks to a tight rim hugging the body
+    // (segment 3.4× → 1.7× at half alpha, trail 3× → 1.4×, heart 2.2× →
+    // 1.2×) and the shape is enlarged so it reaches PAST the rim — the
+    // R41 diamond precedent (points must stick out of the halo), applied
+    // to the whole object batch.
+    const objSeg = pshp.segShape === 'gummy' || pshp.segShape === 'star' || pshp.segShape === 'square';
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * 3 * beacon * gl * tailMul, bodyC, Math.max(0, t.life / 0.35) * 0.5 * ga);
+      this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, bodyC,
+        Math.max(0, t.life / 0.35) * (objSeg ? 0.3 : 0.5) * ga);
     }
     const x = sx(p.x), y = sy(p.y);
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
-    const bodyA = inv ? 0.4 : 1;
+    // R42 fold: in the object worlds the invuln blink must BE a blink. At
+    // 0.4 alpha the flat gold shape washes out into a cream glow dot (the
+    // rim frames proved it) — the off-phase drops to ~0 so the player reads
+    // as blinking solid, never as a permanent washed glow.
+    const bodyA = inv ? (objSeg ? 0.1 : 0.4) : 1;
 
     // beacon aura — a slow-pulsing ring that blooms with the streak.
     // Suppressed while the glow is failing: two stacked rings read as one system.
@@ -1062,17 +1738,57 @@ export class Renderer {
       const [off, sc] = seg[i];
       const bx = x - fx * off, by = y - fy * off;
       const r = p.radius * sc;
-      this.glow(bx, by, r * 3.4 * beacon * gl, bodyC, Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * ga);
+      this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl, bodyC,
+        Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * (objSeg ? 0.5 : 1) * ga);
       ctx.globalAlpha = bodyA;
       // shape.player.segShape (R41): frost's worm is CRYSTALLINE — diamond
       // segments instead of round ones (neon default: circles). Enlarged
       // (R41 FE): at 1/3 scale 0.95r read as the same white glow — the
       // points must stick out past the halo to say "diamond" in 5 seconds.
       if (pshp.segShape === 'diamond') this.star(bx, by, 4, r * 1.5, r * 0.8, this.bgTime * 0.6, i === 0 ? coreC : bodyC, bodyA);
+      else if (objSeg) {
+        // R42 object player shapes — THE GUMMY / THE COMET / THE PACKET.
+        // The head (i===0) wears the identity at 1.35× so its silhouette
+        // reaches well past the tight 1.7× rim; the trail wears it smaller.
+        const rPx = r * S * (i === 0 ? 1.35 : 1);         // CSS px
+        const segC = i === 0 ? coreC : bodyC;
+        const segEdge = mixHex(segC, '#000000', 0.35);
+        const t = this.bgTime;
+        if (pshp.segShape === 'gummy') {                  // a lit gummy disc + gloss sticker
+          // R42 fold (player: the gummy read as a blob of light): the disc
+          // wears the player's GOLD BODY colour (the world design's "the
+          // warm things are the player (gold)"), not the cream core — a
+          // cream disc on a cream halo has no contrast. The light is the
+          // core INSIDE the gummy, like the packet and the comet.
+          const pr = 1 + 0.06 * Math.sin(t * 6 + i * 1.1); // soft squish
+          const pts = discPts(bx, by, rPx * 1.45 * pr);
+          fillPoly(ctx, pts, bodyC);
+          strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          corePx(ctx, bx, by, rPx * 0.42 * pr, segC, 0.95); // the light inside
+          corePx(ctx, bx - rPx * 0.35 * pr, by - rPx * 0.4 * pr, rPx * 0.3 * pr, '#ffffff', 0.95); // gloss
+        } else if (pshp.segShape === 'star') {            // a 4-point star, longest tail
+          // R42 fold (FE: "the packet/comet regressed into a white glow
+          // dot"): the white core shrinks — the FLAT gold shape is the read,
+          // the light is an accent inside it, not the body.
+          const pts = starPts(bx, by, 4, rPx * 2.1, rPx * 0.8, t * 0.8 + i * 0.5);
+          fillPoly(ctx, pts, segC);
+          strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), segEdge, 0.9);
+          if (i === 0) corePx(ctx, bx, by, rPx * 0.38, '#ffffff');
+        } else {                                          // a gold square, crisp
+          // R42 fold (FE closing: "make the circuit player actually gold"):
+          // the body wears the GOLD body colour like the gummy — the head
+          // was filling with the cream core and reading as a pale blob.
+          // The light is the accent inside, not the body.
+          const pts = roundedRectPts(bx, by, rPx * 2.3, rPx * 2.3, rPx * 0.5, t * 0.5);
+          fillPoly(ctx, pts, bodyC);
+          strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          if (i === 0) corePx(ctx, bx, by, rPx * 0.38, '#ffffff');
+        }
+      }
       else this.core(bx, by, r * 0.9, i === 0 ? coreC : bodyC);
       ctx.globalAlpha = 1;
     }
-    this.glow(x, y, p.radius * 2.2 * beacon * gl, heartC, bodyA * ga);
+    this.glow(x, y, p.radius * (objSeg ? 1.2 : 2.2) * beacon * gl, heartC, bodyA * (objSeg ? 0.5 : 1) * ga);
     ctx.globalAlpha = bodyA;
     this.core(x + fx * p.radius * 0.4 * S, y + fy * p.radius * 0.4 * S, p.radius * 0.5, headC);
     ctx.globalAlpha = 1;
@@ -1114,7 +1830,27 @@ export class Renderer {
     if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
     if (e.blind) color = mixHex(color, '#1a2033', 0.55); // the dark has swallowed it
 
-    this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, (e.blind ? 0.5 : 0.95) * ph);
+    // B42: solid-object worlds — the object IS the read (no halo). Swarm
+    // mobs are fully owned by the object branch; the Warden only swaps its
+    // body art (arch rings + hazard code are universal).
+    if (this.skin.material === 'object' && e.kind !== 'warden') {
+      // R42 fold (QA F3): the early return used to skip the hit-flash and
+      // HP bar. Solid hit reaction instead of a glow blob: a scale pop on
+      // the object while hitFlash is live, plus the desktop HP bar.
+      // (blind dimming is already folded into `color` above)
+      const pop = 1 + (e.hitFlash > 0 ? 0.15 * e.hitFlash : 0);
+      this.drawObjectSwarm(e, x, y, S, color, r * S * pop);
+      this.drawHpBar(e, x, y, S, color, r * S);
+      return;
+    }
+
+    // R42 fold (player: "the warden looks like a blob of light"): no
+    // universal 3.4× halo in object worlds — the SOLID body (white-hot at
+    // telegraph) + the red arch ring + the red telegraph line carry the
+    // danger read. Glow worlds keep the halo exactly as before.
+    if (!(this.skin.material === 'object')) {
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, (e.blind ? 0.5 : 0.95) * ph);
+    }
 
     switch (e.kind) {
       case 'mote': {
@@ -1229,27 +1965,35 @@ export class Renderer {
         break;
       }
       case 'warden': {
-        // slow-rotating spikes — the world's cut of the boss's silhouette
-        // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
-        const wshp = shape.warden || {};
-        const spikes = wshp.spikes ?? 8;
-        const lenMul = wshp.spikeLenMul ?? 1, widMul = wshp.spikeWidMul ?? 1;
-        const spR = r * (1.25 + tele * 0.35) * lenMul * S;
-        const spIn = r * 1.05 * S;
-        ctx.strokeStyle = withAlpha(color, 0.9 * ph);
-        ctx.lineWidth = Math.max(1, 4 * S * widMul);
-        for (let i = 0; i < spikes; i++) {
-          const a = e.t * 0.5 + (i / spikes) * TAU;
-          ctx.beginPath();
-          ctx.moveTo(x + Math.cos(a) * spIn, y + Math.sin(a) * spIn);
-          ctx.lineTo(x + Math.cos(a) * spR, y + Math.sin(a) * spR);
-          ctx.stroke();
+        if (this.skin.material === 'object') {
+          // R42: the object Warden (THE PEPPERMINT / THE PULSAR / THE
+          // CORRUPT CORE) — solid body art; the universal red hazard code
+          // below (arch rings, telegraph line, charge, shockwave, blind
+          // orbit) is untouched.
+          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph);
+        } else {
+          // slow-rotating spikes — the world's cut of the boss's silhouette
+          // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
+          const wshp = shape.warden || {};
+          const spikes = wshp.spikes ?? 8;
+          const lenMul = wshp.spikeLenMul ?? 1, widMul = wshp.spikeWidMul ?? 1;
+          const spR = r * (1.25 + tele * 0.35) * lenMul * S;
+          const spIn = r * 1.05 * S;
+          ctx.strokeStyle = withAlpha(color, 0.9 * ph);
+          ctx.lineWidth = Math.max(1, 4 * S * widMul);
+          for (let i = 0; i < spikes; i++) {
+            const a = e.t * 0.5 + (i / spikes) * TAU;
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(a) * spIn, y + Math.sin(a) * spIn);
+            ctx.lineTo(x + Math.cos(a) * spR, y + Math.sin(a) * spR);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = ph;
+          this.core(x, y, r * 0.75, color);
+          this.core(x, y, r * 0.28, e.blind ? '#ff9a9a' : '#ffffff'); // white-hot pupil (red when blind)
+          ctx.globalAlpha = 1;
+          this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', (e.blind ? 0.2 : 0.9) * ph); // its own spore color, not the player's cream
         }
-        ctx.globalAlpha = ph;
-        this.core(x, y, r * 0.75, color);
-        this.core(x, y, r * 0.28, e.blind ? '#ff9a9a' : '#ffffff'); // white-hot pupil (red when blind)
-        ctx.globalAlpha = 1;
-        this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', (e.blind ? 0.2 : 0.9) * ph); // its own spore color, not the player's cream
         // Archetype tells: same red silhouette, identity read from the aura.
         if (e.arch >= 2) { // A2: a dark-red ring a touch beyond the spikes (static)
           ctx.strokeStyle = withAlpha((skW && skW.ring) || '#7a1f1f', 0.85 * ph);
@@ -1323,15 +2067,221 @@ export class Renderer {
       }
     }
 
-    if (e.hitFlash > 0) this.glow(x, y, r * 2.2, '#ffffff', e.hitFlash * 0.8);
-
-    if (e.hp < e.maxHp && e.kind !== 'mote' && e.kind !== 'dart' && this.game.viewW >= 700) {
-      const w = r * 2 * S, frac = Math.max(0, e.hp / e.maxHp), bh = Math.max(2, 4 * S);
-      ctx.fillStyle = 'rgba(0,0,0,0.5)';
-      ctx.fillRect(x - w / 2, y - r * S - 12 * S, w, bh);
-      ctx.fillStyle = color;
-      ctx.fillRect(x - w / 2, y - r * S - 12 * S, w * frac, bh);
+    if (e.hitFlash > 0) {
+      if (this.skin.material === 'object') {
+        // R42 fold: a SOLID hit ring, not a white glow blob — the object
+        // worlds keep their matte language even on the impact frame.
+        ctx.globalAlpha = Math.min(1, e.hitFlash * 0.9) * ph;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1, 3 * S);
+        ctx.beginPath(); ctx.arc(x, y, r * 1.25 * S, 0, TAU); ctx.stroke();
+        ctx.globalAlpha = 1;
+      } else this.glow(x, y, r * 2.2, '#ffffff', e.hitFlash * 0.8);
     }
+
+    this.drawHpBar(e, x, y, S, color, r * S);
+  }
+
+  // HP bar (desktop only — the 360px phone play has no room; the object
+  // swarm's early return calls this too, QA F3). rS is CSS px.
+  drawHpBar(e, x, y, S, color, rS) {
+    if (e.hp >= e.maxHp || e.kind === 'mote' || e.kind === 'dart' || this.game.viewW < 700) return;
+    const ctx = this.ctx;
+    const w = rS * 2, frac = Math.max(0, e.hp / e.maxHp), bh = Math.max(2, 4 * S);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(x - w / 2, y - rS - 12 * S, w, bh);
+    ctx.fillStyle = color;
+    ctx.fillRect(x - w / 2, y - rS - 12 * S, w * frac, bh);
+  }
+
+  // R42: the solid-object swarm (candy/starlight/circuit). The object IS
+  // the read: flat fill + a hard edge (what makes a shape read as an
+  // object, not a glow) + a flat lower-half shade + the white anchor dot
+  // re-dressed as a gloss sticker (the grammar's "white core = alive" cue).
+  // Probe-verbatim geometry (art-b42 spec §5.4); r is CSS px here.
+  drawObjectSwarm(e, x, y, S, color, r) {
+    const ctx = this.ctx;
+    const t = this.bgTime;
+    const edge = mixHex(color, '#000000', 0.45), light = mixHex(color, '#ffffff', 0.55);
+    const ready = e.kind === 'spitter' ? Math.max(0, 1 - (e.fireCd - 0.4) / 0.6) : 0;
+    const obj = ((this.skin.shape || {})[e.kind] || {}).object;
+    switch (obj) {
+      // ---- CANDY (the CANDY swarm) ----
+      case 'gummy': { // soft gummy wobble + ear bumps
+        const p = 1 + 0.08 * Math.sin(t * 5);
+        for (const s of [-1, 1]) {
+          const pts = discPts(x + s * r * 0.55 * p, y - r * 0.5 * p, r * 0.4 * p);
+          fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.5 * S), edge);
+        }
+        const body = discPts(x, y, r * 0.8 * p);
+        fillPoly(ctx, body, color);
+        fillPoly(ctx, semiDiscPts(x, y, r * 0.8 * p), mixHex(color, '#000000', 0.4), 0.3);
+        strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        corePx(ctx, x - r * 0.3, y - r * 0.35, r * 0.18, '#ffffff'); // gloss sticker
+        break; }
+      case 'candyArrow': { // licorice dart
+        const pts = roundedRectPts(x, y, r * 2.6, r * 1.0, r * 0.5, e.angle);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.5 * S), edge);
+        corePx(ctx, x + Math.cos(e.angle) * r * 1.2, y + Math.sin(e.angle) * r * 1.2, r * 0.25, '#ffffff');
+        break; }
+      case 'lollipop': { // disc + 3-arc swirl + stick, slowly rotating
+        const rot = t * 0.22;
+        line(ctx, x, y + r * 1.0, x, y + r * 1.8, Math.max(1, 2 * S), edge);
+        const body = discPts(x, y, r * 1.05);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 2 * S), edge);
+        strokeArc(ctx, x, y, r * 0.68, rot, rot + 4.2, Math.max(1, 1.5 * S), light, 0.9, false);
+        strokeArc(ctx, x, y, r * 0.44, rot * 1.3 + 1, rot * 1.3 + 5.2, Math.max(1, 1.5 * S), light, 0.9, false);
+        strokeArc(ctx, x, y, r * 0.22, rot * 1.6 + 2, rot * 1.6 + 6.0, Math.max(1, 1.2 * S), light, 0.9, false);
+        corePx(ctx, x - r * 0.35, y - r * 0.4, r * 0.2, '#ffffff');
+        break; }
+      case 'wrap': { // wrapped candy: twist end + body + mouth (white anchor)
+        const a = e.angle, bx = x - Math.cos(a) * r * 0.8, by = y - Math.sin(a) * r * 0.8;
+        fillPoly(ctx, triPts([bx, by],
+          [bx - Math.cos(a + 2.2) * r * 0.55, by - Math.sin(a + 2.2) * r * 0.55],
+          [bx - Math.cos(a - 2.2) * r * 0.55, by - Math.sin(a - 2.2) * r * 0.55]), light, 0.9);
+        const body = discPts(x, y, r * 0.85);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 2 * S), edge);
+        corePx(ctx, x - r * 0.3, y - r * 0.35, r * 0.18, '#ffffff');
+        corePx(ctx, x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.22 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      // ---- STARLIGHT (the STAR swarm) ----
+      case 'star5': { // a stardust mote: a flat 5-point star
+        const p = 1 + 0.12 * Math.sin(t * 3); // twinkle
+        const pts = starPts(x, y, 5, r * 1.0 * p, r * 0.45 * p, e.angle + t * 0.4);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x - r * 0.25, y - r * 0.3, r * 0.15, '#ffffff');
+        break; }
+      case 'starDart': { // a shooting dart: a thin 4-point star
+        const pts = starPts(x, y, 4, r * 1.7, r * 0.4, e.angle);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x + Math.cos(e.angle) * r * 1.5, y + Math.sin(e.angle) * r * 1.5, r * 0.22, '#ffffff');
+        break; }
+      case 'moon': { // a cratered moon, flat-shaded
+        const body = discPts(x, y, r * 1.05);
+        fillPoly(ctx, body, color);
+        fillPoly(ctx, semiDiscPts(x, y, r * 1.05), mixHex(color, '#000000', 0.45), 0.25);
+        corePx(ctx, x + r * 0.35, y + r * 0.15, r * 0.2, edge, 0.6);
+        corePx(ctx, x - r * 0.3, y - r * 0.25, r * 0.13, edge, 0.6);
+        strokePoly(ctx, body, Math.max(0.75, 2 * S), edge);
+        corePx(ctx, x - r * 0.4, y - r * 0.45, r * 0.16, '#ffffff');
+        break; }
+      case 'cometSpit': { // head + tapered tail
+        const a = e.angle, hx = x + Math.cos(a) * r * 0.35, hy = y + Math.sin(a) * r * 0.35;
+        const pxp = -Math.sin(a), pyp = Math.cos(a);
+        fillPoly(ctx, triPts([hx + Math.cos(a) * r * 0.5, hy + Math.sin(a) * r * 0.5],
+          [hx - Math.cos(a) * r * 1.5 + pxp * r * 0.55, hy - Math.sin(a) * r * 1.5 + pyp * r * 0.55],
+          [hx - Math.cos(a) * r * 1.5 - pxp * r * 0.55, hy - Math.sin(a) * r * 1.5 - pyp * r * 0.55]), color, 0.85);
+        const body = discPts(hx, hy, r * 0.55);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        corePx(ctx, hx + Math.cos(a) * r * 0.5, hy + Math.sin(a) * r * 0.5, r * 0.2 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      // ---- CIRCUIT (the CHIP swarm) ----
+      case 'chipS': { // a little chip: rounded square + 4 pins + lit die
+        const rot = 0.35 + t * 0.2, p = 1 + 0.06 * Math.sin(t * 8); // clock pulse
+        const c = Math.cos(rot), s = Math.sin(rot), half = r * 0.75 * p;
+        for (const [lx, ly] of [[0, -(half + r * 0.12)], [0, half + r * 0.12], [-(half + r * 0.12), 0], [half + r * 0.12, 0]])
+          fillPoly(ctx, roundedRectPts(x + lx * c - ly * s, y + lx * s + ly * c, r * 0.22, r * 0.34, r * 0.08, rot), edge);
+        const body = roundedRectPts(x, y, r * 1.5 * p, r * 1.5 * p, r * 0.3, rot);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        fillPoly(ctx, roundedRectPts(x, y, r * 0.8 * p, r * 0.8 * p, r * 0.15, rot), light, 0.9);
+        corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.14, '#ffffff');
+        break; }
+      case 'via': { // a via dart: pad + lead + white tip
+        const a = e.angle;
+        line(ctx, x - Math.cos(a) * r * 1.4, y - Math.sin(a) * r * 1.4,
+          x - Math.cos(a) * r * 0.3, y - Math.sin(a) * r * 0.3, Math.max(1, 2 * S), color, 0.9);
+        const hx = x + Math.cos(a) * r * 0.5, hy = y + Math.sin(a) * r * 0.5;
+        const body = discPts(hx, hy, r * 0.55);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        corePx(ctx, hx, hy, r * 0.22, edge, 0.8); // the pad's dark hole
+        corePx(ctx, x + Math.cos(a) * r * 1.3, y + Math.sin(a) * r * 1.3, r * 0.2, '#ffffff');
+        break; }
+      case 'chip': { // a BIG CHIP husk: rotating square + 12 pin legs + die
+        const rot = t * 0.12, half = r * 1.1;
+        const c = Math.cos(rot), s = Math.sin(rot);
+        for (const o of [-0.5, 0, 0.5])
+          for (const [lx, ly] of [[o * half * 1.1, -(half + r * 0.12)], [o * half * 1.1, half + r * 0.12],
+                                  [-(half + r * 0.12), o * half * 1.1], [half + r * 0.12, o * half * 1.1]])
+            fillPoly(ctx, roundedRectPts(x + lx * c - ly * s, y + lx * s + ly * c, r * 0.2, r * 0.32, r * 0.08, rot), edge);
+        const body = roundedRectPts(x, y, half * 2, half * 2, r * 0.3, rot);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 2 * S), edge);
+        fillPoly(ctx, roundedRectPts(x, y, r * 1.2, r * 1.2, r * 0.2, rot), light, 0.9);
+        corePx(ctx, x - r * 0.45, y - r * 0.45, r * 0.18, '#ffffff');
+        break; }
+      case 'cap': { // a capacitor: diamond body + mouth pad
+        const a = e.angle;
+        const pts = roundedRectPts(x, y, r * 1.1, r * 1.1, r * 0.2, a + Math.PI / 4);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 2 * S), edge);
+        corePx(ctx, x - r * 0.3, y - r * 0.35, r * 0.15, '#ffffff');
+        const mx = x + Math.cos(a) * r * 0.9, my = y + Math.sin(a) * r * 0.9;
+        corePx(ctx, mx, my, r * 0.3, light);
+        corePx(ctx, mx, my, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+    }
+  }
+
+  // R42: the three object Wardens (THE PEPPERMINT / THE PULSAR / THE
+  // CORRUPT CORE). Solid body art; the universal red hazard code (arch
+  // rings, telegraph line, charge, shockwave, blind orbit) is drawn by the
+  // shipped case around this call. color is the pre-lerped hazard red
+  // (the probe pipeline re-lerps toward #ffd7d7 here, verbatim). r CSS px.
+  drawObjectWarden(x, y, S, r, color, skW, tele, ph) {
+    const ctx = this.ctx;
+    const t = this.bgTime;
+    // color is the caller's PRE-lerped hazard red: drawEnemy already lerps
+    // #ff5252 -> #ffd7d7 by tele*0.8 (and folds in the blind dim). The probe
+    // did that lerp inside this fn instead — re-doing it here would double
+    // the lerp and over-brighten the charge body past the measured +55.9.
+    const bodyC = color;
+    // R42 fold (player: solid, not a blob of light; FE: the identity must
+    // SURVIVE the white-hot telegraph): outlines are the world's CONSTANT
+    // dark ring (skW.ring), never a body-derived edge that fades to grey
+    // when the body lerps to white-hot.
+    const edgeC = (skW && skW.ring) || mixHex(bodyC, '#000000', 0.5);
+    const light = mixHex(color, '#ffffff', 0.55);
+    const obj = ((this.skin.shape || {}).warden || {}).object;
+    ctx.globalAlpha = ph;
+    if (obj === 'candyStriped') { // THE PEPPERMINT — a big red-and-white striped candy disc
+      const R = r * 1.15, rot = t * 0.5;
+      fillPoly(ctx, discPts(x, y, R), bodyC);
+      // candy-white stripes edged in the CONSTANT dark berry — at idle the
+      // stripes read on the red body; at white-hot the dark EDGE carries
+      // them (FE finding: near-white stripes on a near-white body vanished).
+      for (let i = 0; i < 5; i++) {
+        const wpts = wedgePts(x, y, R * 0.18, R * 0.92, rot + i * TAU / 5, rot + i * TAU / 5 + 0.45);
+        fillPoly(ctx, wpts, '#fff4f6', 0.9);
+        strokePoly(ctx, wpts, Math.max(1, 1.4 * S), edgeC, 0.85);
+      }
+      strokePoly(ctx, discPts(x, y, R), Math.max(1, 2.5 * S), edgeC);
+      corePx(ctx, x, y, r * 0.3, '#ffffff');
+    } else if (obj === 'pulsar') { // THE PULSAR — a red core throwing 12 HARD light beams
+      // R42 fold: the beams are FLAT two-tone rays (a constant dark void
+      // edge + a bright solid core, source-over), not additive glow — a
+      // solid celestial object, not a sun-blob.
+      const beam = mixHex((skW && skW.spore) || '#9fb8ff', '#ffffff', 0.55);
+      for (let i = 0; i < 12; i++) {
+        const a = t * 0.5 + (i / 12) * TAU;
+        const x0 = x + Math.cos(a) * r * 0.7, y0 = y + Math.sin(a) * r * 0.7;
+        const x1 = x + Math.cos(a) * r * 2.1, y1 = y + Math.sin(a) * r * 2.1;
+        line(ctx, x0, y0, x1, y1, Math.max(2, 5 * S), (skW && skW.void) || '#101226', 0.85, false);
+        line(ctx, x0, y0, x1, y1, Math.max(1, 2.5 * S), beam, 0.95, false);
+      }
+      fillPoly(ctx, discPts(x, y, r * 0.9), bodyC);
+      strokePoly(ctx, discPts(x, y, r * 0.9), Math.max(1, 2.5 * S), edgeC);
+      corePx(ctx, x, y, r * 0.3, '#ffffff');
+    } else if (obj === 'cpu') { // THE CORRUPT CORE — a CPU: big red square, pin legs, heat-sink cross
+      const half = r * 1.0;
+      for (const o of [-0.6, -0.2, 0.2, 0.6])
+        for (const [lx, ly] of [[o * half, -(half + r * 0.14)], [o * half, half + r * 0.14],
+                                 [-(half + r * 0.14), o * half], [half + r * 0.14, o * half]])
+          fillPoly(ctx, roundedRectPts(x + lx, y + ly, r * 0.22, r * 0.36, r * 0.06), edgeC);
+      const body = roundedRectPts(x, y, half * 2, half * 2, r * 0.25);
+      fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 3 * S), edgeC);
+      fillPoly(ctx, roundedRectPts(x, y, r * 1.3, r * 0.3, r * 0.1), light, 0.9);
+      fillPoly(ctx, roundedRectPts(x, y, r * 0.3, r * 1.3, r * 0.1), light, 0.9);
+      corePx(ctx, x, y, r * 0.3, '#ffffff');
+    }
+    ctx.globalAlpha = 1;
   }
 
   drawForeground(g, W, H, sx, sy) {

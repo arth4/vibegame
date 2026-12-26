@@ -152,10 +152,13 @@ export const CFG = {
     all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell'],
     // R40: Frost/Abyss/Inkwell land — the pool now spans warm, cold, dark
     // and near-monochrome, so any adjacent pair in a run is a hard contrast.
-    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell'],
+    // R42: Candyland/Starlight/Circuit land — the campaign's first
+    // SOLID-OBJECT worlds (fill + edge, no halos; the player directive that
+    // not everything is a glowy blob).
+    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit'],
     names: {
       neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Garden', abyss: 'the Abyss',
-      candy: 'the Candyland', frost: 'the Frost', circuit: 'the Circuit', myth: 'the Myth',
+      candy: 'the Candyland', frost: 'the Frost Hollow', circuit: 'the Circuit', myth: 'the Myth',
       pantry: 'the Pantry', starlight: 'the Starlight', inkwell: 'the Inkwell',
     },
     // Per-world environment (R41 Art spec, probe-verified on the phone
@@ -199,7 +202,16 @@ export const CFG = {
         wall: {
           band: [12, 22, 40], bandW: 12, // a ring of ice pillars
           rim: '#cfe8ff', rimA: 0.12, rimW: 2.2, rimSide: 'inner', rimAdd: true,
-          detail: 'pillar', detailRgb: '#e8f6ff', detailA: 0.45, detailW: 2.4, detailGap: 26, detailAdd: true,
+          // detailA 0.45 → 0.12 (R42 probe flag): the R41 probe's line() bug
+          // folded the pillar ticks onto start-point dots, so the wall's true
+          // rim+pulse (61.4 ΔL) was never measured — it sat ABOVE frost's
+          // pickup (49.9), making the wall the protagonist. Time-scanned
+          // decomposition (art-b42 frostwall.mjs): the moving pulse is the
+          // big term and IS the living rim (kept at 0.22); softening the
+          // pillar ticks to 0.12 puts the max-over-time rim+pulse at 41.7,
+          // 8+ under the pickup. The standing "wall stays under the
+          // pickup" budget, restored.
+          detail: 'pillar', detailRgb: '#e8f6ff', detailA: 0.12, detailW: 2.4, detailGap: 26, detailAdd: true,
           pulse: '#dceeff', pulseA: 0.22,
         },
       },
@@ -232,6 +244,74 @@ export const CFG = {
           rim: '#3c3480', rimA: 0.75, rimW: 1.8, rimSide: 'inner', rimAdd: false,
           detail: 'inkline', detailRgb: '#57509e', detailA: 0.40, detailW: 1, detailGap: 0, detailAdd: false,
           pulse: '#8f8fd8', pulseA: 0.40,
+        },
+      },
+      // CANDYLAND (R42, probe-verified): a solid OBJECT world — flat-shaded
+      // gumdrop mounds + five-pastel jimmies over a fudge floor. WARM PINK
+      // base (hue 335): the red-telegraph stress test. The compound rule
+      // carries it the ember way (hue-break fails at ~30°, the Warden's
+      // white-hot charging body + striped FORM do the rest).
+      candy: {
+        bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
+        ground: [
+          { tile: 'gumdrops', alpha: 0.62, s: 900, z: 0.05, drift: [2, 1.5], add: false }, // source-over mounds (non-repeating anchor)
+          // R42 fold (solid, not a glow pool): the fudge braise is a FLAT
+          // source-over mottle — chocolate texture, not a braise of light.
+          { tile: 'candyFudge', alpha: 0.08, s: 440, z: 0.06, drift: [3, 2], add: false }, // flat fudge mottle
+          { tile: 'sprinkles', alpha: 0.90, s: 420, z: 0.12, drift: [0, 0], add: false }, // solid jimmies (the fingerprint)
+        ],
+        dust: { color: '#ffc8e0', alpha: 0.06 },
+        wall: {   // the wrapper crimp — deep-berry band, crimped seam ticks, soft pink pulse
+          band: [58, 16, 42], bandW: 12,
+          rim: '#ff8ac0', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#ffc0dc', detailA: 0.28, detailW: 1.2, detailGap: 38, detailAdd: true,
+          pulse: '#ffb8d8', pulseA: 0.32,
+        },
+      },
+      // STARLIGHT (R42, probe-verified): the night sky as a cave — crisp flat
+      // star polygons + a constellation line-drawing over soft nebula pools.
+      // A VISIBLE night (L* 29.2 — dimmer than frost, brighter than abyss).
+      starlight: {
+        bg0: '#100e2a', bg1: '#3e3a78', hue: 250, vign: '#050412',
+        ground: [
+          // R42 fold (solid, not a glow pool): the nebula anchor is a FLAT
+          // milky-way band (source-over), visible enough to see (FE cut was
+          // "invisible or cut"; richer option kept).
+          { tile: 'nebula', alpha: 0.12, s: 900, z: 0.05, drift: [2, 1.4], add: false }, // flat milky-way band (anchor)
+          { tile: 'starField', alpha: 0.75, s: 360, z: 0.10, drift: [0, 0], add: true }, // crisp flat stars (the fingerprint)
+          // s 700 → 1150 (R42 fold): at 700 the vertical repeat tiled inside
+          // the 800px view and the same polygon visibly repeated — FE.
+          { tile: 'constellations', alpha: 0.16, s: 1150, z: 0.08, drift: [1, 0.6], add: true }, // thin lines + nodes
+        ],
+        dust: { color: '#c8d4ff', alpha: 0.055 },
+        wall: {   // the horizon — deep-indigo band, soft aurora far-light ring
+          band: [10, 12, 30], bandW: 14,
+          rim: '#8fa8e0', rimA: 0.14, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'farlight', detailRgb: '#5a6ad0', detailA: 0.22, detailW: 7, detailGap: 0, detailAdd: true,
+          pulse: '#a8bfff', pulseA: 0.30,
+        },
+      },
+      // CIRCUIT (R42, probe-verified): a macro-scale motherboard — copper
+      // Manhattan traces with via pads over soft die-glow pools. Solder-mask
+      // green-teal (hue 152: clearly green against abyss's 190, neon's 200).
+      circuit: {
+        bg0: '#0c211a', bg1: '#2a5a44', hue: 152, vign: '#020806',
+        ground: [
+          // R42 fold (solid, not a glow pool): flat die-substrate patches —
+          // solder-mask regions, not pools of glow.
+          { tile: 'chipGlow', alpha: 0.08, s: 900, z: 0.05, drift: [2, 1.5], add: false }, // flat die substrate (anchor)
+          // R42 fold (FE: "circuit has no big thing — one anchor object
+          // fixes the wallpaper"): 2-3 BIG flat components per 900px tile —
+          // a chip package, a resistor strip, silkscreen marks.
+          { tile: 'chipAnchors', alpha: 0.6, s: 900, z: 0.07, drift: [0, 0], add: false }, // big components (the anchor)
+          { tile: 'traces', alpha: 0.85, s: 480, z: 0.12, drift: [0, 0], add: false }, // solid copper (the fingerprint)
+        ],
+        dust: { color: '#a8e8d8', alpha: 0.06 },
+        wall: {   // the chip socket — dark solder-mask band, ring of gold pins, cyan clock pulse
+          band: [8, 20, 16], bandW: 13,
+          rim: '#d8b45a', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'pillar', detailRgb: '#d8b45a', detailA: 0.28, detailW: 2.2, detailGap: 24, detailAdd: true,
+          pulse: '#6fe8c8', pulseA: 0.30,
         },
       },
     },
