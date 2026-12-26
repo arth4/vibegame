@@ -86,7 +86,13 @@ function resize() {
   // Phone legibility can't key off max-width: a landscape phone has a WIDE
   // viewport. Key the small-screen class to the SHORT edge instead, and refit
   // the canvas.
-  document.body.classList.toggle('small', Math.min(window.innerWidth, window.innerHeight) < 600);
+  const s = Math.min(window.innerWidth, window.innerHeight);
+  document.body.classList.toggle('small', s < 600);
+  // PROPORTIONAL UI SCALE (playtest b25: "phone and PC proportionally
+  // similar"): one factor, the same 1080px reference as the camera. A
+  // 1080px-short window (PC) → 1.0, byte-identical; a 360px phone band →
+  // 0.333. CSS consumes --us; text floors in the CSS keep it legible.
+  document.documentElement.style.setProperty('--us', Math.min(1, s / 1080).toFixed(4));
   renderer.resize();
   // Live viewport diagnostics (title + pause): viewport size, device scale,
   // camera zoom, and whether the fullscreen pin engaged. For playtest

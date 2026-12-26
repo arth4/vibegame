@@ -9,6 +9,11 @@
   --muted: #8a92b8;
   --panel: rgba(10, 14, 36, 0.92);
   --line: rgba(255, 211, 106, 0.28);
+  /* Proportional UI scale (main.js): 1.0 on a 1080px-short window (PC),
+     0.333 on a 360px phone band. Every size below is the PC value × --us,
+     so the phone UI is the PC UI at the same screen fraction. Text uses
+     max() floors — a 0.65%-of-width font is 5px on a phone and illegible. */
+  --us: 1;
   font-synthesis-weight: none;
 }
 
@@ -57,7 +62,7 @@ html, body {
 .hud-left { display: flex; flex-direction: column; gap: 6px; }
 .hpbar {
   position: relative;
-  width: 240px; height: 16px;
+  width: max(80px, calc(240px * var(--us, 1))); height: max(8px, calc(16px * var(--us, 1)));
   background: rgba(0,0,0,0.55);
   border: 1px solid var(--line);
   border-radius: 3px;
@@ -67,22 +72,22 @@ html, body {
 .hptext {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: flex-end;
-  padding: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 0 8px; font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.04em;
   color: #fff; text-shadow: 0 1px 2px #000;
 }
-.hud-sub { display: flex; gap: 14px; font-size: 12px; letter-spacing: 0.08em; color: var(--muted); }
+.hud-sub { display: flex; gap: calc(14px * var(--us, 1)); font-size: max(10px, calc(12px * var(--us, 1))); letter-spacing: 0.08em; color: var(--muted); }
 .hud-sub .lv { color: var(--amber); font-weight: 700; }
-.beacon { font-size: 12px; font-weight: 700; letter-spacing: 0.18em; color: #ffe9a8; }
-.beacon .beacon-m { color: #fff3c4; font-size: 13px; letter-spacing: 0.04em; }
+.beacon { font-size: max(10px, calc(12px * var(--us, 1))); font-weight: 700; letter-spacing: 0.18em; color: #ffe9a8; }
+.beacon .beacon-m { color: #fff3c4; font-size: max(10px, calc(13px * var(--us, 1))); letter-spacing: 0.04em; }
 .beacon.hot { text-shadow: 0 0 16px rgba(255, 211, 106, 0.9); animation: pulse 0.8s ease-in-out infinite; }
 .beacon.dim, .beacon.dim .beacon-m { color: var(--muted); }
 .beacon.dim { text-shadow: none; animation: none; }
 
 .hud-right { text-align: right; }
-.time { font-size: 26px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink); }
-.stat { display: flex; justify-content: flex-end; gap: 8px; font-size: 13px; }
+.time { font-size: max(12px, calc(26px * var(--us, 1))); font-weight: 700; letter-spacing: 0.06em; color: var(--ink); }
+.stat { display: flex; justify-content: flex-end; gap: calc(8px * var(--us, 1)); font-size: max(10px, calc(13px * var(--us, 1))); }
 .stat label { color: var(--muted); letter-spacing: 0.14em; }
-.stat span { font-weight: 700; color: var(--ink); min-width: 44px; text-align: right; }
+.stat span { font-weight: 700; color: var(--ink); min-width: max(30px, calc(44px * var(--us, 1))); text-align: right; }
 .stat .score, .stat .best, .stat .depth { color: var(--amber); }
 
 .mute-tag {
@@ -96,8 +101,8 @@ html, body {
   position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 5px;
 }
-.dashlabel { font-size: 10px; letter-spacing: 0.3em; color: var(--muted); }
-.dashbar { width: 120px; height: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.dashlabel { font-size: max(8px, calc(10px * var(--us, 1))); letter-spacing: 0.3em; color: var(--muted); }
+.dashbar { width: calc(120px * var(--us, 1)); height: 6px; background: rgba(0,0,0,0.55); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .dashfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.08s linear; }
 .dashfill.ready { background: var(--amber-soft); box-shadow: 0 0 10px var(--amber); }
 body.touch #dash { display: none !important; } /* on touch the dash pad wears the cooldown ring */
@@ -110,29 +115,29 @@ body.touch #dash { display: none !important; } /* on touch the dash pad wears th
 /* -------------------------------------------------------- PINNED BOSS BAR */
 #bossbar {
   position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
-  width: min(260px, 60vw); display: none; flex-direction: column; gap: 3px; align-items: center;
+  width: max(90px, calc(260px * var(--us, 1))); display: none; flex-direction: column; gap: calc(3px * var(--us, 1)); align-items: center;
   z-index: 12;
 }
-.bosslabel { font-size: 10px; letter-spacing: 0.4em; color: #ff8a8a; }
-.bosstrack { width: 100%; height: 10px; background: rgba(0,0,0,0.6); border: 1px solid rgba(255,82,82,0.5); border-radius: 5px; overflow: hidden; }
+.bosslabel { font-size: max(8px, calc(10px * var(--us, 1))); letter-spacing: 0.4em; color: #ff8a8a; }
+.bosstrack { width: 100%; height: max(5px, calc(10px * var(--us, 1))); background: rgba(0,0,0,0.6); border: 1px solid rgba(255,82,82,0.5); border-radius: 5px; overflow: hidden; }
 .bossfill { height: 100%; width: 100%; background: #ff5252; box-shadow: 0 0 12px rgba(255,82,82,0.7); }
 /* small viewports: the pinned boss bar is on (the Warden is the threat) */
 body.small #bossbar { display: flex; }
 
 /* ----------------------------------------------------------- PAUSE BTN */
 #pause-btn {
-  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
-  width: 48px; height: 48px; border-radius: 50%;
+  position: absolute; left: 50%; bottom: calc(26px * var(--us, 1)); transform: translateX(-50%);
+  width: max(34px, calc(48px * var(--us, 1))); height: max(34px, calc(48px * var(--us, 1))); border-radius: 50%;
   display: none; align-items: center; justify-content: center;
   background: var(--panel); border: 1px solid var(--line); color: var(--ink);
-  font-size: 14px; pointer-events: auto; z-index: 12; cursor: pointer;
+  font-size: max(11px, calc(14px * var(--us, 1))); pointer-events: auto; z-index: 12; cursor: pointer;
 }
 body.touch #pause-btn { display: flex; }
 
 /* ------------------------------------------------------- DEPTH TOAST */
 #depth-toast {
   position: absolute; top: 22%; left: 0; right: 0; text-align: center;
-  font-size: 40px; font-weight: 800; letter-spacing: 0.4em;
+  font-size: max(18px, calc(40px * var(--us, 1))); font-weight: 800; letter-spacing: 0.4em;
   color: var(--amber); text-shadow: 0 0 24px rgba(255,211,106,0.6);
   opacity: 0; transform: scale(0.9);
 }
@@ -148,7 +153,7 @@ body.touch #pause-btn { display: flex; }
 .overlay {
   position: absolute; inset: 0;
   display: flex; flex-direction: column; align-items: center;
-  gap: 14px; text-align: center; padding: 24px;
+  gap: calc(14px * var(--us, 1)); text-align: center; padding: calc(24px * var(--us, 1));
   background: radial-gradient(ellipse at center, rgba(4,5,14,0.35) 0%, rgba(4,5,14,0.82) 100%);
   animation: fadeIn 0.25s ease-out;
   overflow-y: auto;
@@ -163,28 +168,28 @@ body.touch #pause-btn { display: flex; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 h1 {
-  margin: 0; font-size: clamp(44px, 9vw, 88px); font-weight: 800; letter-spacing: 0.14em;
+  margin: 0; font-size: max(24px, calc(88px * var(--us, 1))); font-weight: 800; letter-spacing: 0.14em;
   background: linear-gradient(180deg, #fff6d8 0%, var(--amber) 55%, #e0a52e 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: 0 0 40px rgba(255,211,106,0.35);
 }
-h2 { margin: 0; font-size: clamp(28px, 5vw, 46px); font-weight: 800; letter-spacing: 0.24em; color: var(--ink); }
-.tag { margin: 0; font-size: 15px; letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
-.lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: 14px; }
+h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 800; letter-spacing: 0.24em; color: var(--ink); }
+.tag { margin: 0; font-size: max(10px, calc(15px * var(--us, 1))); letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
+.lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: max(10px, calc(14px * var(--us, 1))); }
 .lsub .keys { color: var(--amber); }
 
-.best-title { margin-top: 6px; font-size: 14px; letter-spacing: 0.24em; color: var(--muted); }
+.best-title { margin-top: calc(6px * var(--us, 1)); font-size: max(10px, calc(14px * var(--us, 1))); letter-spacing: 0.24em; color: var(--muted); }
 .best-title span { color: var(--amber); font-weight: 700; }
 
 .controls {
-  display: flex; gap: 28px; margin-top: 8px; flex-wrap: wrap; justify-content: center;
-  font-size: 13px; color: var(--muted); letter-spacing: 0.05em;
+  display: flex; gap: calc(28px * var(--us, 1)); margin-top: calc(8px * var(--us, 1)); flex-wrap: wrap; justify-content: center;
+  font-size: max(10px, calc(13px * var(--us, 1))); color: var(--muted); letter-spacing: 0.05em;
 }
 .controls b { color: var(--ink); letter-spacing: 0.12em; }
 body.touch .controls > div:not(.touch-only) { display: none; }
 
 .cta {
-  margin-top: 18px; font-size: 15px; letter-spacing: 0.12em; color: var(--amber);
+  margin-top: calc(18px * var(--us, 1)); font-size: max(11px, calc(15px * var(--us, 1))); letter-spacing: 0.12em; color: var(--amber);
   animation: pulse 1.6s ease-in-out infinite;
 }
 .cta b { letter-spacing: 0.12em; }
@@ -193,9 +198,9 @@ body.touch .controls > div:not(.touch-only) { display: none; }
    precise pointers and (in ui.js) on browsers without document fullscreen. */
 .fs-btn {
   pointer-events: auto;
-  margin-top: 2px; min-height: 44px; padding: 10px 20px;
+  margin-top: calc(2px * var(--us, 1)); min-height: max(34px, calc(44px * var(--us, 1))); padding: calc(10px * var(--us, 1)) calc(20px * var(--us, 1));
   background: transparent; border: 1px solid rgba(95,215,255,0.4); border-radius: 22px;
-  color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0.2em; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: max(10px, calc(12px * var(--us, 1))); letter-spacing: 0.2em; cursor: pointer;
 }
 .fs-btn.on { color: var(--ink); border-color: rgba(95,215,255,0.8); }
 @media (pointer: fine) { .fs-btn { display: none; } }
@@ -215,11 +220,11 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 @keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* --------------------------------------------------------------- CARDS */
-.cards { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
+.cards { display: flex; gap: calc(16px * var(--us, 1)); margin-top: calc(10px * var(--us, 1)); flex-wrap: wrap; justify-content: center; }
 .card {
   pointer-events: auto;
-  width: 208px; padding: 20px 18px 16px;
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: max(64px, calc(208px * var(--us, 1))); padding: calc(20px * var(--us, 1)) calc(18px * var(--us, 1)) calc(16px * var(--us, 1));
+  display: flex; flex-direction: column; align-items: center; gap: calc(10px * var(--us, 1));
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   color: var(--ink); cursor: pointer; font: inherit;
   transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
@@ -230,54 +235,35 @@ body.touch .controls > div:not(.touch-only) { display: none; }
   border-color: var(--amber);
   box-shadow: 0 8px 30px rgba(255,211,106,0.22), 0 0 0 1px rgba(255,211,106,0.2) inset;
 }
-.card-icon { font-size: 40px; line-height: 1; color: var(--amber); text-shadow: 0 0 18px rgba(255,211,106,0.5); }
-.card-name { font-size: 15px; font-weight: 700; letter-spacing: 0.06em; }
-.lvbadge { font-size: 10px; color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
-.card-desc { font-size: 12.5px; line-height: 1.5; color: var(--muted); min-height: 54px; }
+.card-icon { font-size: max(13px, calc(40px * var(--us, 1))); line-height: 1; color: var(--amber); text-shadow: 0 0 18px rgba(255,211,106,0.5); }
+.card-name { font-size: max(10px, calc(15px * var(--us, 1))); font-weight: 700; letter-spacing: 0.06em; }
+.lvbadge { font-size: max(8px, calc(10px * var(--us, 1))); color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
+.card-desc { font-size: max(10px, calc(12.5px * var(--us, 1))); line-height: 1.5; color: var(--muted); min-height: calc(54px * var(--us, 1)); }
 .card-key {
-  position: absolute; top: 10px; right: 10px;
-  font-size: 11px; color: var(--muted);
+  position: absolute; top: calc(10px * var(--us, 1)); right: calc(10px * var(--us, 1));
+  font-size: max(9px, calc(11px * var(--us, 1))); color: var(--muted);
   border: 1px solid rgba(138,146,184,0.35); border-radius: 5px; padding: 1px 7px;
 }
 
 /* ----------------------------------------------------------- GAME OVER */
-.stats .big { font-size: 56px; font-weight: 800; color: var(--amber); letter-spacing: 0.04em; line-height: 1; }
-.newbest { font-size: 13px; letter-spacing: 0.28em; color: var(--muted); }
+.stats .big { font-size: max(26px, calc(56px * var(--us, 1))); font-weight: 800; color: var(--amber); letter-spacing: 0.04em; line-height: 1; }
+.newbest { font-size: max(9px, calc(13px * var(--us, 1))); letter-spacing: 0.28em; color: var(--muted); }
 .newbest.on { color: var(--amber-soft); text-shadow: 0 0 16px rgba(255,211,106,0.6); animation: pulse 1.2s ease-in-out infinite; }
 .stats .grid {
-  display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr));
-  gap: 8px 40px; margin-top: 10px; text-align: left;
+  display: grid; grid-template-columns: repeat(2, minmax(80px, 1fr));
+  gap: calc(8px * var(--us, 1)) calc(40px * var(--us, 1)); margin-top: calc(10px * var(--us, 1)); text-align: left;
 }
-.stats .grid > div { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; }
+.stats .grid > div { display: flex; justify-content: space-between; gap: calc(16px * var(--us, 1)); font-size: max(10px, calc(14px * var(--us, 1))); }
 .stats .grid label { color: var(--muted); letter-spacing: 0.14em; }
 .stats .grid span { color: var(--ink); font-weight: 700; }
 
-/* Small-viewport rules. Keyed to body.small (SHORT edge < 600px, toggled in
-   main.js) instead of max-width: a phone in LANDSCAPE has a WIDE viewport
-   and must keep the small-screen treatment — max-width silently stripped it
-   (playtest: "portrait tiny, landscape zoomed in and cropped").
-   R23: a LANDSCAPE phone runs the UNMODIFIED PC layout — its 764px width
-   fits every PC row (3x208px cards, full HUD, 7-col strand), and the player
-   asked for landscape to be "very close to PC". Only PORTRAIT compacts,
-   with the one sanctioned exception: stacked cards ("portrait maybe show
-   the cards vertically"). */
+/* Small-viewport rules. R26: nearly all of this became the proportional
+   --us scale (main.js) — ONE factor, the same 1080px reference as the
+   camera, so the phone UI sits at the same screen fraction as the PC UI.
+   (The R23/R25 orientation compactions are obsolete: at --us 0.333 a 208px
+   card becomes 69px and fits a 360px row in either orientation.) What
+   remains: phone affordances, not sizes. */
 body.small .keys { display: none; }            /* no keyboard on touch */
-body.small #bossbar { top: 52px; }             /* clears the top HUD both orientations */
-@media (orientation: portrait) {
-  body.small .hpbar { width: 140px; }
-  /* phone portrait HUD: keep SCORE + DEPTH (depth is the clock); BEST lives on title/game-over */
-  body.small .hud-right .time, body.small .hud-right .beststat { display: none; }
-  body.small #bossbar { width: 44vw; }
-  body.small .rotate-hint { top: 92px; }
-  /* Evolve cards stack in portrait: three 208px cards cannot fit a 360px
-     row (player-sanctioned). #levelup scrolls if the stack is taller. */
-  body.small .cards { flex-direction: column; align-items: center; width: 100%; gap: 10px; }
-  body.small .card { width: min(72vw, 220px); }
-  /* Strand: 7 columns don't fit a 360px row — 5 do. Sizes stay at the base
-     (desktop) values, which read fine at phone scale. */
-  body.small #strand { width: min(620px, 92vw); }
-  body.small .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
-}
 
 /* ------------------------------------------------------- TOUCH CONTROLS */
 /* Shown only after the first touch (body.touch, set in input.js). */
@@ -296,7 +282,7 @@ body.small #bossbar { top: 52px; }             /* clears the top HUD both orient
    teaches the region. pointer-events: none — the window-level zone owns
    the tap. */
 .dash-btn {
-  position: fixed; right: 8px; bottom: 24px; width: 84px; height: 84px; border-radius: 50%;
+  position: fixed; right: calc(8px * var(--us, 1)); bottom: calc(24px * var(--us, 1)); width: max(48px, calc(84px * var(--us, 1))); height: max(48px, calc(84px * var(--us, 1))); border-radius: 50%;
   display: none; z-index: 20;
   border: 2px solid rgba(95,215,255,0.16); background: transparent;
   pointer-events: none;
@@ -313,61 +299,36 @@ html:has(body.touch) { touch-action: pan-y; }
 
 /* ------------------------------------------------------------- STRAND */
 #title { overflow-y: auto; }
-/* The fullscreen landscape band is 2.1:1 (360px tall): the full title
-   stack overflows it. A 2-column layout was tried and rejected
-   (playtest: "very ugly, the title isn't even at the top"). So: single
-   column, TOP-anchored, and the strand grid compressed to ONE row of 15
-   compact tiles — the shape that fits the band from the top.
-   Measured at 764x360: ~326px of content, no scroll. Portrait keeps the
-   centered stack (it fits there). */
-/* Scoped to body.small: a full-size PC window in landscape must keep the
-   normal title (big h1, key hints, 7-col strand). */
+/* The fullscreen landscape band is 2.1:1 (360px tall). With the --us
+   scale the title stack is ~240px — it fits. Keep it TOP-anchored
+   (playtest: "the title isn't even at the top") and compress the strand to
+   ONE row of 15 tiles: 7 columns don't read in a 360px band.
+   Scoped to body.small: a full-size PC window keeps the normal title. */
 @media (orientation: landscape) {
-  body.small #title { justify-content: flex-start; gap: 10px; padding: 14px 24px; }
+  body.small #title { justify-content: flex-start; }
   body.small #title > :first-child { margin-top: 0; }   /* top-anchored, not centered */
-  body.small #title h1 { font-size: 32px; }
-  body.small #title .controls { display: none; }         /* the zone tutorial at run start teaches move/dash */
-  body.small #title .cta { margin-top: 8px; }
-  body.small #title .fs-btn { min-height: 38px; margin-top: 0; }
   body.small #title #strand { width: 100%; margin: 0; }
-  body.small #title .strand-head { margin-bottom: 4px; }
   body.small #title .strand-grid { grid-template-columns: repeat(15, 1fr); gap: 4px; }
-  body.small #title .strand-tile { padding: 4px 2px; gap: 1px; }
-  body.small #title .st-icon { font-size: 16px; }
-  body.small #title .st-name { font-size: 8px; }
-  body.small #title .st-cost { font-size: 8px; }
-}
-/* Evolve cards in the landscape band: the base 208px card is the PC's
-   physical size, but a 764px screen is ~2.5x narrower than a PC window,
-   so it reads ~2x bigger (playtest). Compacted to the legibility floor:
-   150px wide, 11px desc (= 22 device px at dpr 2). Matching the PC's
-   screen FRACTION exactly would need ~90px cards with 8px text —
-   unreadable, so this is as close as legibility allows. */
-@media (orientation: landscape) {
-  body.small .card { width: min(20vw, 150px); padding: 12px 12px 10px; gap: 6px; }
-  body.small .card-icon { font-size: 28px; }
-  body.small .card-name { font-size: 13px; }
-  body.small .card-desc { font-size: 11px; min-height: 40px; }
-  body.small .card-key { font-size: 11px; }
+  body.small #title .strand-tile { padding: 3px 1px; }
 }
 #strand { margin: 6px 0 2px; width: min(560px, 86vw); }
-.strand-head { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); text-align: center; margin-bottom: 8px; }
+.strand-head { font-size: max(9px, calc(11px * var(--us, 1))); letter-spacing: 0.3em; color: var(--muted); text-align: center; margin-bottom: calc(8px * var(--us, 1)); }
 .lumen-count { color: var(--amber-soft); font-weight: 700; }
 .strand-grid {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: calc(6px * var(--us, 1));
 }
 .strand-tile {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  display: flex; flex-direction: column; align-items: center; gap: calc(2px * var(--us, 1));
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-  padding: 7px 2px; cursor: pointer; font: inherit; color: var(--ink);
+  padding: calc(7px * var(--us, 1)) 2px; cursor: pointer; font: inherit; color: var(--ink);
 }
-.st-icon { font-size: 18px; color: var(--amber); }
-.st-name { font-size: 9px; letter-spacing: 0.04em; color: var(--ink); line-height: 1.1; text-align: center; }
-.st-cost { font-size: 9px; color: var(--muted); }
+.st-icon { font-size: max(12px, calc(18px * var(--us, 1))); color: var(--amber); }
+.st-name { font-size: max(8px, calc(9px * var(--us, 1))); letter-spacing: 0.04em; color: var(--ink); line-height: 1.1; text-align: center; }
+.st-cost { font-size: max(8px, calc(9px * var(--us, 1))); color: var(--muted); }
 .strand-tile:not(.locked) { border-color: rgba(255,211,106,0.55); box-shadow: 0 0 10px rgba(255,211,106,0.15) inset; }
 .strand-tile.locked { opacity: 0.55; cursor: default; }
 .strand-tile.locked .st-icon { color: var(--muted); }
-.lumen-line { margin-top: 12px; font-size: 13px; letter-spacing: 0.22em; color: var(--amber-soft); }
+.lumen-line { margin-top: calc(12px * var(--us, 1)); font-size: max(10px, calc(13px * var(--us, 1))); letter-spacing: 0.22em; color: var(--amber-soft); }
 .touch-only { display: none; }
 body.touch .touch-only { display: block; }
 
