@@ -91,7 +91,7 @@ function resize() {
   // Live viewport diagnostics (title + pause): viewport size, device scale,
   // camera zoom, and whether the fullscreen pin engaged. For playtest
   // comparison — normal vs fullscreen.
-  const info = `${window.innerWidth}×${window.innerHeight} · dpr ${renderer.dpr} · vs ${renderer.vs.toFixed(2)}${pinScale ? ' · pin ' + pinScale.toFixed(3) : ''}`;
+  const info = `${window.innerWidth}×${window.innerHeight} · dpr ${renderer.dpr} · vs ${renderer.vs.toFixed(2)} · scr ${screen.width}×${screen.height}${pinScale ? ' · pin ' + pinScale.toFixed(3) : ''}`;
   document.querySelectorAll('.vinfo').forEach((n) => { n.textContent = info; });
 }
 window.addEventListener('resize', resize);
