@@ -147,11 +147,19 @@ body.touch #pause-btn { display: flex; }
 /* ------------------------------------------------------------- OVERLAYS */
 .overlay {
   position: absolute; inset: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center;
   gap: 14px; text-align: center; padding: 24px;
   background: radial-gradient(ellipse at center, rgba(4,5,14,0.35) 0%, rgba(4,5,14,0.82) 100%);
   animation: fadeIn 0.25s ease-out;
+  overflow-y: auto;
 }
+/* Center the content when it fits — but plain `justify-content: center`
+   pushes the TOP of a too-tall overlay out of scroll reach (playtest: the
+   landscape band cropped the title out of view). With flex-start +
+   margin:auto on the ends, the autos collapse to 0 on overflow, so a
+   too-tall overlay scrolls from the top instead of clipping it. */
+.overlay > :first-child { margin-top: auto; }
+.overlay > :last-child { margin-bottom: auto; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 h1 {

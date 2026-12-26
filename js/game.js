@@ -81,6 +81,7 @@ export class Game {
     this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
     this.comboScore = 0; // extra score earned while the beacon is up
     this.glow = CFG.glow.start; // light fuel (0..max)
+    this.held = false;   // the world waits for the first touch (zone tutorial, touch only)
     this.dim = false;    // glow failed: heal + hide, at a cost
     this.dimT = 0;       // visual dim blend 0..1 (~300 ms): the ghost state is seen, not just flagged
     this.flareRing = -1; // seconds since the flare ring; <0 = inactive
@@ -141,10 +142,16 @@ export class Game {
     if (this.mode === 'playing') { this.mode = 'paused'; this.audio.stopMusic(); }
     else if (this.mode === 'paused') { this.mode = 'playing'; this.audio.startMusic(); }
   }
+  // Zone tutorial (touch): a fresh run starts HELD — the world is frozen under
+  // the MOVE/DASH hint line until the player's first touch releases it.
+  setHeld(on) { this.held = !!on; }
   isPlaying() { return this.mode === 'playing'; }
 
   // -------------------------------------------------------------------------
   update(dt) {
+    // Held: the zone tutorial has the world frozen under the hint line.
+    if (this.held) return;
+
     // Clamp to keep physics stable after tab switches / hitches.
     dt = Math.min(dt, 1 / 30);
 

@@ -53,8 +53,11 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 // Fullscreen entry + orientation lock don't always fire 'resize' with settled
-// dimensions (playtest: fullscreen showed a cropped, zoomed canvas) — refit
-// explicitly on both transitions.
+// dimensions (playtest: fullscreen showed a cropped, zoomed canvas — the old
+// backing store stretched by CSS). A ResizeObserver on the root fires when
+// the layout box actually settles; that refit is the one we can trust.
+if (typeof ResizeObserver !== 'undefined')
+  new ResizeObserver(() => resize()).observe(document.documentElement);
 document.addEventListener('fullscreenchange', () => setTimeout(resize, 100));
 if (screen && screen.orientation && screen.orientation.addEventListener)
   screen.orientation.addEventListener('change', resize);
