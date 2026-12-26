@@ -80,7 +80,12 @@ skill still matters (kiting, saving the dash, baiting packs).
   byte-identical across worlds. Hazard cues stay universal: the Warden's
   telegraph, charge line, shockwave, and blind orbit keep their red safety
   language in every world (legibility floors, QA-verified); only the body
-  art wears the skin.
+  art wears the skin. Each world also carries a **signature beat** — one
+  background motion that belongs to it and does nothing for gameplay
+  (Ember's rising embers, Frost's falling glint shards, the Abyss's sinking
+  plankton + 12s deep pulse, Inkwell's drifting ink wisps; the neon cave has
+  none, it's the reference). A world that can't show its beat in a 10-second
+  arrival is a costume change, not a place (FE's ship gate).
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your

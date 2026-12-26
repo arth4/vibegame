@@ -56,6 +56,30 @@ function towardPortal(g, p) {
   return true;
 }
 
+// Case B only (R40): the portal opens on the Warden's corpse, so B must kill
+// the Warden. Two stall mechanisms were captured by probe, both 1-in-200:
+// (1) a LIT B stalls in the 672-900px band (outside projectile reach —
+// 480 px/s x 1.4s life — inside its 900px aim range: shots expire in flight,
+// Warden charges aim at B's stale position); (2) a DIM B with a randomly
+// picked Hollow Light can't fire at all, and while dim the Warden runs its
+// blind-hunt (no state machine, no charges) — an unrecoverable deadlock for
+// a bot with no agency. Both die the same way: ENGAGE like a real player.
+// Walking at it closes range in ~2s, and the DASH is the game's own designed
+// dim escape (entities.js: a Hollow-veiled player re-lights by dash-killing
+// the Warden's blind-summon trickle) — dash contact deals 1.5x damage, so
+// the kill is a guaranteed one-shot regardless of glow state.
+function towardWarden(g, p) {
+  const w = g.enemies.find((e) => e.boss);
+  if (!w) return false;
+  const dx = w.x - p.x, dy = w.y - p.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = dx / d, ny = dy / d;
+  g.input.right = nx > 0.15; g.input.left = nx < -0.15;
+  g.input.down = ny > 0.15; g.input.up = ny < -0.15;
+  g.input.dash = true;
+  return true;
+}
+
 // C and D measure the core kill->light economy ("killers keep their glow").
 // Three cards' designed cost is the glow economy (Black Feast: kills cost
 // glow; Flare Dash: dashes burn 30; Hollow: while dim you can't fire, so a
@@ -119,7 +143,7 @@ function checkState(g) {
   Object.assign(p.stats, { damage: 8000, fireRate: 12, projCount: 10, pierce: 5, speed: 500, dashCdMax: 0.1, aoeRadius: 120, aoeDmg: 500 });
   const dt = 1 / 60;
   let t = 0;
-  for (let i = 0; i < 170 * 60; i++) { if (!towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
+  for (let i = 0; i < 170 * 60; i++) { if (!towardWarden(g, p) && !towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
   let guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
   for (let i = 0; i < 120; i++) g.update(dt);
   guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (magnet)
@@ -673,7 +697,8 @@ function checkState(g) {
   const xp0 = p.xp;
   for (let i = 0; i < 60 && g.portal; i++) { p.x = px0; p.y = py0; g.update(dt); }
   assert(g.depth === 2 && g.portal === null, `L: stepping in descends (depth=${g.depth})`);
-  assert(g.theme === 'ember', `L: the next world is themed (theme=${g.theme})`);
+  const th2 = g.theme;
+  assert(th2 !== 'neon' && CFG.themes.active.includes(th2), `L: the next world is a themed world (theme=${g.theme})`);
   assert(p.xp >= xp0 + 3, `L: unclaimed motes convert to XP on descent (xp ${xp0} -> ${p.xp})`);
   assert(g.depthTimer < 1, `L: the heartbeat restarts (depthTimer=${g.depthTimer})`);
   // The new world refills (quiet phase: a slow start, but it starts).
@@ -685,7 +710,7 @@ function checkState(g) {
   const portal2 = g.portal;
   assert(portal2, 'L: the 2nd Warden death reopens the portal');
   for (let i = 0; i < 60 && g.portal; i++) { p.x = portal2.x; p.y = portal2.y; g.update(dt); }
-  assert(g.depth === 3 && g.theme !== 'ember', `L: no immediate repeat (d3 theme=${g.theme})`);
+  assert(g.depth === 3 && g.theme !== th2, `L: no immediate repeat (d3 theme=${g.theme}, was ${th2})`);
   checkState(g);
   console.log('L portal act | death opens the descent, themed worlds, no repeats — all asserted');
 }

@@ -93,7 +93,9 @@ export const CFG = {
   // `all` is the campaign's 11-world roadmap.
   themes: {
     all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell'],
-    active: ['neon', 'ember'],
+    // R40: Frost/Abyss/Inkwell land — the pool now spans warm, cold, dark
+    // and near-monochrome, so any adjacent pair in a run is a hard contrast.
+    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell'],
     names: {
       neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Garden', abyss: 'the Abyss',
       candy: 'the Candyland', frost: 'the Frost', circuit: 'the Circuit', myth: 'the Myth',
@@ -107,6 +109,11 @@ export const CFG = {
     // (Art-verified per skin in R40-R42).
     worlds: {
       ember: { bg0: '#0d0503', bg1: '#200d05', hue: 18 },
+      // R40 (Art probe-verified): pool luminances kept in the same 12-16 ΔL
+      // band so no world reads "brighter", only differently hued.
+      frost: { bg0: '#070d1a', bg1: '#12233f', hue: 218 },
+      abyss: { bg0: '#020809', bg1: '#0a1c20', hue: 191 },
+      inkwell: { bg0: '#0b0906', bg1: '#241a10', hue: 30 },
     },
   },
 

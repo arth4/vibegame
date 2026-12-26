@@ -60,6 +60,58 @@ for (let i = 0; i < 46; i++) {
   BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
 }
 
+// Signature beats (R40): one ambient motion per world — the thing that makes
+// a world a PLACE (FE: "no beat, no ship"). Screen-space like BG_MOTES:
+// seeded once per theme at load, position a pure function of bgTime (no
+// per-frame state, no sim, pauses with the game). Whisper band per the R37
+// wall budget: every point/stroke peak measured <= the wall's phone peak
+// 6.95 ΔL. No bob, no sparkle, no bright core — never pickup-shaped.
+// neon has no beat: the original cave stays exactly as shipped.
+const BEATS = {
+  // Seed fns take util.rand (two-arg: r(a, b)); zero-arg calls are NaN
+  // (QA R40 blocker — the beats were silently dead on every world).
+  // Ember — embers RISING off the coal floor: 10-22 px/s up, 0.8-2 s flicker.
+  ember: {
+    n: 22, color: '#ff9e3d',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: -(10 + r(0, 1) * 12),
+      r: 2.5 + r(0, 1) * 2, a: 0.016 + r(0, 1) * 0.02, fl: 0.5 + r(0, 1) * 0.8, ph: r(0, 1) * TAU }),
+  },
+  // Frost — glinting crystals FALLING: 28-50 px/s, sharp ^6 glint once per
+  // 4-10 s (gl is the half-period: sin(π·t/gl)) + a 5-8 px motion streak
+  // (a shard, not a dot).
+  frost: {
+    n: 20, color: '#bfe4ff',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: 28 + r(0, 1) * 22,
+      a: 0.012 + r(0, 1) * 0.010, gl: 2 + r(0, 1) * 3, ph: r(0, 1) * TAU }),
+  },
+  // Abyss — plankton SINKING out of the deep (4-11 px/s) + the deep pulse:
+  // a 12 s radial brightness breathing at screen center.
+  abyss: {
+    n: 26, color: '#6fe8d8', pulse: { period: 12, base: 0.012 },
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 5 - 2.5, vy: 4 + r(0, 1) * 7,
+      r: 1.0 + r(0, 1) * 0.8, a: 0.012 + r(0, 1) * 0.008, fl: 0.05 + r(0, 1) * 0.08, ph: r(0, 1) * TAU }),
+  },
+  // Inkwell — ink wisps: 7 long thin tendrils crossing the study at 3-7 px/s,
+  // tail trailing the head on a sine, slow per-wisp opacity breath.
+  // vy: 0 — horizontal drift only (the shared wrap formula reads b.vy;
+  // a missing key made every wisp py NaN, QA R40 blocker 2).
+  inkwell: {
+    n: 7, color: '#8f8fd8',
+    make: (r) => ({ x: r(0, 1), y: 0.12 + r(0, 1) * 0.76, vx: 3 + r(0, 1) * 4, vy: 0,
+      len: 60 + r(0, 1) * 70, amp: 6 + r(0, 1) * 8, k: 0.025 + r(0, 1) * 0.025,
+      wf: 0.5 + r(0, 1) * 0.5, w: 1.3, a: 0.024 + r(0, 1) * 0.010, bf: 0.08 + r(0, 1) * 0.1, bph: r(0, 1) * TAU }),
+  },
+};
+const BEAT_SEEDS = {};
+function beatSeeds(theme) {
+  if (!BEAT_SEEDS[theme]) {
+    const spec = BEATS[theme];
+    BEAT_SEEDS[theme] = [];
+    for (let i = 0; i < spec.n; i++) BEAT_SEEDS[theme].push(spec.make(rand));
+  }
+  return BEAT_SEEDS[theme];
+}
+
 // World themes (R39): the skin registry. A skin is a PALETTE TABLE, not a
 // re-implementation — every draw path reads identity from `this.skin` and
 // falls back to the original neon palette, so geometry, timing and behavior
@@ -74,9 +126,35 @@ const SKINS = {
   ember: {
     player: { body: '#ff7a2f', core: '#ffd166', heart: '#fff3d6', head: '#fff8e7' },
     enemy: { mote: '#ffb347', dart: '#ff8c42', husk: '#e85d2a', spitter: '#ff9e3d' },
-    warden: { spore: '#ff8a4a', ring: '#5a2a12', void: '#241008' },
+    // R40 Art fix: the R39 ring (hue 20°, L255 9.9) measured ΔL −1.3 vs the
+    // Warden's own red glow — a band with no edge. Mineral-vein teal keeps
+    // the dark-ring tell (ΔL −50 below the body) with a 158° hue break.
+    warden: { spore: '#ff8a4a', ring: '#2f5a4a', void: '#12241d' },
     proj: '#ffcf6e',
     mote: '#ffd98c',
+  },
+  // R40 (Art spec, probe-verified): in every world the only warm light is
+  // the player (+ universal red Warden) — "warm = you" survives the campaign.
+  frost: {
+    player: { body: '#ffc94d', core: '#fff0b3', heart: '#fff7e0', head: '#fffdf4' },
+    enemy: { mote: '#6fd2ff', dart: '#8fffe8', husk: '#96a4ff', spitter: '#c07fff' },
+    warden: { spore: '#9fd8ff', ring: '#31587e', void: '#101f30' },
+    proj: '#ffdf8f',
+    mote: '#cfeaff',
+  },
+  abyss: {
+    player: { body: '#ffd36a', core: '#fff3c4', heart: '#fff6d8', head: '#ffffff' },
+    enemy: { mote: '#4fd2ff', dart: '#66ffd8', husk: '#7f9dff', spitter: '#a87fe8' },
+    warden: { spore: '#7fe8d0', ring: '#5a4a7e', void: '#2a2140' },
+    proj: '#ffd98a',
+    mote: '#8fe8d0',
+  },
+  inkwell: {
+    player: { body: '#ffd166', core: '#fff1c0', heart: '#fff7e2', head: '#fffdf4' },
+    enemy: { mote: '#9678e6', dart: '#6d8dff', husk: '#be5ae6', spitter: '#d86fce' },
+    warden: { spore: '#b48fff', ring: '#5c4488', void: '#241a38' },
+    proj: '#f5d97a',
+    mote: '#e8d9a8',
   },
 };
 
@@ -472,6 +550,55 @@ export class Renderer {
       this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), '#8fb4ff', 0.065 * tw * m.z * 2 * vis);
     }
     ctx.globalCompositeOperation = 'source-over';
+
+    // Signature beat (R40): the world's ambient motion — the thing that
+    // makes a world a place. Pure function of bgTime; pays the same `vis`
+    // small-screen compensation as the wall. Drawn before the edge vignette
+    // so the vignette darkens the beat like everything else (depth).
+    const beat = BEATS[g.theme];
+    if (beat) {
+      if (beat.pulse) { // the deep pulse (abyss): a slow radial breath
+        const p = 0.5 + 0.5 * Math.sin(this.bgTime * TAU / beat.pulse.period);
+        const pc = mixHex(hslHex(tw.hue, 0.9, 0.62), '#000000', 0.6);
+        grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7);
+        // alpha = base + base*p (R40 Art spec; FE caught the shipped 0.5x
+        // factor — at half amplitude the breath was at the edge of
+        // perceptibility, worst on bright phones).
+        grad.addColorStop(0, withAlpha(pc, beat.pulse.base * (1 + p)));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+      }
+      for (const b of beatSeeds(g.theme)) {
+        const px = ((b.x * W + b.vx * this.bgTime) % W + W) % W;
+        const py = ((b.y * H + b.vy * this.bgTime) % H + H) % H;
+        if (g.theme === 'frost') {
+          // sin(π·t/gl): period 2·gl = 4-10 s — the exact probed model
+          // (the R40 first draft used sin(t/gl), period 2π·gl ≈ 13-31 s).
+          const glint = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(Math.PI * this.bgTime / b.gl + b.ph)), 6);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha(beat.color, b.a * glint * vis);
+          ctx.lineWidth = Math.max(1, 1.4 * bs);
+          ctx.beginPath(); ctx.moveTo(px, py);
+          ctx.lineTo(px - b.vx * 0.15, py - b.vy * 0.15); ctx.stroke();
+        } else if (g.theme === 'inkwell') {
+          const br = 0.6 + 0.4 * Math.sin(this.bgTime * b.bf * TAU + b.bph);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha(beat.color, b.a * br * vis);
+          ctx.lineWidth = Math.max(0.75, b.w * bs);
+          ctx.beginPath();
+          for (let j = 0; j <= 12; j++) {
+            const off = (j / 12) * b.len;
+            const ty = py + Math.sin(off * b.k + this.bgTime * b.wf + b.bph) * b.amp * (0.3 + 0.7 * j / 12);
+            j ? ctx.lineTo(px - off, ty) : ctx.moveTo(px - off, ty);
+          }
+          ctx.stroke();
+        } else { // ember / abyss: soft rising/sinking speck
+          const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
+          this.glow(px, py, Math.max(b.r * bs, 1.5), beat.color, b.a * (0.4 + 0.6 * fl) * vis);
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     grad = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.75);
     grad.addColorStop(0, 'rgba(0,0,0,0)');
