@@ -166,8 +166,10 @@ function updateWarden(e, game, dt, ang) {
       // Two-level cue: does the ring (spores 150px/s × 3.2s ≈ 480px) reach the player?
       game.audio.play(Math.hypot(p.x - e.lsx, p.y - e.lsy) < 460 ? 'searchNear' : 'search');
     }
-    // Stir the dark: a trickle of killable motes on the orbit — the dimmed
-    // player's feed, so the fight can re-light instead of locking at 60% damage.
+    // Stir the dark: a trickle of killable motes on the orbit. They are
+    // TARGETS, not a drip: the trickle alone (+0.67 glow/s) can't outpace the
+    // 5/s decay — the dimmed player re-lights by KILLING them for their
+    // kill-glow (at 0.6x damage, or with dashes while Hollow-veiled).
     e.summonT -= dt;
     if (e.summonT <= 0) {
       e.summonT = CFG.warden.blindSummon.every;
