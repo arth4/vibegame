@@ -5,15 +5,21 @@
 //   - this.emit() (events the UI subscribes to: levelup, gameover, depth, boss)
 
 import { CFG } from './config.js';
-import { clamp, rand, chance, dist, angleTo, TAU, damp } from './util.js';
+import { clamp, rand, chance, dist, dist2, angleTo, TAU, damp } from './util.js';
 import {
   updateEnemy, makeProjectile, updateProjectile,
   updateEProj, updateMote, updateParticle, burst, spawnParticle,
 } from './entities.js';
 import { makeDirector, directorUpdate, depthScale } from './director.js';
-import { rollOptions, applyMutation, MUTATIONS } from './mutations.js';
+import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
-const NOOP = { play() {}, setIntensity() {}, startMusic() {}, stopMusic() {}, muted: false };
+const NOOP = { play() {}, setIntensity() {}, setDim() {}, startMusic() {}, stopMusic() {}, muted: false };
+
+// beaconTint reads every held card for build identity — the deep's three are
+// rule-inversions too and must telegraph like the pool's (looked up once, not
+// per frame: the old pool-only find() returned undefined for them and threw
+// on `c.hue`, freezing the render loop the moment a deep card was held).
+const ALL_CARDS = [...MUTATIONS, ...DEEP_CARDS];
 
 export class Game {
   constructor(opts = {}) {
@@ -101,6 +107,14 @@ export class Game {
     this.flashColor = '#fff';
     this.levelRing = -1; // seconds since level-up flash; <0 = inactive
     this.calmT = 0;      // seconds of no normal spawns after a Warden clear
+    // The deep's moment (R37): the 5th Warden kill offers one of three
+    // strategy-reshaping cards, once per run. The offer queues behind any
+    // pending level-ups, then takes a 0.7s breath of dark before it speaks.
+    this.wardensDown = 0;
+    this.deepQueued = false;
+    this.deepFadeT = 0;
+    this.deepChosen = null; // card id, or 'declined'
+    this.novaT = 0;         // Crown of Light: seconds since the last nova
     this.streak = 0;     // kill streak (the "beacon")
     this.streakT = 0;    // time since last kill
     this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
@@ -139,6 +153,8 @@ export class Game {
       invuln: 0,
       hurtChain: 0, hurtChainT: 0, // chained-hurt pain (R32)
       lastLightSpent: false,
+      absentT: 0, absentX: 0, absentY: 0, // Remembered: seconds of absence + re-form spot
+      shattersLeft: 0,                    // Remembered: shatters left this run
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
       facing: 0,
       trail: [],
@@ -165,6 +181,9 @@ export class Game {
         slowLight: 0, // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
         darkDrink: 0, // Dark Drink: 1 = dim kills give double glow
         firstLight: 0,// First Light: 1 = first kill after each re-light hits 2x + flares
+        nova: 0,      // Crown of Light (deep card): 1 = the worm IS the weapon
+        remembered: 0,// Remembered (deep card): 1 = shatter, not die (glow is the life bank)
+        hardlight: 0, // Hard Light (deep card): 1 = no decay, kills feed +2
         blackFeast: 0,// Black Feast: 1 = kills cost glow, missing glow = damage
         lastLight: 0, // Last Light: 1 = once, dying at 50+ glow revives you
         feverMax: 0,  // Re-light Fever: seconds of 2x after each re-light
@@ -206,11 +225,13 @@ export class Game {
 
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
 
-    if (this.mode === 'gameover' || this.mode === 'levelup') {
-      // Let the last moment settle: particles + motes keep drifting.
+    if (this.mode === 'gameover' || this.mode === 'levelup' || this.mode === 'deepchoice') {
+      // Let the last moment settle: particles + motes keep drifting. In
+      // deepchoice the cleared field's light settles around you while the
+      // deep speaks (motes still collect, so pending level-ups queue behind).
       for (const pt of this.particles) updateParticle(pt, dt);
       this.particles = this.particles.filter((p) => p.life > 0);
-      if (this.mode === 'levelup') for (const m of this.motes) updateMote(m, this, dt);
+      if (this.mode !== 'gameover') for (const m of this.motes) updateMote(m, this, dt);
       this.motes = this.motes.filter((m) => !m.dead);
       return;
     }
@@ -220,6 +241,21 @@ export class Game {
     this.depthScale = depthScale(this.depth, this.time);
     this.updateCombo(dt);
     this.updateGlow(dt);
+
+    // The deep's breath (R37): the offer grows behind any pending level-up,
+    // then takes 0.7s of dark before it speaks. The kill-stay (0.35s) already
+    // played out — the player sees their triumph first.
+    if (this.deepQueued && this.pendingLevels === 0) {
+      this.deepFadeT -= dt;
+      if (this.deepFadeT <= 0) {
+        this.deepQueued = false;
+        this.mode = 'deepchoice';
+        this.audio.play('deep');
+        this.audio.setDim(true);      // the theatrical dim bed (restored on the choice)
+        this.audio.setIntensity(0);
+        this.emit('deepchoice');
+      }
+    }
 
     this.updatePlayer(dt);
     this.dashHit();
@@ -274,6 +310,20 @@ export class Game {
   updatePlayer(dt) {
     const p = this.player;
     const inp = this.input;
+
+    // Remembered: the shattered worm doesn't exist — no movement, no firing,
+    // no contact. The world keeps running (glow 0 = dim, so the Warden goes
+    // blind on your death). Re-form: last position, half hp, 3s invuln.
+    if (p.absentT > 0) {
+      p.absentT -= dt;
+      if (p.absentT <= 0) {
+        p.absentT = 0;
+        p.x = p.absentX; p.y = p.absentY;
+        p.hp = Math.ceil(p.maxHp * 0.5);
+        p.invuln = 3;
+      }
+      return;
+    }
 
     // Analog stick (touch) wins when it has a value; keyboard booleans are the fallback.
     let mx = inp.ax || 0, my = inp.ay || 0;
@@ -343,7 +393,9 @@ export class Game {
     const G = CFG.glow;
     // ~300 ms blend into/out of the ghost palette — the state must be *seen*
     this.dimT += ((this.dim ? 1 : 0) - this.dimT) * Math.min(1, dt * 9);
-    this.glow = clamp(this.glow - G.decay * dt, 0, G.max);
+    // Hard Light (deep card): the light never fades — the economy stops being
+    // a clock and becomes a ledger (bank it, spend it; dim only by spending).
+    this.glow = clamp(this.glow - (this.player.stats.hardlight ? 0 : G.decay) * dt, 0, G.max);
     if (!this.dim && this.glow <= G.dimAt) {
       this.dim = true;
       this.audio.play('dim'); // the dark takes you — the state must be heard
@@ -442,6 +494,16 @@ export class Game {
 
   updateFiring(dt) {
     const p = this.player;
+    if (p.absentT > 0) return; // Remembered: no worm, no light
+    // Crown of Light (deep card): the worm IS the weapon — a nova every
+    // 1.0s. Replaces the pulse entirely (no projectiles, no seekers, no
+    // split/pierce), and like Hollow the unlit stay silent.
+    if (p.stats.nova) {
+      if (this.dim) { this.novaT = 0; return; }
+      this.novaT += dt;
+      if (this.novaT >= CFG.deep.nova.interval) { this.novaT = 0; this.novaBurst(); }
+      return;
+    }
     if (this.dim && p.stats.dimVeil) { this.fireT = 0; return; } // Hollow Light: the unlit don't fire
     const target = this.nearestTarget();
     if (!target) { this.fireT = 0; return; }
@@ -493,6 +555,33 @@ export class Game {
     }
     if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
     this.audio.play('shoot');
+  }
+
+  // Crown of Light (deep card): the pulse that replaced the beam. Same light
+  // per target as a base beam (2.4× at 1.0s), but it fills the room. Uses
+  // fireSalvo's boost chain (beacon × Black Feast × fever — there is no dim
+  // term: the nova simply cannot fire while dim); no crit (a pulse, not a
+  // shot). A phased Warden is a ghost: it passes through.
+  novaBurst() {
+    const p = this.player, s = p.stats, N = CFG.deep.nova;
+    const R = N.radius * (s.projRadius / 5); // base projRadius is 5 → 160px
+    const feast = s.blackFeast ? 1 + Math.min(1, 0.01 * (CFG.glow.max - this.glow)) : 1;
+    const fever = this.feverT > 0 ? 2 : 1;
+    const boost = (1 + this.streakMult * CFG.combo.maxDamageBonus) * feast * fever;
+    const dmg = s.damage * N.dmgMul * boost;
+    let hit = 0;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (e.kind === 'warden' && e.state === 'phase') continue;
+      const rr = R + e.radius;
+      if (dist2(p.x, p.y, e.x, e.y) <= rr * rr) { this.damageEnemy(e, dmg); hit++; }
+    }
+    if (hit) {
+      this.flash(0.1, '#fff3c4');
+      this.addShake(4);
+      this.flareRing = 0; // the nova wears the flare ring as its face
+      this.audio.play('flare');
+    }
   }
 
   projectileCollide(p) {
@@ -577,7 +666,12 @@ export class Game {
     // Dark Drink: while dim, mob kills pay DOUBLE (the veil invests).
     // The Warden keeps its +80 dump: the built-in anti-snowball.
     const S = this.player.stats;
-    const killGlow = e.boss ? CFG.glow.gainWarden : (S.blackFeast ? -3 : (this.dim && S.darkDrink ? CFG.glow.gainKill * 2 : CFG.glow.gainKill));
+    // Hard Light: kills feed +2 instead of +8 (the pool is a bank, not a clock).
+    const killBase = S.hardlight ? CFG.deep.hardlightKillGlow : CFG.glow.gainKill;
+    // Recorded design call (R37 QA N3): on the Hard Light + Black Feast combo,
+    // Feast's −3 wins over Hard Light's +2 — two max-1 inversions, and the
+    // bleed identity is the one that survives the collision.
+    const killGlow = e.boss ? CFG.glow.gainWarden : (S.blackFeast ? -3 : (this.dim && S.darkDrink ? killBase * 2 : killBase));
     this.gainGlow(killGlow);
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
@@ -619,6 +713,14 @@ export class Game {
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.clearField(); // the release: the whole field becomes light, then the arena breathes
+      // The deep's moment (R37): the 5th Warden KILL — count kills, not
+      // spawns, so any future bossEvery change keeps the trigger honest.
+      // Once per run; the offer queues here and speaks after the breath.
+      this.wardensDown++;
+      if (this.wardensDown === CFG.deep.wardenKill && this.deepChosen === null) {
+        this.deepQueued = true;
+        this.deepFadeT = 0.7;
+      }
       this.emit('bossdown', e);
     }
 
@@ -645,6 +747,9 @@ export class Game {
 
   damagePlayer(amount, src, bossHit = false, cause) {
     const p = this.player;
+    // Remembered: while absent the worm doesn't exist — nothing can hit it,
+    // and a second shatter/true-death mid-absence is impossible by this gate.
+    if (p.absentT > 0) return;
     // Hollow Light: while dim, mob damage is void — but the Warden's teeth
     // (bossHit) still land. Checked FIRST: no i-frames, streak reset, or
     // hurt feedback for a hit that never happens.
@@ -666,12 +771,24 @@ export class Game {
     if (src && p.stats.thorns > 0) this.damageEnemy(src, amount * p.stats.thorns);
     if (p.hp <= 0) {
       // Last Light: once per run, dying at 50+ glow burns it all and re-lights you.
+      // Gate order (FE R37): Last Light (50+) first, then Remembered (20+).
       if (p.stats.lastLight && !p.lastLightSpent && this.glow >= 50) {
         p.lastLightSpent = true;
         this.glow = 0;
         p.hp = Math.ceil(p.maxHp * 0.5);
         p.invuln = 3;
         this.flare(); // the re-light nuke: flash, ring, knockback, burst
+      } else if (p.stats.remembered && p.shattersLeft > 0 && this.glow >= CFG.deep.shatterGlow) {
+        // Remembered (deep card): you shatter, not die. Burn ALL your glow,
+        // be absent 4s (the Warden goes blind on your death — glow 0 = dim),
+        // re-form at half hp + 3s invuln. Not a re-light: no Fever.
+        p.shattersLeft--;
+        p.absentX = p.x; p.absentY = p.y;
+        p.absentT = CFG.deep.shatterGap;
+        p.invuln = 0;
+        this.glow = 0;
+        this.flare(); // the shatter nuke: flash, ring, knockback, burst
+        this.audio.play('shatter');
       } else this.die();
     }
   }
@@ -737,15 +854,17 @@ export class Game {
     for (const id of Object.keys(this.mutCount)) {
       if (this.mutCount[id] > bestC) { bestC = this.mutCount[id]; bestId = id; }
     }
-    let m = bestId && MUTATIONS.find((c) => c.id === bestId);
+    let m = bestId && ALL_CARDS.find((c) => c.id === bestId);
     if (bestId && this.lastMut && this.mutCount[this.lastMut] === bestC) {
-      const t = MUTATIONS.find((c) => c.id === this.lastMut);
+      const t = ALL_CARDS.find((c) => c.id === this.lastMut);
       if (t) m = t;
     }
     let floor = null;
-    for (const id of ['hollow', 'blackfeast', 'flaredash', 'lastlight']) {
+    // R37: the deep's cards are rule-inversions too — a held deep card always
+    // telegraphs (band 316-344°), same as the pool inversions.
+    for (const id of ['hollow', 'blackfeast', 'flaredash', 'lastlight', 'crown', 'remembered', 'hardlight']) {
       if ((this.mutCount[id] || 0) > 0) {
-        const c = MUTATIONS.find((c) => c.id === id);
+        const c = ALL_CARDS.find((c) => c.id === id);
         if (!floor || c.hue > floor.hue) floor = c;
       }
     }
@@ -767,5 +886,26 @@ export class Game {
       this.levelUpOptions = null;
       this.mode = 'playing';
     }
+  }
+
+  // The deep's offer (R37): 4 slots = the 3 cards + decline. Picking one
+  // reshapes the rest of the run; declining is a real branch (a forced pick
+  // between three bad options is a tax, not a decision). The world resumes
+  // on the choice — the moment extends the exhale, the 90s cadence is untouched.
+  chooseDeep(i) {
+    if (this.mode !== 'deepchoice') return;
+    const c = i < DEEP_CARDS.length ? DEEP_CARDS[i] : null;
+    if (c) {
+      c.apply(this);
+      this.mutCount[c.id] = 1; // beacon floor + build identity (not in the 20-card pool)
+      this.deepChosen = c.id;
+      this.audio.play('upgrade');
+    } else {
+      this.deepChosen = 'declined';
+    }
+    this.mode = 'playing';
+    this.flash(0.22, '#fff3c4'); // the light comes back
+    this.audio.setDim(this.dim); // the theatrical dim bed ends; the real state owns it
+    this.audio.setIntensity(Math.min(1, this.depth / 8));
   }
 }

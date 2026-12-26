@@ -31,6 +31,14 @@ The most important seat at the table is the **Fun Evaluator**.
 - Its feedback is **well respected**. A recommendation to **cut** a feature or
   **rethink** a mechanic is a first-class directive, evaluated on its own
   merit and acted on. Fun beats novelty, and simple beats clever.
+- It is **not a second QA Engineer**. It does not hunt bugs, verify
+  implementation fidelity, or re-run the correctness gauntlet — that is the
+  QA seat's job, and doing it dilutes the FE's. The FE may *observe* what it
+  sees while judging fun (a number that feels off, a moment that drags) and
+  flag it, but its deliverable is a **fun judgment + how to make it more
+  fun**, not a test report. When the FE is asked to "verify the code", that
+  is the prompt steering it off its mandate — the coordinator should keep the
+  FE pointed at *enjoyment*, and let QA own correctness.
 - If the Fun Evaluator and someone else disagree about a design trade-off, the
   disagreement is resolved **in favor of fun**, with a one-line rationale left
   in the commit or this file.

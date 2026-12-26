@@ -1,6 +1,7 @@
 // mutations.js — the upgrade cards picked on level-up. Pure data + apply.
 
 import { shuffle } from './util.js';
+import { CFG } from './config.js';
 
 // Each: { id, name, desc, icon, max, apply(game) }
 export const MUTATIONS = [
@@ -113,6 +114,27 @@ export const MUTATIONS = [
     id: 'fever', name: 'Re-light Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
     desc: 'After each re-light: 2s of double damage and fire rate.',
     apply: (g) => { g.player.stats.feverMax += 2; },
+  },
+];
+
+// The deep's cards (R37): offered once per run at the 5th Warden kill —
+// strategy-reshaping, not stat-scaling. Each is a max-1 rule-inversion
+// (beacon floor band 316-344°). They never enter the level-up pool.
+export const DEEP_CARDS = [
+  {
+    id: 'crown', name: 'Crown of Light', icon: '❋', hue: 322, tint: '#b6fbc9',
+    desc: 'Your light pulses out of you, striking everything near.',
+    apply: (g) => { g.player.stats.nova = 1; g.novaT = 0; },
+  },
+  {
+    id: 'remembered', name: 'Remembered', icon: '∞', hue: 336, tint: '#c6fbc4',
+    desc: 'You shatter, not die — 3× per run, burning all your glow.',
+    apply: (g) => { g.player.stats.remembered = 1; g.player.shattersLeft = CFG.deep.shatters; },
+  },
+  {
+    id: 'hardlight', name: 'Hard Light', icon: '◈', hue: 318, tint: '#aefbbc',
+    desc: 'The light never fades: kills feed it +2. Spend it freely.',
+    apply: (g) => { g.player.stats.hardlight = 1; },
   },
 ];
 

@@ -38,6 +38,11 @@ html, body {
   display: block;
   width: 100vw;
   height: 100vh;
+  /* The canvas owns every gesture. Without this, the default touch-action
+     (auto) lets the browser start a page-pan on a vertical drag — the
+     title-screen pan-y below then eats the MOVE stick (playtest: "the
+     joystick doesn't start when dragging up or down"). */
+  touch-action: none;
 }
 
 #ui-root {
@@ -82,6 +87,51 @@ html, body {
 .beacon.hot { text-shadow: 0 0 16px rgba(255, 211, 106, 0.9); animation: pulse 0.8s ease-in-out infinite; }
 .beacon.dim, .beacon.dim .beacon-m { color: var(--muted); }
 .beacon.dim { text-shadow: none; animation: none; }
+
+/* GLOW bar (R37: the player couldn't see the core resource — "it looked
+   the same to me"). Same geometry family as .hpbar. The 25/40 hysteresis
+   ticks are percentage-positioned gradient stops, so they scale with the
+   bar at every --us; 25 (the line you cross) is the brighter notch. */
+.glowbar {
+  position: relative;
+  width: max(80px, calc(240px * var(--us, 1))); height: max(8px, calc(16px * var(--us, 1)));
+  background: rgba(0,0,0,0.55);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.glowfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.1s linear; }
+/* While dim: the fill takes the worm's dark-steel hue and breathes at the
+   vignette rate (2.6 rad/s → 2.42s), so bar + tag + vignette are one pulse. */
+.glowfill.dim { background: #5b6b8c; animation: dimbreathe 2.42s ease-in-out infinite; }
+.glowbar::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent 23.2%, rgba(255,255,255,0.40) 23.2%, rgba(255,255,255,0.40) 26.8%, transparent 26.8%),
+    linear-gradient(90deg, transparent 39.3%, rgba(255,255,255,0.18) 39.3%, rgba(255,255,255,0.18) 40.7%, transparent 40.7%);
+}
+.glowtext {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: flex-end;
+  padding: 0 8px; font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.04em;
+  color: #fff; text-shadow: 0 1px 2px #000;
+}
+/* The standing DIM tag: steel (it speaks the worm's dim color, never alarm
+   red), breathes with the bar; the re-light beat flips it warm for ~1.0s. */
+.dimgtag {
+  font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.14em;
+  color: #8a97b8; text-shadow: 0 0 8px rgba(91,107,140,0.5);
+  animation: dimbreathe 2.42s ease-in-out infinite;
+}
+.dimgtag.relit {
+  color: var(--amber-soft); text-shadow: 0 0 14px rgba(255,211,106,0.7);
+  animation: relightflash 1.0s ease-out;
+}
+@keyframes dimbreathe { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+@keyframes relightflash {
+  0%   { opacity: 1; text-shadow: 0 0 20px rgba(255,243,196,0.95); }
+  100% { opacity: 1; text-shadow: 0 0 8px rgba(255,211,106,0.35); }
+}
 
 .hud-right { text-align: right; }
 .time { font-size: max(12px, calc(26px * var(--us, 1))); font-weight: 700; letter-spacing: 0.06em; color: var(--ink); }
@@ -190,6 +240,16 @@ h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 80
 .controls b { color: var(--ink); letter-spacing: 0.12em; }
 body.touch .controls > div:not(.touch-only) { display: none; }
 
+/* Title: the dim state taught as a calm world-fact, not a warning —
+   steel/muted family, no glow, no alarm (R37: "not explained at all"). */
+.deepdims {
+  margin: calc(10px * var(--us, 1)) 0 0; max-width: 520px;
+  font-size: max(9px, calc(11px * var(--us, 1))); line-height: 1.7;
+  letter-spacing: 0.16em; text-transform: uppercase;
+  color: rgba(138,146,184,0.8);
+  text-align: center;
+}
+
 .cta {
   margin-top: calc(18px * var(--us, 1)); font-size: max(11px, calc(15px * var(--us, 1))); letter-spacing: 0.12em; color: var(--amber);
   animation: pulse 1.6s ease-in-out infinite;
@@ -259,6 +319,9 @@ body.touch .controls > div:not(.touch-only) { display: none; }
   line-height: 1.5; color: var(--muted);
   min-height: max(36px, calc(81px * var(--us, 1)));   /* 1.5× of 54, floored at 2 lines so cards stay even */
 }
+/* THE DEEP OFFERS (R37): the decline slot reads as a non-choice, not a
+   dimmed card — the three offers stay warm, the refusal stays steel. */
+.card.decline .card-icon, .card.decline .card-name { color: var(--muted); text-shadow: none; }
 .card-key {
   position: absolute;
   top: max(8px, calc(15px * var(--us, 1)));  /* was 10 — tracks the 1.5× padding */
@@ -317,8 +380,10 @@ body.touch .dash-btn { display: block; }
    bottom of it was cropped out of view). Let it scroll on touch: the page
    itself can never scroll (html/body overflow hidden), so allowing vertical
    pan is safe — the game reads pointer events, not scroll. */
-body.touch { touch-action: pan-y; }
-html:has(body.touch) { touch-action: pan-y; }
+/* Only the TITLE may pan (its 20-tile strand can outgrow a phone band).
+   Scoped to #title: on html/body the pan leaked onto the canvas and the
+   browser stole vertical MOVE-stick drags (pointercancel killed the stick). */
+body.touch #title { touch-action: pan-y; }
 
 /* ------------------------------------------------------------- STRAND */
 #title { overflow-y: auto; }

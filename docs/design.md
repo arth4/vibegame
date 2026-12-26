@@ -34,7 +34,11 @@ skill still matters (kiting, saving the dash, baiting packs).
    the arena breathes for a few seconds. The heartbeat of the run. (If a
    Warden is still alive when the next tick lands, that tick's Warden is
    skipped — the live one is the heartbeat; the depth still rises.)
-5. Die → game over with stats + best score (localStorage). Retry in one tap.
+5. On the **5th Warden kill** (once per run): the field's release plays, then
+   the dark breathes for a beat and **THE DEEP OFFERS** — pick 1 of 3 deep
+   cards, or keep your light (declining is a real branch). The deep's cards
+   are rule-inversions, not stat bumps: they re-shape the rest of the run.
+6. Die → game over with stats + best score (localStorage). Retry in one tap.
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
@@ -43,7 +47,13 @@ skill still matters (kiting, saving the dash, baiting packs).
   the swarm loses you (far enemies drift to your last-sighted spot), and the
   Warden goes blind, sweeping an arc and homing in on you in the dark. Flaring
   back scatters everything close and snaps the swarm back to you. While dim,
-  your range halves and your light strikes softer. The halo *is* the meter.
+  your range halves and your light strikes softer. The halo *is* the meter —
+  and since R37 the meter is legible: a GLOW bar under the HP bar (ticks at
+  the 25/40 hysteresis line), a standing "DIM — healing · weak light ·
+  re-light at 40" tag while dim, a warm RELIGHTED flash on the way back, and
+  the worm itself receding to dark steel (you are the dark thing on screen;
+  the halo gutters at a 2 Hz harmonic of the vignette's breath). The title
+  teaches it in one line.
 - **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
   Warden (boss, each depth — hunts you, and hunts your *light*).
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
@@ -64,10 +74,28 @@ skill still matters (kiting, saving the dash, baiting packs).
   rhythm (Slow Light), dim double-glow (Dark Drink), re-light 2× kill
   (First Light), kill-cost damage (Black Feast), one-shot revive (Last
   Light), re-light fever.
+- **The Deep's Offer** (once per run, at the 5th Warden kill — counted kills,
+  not spawns): a 0.7 s dark breath, a new SFX, and three cards from the deep
+  (never in the level-up pool) + a decline slot:
+  - **Crown of Light ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
+    damage to everything within 160 px, no projectiles. The worm *is* the
+    weapon. Silent while dim; a phased Warden passes through.
+  - **Remembered ∞** — at 0 hp with glow ≥ 20 (3×/run): you shatter instead
+    of dying — burn all your glow, be absent 4 s (the world runs; the Warden
+    goes blind on your light), re-form where you shattered at half HP + 3 s
+    invuln, emerging dim. Not a re-light: no fever. Gate order: Last Light
+    (50+) → Remembered (20+) → death.
+  - **Hard Light ◈** — the light never fades; kills feed it +2. The re-light
+    family (Fever/First Light/Dark Drink) dies on this build, and you can no
+    longer fade out — dim only by spending, and the Warden still goes blind
+    while you're spent: a cost legible in the wrong direction, on purpose.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.
-  A fullscreen button (title + game-over + pause) puts Android phones into
+  The play area takes all touch gestures (`touch-action: none` on the game
+  canvas; R37 — vertical stick drags were being eaten by page scroll/pan and
+  the stick would drop mid-drag; page pan now only exists on the title
+  screen). A fullscreen button (title + game-over + pause) puts Android phones into
   landscape fullscreen: the browser bar is hidden and the screen locks
   landscape after entry (the lock is only legal in fullscreen; released on
   exit). Two guards make this safe on Androids whose viewport jumps on
@@ -82,9 +110,17 @@ skill still matters (kiting, saving the dash, baiting packs).
 
 ## Art direction
 Deep indigo/black cavern. Additive neon glow everywhere. Player = warm amber
-with a bright head and a fading trail. Creatures = cyan/teal/violet/magenta.
-Motes = pale green. Everything rendered procedurally on canvas (no image
-assets) → fully static, fast, cohesive.
+with a bright head and a fading trail — dark steel while dim (R37: the old
+bright ghost read as "the same or lighter" on the dark bg; the dim worm now
+recedes, same hue family as the HUD's dim fill). Creatures =
+cyan/teal/violet/magenta. Motes = pale green. The cavern wall is a
+two-layer fractal tile (dot grain + hex lattice) with drifting dust motes
+above it: texture the eye can find but never mistake for pickups — lines
+carry the visible read, dots stay a whisper, and small screens pay a ×1.5
+alpha compensation (features were sub-pixel at the 360 px band; R37 made the
+wall actually visible on the phone without it becoming a pattern).
+Everything rendered procedurally on canvas (no image assets) → fully static,
+fast, cohesive.
 
 ## Non-goals (deliberate)
 - No backend, no builds, no external CDNs beyond optional fonts (system fonts

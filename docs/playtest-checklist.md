@@ -1,64 +1,54 @@
-# Phone playtest — b33
+# Phone playtest — b37
 
-**Before anything else:** confirm the build tag in the corner says **b33** (if it says
+**Before anything else:** confirm the build tag in the corner says **b37** (if it says
 anything else, kill the tab and reload — you'd be testing an old build).
 
 Phone: 720×1608 portrait/landscape. Every "fix" below is pre-cleared one-liners —
 your answers decide what gets built next.
 
 Yes/no is the answer on the perceptual questions — "no, I didn't notice" is a
-valuable answer, not a blank. On the reach-dependent ones (depth 7, specific
-cards), blank = "never reached it," which is also an answer.
+valuable answer, not a blank. On the reach-dependent ones (the deep's moment is
+~run-minute 8), blank = "never reached it," which is also an answer.
 
-## 1. The headline (R33): does the ring tell your build?
+## 1. The cave wall (R37 background)
 
-The kill-streak ring around you is no longer always gold. It cools — pale gold →
-pale green → pale mint — as your build strays from a plain damage build, and a
-Hollow/Black Feast/Flare Dash/Last Light in the bag pulls it cool *immediately*.
+The background should no longer be empty: two faint layers in the wall — a
+grain of dots and a hex-lattice line pattern — drifting slowly, plus a little
+more visible dust motes than before.
 
-- [ ] **Can you FEEL the ring cool** as your build goes damage → sustain/defense/inversion? (Answer from run 2+ — run 1 is almost certainly your damage/gold baseline.) If it looks like the same gold to you → say so (fix: nudge the cool end's saturation/stroke weight).
-- [ ] The next time Hollow Light is **offered**, take it — from that moment on, is the ring visibly *not-gold*? (If it still reads gold with Hollow in the bag → say so; the inversion floor is supposed to make it cool immediately.)
+- [ ] **Can you see the wall now?** (The hex lines are the intended "oh, there's geometry there" read — the dots stay a faint grain.)
+- [ ] Does it read as *texture*, or as "a pattern I notice"? (If "pattern/noise" → we drop the dot layer a notch; if "still nothing" → we raise the lattice a notch. Both are pre-cleared one-liners.)
 
-## 2. The depth-1 wall (R30 — the weakest beat at its teaching moment)
+## 2. The joystick (R37 scroll fix)
 
-At ~49s of the first depth: five same-kind creatures arrive together. It is a
-mote/dart pool (nothing tanky yet) — its job is "this is what a wave looks like."
+- [ ] **Dragging the stick straight up or straight down — does the game still scroll/pan behind it, or the stick drop out?** (If it still eats vertical drags → say so with the orientation: portrait/landscape, fullscreen or not.)
 
-- [ ] Does it read as an EVENT ("a wall"), or just "a few more spawned"? If "nothing" → we add a one-shot audio thud (pre-cleared; no UI).
+## 3. THE DEEP OFFERS (R37 — the 5th Warden kill, once per run, ~minute 8)
 
-## 3. The exhale (R30)
+When the 5th Warden dies: the field bursts, a beat of dark, a new sound, and
+then **THE DEEP OFFERS — take one — or keep your light**: three cards
+(Crown of Light ❋ / Remembered ∞ / Hard Light ◈) plus a fourth, quieter slot
+(∅ Keep Your Light).
 
-After every Warden dies: ~2.5s of total silence, then ~12s of half-rate spawns,
-then pressure ramps back up over 20s, one wall mid-depth, sustained into the next boss.
+- [ ] **Does the moment land as an EVENT** (a breath, then the offer), or does it feel like a pause / an ad break? (If it stalls the flow → the dark beat shortens 0.7s→0.3s and the hovered card pre-selects; pre-cleared.)
+- [ ] Which offer did you take — and **did the rest of the run feel different because of it?** (Crown: you are now a close-range pulse, no bullets. Remembered: you shatter instead of dying, 3×. Hard Light: your light stops decaying, kills feed it +2.)
+- [ ] Was "Keep Your Light" a real option for you (did you ever want to decline), or dead weight?
+- [ ] *(reach-dependent)* If you took **Remembered**: when you shatter, does the 4s of absence feel tense-but-fair, and does re-forming at your old spot work as expected? If you took **Hard Light**: does the Warden fight change shape (it should stop going blind for you)?
 
-- [ ] Does each post-boss stretch feel like a *breath* before the next build-up? If the whole depth still feels like one flat hum → tell us which part (breather too quiet / ramp too slow).
+## 4. The dark, legibly (R37 dim/glow state)
 
-## 4. Warden archetypes (R28)
+You should now always be able to see your light: a **GLOW bar under the HP bar**
+(number + two ticks — the first tick is the line you cross into the dark).
+While dim: the fill turns pale steel and breathes, a tag under it reads
+**DIM — healing · weak light · re-light at 40**, and **you** turn dark steel
+(your halo gutters). When you re-light: a brief warm **RELIGHTED** flash on the
+tag.
 
-- [ ] **d4+ shockwave:** the 0.7s telegraph (ring + rising disc) — at phone scale, do you have a fair, readable moment to move before the ground ring? (If the disc is unreadable → say so.)
-- [ ] **d7+ phase** *(only if you reach depth 7 — ~run-minute 10, so expect blanks on short runs):* dashed void ring, boss flickers untargetable ~1.2s — auto-fire stops hitting, **dash still cuts** (the dash IS the answer). Does it read as "evading," not "broken"?
+- [ ] **Can you now SEE the dim state happen?** (Your last report: "it looked the same to me.") If the state change is still invisible → say which part is missing (the bar / the tag / your own color).
+- [ ] Does the GLOW bar's number + first tick make the 25/40 crossing predictable ("I know roughly how close I am to going dark")?
+- [ ] The title screen now teaches it in one line ("THE DEEP DIMS — kills feed your light; in the dark you heal but strike weak"). Enough, or still murky?
+- [ ] *(observation only)* does anything on the new HUD feel like noise instead of signal? (A bar or tag you ignore 100% of the time is noise — name it.)
 
-## 5. The novel cards (R29)
+## 5. The open question (carried)
 
-You can only test a card while it's on offer — its next appearance is your
-test window. Blank if it never appears.
-
-- [ ] **Seed Dash — the #1 watch item:** after dashing, "did anything happen?" (seeds pull motes for 4-6s, warm gold). If it's invisible in practice → we make seeds EAT the motes for you (pre-cleared one-liner).
-- [ ] **Flare Dash:** the big dash's ring (~200px) vs the damage it does — readable?
-- [ ] **Hollow Light vs a blind Warden:** the designed loop is *hide dim → heal → eat the boss's own summoned motes → re-light into a flare*. If you ever fought a Warden while dimmed, did the loop ever click — or at least feel like a rhythm? (Observation only, no fix queued; "never saw it" is a valid answer.)
-- [ ] **Re-light Fever:** can you keep yourself glowing forever with burst kills ("fever pinning")? If the chore stops being a chore → say so.
-- (observation only, no fix queued) when the dark takes you mid-Warden-fight, the Warden should get *pulled* into its orbit, not teleport — if it looks like it jumped, say so.
-
-## 6. Death means something (R32)
-
-- [ ] The game-over line ("— swarmed by the husks", "— the Warden's shockwave", ...) — does it land as a small story beat, or read clunky? (Clunky → we rewrite the line; trivial.)
-- (observation only, no fix queued) when a swarm is closing, the escalating shake/flash should read as "GET OUT" (chained hits hit up to 40% harder) — note it only if it stands out as too soft or too punishing. No feeling at all = a blank, which is the expected answer.
-
-## 7. The environment (R27)
-
-- [ ] Two faint fractal layers in the deep wall + the world's hue shifting as you descend (d1 unchanged). Invisible → knobs ready (`CFG.bg`: "noisy" 0.015 / "invisible" 0.04-0.03).
-
-## 8. The whole 90s
-
-- [ ] First 90s: first kills ~3s → first card ~15-25s → darts join ~40s → the wall ~49s → first Warden 90s. Any dead-air stretch?
-- [ ] **Run 2 vs run 1** (answer after your second run, not the first): did run 2 feel different from run 1 *at any point*? If not — at what moment did it start feeling like "same as last run"? (This is the open question for the final round.)
+- [ ] **Run 2+ vs run 1**: with a deep pick in the mix from ~minute 8 on, does a later run feel different from the first *at any point*? If not — at what moment did it start feeling like "same as last run"?

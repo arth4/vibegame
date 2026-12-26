@@ -121,6 +121,21 @@ export class GameAudio {
           this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.45, gain: 0.09, attack: 0.004 });
           this._tone({ t: t + 0.16, type: 'sine', f0: 3136, dur: 0.5, gain: 0.04, attack: 0.01 });
           break;
+        case 'deep':
+          // The deep speaks (R37's moment): a ~55Hz swell + one low bell — the
+          // gift comes from the dark. Slower attack and lower gain than the
+          // 'dim' sink (120→26) or the boss boom (110→32): it is an OFFER,
+          // not a state change.
+          this._tone({ t, type: 'sine', f0: 55, f1: 41, dur: 1.6, gain: 0.2, attack: 0.5 });
+          this._tone({ t: t + 0.4, type: 'sine', f0: 110, f1: 108, dur: 2.2, gain: 0.07, attack: 0.15 });
+          break;
+        case 'shatter':
+          // Remembered: you break, not die — a high glass burst over the flare
+          // pop. Owns the 2.5-5kHz band so it rides the same-frame 'flare'
+          // (660-3136Hz) without muddying it.
+          this._noiseHit({ t, dur: 0.5, gain: 0.2, type: 'highpass', f0: 2500, q: 0.8 });
+          this._tone({ t, type: 'sine', f0: 2400, f1: 420, dur: 0.7, gain: 0.08, attack: 0.004 });
+          break;
         case 'search':
           // The blind Warden sweeping far away: a soft, half-buried groan —
           // "the dark is present." Fires every 2.5s for minutes; must stay quiet.

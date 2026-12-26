@@ -139,12 +139,28 @@ export const CFG = {
     killBurst: 14,
   },
 
-  // Cavern-wall fractal texture (render.js drawBackground): peak alpha per
-  // layer. Kept far below the parallax motes so the wall reads as texture,
-  // never as pickups (R26).
+  // Cavern-wall fractal texture (render.js drawBackground): PC-base alpha per
+  // layer (the phone pays a `vis` compensation ×1.5 at the 360px band). R37
+  // budget swap: dots (A) stay a whisper — they're the pickup-confusable
+  // element (b19); the hex lattice (B) carries the visible read, since lines
+  // can't read as pickups. Kept far below the motes: texture, never pickups.
   bg: {
-    fractalA: 0.022,
-    fractalB: 0.018,
+    fractalA: 0.03,
+    fractalB: 0.04,
+  },
+
+  // The deep's moment (R37): after the Nth Warden KILL, once per run, the
+  // arena takes a breath of dark and offers one of three strategy-reshaping
+  // cards (or a decline). FE R37: the kill — not the spawn — is the release
+  // beat; once-per-run because a 10th-Warden repeat would fire in most runs'
+  // final minute with no runway left for the new strategy.
+  deep: {
+    wardenKill: 5,
+    shatters: 3,          // Remembered: shatters per run
+    shatterGlow: 20,      // Remembered: minimum glow to shatter (not die)
+    shatterGap: 4,        // Remembered: seconds of absence
+    nova: { interval: 1.0, dmgMul: 2.4, radius: 160 }, // Crown of Light
+    hardlightKillGlow: 2, // Hard Light: kill glow (motes +1 / Warden +80 unchanged)
   },
 
   palette: {

@@ -3,10 +3,12 @@
 // properties the Fun Evaluator called out actually hold:
 //   A: a passive player dies (baseline pressure).
 //   B: an invincible player crosses into depth 2 and fights the Warden (no crash).
-//   C: a "skilled" player survives 5 min — and we MEASURE: the field is a horde
-//      (not an immovable wall), level-ups keep arriving, each Warden fight is a
-//      real but bounded fight, the field clears on Warden death, and the beacon
-//      (kill-streak) is actually reachable.
+//   C: a "skilled" player survives to THE DEEP OFFERS (the 5th Warden kill,
+//      ~t=460-475s, 11-min cap) — and we MEASURE: the field is a horde (not an
+//      immovable wall), level-ups keep arriving, each Warden fight is a real
+//      but bounded fight, the field clears on Warden death, the beacon
+//      (kill-streak) is actually reachable, and the deep's moment fires and
+//      resolves inside a real run.
 //
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
@@ -108,9 +110,14 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  // A competent mid-game build (not godlike): enough to hold the line and kite.
-  Object.assign(p.stats, { damage: 45, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
-  p.maxHp = 220; p.hp = 220; p.stats.regen = 8;
+  // A TOUGH-skilled player (R37): the bot stands in for "skilled" — it kites
+  // on a fixed pattern and can't read Warden telegraphs, so it carries the
+  // one thing a real skilled player has instead of positioning: durability.
+  // (The 5th Warden, depth 6 ≈ 38k hp, is the gate: a weak random build
+  // stretches the fight past 90s of contact pressure.) 5/5 trials survive
+  // and resolve the deep at ~460-475s with this.
+  Object.assign(p.stats, { damage: 60, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
+  p.maxHp = 600; p.hp = 600; p.stats.regen = 15;
 
   let bossSpawnAt = -1;
   const fights = [];
@@ -122,14 +129,21 @@ function checkState(g) {
   });
 
   const dt = 1 / 60;
-  const frames = 300 * 60; // 5 minutes
-  let t = 0, maxConc = 0, maxBeacon = 0;
+  // 11 min cap: the 5th Warden arrives at t=450 and the deep speaks ~t=470;
+  // the window absorbs a slow W5 fight (probe: a weak random build can stretch
+  // it well past the 540s that used to be the end of the run).
+  const frames = 660 * 60;
+  let t = 0, maxConc = 0, maxBeacon = 0, dimFrames = 0;
   const levelTimes = [];
   for (let i = 0; i < frames; i++) {
     scriptedInput(g, i, t);
     g.update(dt);
     t += dt;
+    if (g.dim) dimFrames++;
     if (g.mode === 'levelup') { levelTimes.push(t); pickMutation(g); }
+    // THE DEEP OFFERS (R37): the bot takes the safe branch (Remembered —
+    // the death axis, not the dim axis; FE's deterministic auto-pick rule).
+    if (g.mode === 'deepchoice') g.chooseDeep(1);
     maxConc = Math.max(maxConc, g.enemies.length);
     maxBeacon = Math.max(maxBeacon, g.streakMult);
     if (g.mode === 'gameover') break;
@@ -139,6 +153,7 @@ function checkState(g) {
   while (g.mode === 'levelup' && guard++ < 60) pickMutation(g);
   for (let i = 0; i < 120; i++) g.update(dt);
   guard = 0; while (g.mode === 'levelup' && guard++ < 60) pickMutation(g); // settle can trigger fresh level-ups (Warden-clear XP)
+  if (g.mode === 'deepchoice') g.chooseDeep(1);
   checkState(g);
 
   const gaps = [];
@@ -149,7 +164,7 @@ function checkState(g) {
   console.log(`            maxConcurrent=${maxConc} (cap ${CFG.spawn.maxConcurrent})  medianLevelGap=${median(gaps).toFixed(0)}s  levelups=${levelTimes.length}`);
   console.log(`            wardenFights=[${fights.map(f => f.toFixed(0)).join(', ')}]s  fieldAfterWarden=${clearLeft}  maxBeacon=${maxBeacon.toFixed(2)}`);
 
-  assert(g.mode === 'playing', `C: skilled player survives 5 min (mode ${g.mode})`);
+  assert(g.mode === 'playing', `C: skilled player survives to the deep's moment (mode ${g.mode})`);
   assert(maxConc < CFG.spawn.maxConcurrent - 5, `C: field is a horde, not a wall (max ${maxConc} < cap ${CFG.spawn.maxConcurrent})`);
   assert(levelTimes.length >= 8, `C: level-ups keep arriving (got ${levelTimes.length})`);
   assert(median(gaps) < 90, `C: median time-to-level < 90s (got ${median(gaps).toFixed(0)}s)`);
@@ -157,7 +172,13 @@ function checkState(g) {
   assert(maxFight >= 4 && maxFight < 150, `C: Warden fight is a real, bounded fight (max ${maxFight.toFixed(0)}s)`);
   assert(clearLeft >= 0 && clearLeft < 12, `C: field clears on Warden death (left ${clearLeft})`);
   assert(maxBeacon > 0.5, `C: the beacon is reachable (max ${maxBeacon.toFixed(2)})`);
-  assert(g.dim === false, 'C: a killing player keeps their glow (not dim at end)');
+  // Run-based, not point-in-time: the run ends mid-Warden-fight, and dimming
+  // during a fight is a designed state (the blind Warden hunts the dimmed
+  // player). The economy property is that a killing player is never PERSISTENTLY
+  // dim — kill + mote income outpace the 5/s decay across the whole run.
+  assert(dimFrames < frames * 0.2, `C: a killing player rarely dims (${dimFrames}/${frames} frames)`);
+  assert(g.wardensDown >= 5, `C: the run reached the 5th Warden (got ${g.wardensDown})`);
+  assert(g.deepChosen === 'remembered', `C: the deep offer resolved (picked ${g.deepChosen})`);
 }
 
 // --- D: glow — light is fuel ------------------------------------------------
@@ -201,6 +222,12 @@ function checkState(g) {
     g.start();
     const p = g.player;
     p.maxHp = 1e6; p.hp = 1e6;
+    // A COMPETENT killer (R37 hardening): kill-splash keeps kill income
+    // reliable across random builds. The case measures the economy (kill
+    // income vs 5/s decay), not kiting luck — a bare kiter's kill rate has a
+    // rare collapse tail (one 69%-dim run in ~30 green rounds) that would
+    // flake the deploy gate on a healthy build.
+    Object.assign(p.stats, { aoeRadius: 50, aoeDmg: 10 });
     let dimFrames = 0, t = 0;
     const frames = 120 * 60;
     for (let i = 0; i < frames; i++) {
@@ -479,6 +506,90 @@ function checkState(g) {
   assert(beamRolls >= 365 && beamRolls <= 560,
     `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~428, uniform would be ~300)`);
   console.log(`I deck        | 20 cards, gateless, weighted (${beamRolls}/2000) — all asserted`);
+}
+
+// --- J: THE DEEP OFFERS (R37) — the 5th Warden kill, once per run ---------
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9;
+  const dt = 1 / 60;
+
+  // Trigger: the 5th Warden KILL (not the 4th, not a spawn) queues the
+  // moment; the kill-stay (0.35s) plays out, then a 0.7s breath, then it speaks.
+  g.wardensDown = 4;
+  const w1 = makeEnemy('warden', p.x + 100, p.y, 1);
+  g.enemies.push(w1);
+  g.damageEnemy(w1, 1e9);
+  assert(g.deepQueued === true, 'J: the 5th Warden kill queues the offer');
+  for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
+  assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
+  // Decline is a real branch, and the moment is once per run.
+  g.chooseDeep(3);
+  assert(g.deepChosen === 'declined' && g.mode === 'playing', 'J: the decline is a real branch');
+  const w2 = makeEnemy('warden', p.x + 100, p.y, 1);
+  g.enemies.push(w2);
+  g.damageEnemy(w2, 1e9);
+  assert(g.deepQueued === false, 'J: once per run — a 6th kill does not re-offer');
+
+  // The beacon reads deep cards like pool cards: the old pool-only lookup
+  // returned undefined for them and threw on `c.hue` — and beaconTint() runs
+  // every rendered frame, so the browser loop froze the moment a deep card
+  // was held (the R33-class blocker, re-introduced by the R37 floor list).
+  for (const id of ['crown', 'remembered', 'hardlight']) {
+    const { g: gt } = makeGame();
+    gt.start();
+    gt.mutCount[id] = 1;
+    assert(typeof gt.beaconTint() === 'string', `J: beacon tint valid holding ${id} (no throw)`);
+  }
+
+  // Crown of Light: the nova replaces the pulse — 1.0s, 2.4× damage to
+  // everything within 160px, no projectiles; a phased Warden is a ghost.
+  p.stats.nova = 1; g.novaT = 0; p.stats.damage = 12;
+  g.glow = 100; g.hitstop = 0; // the w2 kill-stay must not eat the nova window
+  const mk = (dx, dy) => { const m = makeEnemy('mote', p.x + dx, p.y + dy, 1); m.hp = m.maxHp = 1000; g.enemies.push(m); return m; };
+  const c1 = mk(50, 0), c2 = mk(120, 0), c3 = mk(300, 0); // 300px: out of range through the drift
+  for (let i = 0; i < 70; i++) g.update(dt); // exactly one nova (at 1.0s)
+  assert(Math.abs(c1.hp - (1000 - 28.8)) < 0.01 && Math.abs(c2.hp - (1000 - 28.8)) < 0.01,
+    `J: crown — in-range motes took exactly 2.4× damage (${c1.hp.toFixed(1)})`);
+  assert(c3.hp === 1000, 'J: crown — the nova does not reach beyond its radius');
+  assert(g.projectiles.length === 0, 'J: crown — no projectiles (the worm IS the weapon)');
+  const w3 = makeEnemy('warden', p.x + 100, p.y, 1);
+  w3.state = 'phase'; w3.stateT = 1.2; // the ghost window outlasts the 1.0s pulse
+  g.enemies.push(w3);
+  for (let i = 0; i < 70; i++) g.update(dt);
+  assert(w3.hp === w3.maxHp, 'J: crown — a phased Warden is a ghost (the pulse passes through)');
+
+  // Remembered: shatter, not die — burn all glow, be absent, re-form at half.
+  p.stats.remembered = 1; p.shattersLeft = 3;
+  p.absentT = 0; g.glow = 60; p.invuln = 0; p.hp = 1;
+  g.damagePlayer(5, null);
+  assert(g.mode === 'playing' && p.absentT > 3.5, 'J: remembered — death at 20+ glow shatters, not dies');
+  assert(g.glow === 0 && p.shattersLeft === 2, 'J: remembered — the shatter burns all glow, costs one of three');
+  for (let i = 0; i < 300 && p.absentT > 0; i++) g.update(dt); // the 4s of absence (world runs on)
+  assert(p.absentT === 0 && p.hp === Math.ceil(p.maxHp * 0.5), 'J: remembered — re-forms at half hp');
+  assert(p.invuln > 2.5, 'J: remembered — 3s of invulnerability out of the shatter');
+  // The gate: under 20 glow, death is still death.
+  p.shattersLeft = 1; p.invuln = 0; g.glow = 10; p.hp = 1;
+  g.damagePlayer(5, null);
+  assert(g.mode === 'gameover', 'J: remembered — under 20 glow, death is still death');
+
+  // Hard Light: the inverse of case D's starve — no decay, kills feed +2.
+  const { g: g4 } = makeGame();
+  g4.start();
+  const p4 = g4.player;
+  p4.maxHp = 1e6; p4.hp = 1e6; p4.stats.regen = 0; p4.xpNext = 1e9; p4.stats.damage = 0; // no kills
+  p4.stats.hardlight = 1;
+  g4.glow = 100;
+  for (let i = 0; i < 600; i++) g4.update(dt); // 10s, zero kills
+  assert(g4.glow === 100 && g4.dim === false, `J: hard light — the light never fades (glow ${g4.glow})`);
+  g4.glow = 50;
+  const h1 = makeEnemy('mote', p4.x + 10, p4.y, 1);
+  g4.enemies.push(h1);
+  g4.damageEnemy(h1, 1e9);
+  assert(Math.abs(g4.glow - 52) < 0.5, `J: hard light — a kill feeds +2, not +8 (${g4.glow.toFixed(1)})`);
+  console.log('J deep offers | trigger once-per-run + crown/remembered/hardlight — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

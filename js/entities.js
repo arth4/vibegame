@@ -425,7 +425,10 @@ export function updateMote(m, game, dt) {
     game.gainXp(m.value);
     game.gainGlow(CFG.glow.gainMote); // eating light feeds the glow
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
-    game.audio.play('pick');
+    // Motes still collect during THE DEEP OFFERS (pending level-ups queue
+    // behind the moment) — but the pickup blip is sonic clutter over the
+    // deep's theatrical swell, so it stays silent there (R37 QA N5).
+    if (game.mode !== 'deepchoice') game.audio.play('pick');
   }
 }
 

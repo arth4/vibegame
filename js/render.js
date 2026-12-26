@@ -75,14 +75,18 @@ function makeFractalTiles() {
   for (let i = 0; i < 90; i++) {
     const ang = i * 2.399963, r = C * Math.sqrt(i);
     ga.beginPath();
-    ga.arc(c + Math.cos(ang) * r, c + Math.sin(ang) * r, 0.8 + (i / 89) * 0.8, 0, TAU);
+    // R37: dot radius 1.2→2.2 (was 0.8→1.6) — at the phone draw scale the
+    // old range was 0.34-0.69px on screen (sub-pixel, anti-aliased away:
+    // the "empty background" report). New: 1.03-1.90px phone / 2.06-3.78px PC.
+    // Max extent 117.5 + 2.2 < 128 — tiling stays seamless.
+    ga.arc(c + Math.cos(ang) * r, c + Math.sin(ang) * r, 1.2 + (i / 89) * 1.0, 0, TAU);
     ga.fill();
   }
   const tileB = document.createElement('canvas');
   tileB.width = tileB.height = S;
   const gb = tileB.getContext('2d');
   gb.strokeStyle = 'rgba(150,168,240,1)';
-  gb.lineWidth = 1.2;
+  gb.lineWidth = 1.6; // R37: was 1.2 → 0.5px on screen (sub-pixel); now 2.0px phone / 4.0px PC
   let rr = 112;
   for (let k = 0; k < 4; k++) { // each level rotated a touch, radius ~halved
     gb.beginPath();
@@ -332,7 +336,13 @@ export class Renderer {
     // (a counter-rotation was cut: at 0.018 alpha it was never seen — FE).
     // Scaled by bs like the motes (R26 phone parity); alpha from CFG.bg —
     // far below the motes, so it never reads as pickups.
-    const bs = Math.max(0.25, Math.min(1, W / 1920));
+    // R37 (the "empty background" report): the floor is 0.5, not 0.25 — at
+    // 0.25 the tile features were sub-pixel on screen. `vis` is the
+    // small-screen compensation (×1.5 at the 360px band, ×1.0 on PC):
+    // small screens lose contrast + AA coverage, so the wall's alpha pays
+    // for it the way the text floors do.
+    const bs = Math.max(0.5, Math.min(1, W / 1920));
+    const vis = 1 + (1 - bs);
     if (!this.fractals) this.fractals = makeFractalTiles();
     const [tileA, tileB] = this.fractals;
     ctx.globalCompositeOperation = 'lighter';
@@ -340,7 +350,7 @@ export class Renderer {
       const sA = 440 * bs;
       const ox = ((camX * 0.06 + this.bgTime * 5) % sA + sA) % sA;
       const oy = ((camY * 0.06 + this.bgTime * 3.2) % sA + sA) % sA;
-      ctx.globalAlpha = CFG.bg.fractalA;
+      ctx.globalAlpha = CFG.bg.fractalA * vis;
       const nx = Math.ceil(W / sA) + 1, ny = Math.ceil(H / sA) + 1;
       for (let ix = 0; ix < nx; ix++)
         for (let iy = 0; iy < ny; iy++)
@@ -349,7 +359,7 @@ export class Renderer {
       const sB = 640 * bs;
       const oxB = ((camX * 0.12) % sB + sB) % sB;
       const oyB = ((camY * 0.12) % sB + sB) % sB;
-      ctx.globalAlpha = CFG.bg.fractalB;
+      ctx.globalAlpha = CFG.bg.fractalB * vis;
       const nxB = Math.ceil(W / sB) + 1, nyB = Math.ceil(H / sB) + 1;
       for (let ix = 0; ix < nxB; ix++)
         for (let iy = 0; iy < nyB; iy++)
@@ -363,11 +373,14 @@ export class Renderer {
     // 1920px). Dimmed further at b26: with the world sprites now at PC
     // fraction the dots read as foreground noise and get confused with
     // pickups/enemies (playtest: "make the background dots a little dimmer").
+    // R37: radius floored at 2.8 (pre-ss) so the smallest mote is a soft
+    // ~2px dust disc on the 360px band instead of a 1px hard dot; alpha pays
+    // the same `vis` compensation. PC (bs=1) is the b26-tuned state.
     for (const m of BG_MOTES) {
       const px = ((m.x * W - camX * m.z) % W + W) % W;
       const py = ((m.y * H - camY * m.z) % H + H) % H;
       const tw = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
-      this.glow(px, py, m.r * 4 * bs, '#8fb4ff', 0.065 * tw * m.z * 2);
+      this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), '#8fb4ff', 0.065 * tw * m.z * 2 * vis);
     }
     ctx.globalCompositeOperation = 'source-over';
 
@@ -378,17 +391,25 @@ export class Renderer {
   }
 
   drawPlayer(p, sx, sy, streakMult, glowFrac = 1, dimT = 0, ringC = null) {
+    if (p.absentT > 0) return; // Remembered: the shattered worm doesn't exist
     const ctx = this.ctx;
     const S = this.ss; // world->screen scale (declared first: the beacon ring below uses it)
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
-    const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
-    // The unlit worm: over ~300 ms (dimT) amber becomes a cold ghost. A designed
-    // exception to "warm = you" — while dim, you are the cold thing on screen.
-    const bodyC = dimT > 0.01 ? mixHex(CFG.palette.player, '#a9bad6', dimT) : CFG.palette.player; // bright enough to read on a phone
-    const coreC = dimT > 0.01 ? mixHex(CFG.palette.playerCore, '#dfe6f2', dimT) : CFG.palette.playerCore;
-    const heartC = dimT > 0.01 ? mixHex('#fff6d8', '#dfe6f2', dimT) : '#fff6d8';
-    const headC = dimT > 0.01 ? mixHex('#ffffff', '#cfd8e6', dimT) : '#ffffff';
+    let ga = 0.45 + 0.55 * glowFrac;              // and it dims as the fuel runs low
+    // The unlit worm RECEDES (R37: the old bright-ghost read as "same or
+    // lighter" on the dark bg — playtest: "it looked the same to me"). A
+    // designed exception to "warm = you": while dim, you are the DARK thing
+    // on screen. Dark steel, not bright ghost — the tail dissolves, the
+    // head anchor stays trackable, same hue family as the HUD's dim fill.
+    const bodyC = dimT > 0.01 ? mixHex(CFG.palette.player, '#43536e', dimT) : CFG.palette.player;
+    const coreC = dimT > 0.01 ? mixHex(CFG.palette.playerCore, '#5b6b8c', dimT) : CFG.palette.playerCore;
+    const heartC = dimT > 0.01 ? mixHex('#fff6d8', '#43536e', dimT) : '#fff6d8';
+    const headC = dimT > 0.01 ? mixHex('#ffffff', '#6f7f9f', dimT) : '#ffffff';
+    if (dimT > 0.01) {
+      ga *= 1 - 0.55 * dimT;                                 // the halo recedes ~half
+      ga *= 0.82 + 0.18 * Math.sin(this.bgTime * 13.0);      // the gutter (5× the vignette's 2.6 rad/s — one shared 2.42s period, no beating)
+    }
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
       this.glow(x, y, p.radius * 3 * beacon * gl, bodyC, Math.max(0, t.life / 0.35) * 0.5 * ga);
@@ -632,7 +653,10 @@ export class Renderer {
     }
 
     const frac = g.player.hp / g.player.maxHp;
-    if (g.mode === 'playing' && frac < 0.4) {
+    // Not while absent (R37 QA M2): the shatter leaves hp ≤ 0 for 4s, and the
+    // red death-pulse is exactly the "about to die" language the shatter
+    // moment ("you shatter, not die") exists to replace.
+    if (g.mode === 'playing' && g.player.absentT <= 0 && frac < 0.4) {
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
       const a = (0.4 - frac) * (0.4 + 0.6 * pulse) * 0.9;
       const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);

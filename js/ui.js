@@ -4,7 +4,7 @@
 
 import { fmtTime } from './util.js';
 import { CFG } from './config.js';
-import { MUTATIONS } from './mutations.js';
+import { MUTATIONS, DEEP_CARDS } from './mutations.js';
 
 export function createUI(root, game) {
   root.innerHTML = `
@@ -12,6 +12,8 @@ export function createUI(root, game) {
   <div id="hud" class="hidden">
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
+      <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
+      <div class="dimgtag hidden">DIM — healing · weak light · re-light at 40</div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
       <div class="beacon hidden">BEACON <span class="beacon-m"></span></div>
     </div>
@@ -46,9 +48,10 @@ export function createUI(root, game) {
       <div><b>PAUSE</b> P&nbsp;&nbsp;<b>MUTE</b> M</div>
       <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap anywhere on the right</div>
     </div>
+    <p class="deepdims">The deep dims — kills feed your light; in the dark you heal but strike weak</p>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b36 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b37 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -63,6 +66,14 @@ export function createUI(root, game) {
     <h2>EVOLVE</h2>
     <p class="lsub">choose a mutation <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span></p>
     <div class="cards"></div>
+  </div>
+
+  <!-- THE DEEP OFFERS (R37): the 5th Warden kill, once per run. Different
+       voice from EVOLVE — the cave's gift, not your growth. -->
+  <div id="deepchoice" class="overlay hidden">
+    <h2>THE DEEP OFFERS</h2>
+    <p class="lsub">take one — or keep your light <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
+    <div class="cards deepcards"></div>
   </div>
 
   <div id="gameover" class="overlay hidden">
@@ -84,13 +95,16 @@ export function createUI(root, game) {
     bossbar: q('#bossbar'), bossfill: q('.bossfill'),
     pauseBtn: q('#pause-btn'),
     title: q('#title'), titleBest: q('.tb'), strand: q('#strand'),
+    glowfill: q('.glowfill'), glowtext: q('.glowtext'), dimgtag: q('.dimgtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
+    deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), stats: q('.stats'),
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
   };
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
+  let relightT = -1; // ms timestamp of the last re-light (the RELIGHTED beat)
 
   // Desktop-site-mode detector (playtest b17): a touch device whose browser
   // reports a DESKTOP user agent is in "Desktop site" mode — the page lays
@@ -110,7 +124,9 @@ export function createUI(root, game) {
   // (game.holdOnStart, set in main.js) — this code is display-only. Once per
   // run (a later card pick must not re-show the line).
   let zhRunSeen = false;
-  game.on('start', () => { zhRunSeen = false; });
+  // relightT reset too: a re-light ≤1s before death must not flash RELIGHTED
+  // on the fresh run (R37 QA N4).
+  game.on('start', () => { zhRunSeen = false; relightT = -1; });
   window.addEventListener('pointerdown', (e) => {
     if (zhRunSeen && e.pointerType === 'touch' && el.zoneHint.classList.contains('hidden') === false) {
       el.zoneHint.classList.add('hidden');
@@ -122,13 +138,14 @@ export function createUI(root, game) {
     const m = game.mode;
     if (m === lastMode) return;
     lastMode = m;
-    const inRun = m === 'playing' || m === 'paused' || m === 'levelup';
+    const inRun = m === 'playing' || m === 'paused' || m === 'levelup' || m === 'deepchoice';
     show(el.hud, inRun);
     show(el.dash, m === 'playing');
     show(el.pauseBtn, m === 'playing' || m === 'paused');
     show(el.title, m === 'title');
     show(el.pause, m === 'paused');
     show(el.levelup, m === 'levelup');
+    show(el.deepchoice, m === 'deepchoice');
     show(el.gameover, m === 'gameover');
     // The hold itself is set synchronously in game.start() (main.js); here
     // we only show the line. Gated on the same static touch check so the
@@ -147,8 +164,24 @@ export function createUI(root, game) {
     const p = game.player;
     const frac = Math.max(0, p.hp / p.maxHp);
     el.hpfill.style.width = (frac * 100) + '%';
-    el.hpfill.style.background = frac < 0.3 ? '#ff5252' : '#ffd36a';
+    // Absent (shattered) reads steel, not alarm red — the round's "the dark
+    // holds you" hue, not the "you are dying" one (R37 QA M2).
+    el.hpfill.style.background = p.absentT > 0 ? '#5b6b8c' : frac < 0.3 ? '#ff5252' : '#ffd36a';
     el.hptext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
+    // GLOW bar (R37): the core resource finally has a readout. The 25/40
+    // hysteresis ticks are CSS; the pale fill binds the g.dim FLAG, so the
+    // 25→40 band stays dim (the bar is the meter, the flag is the state).
+    const gf = Math.max(0, game.glow / CFG.glow.max);
+    el.glowfill.style.width = (gf * 100) + '%';
+    el.glowtext.textContent = String(Math.ceil(game.glow));
+    el.glowfill.classList.toggle('dim', game.dim);
+    // Standing DIM tag + the ~1.0s RELIGHTED beat — frame-driven off one
+    // timestamp, so text, flash, and visibility agree every frame (and a
+    // mid-beat re-dim, e.g. Flare Dash, just reads the same clock).
+    const relit = relightT >= 0 && performance.now() - relightT < 1000;
+    el.dimgtag.textContent = relit ? 'RELIGHTED' : 'DIM — healing · weak light · re-light at 40';
+    el.dimgtag.classList.toggle('relit', relit);
+    el.dimgtag.classList.toggle('hidden', !game.dim && !relit);
     el.lv.textContent = 'LV ' + p.level;
     el.xpb.textContent = `${Math.floor(p.xp)}/${p.xpNext}`;
     el.time.textContent = fmtTime(game.time);
@@ -250,6 +283,14 @@ export function createUI(root, game) {
     else if (e.code === 'Digit2') game.chooseMutation(1);
     else if (e.code === 'Digit3') game.chooseMutation(2);
   });
+  // number keys answer the deep (4 = decline)
+  window.addEventListener('keydown', (e) => {
+    if (game.mode !== 'deepchoice' || e.repeat) return;
+    if (e.code === 'Digit1') game.chooseDeep(0);
+    else if (e.code === 'Digit2') game.chooseDeep(1);
+    else if (e.code === 'Digit3') game.chooseDeep(2);
+    else if (e.code === 'Digit4') game.chooseDeep(3);
+  });
 
   // Phone: pause button, and tap-anywhere-to-resume on the pause overlay.
   el.pauseBtn.addEventListener('pointerdown', (e) => e.stopPropagation()); // don't fire the right-half dash zone
@@ -297,12 +338,30 @@ export function createUI(root, game) {
     fsBtns.forEach((b) => b.classList.add('hidden'));
   }
 
-  // Teach the identity state once: the first time the glow fails.
-  let taughtDim = false;
-  game.on('dim', (on) => {
-    if (on && !taughtDim) { taughtDim = true; toast('THE DARK FEEDS YOU — HEAL, THE SWARM LOSES YOU, BUT YOUR LIGHT STRIKES WEAK'); }
-  });
-  game.on('start', () => { taughtDim = false; });
+  // Re-light beat (R37 replaces the one-shot toast, which taught 72 chars
+  // for 1.8s at the worst possible moment — the first dim is usually
+  // mid-Warden-fight): the 'dim' event fires `false` on exactly one thing,
+  // the dim→bright transition, which IS the re-light. (flareRing is not a
+  // clean signal: Flare Dash and First Light kills reset it too.)
+  game.on('dim', (on) => { if (!on) relightT = performance.now(); });
+
+  // THE DEEP OFFERS (R37): three strategy cards + a decline slot.
+  function showDeepChoice() {
+    el.deepcards.innerHTML = '';
+    const all = [...DEEP_CARDS, { id: 'decline', name: 'Keep Your Light', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];
+    all.forEach((c, i) => {
+      const card = document.createElement('button');
+      card.className = 'card' + (c.id === 'decline' ? ' decline' : '');
+      card.innerHTML = `
+        <div class="card-icon">${c.icon}</div>
+        <div class="card-name">${c.name}</div>
+        <div class="card-desc">${c.desc}</div>
+        <div class="card-key">${i + 1}</div>`;
+      card.addEventListener('click', () => game.chooseDeep(i));
+      el.deepcards.appendChild(card);
+    });
+  }
+  game.on('deepchoice', showDeepChoice);
 
   game.on('levelup', showLevelUp);
   game.on('depth', (d) => toast('DEPTH ' + d));
