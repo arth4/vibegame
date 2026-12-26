@@ -27,6 +27,7 @@ export class Game {
     this.viewH = 720;
     this.spawnRadius = Math.hypot(this.viewW, this.viewH) / 2 + 80;
     this.best = 0;
+    this.holdOnStart = false; // main.js sets this on touch devices: fresh runs start HELD under the zone hint
     this.reset();
   }
 
@@ -133,6 +134,7 @@ export class Game {
   start() {
     this.reset();
     this.mode = 'playing';
+    this.held = this.holdOnStart; // synchronous: no event-ordering to go wrong (playtest R14)
     this.dropWarmupMotes();
     this.audio.startMusic();
     this.emit('start');

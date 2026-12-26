@@ -15,6 +15,15 @@ const audio = new GameAudio();
 const game = new Game({ audio, input });
 const renderer = new Renderer(canvas, game);
 
+// Touch devices start each run HELD under the MOVE/DASH hint (the world
+// waits for the first touch). Decided once at load, applied synchronously in
+// game.start() — no event-ordering fragility (playtest R12's callback-based
+// hold never fired on the player's device).
+game.holdOnStart = !!(
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  'ontouchstart' in window
+);
+
 // --- Lumens: the across-runs currency (localStorage, guarded) --------------
 const LUMEN_KEY = 'glowworm.lumens';
 const CARDS_KEY = 'glowworm.cards';

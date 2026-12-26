@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b13</div>
+    <div class="build-tag">b14</div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -90,9 +90,10 @@ export function createUI(root, game, meta) {
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
 
-  // Zone tutorial: on a fresh run, show the center line (MOVE | DASH) and
-  // HOLD the world until the first touch of that run. Touch only — mouse
-  // players read the keys. Once per run (a later card pick must not re-hold).
+  // Zone tutorial: on a fresh run, show the center line (MOVE | DASH) until
+  // the first touch of that run. The world is HELD by game.start() itself
+  // (game.holdOnStart, set in main.js) — this code is display-only. Once per
+  // run (a later card pick must not re-show the line).
   let zhRunSeen = false;
   game.on('start', () => { zhRunSeen = false; });
   window.addEventListener('pointerdown', (e) => {
@@ -114,10 +115,12 @@ export function createUI(root, game, meta) {
     show(el.pause, m === 'paused');
     show(el.levelup, m === 'levelup');
     show(el.gameover, m === 'gameover');
-    if (m === 'playing' && !zhRunSeen && document.body.classList.contains('touch')) {
+    // The hold itself is set synchronously in game.start() (main.js); here
+    // we only show the line. Gated on the same static touch check so the
+    // line and the hold always agree.
+    if (m === 'playing' && !zhRunSeen && game.holdOnStart) {
       zhRunSeen = true;
       show(el.zoneHint, true);
-      game.setHeld(true); // the world waits under the hint until the first touch
     }
     if (m === 'title') {
       el.titleBest.textContent = String(game.best);
