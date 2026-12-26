@@ -313,18 +313,42 @@ html:has(body.touch) { touch-action: pan-y; }
 
 /* ------------------------------------------------------------- STRAND */
 #title { overflow-y: auto; }
-.title-main { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-/* The fullscreen landscape band is 2.1:1: the single-column title stack
-   (~580px tall with the strand grid) ran 200+px off it and produced a
-   scroll box that a tap-to-start gesture fights (playtest: "runs off the
-   page and puts it in a scroll box that you can't scroll"). Landscape is
-   2.1:1, so the title goes two-column: menu left, strand right — every
-   element visible, nothing scrolling. Portrait keeps the stack (it fits). */
+/* The fullscreen landscape band is 2.1:1 (360px tall): the full title
+   stack overflows it. A 2-column layout was tried and rejected
+   (playtest: "very ugly, the title isn't even at the top"). So: single
+   column, TOP-anchored, and the strand grid compressed to ONE row of 15
+   compact tiles — the shape that fits the band from the top.
+   Measured at 764x360: ~326px of content, no scroll. Portrait keeps the
+   centered stack (it fits there). */
+/* Scoped to body.small: a full-size PC window in landscape must keep the
+   normal title (big h1, key hints, 7-col strand). */
 @media (orientation: landscape) {
-  #title { flex-direction: row; justify-content: center; align-items: center; gap: 28px; padding: 16px 24px; }
-  #title h1 { font-size: clamp(26px, 4.5vw, 40px); }
-  .title-main { gap: 12px; }
-  #title #strand { width: min(560px, 44vw); }
+  body.small #title { justify-content: flex-start; gap: 10px; padding: 14px 24px; }
+  body.small #title > :first-child { margin-top: 0; }   /* top-anchored, not centered */
+  body.small #title h1 { font-size: 32px; }
+  body.small #title .controls { display: none; }         /* the zone tutorial at run start teaches move/dash */
+  body.small #title .cta { margin-top: 8px; }
+  body.small #title .fs-btn { min-height: 38px; margin-top: 0; }
+  body.small #title #strand { width: 100%; margin: 0; }
+  body.small #title .strand-head { margin-bottom: 4px; }
+  body.small #title .strand-grid { grid-template-columns: repeat(15, 1fr); gap: 4px; }
+  body.small #title .strand-tile { padding: 4px 2px; gap: 1px; }
+  body.small #title .st-icon { font-size: 16px; }
+  body.small #title .st-name { font-size: 8px; }
+  body.small #title .st-cost { font-size: 8px; }
+}
+/* Evolve cards in the landscape band: the base 208px card is the PC's
+   physical size, but a 764px screen is ~2.5x narrower than a PC window,
+   so it reads ~2x bigger (playtest). Compacted to the legibility floor:
+   150px wide, 11px desc (= 22 device px at dpr 2). Matching the PC's
+   screen FRACTION exactly would need ~90px cards with 8px text —
+   unreadable, so this is as close as legibility allows. */
+@media (orientation: landscape) {
+  body.small .card { width: min(20vw, 150px); padding: 12px 12px 10px; gap: 6px; }
+  body.small .card-icon { font-size: 28px; }
+  body.small .card-name { font-size: 13px; }
+  body.small .card-desc { font-size: 11px; min-height: 40px; }
+  body.small .card-key { font-size: 11px; }
 }
 #strand { margin: 6px 0 2px; width: min(560px, 86vw); }
 .strand-head { font-size: 11px; letter-spacing: 0.3em; color: var(--muted); text-align: center; margin-bottom: 8px; }

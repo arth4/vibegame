@@ -36,21 +36,19 @@ export function createUI(root, game, meta) {
   </div>
 
   <div id="title" class="overlay">
-    <div class="title-main">
-      <h1>GLOWWORM</h1>
-      <p class="tag">Feed&nbsp;&middot;&nbsp;Glow&nbsp;&middot;&nbsp;Survive</p>
-      <div class="best-title">BEST <span class="tb"></span></div>
-      <div class="controls">
-        <div><b>MOVE</b> WASD / Arrows</div>
-        <div><b>DASH</b> Space / Shift</div>
-        <div><b>PAUSE</b> P&nbsp;&nbsp;<b>MUTE</b> M</div>
-        <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap anywhere on the right</div>
-      </div>
-      <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
-      <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-      <div class="build-tag">b24 · <span class="vinfo">–</span></div>
-    </div>
+    <h1>GLOWWORM</h1>
+    <p class="tag">Feed&nbsp;&middot;&nbsp;Glow&nbsp;&middot;&nbsp;Survive</p>
+    <div class="best-title">BEST <span class="tb"></span></div>
     <div id="strand" class="hidden"></div>
+    <div class="controls">
+      <div><b>MOVE</b> WASD / Arrows</div>
+      <div><b>DASH</b> Space / Shift</div>
+      <div><b>PAUSE</b> P&nbsp;&nbsp;<b>MUTE</b> M</div>
+      <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap anywhere on the right</div>
+    </div>
+    <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
+    <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
+    <div class="build-tag">b25 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
