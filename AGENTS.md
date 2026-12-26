@@ -1,10 +1,10 @@
-# AGENTS.md — GLOWWORM Studio Charter
+# AGENTS.md — DEEP DIMENSIONS Studio Charter
 
 > How this game is built. Read this before you change anything.
 
 ## The heart of it: we build as a committee
 
-GLOWWORM is not written by a single author. It is developed by a **standing
+DEEP DIMENSIONS (GLOWWORM through R45) is not written by a single author. It is developed by a **standing
 multi-agent committee** in which a Creative Director coordinates specialists
 who build in parallel, and a Fun Evaluator and QA Engineer hold them
 accountable. No single person — including the person holding the keyboard —

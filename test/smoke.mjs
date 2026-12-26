@@ -866,13 +866,15 @@ function checkState(g) {
 // missing key doesn't crash — it silently renders a half-dressed world
 // (QA R40: the beats were silently dead on every world). Gate the tables.
 {
-  const TILES = new Set(['fracA', 'fracB', 'emberField', 'emberCrack', 'frostFern', 'iceLattice', 'geode', 'farLights', 'strata', 'inkGrain', 'wash',
+  const TILES = new Set(['fracA', 'fracB', 'emberField', 'emberCrack', 'frostFern', 'iceLattice', 'geode', 'farLights', 'strata', 'paper', 'inkBlots',
     // R42 solid-object bakes (candy/starlight/circuit)
     'gumdrops', 'candyFudge', 'sprinkles', 'starField', 'constellations', 'nebula', 'traces', 'chipGlow', 'chipAnchors',
     // R43 solid-object bakes (ocean/garden/myth/pantry)
     'godRays', 'seaFloor', 'coral', 'meadow', 'dirtPath', 'flowers', 'marble', 'greekeye', 'columns', 'tablecloth', 'crumbs', 'utensils',
-    // R44 bakes (numbers/desert/microbe/space; starField is b42's)
-    'chalkDust', 'equations', 'duneRipples', 'sandCracks', 'cacti', 'agarBase', 'agarRings', 'colonies', 'nebulaHaze', 'farPlanet',
+    // R44 bakes (numbers/desert/microbe/space; starField is b42's,
+    // starFieldDeep = space's 700px field renamed in R46 (QA b45 fold:
+    // the double definition made starlight run space's bake))
+    'chalkDust', 'equations', 'duneRipples', 'sandCracks', 'cacti', 'agarBase', 'agarRings', 'colonies', 'nebulaHaze', 'farPlanet', 'starFieldDeep',
     // b45 bakes (storm/swamp/crystal/mecha — the 20-world goal)
     'stormMottle', 'cumulus', 'puddles', 'mudBlobs', 'lilyPads', 'glowPool',
     'facetMottle', 'crystalVeins', 'geodeDots', 'plateGrid', 'pipes', 'oilStains']);
@@ -932,14 +934,18 @@ function checkState(g) {
     'bacillus', 'rodDart', 'coccus', 'vibrio', 'asteroid', 'asteroidDart', 'boulder', 'meteor',
     // b45 (storm/swamp/crystal/mecha)
     'raindrop', 'rainStreak', 'rainBlob', 'cloudSpit', 'midge', 'mosquito', 'gnat', 'sporeMoth',
-    'prism', 'shardDart', 'geodeChunk', 'crystalSpit', 'boltNut', 'screw', 'gearChunk', 'weldSpit']);
+    'prism', 'shardDart', 'geodeChunk', 'crystalSpit', 'boltNut', 'screw', 'gearChunk', 'weldSpit',
+    // b46 (inkwell v2 — paper and ink)
+    'inkDrop', 'inkFling', 'inkPuddle', 'nibSpit']);
   const WARDEN_OBJ = new Set(['candyStriped', 'pulsar', 'cpu', 'shark', 'hornet', 'gorgon', 'spoon',
     // R44
     'infinity', 'scorpion', 'virus', 'redGiant',
     // b44 rep pass (object Wardens in glow worlds)
     'leviathan', 'glacier',
     // b45 (the 20-world goal)
-    'thunderbird', 'heron', 'gemCore', 'pillarMachine']);
+    'thunderbird', 'heron', 'gemCore', 'pillarMachine',
+    // b46 (inkwell v2 nib + neon's ring — the two Warden sun-skins retired)
+    'nib', 'neonRing']);
   const PICKUP_OBJ = new Set(['wrapCandy', 'starPick', 'padPick', 'pearl', 'berry', 'coin', 'sugarCube',
     // R44
     'chalkStick', 'cactusFruit', 'nutrientDrop', 'cometShard',
@@ -949,12 +955,16 @@ function checkState(g) {
     // R44
     'tombGate', 'cactusGate', 'colonyGate', 'ringGate',
     // b45
-    'stormEye', 'lilyGate', 'geodeGate', 'gearGate']);
+    'stormEye', 'lilyGate', 'geodeGate', 'gearGate',
+    // b46 (inkwell v2)
+    'inkGate']);
   const SEG_SHAPE = new Set(['diamond', 'gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant',
     // R44
     'sigma', 'lizard', 'ciliate', 'moon',
     // b45
-    'wisp', 'firefly', 'shard', 'gearbot']);
+    'wisp', 'firefly', 'shard', 'gearbot',
+    // b46 (inkwell v2)
+    'inkworm']);
   const checkShapeNames = (s, name) => {
     if (!s || !s.shape) return;
     for (const k of ['mote', 'dart', 'husk', 'spitter']) {

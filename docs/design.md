@@ -1,4 +1,4 @@
-# GLOWWORM — Design Brief
+# DEEP DIMENSIONS — Design Brief (the GLOWWORM brief, pre-R46)
 
 > "Feed. Glow. Survive."
 

@@ -98,7 +98,9 @@ const BEATS = {
   // vy: 0 — horizontal drift only (the shared wrap formula reads b.vy;
   // a missing key made every wisp py NaN, QA R40 blocker 2).
   inkwell: {
-    n: 7, color: '#8f8fd8',
+    // R46: on the bright paper the indigo wisps go DEEPER (a light indigo
+    // sat on the cream); ink threads stirred in the page.
+    n: 7, color: '#4a44a0',
     make: (r) => ({ x: r(0, 1), y: 0.12 + r(0, 1) * 0.76, vx: 3 + r(0, 1) * 4, vy: 0,
       len: 60 + r(0, 1) * 70, amp: 6 + r(0, 1) * 8, k: 0.025 + r(0, 1) * 0.025,
       wf: 0.5 + r(0, 1) * 0.5, w: 1.3, a: 0.09 + r(0, 1) * 0.05, bf: 0.08 + r(0, 1) * 0.1, bph: r(0, 1) * TAU }),
@@ -220,15 +222,22 @@ function beatSeeds(theme) {
 // Hazard cues stay universal (the Warden's telegraph/charge/shockwave/blind
 // lines keep their red safety language — QA-verified legibility floors);
 // only the body art wears the skin.
-// The Neon Cave (reference) skin: shape {} = every default = byte-identical
-// to the shipped neon rendering. `dim` is R41 — the old hardcoded #43536e
-// was BRIGHTER than the new lamp-lit base (the dim worm glowed); the dim
-// worm must recede (darker than the local base by ≥10 L*, probe: −15.3).
+// The Neon Cave (reference) skin: enemy/mote/player geometry = every
+// default = byte-identical to the shipped neon rendering; `shape` now
+// carries only the Warden swap (R46: the spiked orb → the NEON RING).
+// `dim` is R41 — the old hardcoded #43536e was BRIGHTER than the new
+// lamp-lit base (the dim worm glowed); the dim worm must recede (darker
+// than the local base by ≥10 L*, probe: −15.3).
 const NEON_SKIN = {
   dim: { body: '#26324e', core: '#33415e', heart: '#2a3854', head: '#4a5a78' },
+  // R46 AC fold: the default spiked orb read "a white sun" (one of the two
+  // Warden sun-skins in the campaign). Now THE NEON RING — the cave's own
+  // material as the boss: a tube bent into a ring, open ends, electrode
+  // caps in the cave's blue, a flickering power core.
+  warden: { spore: '#8fb4ff', ring: '#0a0c18', void: '#05060e' },
   mote: '#a5ec82',
   relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
-  shape: {},
+  shape: { warden: { object: 'neonRing' } },
 };
 const SKINS = {
   ember: {
@@ -318,26 +327,36 @@ const SKINS = {
       pickup: { haloMul: 1.3 },
     },
   },
+  // R46 FE gate rework — PAPER AND INK (least fun of the 20; AC 5.5).
+  // The campaign's only bright world: warm cream paper, near-black ink.
+  // The contrast inverts — the swarm is DARK on a light ground (maximum
+  // legibility, and the R42 object directive: drops, flings, a puddle,
+  // a nib — not glow blobs). The player stays the only warm light: a
+  // gold core carried in an ink-dark body (THE INKWORM). THE NIB is the
+  // boss — the study's eraser.
   inkwell: {
-    player: { body: '#ffd166', core: '#fff1c0', heart: '#fff7e2', head: '#fffdf4' },
-    enemy: { mote: '#9678e6', dart: '#6d8dff', husk: '#be5ae6', spitter: '#d86fce' },
-    warden: { spore: '#b48fff', ring: '#5c4488', void: '#241a38' },
-    proj: '#f5d97a',
-    // R41: deepened so the (near-white) relight mote separates on paper.
-    mote: '#d9c690',
+    material: 'object',
+    // THE INKWORM: an ink-dark body that still owns the light — `bloom`
+    // re-points the trail + segment halos at warm gold (see the player
+    // glow pipeline), so the silhouette is ink and the aura is your light.
+    player: { body: '#262030', bloom: '#ffd166', core: '#ffd166', heart: '#fff1c0', head: '#3a3048' },
+    // near-black ink (value ~18-25), hue-neutral threat channel — the
+    // cast differentiates by SHAPE, not colour (the paper is the backdrop).
+    enemy: { mote: '#1c1626', dart: '#241c30', husk: '#141020', spitter: '#2c2440' },
+    warden: { spore: '#e8dfc8', ring: '#16121c', void: '#e8dfc8' },
+    proj: '#241c30', // ink spits — dark on paper
+    // the pickup: a drop of GOLD — the warm "want" channel on paper.
+    mote: '#ffdf80',
     dim: { body: '#140d05', core: '#1e150a', heart: '#181007', head: '#2e2212' },
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
-    // R41 shape language: BLOTCHY AND BROKEN — soft ink-blot motes, broken
-    // rings, a Warden with wide flat thorns.
     shape: {
-      mote: { spikes: 0, pulse: 0.08, blob: 1 },
-      dart: { dartLen: 0.9, dartWid: 1.5, tailDot: 1 },
-      husk: { sides: 5, spikeLen: 0.15, spin: 0.10, cracked: false, ringGap: 0.5 },
-      spitter: { sides: 4, spikeLen: 0.6 },
-      warden: { spikes: 8, spikeLenMul: 1.0, spikeWidMul: 1.9 },
-      player: { tailWide: 1.4 },
+      mote: { object: 'inkDrop' },      dart: { object: 'inkFling' },
+      husk: { object: 'inkPuddle' },    spitter: { object: 'nibSpit' },
+      warden: { object: 'nib' },
+      player: { segShape: 'inkworm', tailWide: 1.4, tailStretch: 0.9 },
       proj: { stretchMul: 1.0, wideMul: 1.3 },
-      pickup: { haloMul: 1.15 },
+      pickup: { object: 'oilDrop' },
+      portal: { object: 'inkGate' },
     },
   },
   // R42 — the SOLID-OBJECT batch (player directive: not everything is a
@@ -632,8 +651,10 @@ const SKINS = {
     material: 'object',
     // THE FIREFLY — a small DARK beetle body with a gold-glowing tail
     // lantern + 2 wing stubs. The only player whose signature is a glow on
-    // a solid body.
-    player: { body: '#3a2a14', core: '#ffd84d', heart: '#fff4d8', head: '#4a3618' },
+    // a solid body. R46 FE gate: the body value was one step too dark on
+    // the muddy bog (it vanished) — lifted ~1 step; the lantern now pops
+    // (see the tail-segment draw).
+    player: { body: '#4a3818', core: '#ffd84d', heart: '#fff4d8', head: '#5a4620' },
     dim: { body: '#14100a', core: '#6a5a28', heart: '#4a3c1c', head: '#1c160c' },
     // warm amber midges — warm danger on the cold dark (desert logic inverted)
     enemy: { mote: '#8a6a38', dart: '#9a7840', husk: '#7a5c30', spitter: '#b08848' },
@@ -686,8 +707,11 @@ const SKINS = {
     // with one bright eye dot on the facing side. The eye blinks.
     player: { body: '#d8a840', core: '#ffe8a8', heart: '#fff6e0', head: '#fffef0' },
     dim: { body: '#1a1610', core: '#28221a', heart: '#221c14', head: '#30281e' },
-    // cool steel hardware on the warm dark metal
-    enemy: { mote: '#8898b0', dart: '#98a8c0', husk: '#7888a0', spitter: '#a8b8d0' },
+    // R46 AC fold: cool steel-blue was off-palette in the warm foundry and
+    // the cast collapsed to "nuts ×3" at roster scale. Warm brass, in
+    // palette, +1 value step, and the draw cases gain eye dots + a real
+    // gear silhouette so the four kinds separate by shape.
+    enemy: { mote: '#c9a24e', dart: '#d8b25e', husk: '#b8903e', spitter: '#e0bc66' },
     warden: { spore: '#b89860', ring: '#1c1814', void: '#100e0c' },
     proj: '#ffcf70',
     mote: '#fff0d0',
@@ -783,9 +807,16 @@ function makeTiles() {
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   };
-  // Fractal quadrant → ping-pong-mirrored 256px tile.
-  const fractalTile = (view, rgb, fill, amp, vstar, sigma) => {
-    const S = 256, Q = 128;
+  // Fractal quadrant → ping-pong-mirrored tile (S px, default 256).
+  // R46 PLAYER CALL (live device test): "can't tell what the fractal is —
+  // the resolution is too poor, just looks like random dots." The 256px
+  // bakes were UP-scaled 1.7-3x to their draw size, turning 1px filaments
+  // into blurry dot-blobs. Baking at 512/1024 makes the draw a DOWNSCALE
+  // (supersampled): the filaments read as lines again. The bake cost was
+  // trivial (16-19ms at 256) and neon's first draw had the most headroom
+  // in the campaign, so the resolution is free.
+  const fractalTile = (view, rgb, fill, amp, vstar, sigma, S = 256) => {
+    const Q = S / 2;
     const q = new Float32Array(Q * Q);
     const step = view.scale / (Q - 1);
     for (let py = 0; py < Q; py++) {
@@ -834,9 +865,9 @@ function makeTiles() {
     // filament web (whisper) + Mandelbrot seahorse valley (the visible read,
     // now at α 0.22 / 760px — the "invisible background" fix).
     fracA: () => fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
-      [143, 180, 255], 0.05, 0.30, 45, 5),
+      [143, 180, 255], 0.05, 0.30, 45, 5, 512),   // 512px bake, drawn at 440 (downscale)
     fracB: () => fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
-      [150, 168, 240], 0.06, 0.55, 55, 6),
+      [150, 168, 240], 0.06, 0.55, 55, 6, 1024), // 1024px bake, drawn at 760 (downscale)
     // EMBER: soft 2-octave magma braise (0.35+0.5n — the 0.25+0.75n variant
     // plate-rejected as a cloud pattern) under a web of FINE hairline cracks
     // (high escape band vstar 45: low bands read as chunky "crown" wallpaper
@@ -946,15 +977,79 @@ function makeTiles() {
         + 0.3 * Math.sin(TAU * (2 * u + 0.9) + 2.4);
       return Math.max(0, 0.35 + 0.65 * Math.sin(TAU * 2 * v + 0.5 * w));
     }),
-    // INKWELL: per-pixel paper grain under near-opaque deep-indigo ink
-    // washes (the one source-over layer — a darkening can only reach the
-    // wash's own luminance, so the blotches go deep to read).
-    inkGrain: () => canvasTile(256, [235, 215, 180], (x, y) => 0.3 + 0.7 * hash2(x, y, 41)),
-    wash: () => torusBlob(512, [
-      { x: 0.20, y: 0.22, r: 0.20, a: 0.85 }, { x: 0.72, y: 0.16, r: 0.16, a: 0.75 },
-      { x: 0.82, y: 0.68, r: 0.24, a: 0.9 }, { x: 0.38, y: 0.74, r: 0.18, a: 0.8 },
-      { x: 0.50, y: 0.44, r: 0.30, a: 0.6 },
-    ], [40, 36, 92]),
+    // INKWELL v2 (R46 rework) — PAPER: a warm fiber mottle (3 isotropic
+    // pnoise octaves — seam-exact) + 3 age stains at TORUS distance (a
+    // wrapped stain is its own seam). A continuous low-contrast field:
+    // noflip, and the layer alpha stays soft so the paper reads matte.
+    paper: () => canvasTile(512, [122, 104, 68], (x, y) => {
+      const u = x / 512, v = y / 512;
+      let a = 0.35 + 0.30 * (0.55 * pnoise(u * 6, v * 6, 6, 91)
+        + 0.30 * pnoise(u * 17, v * 17, 17, 97)
+        + 0.15 * pnoise(u * 47, v * 47, 47, 103));
+      for (const [sx, sy, sr] of [[0.30, 0.62, 0.16], [0.78, 0.30, 0.22], [0.55, 0.10, 0.13]]) {
+        let du = Math.abs(u - sx); if (du > 0.5) du = 1 - du;
+        let dv = Math.abs(v - sy); if (dv > 0.5) dv = 1 - dv;
+        a += 0.14 * Math.exp(-(du * du + dv * dv) / (2 * sr * sr));
+      }
+      return Math.max(0.15, Math.min(0.85, a));
+    }),
+    // INKWELL v2 — INK BLOTS (the referent layer): an aperiodic field of
+    // near-black splats with satellite droplets + 2 dry-brush strokes.
+    // b46 re-shoot catch: at 640px the cell lattice was LOCKABLE — the
+    // flip hash rolled the same flip on adjacent rows (1/4 odds, twice in
+    // one frame), so the blot groups repeated on a 640px grid. Now the
+    // tile is OVERSIZED: 1024 bake drawn at 1600 (> the 1440 roster
+    // frame, > the 720 phone viewport) — no horizontal repeat exists in
+    // any frame, and the vertical repeat is one world-travel away. Every
+    // object stays inside the margin, so the (rare) vertical neighbour
+    // is vflip-mirrored by the ground loop.
+    inkBlots: () => {
+      const S = 1024, rng = mulberry32(501), M = 110;
+      const cv = document.createElement('canvas'); cv.width = cv.height = S;
+      const ctx = cv.getContext('2d');
+      const INK = '#16121c';
+      for (let i = 0; i < 9; i++) {
+        const cx = M + rng() * (S - 2 * M), cy = M + rng() * (S - 2 * M);
+        const R = 45 + rng() * 85;
+        const n = 8 + Math.floor(rng() * 4);
+        const radii = [];
+        for (let k = 0; k < n; k++) radii.push(R * (0.68 + rng() * 0.6));
+        ctx.beginPath();
+        for (let k = 0; k < n; k++) {
+          const a2 = (k / n) * TAU;
+          if (k === 0) ctx.moveTo(cx + Math.cos(a2) * radii[k], cy + Math.sin(a2) * radii[k]);
+          else ctx.lineTo(cx + Math.cos(a2) * radii[k], cy + Math.sin(a2) * radii[k]);
+        }
+        ctx.closePath(); ctx.fillStyle = INK; ctx.fill();
+        const nd = 2 + Math.floor(rng() * 3);
+        for (let d = 0; d < nd; d++) {
+          const da = rng() * TAU, dist = R * (1.5 + rng() * 1.8), dr = R * (0.10 + rng() * 0.22);
+          const dx = cx + Math.cos(da) * dist, dy = cy + Math.sin(da) * dist;
+          if (dx < M || dx > S - M || dy < M || dy > S - M) continue; // no seam crossing
+          ctx.beginPath(); ctx.arc(dx, dy, dr, 0, TAU); ctx.fill();
+        }
+      }
+      for (let b = 0; b < 2; b++) {
+        const x0 = M + rng() * (S - 2 * M), y0 = M + rng() * (S - 2 * M);
+        const la = rng() * TAU, len = 270 + rng() * 220;
+        const x1 = x0 + Math.cos(la) * len, y1 = y0 + Math.sin(la) * len;
+        if (Math.min(x0, x1) < M || Math.max(x0, x1) > S - M ||
+            Math.min(y0, y1) < M || Math.max(y0, y1) > S - M) continue;
+        ctx.lineCap = 'round'; ctx.strokeStyle = INK;
+        ctx.lineWidth = 20 + rng() * 12;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+        for (let k = 0; k < 3; k++) { // bristle dashes — the dry-brush streak
+          const f0 = 0.25 + k * 0.22, f1 = f0 + 0.13;
+          const ox = -Math.sin(la) * (14 + k * 6), oy = Math.cos(la) * (14 + k * 6);
+          ctx.lineWidth = 5 + rng() * 3;
+          ctx.beginPath();
+          ctx.moveTo(x0 + (x1 - x0) * f0 + ox, y0 + (y1 - y0) * f0 + oy);
+          ctx.lineTo(x0 + (x1 - x0) * f1 + ox, y0 + (y1 - y0) * f1 + oy);
+          ctx.stroke();
+        }
+      }
+      return cv;
+    },
     // ================= R42 — SOLID-OBJECT WORLDS (art-b42 probe, verbatim) =
     // The object bakes bake FILL + EDGE + flat shade into the pixel — a
     // gumdrop you could lick, a star with points, a copper trace with a via
@@ -972,16 +1067,25 @@ function makeTiles() {
       // starfield/coral logic), and the per-cell flips keep neighbours
       // different. Torus wrap unchanged, so domes may cross the seam.
       const rng = mulberry32(77);
+      // R46 (AC b45 fold): a vertical luminance step at ~62% width in the
+      // roster frame. Not a bake seam (the field is torus-continuous) — the
+      // per-cell FLIP on a tile whose cells are each dominated by one or two
+      // HUGE domes: the mirrored cell parks a different colour mass against
+      // the seam, so the cell boundary reads as a hard line. Mint was also
+      // off-palette (hue ~150 in a hue-335 world) — it read as green slime.
+      // Fix: all in-palette (strawberry/cream/lilac) and a DENSER field of
+      // smaller domes, so no single dome owns a cell's tone and the flip's
+      // rearrangement can't produce a lockable step at the boundary.
       const cols = [
         [0.98, 0.62, 0.80],   // strawberry
-        [0.50, 0.90, 0.70],   // mint
+        [1.00, 0.93, 0.80],   // cream (was mint — off-palette hue)
         [0.74, 0.64, 0.95],   // lilac
       ];
       const domes = [];
-      for (let i = 0; i < 7; i++) {
+      for (let i = 0; i < 10; i++) {
         domes.push({
           x: rng(), y: rng(),
-          r: 0.16 + rng() * 0.22,
+          r: 0.11 + rng() * 0.17,
           a: 0.62 + rng() * 0.10,
           col: cols[i % 3],
         });
@@ -1880,7 +1984,9 @@ function makeTiles() {
     },
     // SPACE — star field (anchor, additive): a cell-hashed star dot field.
     // Integer cell count + dots contained in their cell = wrap-exact.
-    starField: () => canvasTile(700, [200, 210, 255], (x, y) => {
+    // R46: renamed from starField (QA fold — the double definition made
+    // JS keep THIS one, so starlight secretly ran space's bake since b44).
+    starFieldDeep: () => canvasTile(700, [200, 210, 255], (x, y) => {
       const N = 35, cs = 700 / N;
       const ix = Math.floor(x / cs), iy = Math.floor(y / cs);
       const h = mulberry32(ix * 731 + iy * 397 + 263);
@@ -2167,6 +2273,12 @@ function makeTiles() {
       for (let i = 0; i < nX; i++) xs.push(S * (0.18 + 0.64 * (i / nX) + (rng() - 0.5) * 0.3 / nX));
       for (let i = 0; i < nY; i++) ys.push(S * (0.18 + 0.64 * (i / nY) + (rng() - 0.5) * 0.3 / nY));
       xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
+      // QA fold (b45): the tile boundary is a plate junction too — without a
+      // cut at c=0, cells whose flip bits agree meet back-to-back with no
+      // weld (a soft tone step at the boundary). A virtual cut at 0 puts a
+      // seam + bevel + rivet row on every plate junction, boundary included
+      // (the torus-modded rivet stamps already cover both edges).
+      xs.push(0); ys.push(0);
       // torus-even rivet positions per seam (even spacing across the seam),
       // pre-stamped into a lookup (QA timing #5: 20 per-pixel torus checks ×
       // 810k px was the mecha hitch — a 9×9 stamp per rivet is 1620 ops total)
@@ -2953,6 +3065,16 @@ export class Renderer {
       fillPoly(ctx, discPts(px, py, R * 0.45), '#0c0a08', 0.98 * gr); // the dark center hole
       strokePoly(ctx, discPts(px, py, R * 0.45), Math.max(1, 2 * S), '#6a5a44', 0.8 * gr);
       corePx(ctx, px, py, r * 0.08, '#e8a848', 0.8 * gr);
+    } else if (obj === 'inkGate') { // the descent: an ink ring brushed onto the page
+      // inkwell v2 (R46): a dry-brush ring — 3 offset arcs, each with an
+      // open end (the brush lifted) — around a dark ink pool; the page
+      // shows through the centre as the "down".
+      const rot = t * 0.4;
+      for (const [off, w, g] of [[-0.09, r * 0.30, 0.7], [0, r * 0.24, 0.5], [0.09, r * 0.17, 0.9]]) {
+        strokeArc(ctx, px, py, r * (0.78 + off), rot + g * 0.6, rot + TAU - g * 0.4, Math.max(1.5, w), '#16121c', 0.9 * gr);
+      }
+      fillPoly(ctx, discPts(px, py, r * 0.5), '#16121c', 0.9 * gr); // the ink pool
+      corePx(ctx, px, py, r * 0.16, '#e8dfc8', 0.9 * gr);          // the page through
     }
   }
 
@@ -3297,7 +3419,24 @@ export class Renderer {
         for (let iy = 0; iy < ny; iy++) {
           const h = (ix + wx) * 374761393 + (iy + wy) * 668265263 + L.z * 1013904223;
           const v = (Math.imul(h ^ (h >>> 13), 1274126177) ^ (h >>> 16)) >>> 0;
-          const fx = (v & 1) ? -1 : 1, fy = ((v >>> 1) & 1) ? -1 : 1;
+          const fx = (v & 1) ? -1 : 1;
+          let fy = ((v >>> 1) & 1) ? -1 : 1;
+          // R46 vflip (numbers equations + inkwell blots, AC b45 fold): the
+          // hash roll gave the two visible rows the SAME flip, so the frame
+          // showed the same arrangement a tile-height apart — a lockable
+          // content period. vflip inverts fy on odd WORLD rows, which
+          // deterministically breaks that roll (the frame's rows now differ)
+          // and ties the flip to row parity so it can't re-lock on the same
+          // rows. HONEST SCOPE (QA b46): adjacent rows' base bits are
+          // independent (avalanche hash), so an adjacent-row MATCH remains
+          // possible at P=1/2 — vflip only reshuffles which hash rolls
+          // match. What keeps a repeat out of a single frame is the
+          // oversized layer (s > frame height): any match is ≥ one
+          // frame-travel away. Seam-exact either way: the bakes are
+          // margin-contained / torus-exact, so a mirrored edge shows the
+          // same (empty) content across the seam. Travels with the content
+          // (the row index changes exactly when the content slides a tile).
+          if (L.vflip && ((iy + wy) & 1)) fy = -fy;
           // b44 follow-up (FE folds #2/#3 + coordinator): a MIRROR cannot
           // break a small-N object lattice — a cactus PAIR mirrors onto the
           // same pair, a plate cluster onto the same cluster. `jit` layers
@@ -3586,6 +3725,10 @@ export class Renderer {
     const pCore = skp.core || CFG.palette.playerCore;
     const pHeart = skp.heart || '#fff6d8';
     const pHead = skp.head || '#ffffff';
+    // R46 (inkwell v2): a player whose BODY is dark (THE INKWORM) still
+    // owns the light — skin.player.bloom re-points the trail + segment
+    // halos at the warm colour while the silhouette stays ink-dark.
+    const pBloom = skp.bloom || null;
     // R41: the dim recede blends toward the WORLD's dark (skin.dim), not a
     // shared steel — the old #43536e was BRIGHTER than the new lamp-lit
     // bases, so the dim worm glowed instead of receding. Per-world targets
@@ -3609,10 +3752,10 @@ export class Renderer {
     // 1.2×) and the shape is enlarged so it reaches PAST the rim — the
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
-    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot'].includes(pshp.segShape);
+    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot', 'inkworm'].includes(pshp.segShape);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, bodyC,
+      this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, pBloom || bodyC,
         Math.max(0, t.life / 0.35) * (objSeg ? 0.3 : 0.5) * ga);
     }
     const x = sx(p.x), y = sy(p.y);
@@ -3652,10 +3795,10 @@ export class Renderer {
       // shadowBlur — pre-2013 engines): the old point glow, as shipped.
       const segA = Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * (objSeg ? 0.5 : 1) * ga;
       if (this.shadowOk) {
-        ctx.shadowColor = withAlpha(bodyC, Math.min(1, segA / Math.max(0.001, bodyA)));
+        ctx.shadowColor = withAlpha(pBloom || bodyC, Math.min(1, segA / Math.max(0.001, bodyA)));
         ctx.shadowBlur = r * S * (objSeg ? 1.7 : 3.0) * beacon * gl;
       } else {
-        this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl, bodyC, segA);
+        this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl, pBloom || bodyC, segA);
       }
       ctx.globalAlpha = bodyA;
       // shape.player.segShape (R41): frost's worm is CRYSTALLINE — diamond
@@ -3835,8 +3978,21 @@ export class Renderer {
             fillPoly(ctx, hd, bodyC); strokePoly(ctx, hd, Math.max(0.75, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
             corePx(ctx, bx + c * rPx * 1.1, by + s * rPx * 1.1, rPx * 0.16, '#ffffff');
           } else if (i === 2) { // the TAIL wears the lantern — the firefly's signature: a glow on a dark body
+            // R46 FE gate: the lantern was a 0.38r dot — on the bog it had
+            // to POP. Now an additive warm-gold halo + a bigger white-hot
+            // core, pulsing on the same breath.
             const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
-            corePx(ctx, bx - c * rPx * 0.7, by - s * rPx * 0.7, rPx * 0.38 * (0.85 + 0.3 * lp), segC, 0.95);
+            const lx = bx - c * rPx * 0.75, ly = by - s * rPx * 0.75;
+            const lr = rPx * (0.5 + 0.12 * lp);
+            const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 2.8);
+            lg.addColorStop(0, 'rgba(255, 214, 80, 0.9)');
+            lg.addColorStop(0.45, 'rgba(255, 186, 50, 0.38)');
+            lg.addColorStop(1, 'rgba(255, 160, 30, 0)');
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr * 2.8, 0, TAU); ctx.fill();
+            ctx.restore();
+            corePx(ctx, lx, ly, lr, '#ffdf70', 1);
+            corePx(ctx, lx, ly, lr * 0.5, '#fff8e0', 1);
           } else corePx(ctx, bx - c * rPx * 0.4, by - s * rPx * 0.4, rPx * 0.16, segC, 0.8);
         } else if (pshp.segShape === 'shard') {           // THE SHARD — an elongated gold crystal, pointy leading face + bright facet
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
@@ -3850,6 +4006,20 @@ export class Renderer {
           fillPoly(ctx, fac, mixHex(segC, '#ffffff', 0.45), 0.85);
           if (i === 0) { const [fx0, fy0] = P(0.5 * k, 0); corePx(ctx, fx0, fy0, rPx * 0.2, '#ffffff'); }
           else corePx(ctx, bx - c * rPx * 0.3, by - s * rPx * 0.3, rPx * 0.16, segC, 0.8);
+        } else if (pshp.segShape === 'inkworm') {         // THE INKWORM — ink-dark drops, your gold core inside
+          // inkwell v2 (R46): the campaign's only dark player — a drop of
+          // ink per segment, the warm gold core carried in it (the bloom
+          // pipeline re-points the halos at the gold, so the light stays
+          // yours while the silhouette is ink).
+          // R46 AC fold: at roster scale the 0.42r core + 0.15r glint read
+          // as "two white eye dots" and the gold was invisible — the
+          // "carrying light" half of the referent died. The head core is
+          // now BIG (0.58r) and the glint a small off-centre highlight, so
+          // the gold reads as THE light at every scale.
+          const body = discPts(bx, by, rPx * 1.15);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.3), 0.9);
+          corePx(ctx, bx, by, rPx * (i === 0 ? 0.58 : 0.3), coreC, 0.95); // the gold core — the light in the ink
+          if (i === 0) corePx(ctx, bx - rPx * 0.22, by - rPx * 0.22, rPx * 0.12, '#fffef4', 0.85); // a page glint, not an eye
         } else if (pshp.segShape === 'gearbot') {         // THE GEARBOT — a small gold gear: teeth on a ring, a hub, a blinking eye
           const R = rPx * 1.05;
           ctx.save(); ctx.translate(bx, by); ctx.rotate(p.facing + t * 1.2);
@@ -4724,40 +4894,129 @@ export class Renderer {
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
         corePx(ctx, x + c * r * 1.5, y + s * r * 1.5, r * 0.24 * (0.7 + ready * 0.6), light, 0.95); // the glowing tip
         break; }
-      // MECHA — nuts & bolts: small hardware, cool steel on warm dark metal
-      case 'boltNut': { // a hex nut
+      // MECHA — nuts & bolts: small hardware, WARM BRASS on warm dark metal.
+      // R46 AC fold: the cast collapsed to "nuts ×3" at roster scale — each
+      // kind now carries an eye dot that survives the scale (the machines
+      // are looking at you) and a distinct silhouette.
+      case 'boltNut': { // a hex nut, an eye turned toward you
         const rot = e.angle + t * 0.4;
+        const c = Math.cos(e.angle), s = Math.sin(e.angle);
         const pts = [0, 1, 2, 3, 4, 5].map(k => [x + Math.cos(rot + k * TAU / 6) * r, y + Math.sin(rot + k * TAU / 6) * r]);
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge, 0.9);
         fillPoly(ctx, discPts(x, y, r * 0.45), mixHex(color, '#000000', 0.55), 0.95); // the hole
+        corePx(ctx, x + c * r * 0.62, y + s * r * 0.62, r * 0.2, '#fff4d8', 0.95); // the eye
         break; }
-      case 'screw': { // a round head with a slot line + a slim shaft tail
+      case 'screw': { // a SCREW: a round head, a LIGHT slot, a threaded shank
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        line(ctx, x - c * r * 0.4, y - s * r * 0.4, x - c * r * 1.6, y - s * r * 1.6, Math.max(0.8, 1.6 * S), mixHex(color, '#000000', 0.15), 0.9);
-        fillPoly(ctx, discPts(x + c * r * 0.3, y + s * r * 0.3, r * 0.75), color);
-        strokePoly(ctx, discPts(x + c * r * 0.3, y + s * r * 0.3, r * 0.75), Math.max(0.75, 1.1 * S), edge, 0.9);
-        line(ctx, x + c * r * 0.3 - s * r * 0.5, y + s * r * 0.3 + c * r * 0.5,
-          x + c * r * 0.3 + s * r * 0.5, y + s * r * 0.3 - c * r * 0.5, Math.max(0.6, 1 * S), edge, 0.9); // the slot
-        break; }
-      case 'gearChunk': { // a small toothed gear
-        const rot = e.angle + t * 0.5, R = r * 0.85;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-        for (let k = 0; k < 7; k++) {
-          const a2 = (k / 7) * TAU;
-          line(ctx, Math.cos(a2) * R * 0.8, Math.sin(a2) * R * 0.8,
-            Math.cos(a2) * R * 1.3, Math.sin(a2) * R * 1.3, Math.max(1, R * 0.5), color, 0.95);
+        const hx = x - c * r * 0.4, hy = y - s * r * 0.4;
+        const tx = x - c * r * 1.7, ty = y - s * r * 1.7;
+        // R46 AC fold (round 2): the near-black slot read as a SECOND HUB
+        // HOLE at roster scale — indistinguishable from the nut and the
+        // gear-chunk, and the object itself was unfindable ("a tiny gold
+        // dash"). Shape is what reads at this scale: head + a shank that
+        // sticks out with THREAD TICKS, and the slot cut LIGHTER than the
+        // metal (a highlight line, not a dark smudge) — with the eye in
+        // it, the head stages as the classic plus-on-a-circle screw glyph.
+        line(ctx, hx, hy, tx, ty, Math.max(0.9, 2 * S), mixHex(color, '#000000', 0.15), 0.9); // the shank
+        for (let k = 1; k <= 3; k++) { // the threads
+          const f = 0.3 + k * 0.22;
+          const px = hx + (tx - hx) * f, py = hy + (ty - hy) * f;
+          line(ctx, px - s * r * 0.22, py + c * r * 0.22, px + s * r * 0.22, py - c * r * 0.22, Math.max(0.6, 0.9 * S), mixHex(color, '#000000', 0.35), 0.85);
         }
-        fillPoly(ctx, discPts(0, 0, R), color);
-        strokePoly(ctx, discPts(0, 0, R), Math.max(0.75, 1.1 * S), edge, 0.9);
-        fillPoly(ctx, discPts(0, 0, R * 0.4), mixHex(color, '#000000', 0.5), 0.95); // the hub hole
+        const cxh = x + c * r * 0.3, cyh = y + s * r * 0.3;
+        fillPoly(ctx, discPts(cxh, cyh, r * 0.75), color);
+        strokePoly(ctx, discPts(cxh, cyh, r * 0.75), Math.max(0.75, 1.1 * S), edge, 0.9);
+        line(ctx, cxh - s * r * 0.5, cyh + c * r * 0.5, cxh + s * r * 0.5, cyh - c * r * 0.5, Math.max(0.9, 1.8 * S), mixHex(color, '#ffffff', 0.55), 0.95); // the light slot
+        corePx(ctx, cxh, cyh, r * 0.14, '#fff4d8', 0.9); // the eye (in the slot)
+        break; }
+      case 'gearChunk': { // a BROKEN gear — a real silhouette, not a disc with whiskers
+        const rot = e.angle + t * 0.5, R = r * 0.72, N = 8;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+        // 8 trapezoid teeth as one toothed polygon (reads at any scale).
+        // R46 AC fold: the chunk was a COMPLETE 8-tooth brass gear — the
+        // player's GEARBOT is a 10-tooth brass gear with an eye, so player
+        // and enemy staged as the same object. One tooth sheared off (a
+        // flat gap at the root radius) + a BIG hub hole: a broken gear
+        // can never read as the player's working one.
+        const pts = [];
+        for (let k = 0; k < N; k++) {
+          const a0 = (k / N) * TAU, a1 = ((k + 0.5) / N) * TAU, a2 = ((k + 1) / N) * TAU;
+          if (k === 2) { // the sheared segment
+            pts.push([Math.cos(a0 + 0.05) * R, Math.sin(a0 + 0.05) * R],
+              [Math.cos(a2 - 0.05) * R, Math.sin(a2 - 0.05) * R]);
+            continue;
+          }
+          const at = a0 + 0.09, bt = a0 + 0.22;
+          pts.push([Math.cos(at) * R * 1.35, Math.sin(at) * R * 1.35],
+            [Math.cos(bt) * R * 1.35, Math.sin(bt) * R * 1.35],
+            [Math.cos(a1) * R, Math.sin(a1) * R],
+            [Math.cos(a2 - 0.02) * R, Math.sin(a2 - 0.02) * R]);
+        }
+        fillPoly(ctx, pts, color);
+        strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
+        fillPoly(ctx, discPts(0, 0, R * 0.55), mixHex(color, '#000000', 0.5), 0.95); // the hub hole (big — the void where the axle was)
         ctx.restore();
         break; }
-      case 'weldSpit': { // a bolt head with a glowing weld tip (spits sparks)
+      case 'weldSpit': { // a bolt head with a NOZZLE and a glowing weld tip
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        fillPoly(ctx, discPts(x, y, r * 0.85), color); strokePoly(ctx, discPts(x, y, r * 0.85), Math.max(0.75, 1.2 * S), edge, 0.9);
+        fillPoly(ctx, discPts(x, y, r * 0.8), color); strokePoly(ctx, discPts(x, y, r * 0.8), Math.max(0.75, 1.2 * S), edge, 0.9);
+        // the nozzle: a short cone toward the player (the spitter's mouth)
+        fillPoly(ctx, [[x + c * r * 0.55 - s * r * 0.4, y + s * r * 0.55 + c * r * 0.4],
+          [x + c * r * 1.35, y + s * r * 1.35],
+          [x + c * r * 0.55 + s * r * 0.4, y + s * r * 0.55 - c * r * 0.4]], color);
+        strokePoly(ctx, [[x + c * r * 0.55 - s * r * 0.4, y + s * r * 0.55 + c * r * 0.4],
+          [x + c * r * 1.35, y + s * r * 1.35],
+          [x + c * r * 0.55 + s * r * 0.4, y + s * r * 0.55 - c * r * 0.4]], Math.max(0.75, 1 * S), edge, 0.9);
+        corePx(ctx, x - c * r * 0.3, y - s * r * 0.3, r * 0.2, '#fff4d8', 0.95); // the eye (rear of the head)
         ctx.globalCompositeOperation = 'lighter';
-        corePx(ctx, x + c * r * 1.1, y + s * r * 1.1, r * (0.3 + 0.25 * ready) * (0.75 + 0.25 * Math.sin(t * 18)), '#ffd880', 0.9);
+        corePx(ctx, x + c * r * 1.45, y + s * r * 1.45, r * (0.3 + 0.25 * ready) * (0.75 + 0.25 * Math.sin(t * 18)), '#ffd880', 0.9);
         ctx.globalCompositeOperation = 'source-over';
+        break; }
+      // INKWELL v2 (R46 rework) — the ink swarm on paper: near-black, no
+      // glow; the cast differentiates by silhouette (drop / fling / puddle /
+      // nib). Paper-white glints are the page showing through.
+      case 'inkDrop': { // a teardrop of ink, the point aimed at you
+        const a = e.angle;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        const pts = [[0, -r * 1.15], [r * 0.5, -r * 0.15], [r * 0.68, r * 0.45],
+          [0, r * 0.85], [-r * 0.68, r * 0.45], [-r * 0.5, -r * 0.15]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
+        corePx(ctx, r * 0.22, -r * 0.05, r * 0.18, '#f2ecda', 0.9); // the page glint
+        ctx.restore();
+        break; }
+      case 'inkFling': { // a flung drop: a head + a bristling tail streak
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        line(ctx, x - c * r * 0.4, y - s * r * 0.4, x - c * r * 2.2, y - s * r * 2.2, Math.max(0.8, 1.6 * S), color, 0.85);
+        line(ctx, x - c * r * 1.1, y - s * r * 1.1, x - c * r * 1.95, y - s * r * 1.75, Math.max(0.6, 1 * S), color, 0.5); // bristle dash
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        const pts = [[0, -r * 0.95], [r * 0.62, -r * 0.05], [r * 0.48, r * 0.6],
+          [0, r * 0.8], [-r * 0.48, r * 0.6], [-r * 0.62, -r * 0.05]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1 * S), edge, 0.9);
+        ctx.restore();
+        break; }
+      case 'inkPuddle': { // a blot creature: a breathing ink blob, PAPER-WHITE eyes
+        const a = e.angle, ph = e.x * 0.05 + e.y * 0.07;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        const n = 8, pts = [];
+        for (let k = 0; k < n; k++) {
+          const a2 = (k / n) * TAU;
+          const rr = r * (0.92 + 0.16 * Math.sin(t * 1.6 + ph + k * 2.1));
+          pts.push([Math.cos(a2) * rr, Math.sin(a2) * rr * 0.85]);
+        }
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge, 0.9);
+        corePx(ctx, r * 0.38, -r * 0.26, r * 0.15, '#f2ecda', 0.95); // the eyes
+        corePx(ctx, r * 0.38, r * 0.26, r * 0.15, '#f2ecda', 0.95); // (page showing through)
+        ctx.restore();
+        break; }
+      case 'nibSpit': { // a small nib facing you: a slit glint + a breather hole
+        const a = e.angle;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+        const pts = [[r * 1.05, 0], [r * 0.1, r * 0.75], [-r * 0.75, r * 0.42],
+          [-r * 0.75, -r * 0.42], [r * 0.1, -r * 0.75]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
+        line(ctx, r * 0.9, 0, r * 0.12, 0, Math.max(0.6, 0.9 * S), mixHex(color, '#ffffff', 0.5), 0.8); // the slit
+        corePx(ctx, 0, 0, r * 0.13, '#f2ecda', 0.9); // the breather (page through)
+        ctx.restore();
         break; }
     }
   }
@@ -4902,14 +5161,20 @@ export class Renderer {
       // big pickup).
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang * 0.3 + Math.sin(t * 0.7) * 0.15);
       const p = 1 + 0.05 * Math.sin(t * 1.4);
-      // b44 rep pass (Art Critic): v1's loops overlapped (offset 0.72r <
-      // radius 0.85r) — a VENN DIAGRAM, a set-theory picture. A lemniscate's
-      // loops TOUCH side by side: centre offset = loop radius.
-      for (const off of [-r * 0.85 * p, r * 0.85 * p]) {
-        strokeArc(ctx, off, 0, r * 0.85 * p, 0, TAU, Math.max(2, 5 * S), edgeC, 0.9, false);
-        strokeArc(ctx, off, 0, r * 0.85 * p, 0, TAU, Math.max(1.5, 3.2 * S), bodyC, 0.95, false);
-        strokeArc(ctx, off, 0, r * 0.58 * p, 0, TAU, Math.max(1, 1.6 * S), light, 0.8, false);
+      // b44 rep pass: v1's loops overlapped — a VENN DIAGRAM. b45 AC fold:
+      // two TANGENT circles still read as Venn (the loops never pinch). Now
+      // a true Bernoulli lemniscate — one chalk curve pinched to a point at
+      // the centre: x = a·cos t/(1+sin²t), y = a·sin t·cos t/(1+sin²t).
+      const a = 1.7 * r * p; // half-width (the loops reach ±a at t=0, π)
+      const N = 72, pts = [];
+      for (let i = 0; i < N; i++) {
+        const th = i / N * TAU, s = Math.sin(th), c = Math.cos(th), d = 1 + s * s;
+        pts.push([a * c / d, a * s * c / d]);
       }
+      strokePoly(ctx, pts, Math.max(2, 5 * S), edgeC, 0.9, false);
+      strokePoly(ctx, pts, Math.max(1.5, 3.2 * S), bodyC, 0.95, false);
+      for (let i = 0; i < N; i++) { pts[i][0] *= 0.78; pts[i][1] *= 0.78; } // the worn chalk heart
+      strokePoly(ctx, pts, Math.max(1, 1.6 * S), light, 0.8, false);
       corePx(ctx, 0, 0, r * 0.16, '#ffffff');
       ctx.restore();
     } else if (obj === 'scorpion') { // THE SCORPION — fat open claws, splayed legs, a jointed tail over the back, a small stinger
@@ -5086,7 +5351,10 @@ export class Renderer {
       const wingEdge = mixHex(wing, '#000000', 0.45);
       const flap = Math.sin(t * 2.2) * 0.18; // slow, heavy wing beat
       for (const off of [-1, 1]) {
-        const f = off * (1 + flap * 2);
+        // R46 (AC b45: "one wing" — a real bug): the wing points multiply
+        // by `off * ... * f`, so f must NOT carry the sign — `off * (1+..)`
+        // squared the sign and both wings drew on the SAME side, stacked.
+        const f = 1 + flap * 2;
         const pts = [
           [r * 0.5, off * r * 0.25],
           [r * 0.15, off * r * 1.35 * f],
@@ -5112,32 +5380,42 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
       corePx(ctx, r * 0.45, 0, r * 0.16, '#ffffff', 0.9);
       ctx.restore();
-    } else if (obj === 'heron') { // THE HERON — a tall thin S: long neck, long beak, long legs
-      // a museum-diorama silhouette: the dark teal-grey of the bog, the red
-      // hazard code stays on the universal ring + telegraph.
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    } else if (obj === 'heron') { // THE HERON — a museum-diorama SIDE PROFILE
+      // R46 FE gate: v1's two-segment stick neck + disc body read "bird
+      // stick figure," and the full-body rotate(ang) TUMBLED the profile.
+      // Now a fixed side profile, flipped (never rotated) to face the
+      // player: a real S-neck, an elongated body, a needle beak, stilt
+      // legs — tall as the staging ring. The red hazard code stays on the
+      // universal ring + telegraph.
+      ctx.save(); ctx.translate(x, y);
+      ctx.scale(Math.cos(ang) < 0 ? -1 : 1, 1); // face the player, don't tumble
       const hb = (skW && skW.spore) || '#4a5a54';
       const hbEdge = mixHex(hb, '#000000', 0.4);
-      const hbLight = mixHex(hb, '#ffffff', 0.3);
-      const sway = Math.sin(t * 1.4) * 0.06;
-      for (const off of [-1, 1]) { // two long legs, a knee bend each
-        line(ctx, off * r * 0.15, r * 0.3, off * r * 0.35, r * 0.95, Math.max(1, 1.8 * S), hb, 0.9);
-        line(ctx, off * r * 0.35, r * 0.95, off * r * 0.28 + sway * r, r * 1.6, Math.max(1, 1.4 * S), hb, 0.9);
+      const hbLight = mixHex(hb, '#ffffff', 0.35);
+      const sway = Math.sin(t * 1.4) * 0.05 * r;
+      // the stilt legs: thin, a backward knee, the rear leg lifted mid-stride
+      for (const [hip, lift] of [[0.30, 0], [-0.12, r * 0.30]]) {
+        const kx = hip * r + r * 0.14, ky = r * 0.88 - lift * 0.4;
+        line(ctx, hip * r, r * 0.22, kx, ky, Math.max(1, 1.4 * S), hb, 0.95);
+        line(ctx, kx, ky, hip * r - r * 0.10, r * 1.62 - lift, Math.max(1, 1.2 * S), hb, 0.95);
       }
-      // the plump body + a pointed tail
-      fillPoly(ctx, discPts(0, 0, r * 0.9), hb);
-      fillPoly(ctx, triPts([-r * 0.7, -r * 0.15], [-r * 1.5, r * 0.1], [-r * 0.7, r * 0.35]), hb, 0.95);
-      strokePoly(ctx, discPts(0, 0, r * 0.9), Math.max(1, 2 * S), hbEdge, 0.9);
-      // the long S-neck: two segments rising, curving forward
-      const n1x = r * 0.55, n1y = -r * 0.9;
-      const hx = r * 0.3 + sway * 2 * r, hy = -r * 1.45;
-      line(ctx, r * 0.35, -r * 0.2, n1x, n1y, Math.max(1.5, 2.6 * S), hb, 0.95);
-      line(ctx, n1x, n1y, hx, hy, Math.max(1.5, 2.2 * S), hb, 0.95);
-      // the small head + the long thin beak toward +x
-      fillPoly(ctx, discPts(hx, hy, r * 0.22), hb);
-      strokePoly(ctx, discPts(hx, hy, r * 0.22), Math.max(0.75, 1.4 * S), hbEdge, 0.9);
-      fillPoly(ctx, [[hx + r * 0.15, hy - r * 0.08], [hx + r * 1.05, hy + r * 0.06], [hx + r * 0.15, hy + r * 0.16]], hbLight, 0.95);
-      corePx(ctx, hx + r * 0.05, hy - r * 0.05, r * 0.06, '#ffffff', 0.9);
+      // the body: an elongated teardrop, the tail raised at the back
+      const body = [[r * 0.62, -r * 0.08], [r * 0.18, -r * 0.52], [-r * 0.72, -r * 0.42],
+        [-r * 1.45, -r * 0.10], [-r * 0.70, r * 0.16], [r * 0.10, r * 0.48]];
+      fillPoly(ctx, body, hb); strokePoly(ctx, body, Math.max(1, 2 * S), hbEdge, 0.9);
+      line(ctx, -r * 0.5, -r * 0.12, r * 0.35, -r * 0.05, Math.max(0.8, 1.6 * S), hbEdge, 0.6); // the wing fold
+      // the S-neck: chest → up-forward → back → up-forward to the head
+      const nX = [0.52, 0.62, 0.28, 0.46], nY = [-0.15, -0.72, -1.12, -1.42];
+      const hy = nY[3] * r + sway;
+      line(ctx, nX[0] * r, nY[0] * r, nX[1] * r, nY[1] * r, Math.max(1.5, 2.6 * S), hb, 0.95);
+      line(ctx, nX[1] * r, nY[1] * r, nX[2] * r, nY[2] * r, Math.max(1.4, 2.3 * S), hb, 0.95);
+      line(ctx, nX[2] * r, nY[2] * r, nX[3] * r, hy, Math.max(1.2, 2.0 * S), hb, 0.95);
+      // the small head + the needle beak, down-forward
+      const hdx = nX[3] * r + sway;
+      fillPoly(ctx, discPts(hdx, hy, r * 0.17), hb);
+      strokePoly(ctx, discPts(hdx, hy, r * 0.17), Math.max(0.75, 1.3 * S), hbEdge, 0.9);
+      fillPoly(ctx, [[hdx + r * 0.10, hy - r * 0.05], [hdx + r * 1.15, hy + r * 0.30], [hdx + r * 0.08, hy + r * 0.14]], hbLight, 0.95);
+      corePx(ctx, hdx + r * 0.05, hy - r * 0.06, r * 0.05, '#ffffff', 0.9);
       ctx.restore();
     } else if (obj === 'gemCore') { // THE GEM CORE — a big faceted diamond cut, slowly rotating
       // the gem's body stays hazard-red (the Warden grammar); the FACETS are
@@ -5165,9 +5443,14 @@ export class Renderer {
       corePx(ctx, x, y, r * 0.28 * (0.85 + 0.25 * Math.sin(t * 2.4)), '#ffffff', 0.95); // the gem's heart
     } else if (obj === 'pillarMachine') { // THE PILLAR MACHINE — a big industrial press
       // the campaign's only BOXY Warden — machinery, not a creature: a
-      // rectangular column, a glowing core window, two hydraulic arms, and
-      // a hazard-red piston head that thuds toward +x with two clamp arms.
+      // rectangular column, a glowing core window, a PISTON ROD, and a
+      // hazard-red head that thuds toward the player with two clamp arms.
+      // R46 AC fold: the two hydraulic stubs read as LEGS (a machine with
+      // legs) — killed. The head was wider than tall on the roster (it
+      // faces down there) — now local-wider so it lands TALLER than wide.
+      // +15% size (it was a mid-mob, not a boss).
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.scale(1.15, 1.15);
       const steel = mixHex((skW && skW.spore) || '#b89860', '#000000', 0.45);
       const steelHi = mixHex((skW && skW.spore) || '#b89860', '#ffffff', 0.25);
       const press = Math.abs(Math.sin(t * 1.1)); // the piston's thud cycle
@@ -5180,21 +5463,84 @@ export class Renderer {
       fillPoly(ctx, win, (skW && skW.void) || '#100e0c');
       strokePoly(ctx, win, Math.max(0.75, 1.4 * S), edgeC, 0.9);
       corePx(ctx, -r * 0.45, -r * 0.15, r * 0.16 * (0.8 + 0.3 * Math.sin(t * 3)), (skW && skW.spore) || '#b89860', 0.95);
-      // two hydraulic arms along the sides (they extend with the thud)
-      for (const off of [-1, 1]) {
-        const tip = r * (1.7 + 0.35 * press);
-        line(ctx, off * r * 0.4, off * r * 1.0, off * r * 0.4, off * tip, Math.max(2, 4 * S), steel, 0.95);
-        line(ctx, off * r * 0.4, off * tip, off * r * 0.08, off * tip, Math.max(1.5, 2.5 * S), steelHi, 0.9);
-      }
-      // the piston head toward +x: a square with two clamp arms
+      // the head + the piston rod that connects (the press, made visible)
       const hx2 = r * (1.05 + 0.3 * press);
-      const head = roundedRectPts(hx2, 0, r * 0.6, r * 1.1, r * 0.1);
+      line(ctx, 0, 0, hx2, 0, Math.max(2, 4.5 * S), steel, 0.95);
+      const head = roundedRectPts(hx2, 0, r * 1.15, r * 0.55, r * 0.1); // local-wider = screen-taller
       fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(1, 2.2 * S), edgeC);
-      for (const off of [-1, 1]) {
-        line(ctx, hx2 + r * 0.3, off * r * 0.45, hx2 + r * 0.85, off * r * 0.75, Math.max(1.5, 3 * S), bodyC, 0.95);
-        line(ctx, hx2 + r * 0.85, off * r * 0.75, hx2 + r * 0.85, off * r * (0.75 - 0.35 * press), Math.max(1.5, 3 * S), bodyC, 0.95);
+      for (const off of [-1, 1]) { // the clamp arms: out, then the pincer closes with the thud
+        line(ctx, hx2 + r * 0.45, off * r * 0.25, hx2 + r * 0.95, off * r * 0.55, Math.max(1.5, 3 * S), bodyC, 0.95);
+        line(ctx, hx2 + r * 0.95, off * r * 0.55, hx2 + r * 0.95, off * r * (0.55 - 0.3 * press), Math.max(1.5, 3 * S), bodyC, 0.95);
       }
       corePx(ctx, hx2, 0, r * 0.14, '#ffffff', 0.85);
+      ctx.restore();
+    } else if (obj === 'nib') { // THE NIB — a giant fountain-pen nib (inkwell v2)
+      // R46 FE gate: the spiked orb read "a sun" on the study's brown fog.
+      // Now the study's eraser: a hazard-red nib — the Warden grammar (the
+      // body lerps white-hot on the charge; the dark ring edge is the
+      // constant tell). The nib is mirror-symmetric about its axis, so the
+      // facing rotate is safe (no tumble). Slit + breather hole are the
+      // identity; the hole is PAPER showing through (the world's light).
+      const paper = (skW && skW.spore) || '#e8dfc8';
+      const ink = (skW && skW.ring) || '#16121c';
+      // R46 FE fold: the universal charge lerp (red → #ffd7d7 pink) put the
+      // nib at LOW contrast on the campaign's brightest ground — a threat
+      // that reads decorative mid-charge. The boss stands in its own INK
+      // POOL: a dark stain on the page (grows with the charge) that keeps
+      // the body full-contrast at every charge stage. Screen-space, static
+      // irregularity (sin-harmonics, so it never flickers), drawn BELOW.
+      const pr = r * (2.0 + 0.55 * tele);
+      ctx.beginPath();
+      for (let k = 0; k <= 10; k++) {
+        const a2 = (k / 10) * TAU;
+        const rr = pr * (0.88 + 0.16 * Math.sin(a2 * 3 + 1.7) + 0.06 * Math.sin(a2 * 5 + 0.4));
+        const px2 = x + Math.cos(a2) * rr, py2 = y + Math.sin(a2) * rr * 0.9;
+        if (k === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+      }
+      ctx.closePath(); ctx.globalAlpha = 0.92; ctx.fillStyle = ink; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang + Math.sin(t * 1.3) * 0.08);
+      const pts = [
+        [r * 1.9, 0],            // the tip
+        [r * 0.75, r * 0.52],
+        [-r * 0.55, r * 0.78],
+        [-r * 1.15, r * 0.42],
+        [-r * 1.3, 0],            // the flat back (the feed)
+        [-r * 1.15, -r * 0.42],
+        [-r * 0.55, -r * 0.78],
+        [r * 0.75, -r * 0.52],
+      ];
+      fillPoly(ctx, pts, bodyC); strokePoly(ctx, pts, Math.max(1, 2.5 * S), edgeC);
+      line(ctx, r * 1.85, 0, r * 0.42, 0, Math.max(1, 2 * S), ink, 0.9); // the slit
+      fillPoly(ctx, discPts(r * 0.3, 0, r * 0.19), paper, 0.95);          // the breather hole
+      strokePoly(ctx, discPts(r * 0.3, 0, r * 0.19), Math.max(0.75, 1.2 * S), ink, 0.9);
+      for (const off of [-1, 1]) // the shoulder vents
+        line(ctx, -r * 0.72, off * r * 0.2, -r * 0.25, off * r * 0.34, Math.max(0.8, 1.4 * S), ink, 0.7);
+      // the ink drip at the tip, swelling and falling
+      const drip = (t * 0.5) % 1;
+      fillPoly(ctx, discPts(r * 2.1, r * 0.12 + drip * r * 0.5, r * (0.1 + 0.1 * drip)), ink, 0.9 * (1 - drip * 0.5));
+      corePx(ctx, r * 0.85, 0, r * 0.14, '#ffffff', 0.9);
+      ctx.restore();
+    } else if (obj === 'neonRing') { // THE NEON RING — a neon tube bent into a ring
+      // R46 AC fold: the default spiked orb read "a white sun." The cave's
+      // own material is the boss: a red tube with a white-hot core line,
+      // OPEN ENDS (a bent tube, not a circle) with electrode caps in the
+      // cave's blue, a slow spin, and a flickering power core — a real
+      // neon sign flickers.
+      const rot = t * 0.3;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      const R = r * 1.25, gap = 0.6, a0 = gap / 2, a1 = TAU - gap / 2;
+      ctx.globalCompositeOperation = 'lighter';
+      strokeArc(ctx, 0, 0, R, a0, a1, r * 0.62, bodyC, 0.25, true); // the halo
+      ctx.globalCompositeOperation = 'source-over';
+      strokeArc(ctx, 0, 0, R, a0, a1, r * 0.42, bodyC, 0.95, false); // the tube
+      strokeArc(ctx, 0, 0, R, a0, a1, r * 0.16, light, 0.9, false);  // the white core line
+      for (const a of [a0, a1]) { // the electrode caps at the open ends
+        const ex = Math.cos(a) * R, ey = Math.sin(a) * R;
+        fillPoly(ctx, discPts(ex, ey, r * 0.26), (skW && skW.spore) || '#8fb4ff', 0.95);
+        strokePoly(ctx, discPts(ex, ey, r * 0.26), Math.max(0.75, 1.2 * S), edgeC, 0.9);
+      }
+      const flick = 0.55 + 0.45 * Math.sin(t * 7.3) * Math.sin(t * 3.1); // the sign flicker
+      corePx(ctx, 0, 0, r * 0.34 * (0.7 + 0.3 * flick), '#ffffff', 0.5 + 0.4 * flick);
       ctx.restore();
     }
     ctx.globalAlpha = 1;

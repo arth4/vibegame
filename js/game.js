@@ -405,8 +405,10 @@ export class Game {
       tvx = mx * p.stats.speed;
       tvy = my * p.stats.speed;
     }
-    p.vx = damp(p.vx, tvx, 16, dt);
-    p.vy = damp(p.vy, tvy, 16, dt);
+    // R46 PLAYER CALL: the ramp into speed felt floaty on the device —
+    // rate 16 → 22 (95% of target in ~140ms instead of ~190ms).
+    p.vx = damp(p.vx, tvx, 22, dt);
+    p.vy = damp(p.vy, tvy, 22, dt);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     // The arena rim (R41): a hard wall, no bounce — kiting ends here. A

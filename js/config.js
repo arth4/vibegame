@@ -4,7 +4,10 @@ export const CFG = {
   player: {
     radius: 12,
     maxHp: 100,
-    speed: 250,          // px/sec — beats every mob so kiting works
+    speed: 290,          // px/sec — beats every mob so kiting works. R46
+                         // PLAYER CALL (live device test): "the starting
+                         // movement speed feels really slow now" — 250 read
+                         // as sluggish at the arena's scale; +16% base.
     invuln: 0.6,         // seconds of i-frames after being hit
     // Chained-hurt pain (R32): a hit landing within the window of the last one
     // "chains" — damage escalates per chained hit, so a swarm closing in feels
@@ -248,21 +251,33 @@ export const CFG = {
           pulse: '#6fe8d8', pulseA: 0.28,
         },
       },
+      // R46 FE gate rework (least fun of the 20; AC 5.5): foggy glow blobs
+      // on a brown ground → PAPER AND INK. The campaign's only BRIGHT world:
+      // warm cream paper with high-contrast near-black ink objects. The R42
+      // form directive in its purest shape — real referents (blots,
+      // brushstrokes, a nib, drops) and the campaign's only inverted
+      // contrast: dark things on a light ground, legible at a glance.
       inkwell: {
-        bg0: '#2b1c0b', bg1: '#5e4222', hue: 35, vign: '#0b0703',
+        bg0: '#cfc3a6', bg1: '#e8dfc8', hue: 42, vign: '#544628',
         ground: [
-          { tile: 'inkGrain', alpha: 0.07, s: 320, z: 0.08, drift: [0, 0], add: true },
-          // the one source-OVER layer in the campaign: near-opaque deep-
-          // indigo ink washes (a source-over darkening can only reach the
-          // wash's own luminance, so the blotches must go deep to read)
-          { tile: 'wash', alpha: 0.85, s: 640, z: 0.10, drift: [0, 0], add: false },
+          // oversized like the blots (clears the 1440 roster width): a
+          // 700px mottle lattice on BRIGHT paper would be the next
+          // lockable period
+          { tile: 'paper', alpha: 0.5, s: 1600, z: 0.08, drift: [0, 0], add: false, noflip: true }, // fiber mottle + age stains
+          // aperiodic ink blots + dry-brush strokes, margin-contained
+          // (no seam crossing). OVERSIZED: 1600 > roster frame (1440) and
+          // phone viewport (720) — no horizontal repeat exists in any
+          // frame; vflip keeps the rare vertical neighbour mirrored
+          // (b46 re-shoot: at 640 the flip hash rolled two adjacent rows
+          // on the same flip — a lockable 640px grid).
+          { tile: 'inkBlots', alpha: 1.0, s: 1600, z: 0.10, drift: [0, 0], add: false, jit: 24, vflip: true },
         ],
-        dust: { color: '#d8c8a8', alpha: 0.065 },
+        dust: { color: '#6a5a3a', alpha: 0.10 }, // dust on the page
         wall: {
-          band: [24, 15, 7], bandW: 12, // the edge of the study
-          rim: '#3c3480', rimA: 0.75, rimW: 1.8, rimSide: 'inner', rimAdd: false,
-          detail: 'inkline', detailRgb: '#57509e', detailA: 0.40, detailW: 1, detailGap: 0, detailAdd: false,
-          pulse: '#8f8fd8', pulseA: 0.40,
+          band: [30, 22, 12], bandW: 12, // the study's dark frame
+          rim: '#2e2a6e', rimA: 0.75, rimW: 1.8, rimSide: 'inner', rimAdd: false,
+          detail: 'inkline', detailRgb: '#3c3480', detailA: 0.40, detailW: 1, detailGap: 0, detailAdd: false,
+          pulse: '#5a5ab0', pulseA: 0.35,
         },
       },
       // CANDYLAND (R42, probe-verified): a solid OBJECT world — flat-shaded
@@ -273,7 +288,14 @@ export const CFG = {
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
         ground: [
-          { tile: 'gumdrops', alpha: 0.62, s: 900, z: 0.05, drift: [2, 1.5], add: false }, // source-over mounds (non-repeating anchor)
+          // R46 re-shoot: the per-cell FLIP on a tile whose cells are
+          // dome-dominated left a lockable tone step at the cell boundary
+          // (the 62% line, twice flagged). The bake is torus-continuous
+          // (wrapped dome distances), so it belongs to the noflip anchor
+          // class — and OVERSIZED (1700 > 1440 roster, > 720 phone): no
+          // cell boundary exists in any frame, the 7-dome aperiodic field
+          // is the whole ground.
+          { tile: 'gumdrops', alpha: 0.62, s: 1700, z: 0.05, drift: [2, 1.5], add: false, noflip: true }, // source-over mounds (non-repeating anchor)
           // R42 fold (solid, not a glow pool): the fudge braise is a FLAT
           // source-over mottle — chocolate texture, not a braise of light.
           // R44 re-shoot fold: noflip — the flip mirrored the smooth mottle
@@ -441,7 +463,7 @@ export const CFG = {
           // same rows visible twice). One continuous board; the 2x chalk
           // upscale is the point (chalk from arm's length is soft).
           { tile: 'chalkDust', alpha: 0.30, s: 2880, z: 0.05, drift: [0.6, 0.4], add: false, noflip: true },  // dust grain + eraser scrubs (anchor)
-          { tile: 'equations', alpha: 0.34, s: 2880, z: 0.10, drift: [0, 0], add: false, jit: 15 },          // written equation rows (fingerprint)
+          { tile: 'equations', alpha: 0.34, s: 2880, z: 0.10, drift: [0, 0], add: false, jit: 15, vflip: true }, // written equation rows (fingerprint; vflip: AC b45 — the hash once paired two rows on the same flip, locking the content period)
         ],
         dust: { color: '#cfe8d8', alpha: 0.04 },
         wall: {   // the board's wooden frame — dark band, chalk-dust rim, chalk pulse
@@ -509,7 +531,7 @@ export const CFG = {
         bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
         tune: { spawn: 0.8, scale: 1.3 },   // R44: the belt is roomier; rocks + giant run bigger/slower
         ground: [
-          { tile: 'starField', alpha: 0.8, s: 700, z: 0.04, drift: [0.8, 0.3], add: true },   // stars + dust (anchor, additive)
+          { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 0.04, drift: [0.8, 0.3], add: true },   // stars + dust (anchor, additive)
           { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 0.05, drift: [0.3, 0.1], add: true }, // milky haze (additive)
           { tile: 'farPlanet', alpha: 0.4, s: 1440, z: 0.08, drift: [0, 0], add: false },     // one quiet gas giant (fingerprint; tile > phone viewport width)
         ],

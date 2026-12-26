@@ -96,8 +96,21 @@ window.addEventListener('pointerdown', unlock);
 window.addEventListener('keydown', unlock);
 
 // --- best score (localStorage, guarded for privacy mode) ------------------
-const BEST_KEY = 'glowworm.best';
-const loadBest = () => { try { return parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) { return 0; } };
+// R46 rename: the key moved with the name; a one-time migration carries the
+// player's best over from the old GLOWWORM key.
+const BEST_KEY = 'deepdimensions.best';
+const OLD_BEST_KEY = 'glowworm.best';
+const loadBest = () => {
+  let v = 0;
+  try { v = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) {}
+  if (!v) {
+    try {
+      const old = parseInt(localStorage.getItem(OLD_BEST_KEY) || '0', 10) || 0;
+      if (old > 0) { v = old; localStorage.setItem(BEST_KEY, String(old)); }
+    } catch (e) {}
+  }
+  return v;
+};
 const saveBest = (v) => { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} };
 game.best = loadBest();
 

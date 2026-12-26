@@ -4,7 +4,7 @@
 
 import { fmtTime } from './util.js';
 import { CFG } from './config.js';
-import { MUTATIONS, DEEP_CARDS } from './mutations.js';
+import { DEEP_CARDS } from './mutations.js';
 import { cardFlavor, placeName } from './flavor.js';
 
 export function createUI(root, game) {
@@ -39,10 +39,12 @@ export function createUI(root, game) {
   </div>
 
   <div id="title" class="overlay">
-    <h1>GLOWWORM</h1>
-    <p class="tag">Feed&nbsp;&middot;&nbsp;Glow&nbsp;&middot;&nbsp;Survive</p>
+    <!-- R46 identity: the campaign name is a two-line lockup — DEEP big,
+         DIMENSIONS a wide-tracked subline. Minimal title (player call):
+         the STRAND card wall is gone; the name + tagline carry it. -->
+    <h1><span class="h1a">DEEP</span><span class="h1b">DIMENSIONS</span></h1>
+    <p class="tag">Twenty places &middot; one small light</p>
     <div class="best-title">BEST <span class="tb"></span></div>
-    <div id="strand" class="hidden"></div>
     <div class="controls">
       <div><b>MOVE</b> WASD / Arrows</div>
       <div><b>DASH</b> Space / Shift</div>
@@ -52,7 +54,7 @@ export function createUI(root, game) {
     <p class="deepdims">The deep dims — kills feed your light; in the dark you heal but strike weak</p>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b45 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b46 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -80,6 +82,7 @@ export function createUI(root, game) {
   <div id="gameover" class="overlay hidden">
     <h2 id="go-title">You faded into the dark</h2>
     <div id="go-cause" class="go-cause"></div>
+    <div id="go-dims" class="go-dims"></div>
     <div id="go-path" class="go-path"></div>
     <div class="stats"></div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend again</div>
@@ -96,11 +99,11 @@ export function createUI(root, game) {
     dash: q('#dash'), dashfill: q('.dashfill'),
     bossbar: q('#bossbar'), bossfill: q('.bossfill'),
     pauseBtn: q('#pause-btn'),
-    title: q('#title'), titleBest: q('.tb'), strand: q('#strand'),
+    title: q('#title'), titleBest: q('.tb'),
     glowfill: q('.glowfill'), glowtext: q('.glowtext'), dimgtag: q('.dimgtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
-    gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goPath: q('#go-path'), stats: q('.stats'),
+    gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goDims: q('#go-dims'), goPath: q('#go-path'), stats: q('.stats'),
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
   };
 
@@ -156,10 +159,7 @@ export function createUI(root, game) {
       zhRunSeen = true;
       show(el.zoneHint, true);
     }
-    if (m === 'title') {
-      el.titleBest.textContent = String(game.best);
-      renderStrand();
-    }
+    if (m === 'title') el.titleBest.textContent = String(game.best);
   }
 
   function updateHud() {
@@ -222,22 +222,6 @@ export function createUI(root, game) {
       : `conic-gradient(rgba(95,215,255,0.4) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.08) 0)`;
   }
 
-  // The STRAND: the full mutation deck as a showcase on the title screen
-  // (R36: the Lumen gate is gone — all cards live from run 1, so this is a
-  // menu of what you can become, not a shop).
-  function renderStrand() {
-    el.strand.innerHTML = `<div class="strand-head">STRAND</div><div class="strand-grid"></div>`;
-    const grid = el.strand.querySelector('.strand-grid');
-    for (const m of MUTATIONS) {
-      const tile = document.createElement('div');
-      tile.className = 'strand-tile';
-      tile.innerHTML = `<span class="st-icon">${m.icon}</span><span class="st-name">${m.name}</span>`;
-      tile.addEventListener('pointerdown', (e) => e.stopPropagation()); // a tile tap must not start the run
-      grid.appendChild(tile);
-    }
-    show(el.strand, true);
-  }
-
   function setMuted(m) { el.muteTag.classList.toggle('hidden', !m); }
 
   let toastTimer = null;
@@ -273,6 +257,8 @@ export function createUI(root, game) {
     // The world-path line (R41 FE): name the route you fell through, last
     // entry = where you died. "the Neon Cave → the Ember Deep → the Study".
     const path = stats.path && stats.path.length ? stats.path : [game.theme];
+    // R46 identity: the campaign's headline stat — how far down you got.
+    el.goDims.textContent = path.length + (path.length === 1 ? ' DIMENSION DEEP' : ' DIMENSIONS DEEP');
     el.goPath.textContent = path.map(placeName).join('  →  ');
     el.stats.innerHTML = `
       <div class="big">${stats.score.toLocaleString()}</div>

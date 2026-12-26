@@ -1,4 +1,4 @@
-// audio.js — GLOWWORM procedural audio. Web Audio API only: zero assets, zero deps.
+// audio.js — DEEP DIMENSIONS procedural audio (GLOWWORM through R45). Web Audio API only: zero assets, zero deps.
 // Safe to import in Node (headless tests): no AudioContext => every method no-ops.
 
 export class GameAudio {

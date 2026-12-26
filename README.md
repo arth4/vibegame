@@ -1,11 +1,13 @@
-# GLOWWORM
+# DEEP DIMENSIONS
 
-> **Feed. Glow. Survive.**
+> **Twenty places. One small light.**
 
-GLOWWORM is a tiny neon arena roguelite. You're a bioluminescent glowworm in a
-lightless cavern. You steer, you dash, and your light fights for you — feed on
-light, evolve your glow, and survive the deep. It's a small, static, no-backend
-browser game: open it and play.
+DEEP DIMENSIONS is a tiny neon arena roguelite (shipped as GLOWWORM through
+round 45). You're a small light at the top of a 20-world descent — every depth
+is a different place, with its own creatures and its own Warden. You steer, you
+dash, and your light fights for you: feed on light, evolve, and see how many
+dimensions deep you get. It's a small, static, no-backend browser game: open
+it and play.
 
 [▶ Play it](https://your-username.github.io/your-repo/) *(swap in your Pages URL)*
 

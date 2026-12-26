@@ -1,4 +1,4 @@
-# GLOWWORM — Art Direction
+# DEEP DIMENSIONS — Art Direction (the GLOWWORM direction, pre-R46)
 
 > Everything is light in the dark. You are the brightest thing alive.
 

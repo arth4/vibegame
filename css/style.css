@@ -1,4 +1,4 @@
-/* GLOWWORM — UI. Dark cave, one warm accent (amber), neon glow. */
+/* DEEP DIMENSIONS — UI. Dark cave, one warm accent (amber), neon glow. */
 
 :root {
   --bg: #04050e;
@@ -217,17 +217,29 @@ body.touch #pause-btn { display: flex; }
 .overlay > :last-child { margin-bottom: auto; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
+/* R46 lockup: DEEP (big, the old GLOWWORM treatment) over DIMENSIONS
+   (wide-tracked subline). Two lines fit the 360px band at every --us. */
 h1 {
-  margin: 0; font-size: max(24px, calc(88px * var(--us, 1))); font-weight: 800; letter-spacing: 0.14em;
+  margin: 0; display: flex; flex-direction: column; align-items: center; gap: calc(4px * var(--us, 1));
+}
+.h1a {
+  font-size: max(24px, calc(88px * var(--us, 1))); font-weight: 800; letter-spacing: 0.14em;
   background: linear-gradient(180deg, #fff6d8 0%, var(--amber) 55%, #e0a52e 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: 0 0 40px rgba(255,211,106,0.35);
+}
+.h1b {
+  font-size: max(13px, calc(34px * var(--us, 1))); font-weight: 700;
+  letter-spacing: 0.58em; text-indent: 0.58em; /* balances the trailing gap */
+  color: var(--amber-soft); text-shadow: 0 0 24px rgba(255,211,106,0.25);
 }
 h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 800; letter-spacing: 0.24em; color: var(--ink); }
 /* Cause of death (R32): the small story line under the game-over title. */
 .go-cause { margin: calc(6px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(11px, calc(17px * var(--us, 1))); font-style: italic; color: var(--muted); letter-spacing: 0.08em; }
 /* The world-path line: the route you fell through. Warm (the story is yours),
    a step under the cause line. */
+/* R46: the campaign headline — "N DIMENSIONS DEEP" between cause and path. */
+.go-dims { margin: calc(-6px * var(--us, 1)) 0 0; font-size: max(11px, calc(17px * var(--us, 1))); font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--amber); }
 .go-path { margin: calc(-8px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(10px, calc(13.5px * var(--us, 1))); color: var(--amber-soft); opacity: 0.75; letter-spacing: 0.05em; }
 .tag { margin: 0; font-size: max(10px, calc(15px * var(--us, 1))); letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
 .lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: max(10px, calc(14px * var(--us, 1))); }
@@ -383,44 +395,20 @@ body.touch .dash-btn { display: block; }
    bottom of it was cropped out of view). Let it scroll on touch: the page
    itself can never scroll (html/body overflow hidden), so allowing vertical
    pan is safe — the game reads pointer events, not scroll. */
-/* Only the TITLE may pan (its 20-tile strand can outgrow a phone band).
-   Scoped to #title: on html/body the pan leaked onto the canvas and the
-   browser stole vertical MOVE-stick drags (pointercancel killed the stick). */
+/* Only the TITLE may pan. Scoped to #title: on html/body the pan leaked
+   onto the canvas and the browser stole vertical MOVE-stick drags
+   (pointercancel killed the stick). R46: the strand is gone and the
+   minimal title fits the band — the rule stays, harmless. */
 body.touch #title { touch-action: pan-y; }
 
-/* ------------------------------------------------------------- STRAND */
-#title { overflow-y: auto; }
 /* The fullscreen landscape band is 2.1:1 (360px tall). With the --us
-   scale the title stack is ~270px — it fits. Keep it TOP-anchored
-   (playtest: "the title isn't even at the top") and compress the strand to
-   THREE rows of 9 tiles (20 cards, R36): 7 columns don't read in a 360px
-   band, and 20 in one row can't hold the tile names (~112px of the band
-   for the three rows). Scoped to body.small: a full-size PC window keeps
-   the normal title. */
+   scale the minimal title stack is ~200px — it fits. Keep it TOP-anchored
+   (playtest: "the title isn't even at the top"). Scoped to body.small:
+   a full-size PC window keeps the normal centered title. */
 @media (orientation: landscape) {
   body.small #title { justify-content: flex-start; }
   body.small #title > :first-child { margin-top: 0; }   /* top-anchored, not centered */
-  body.small #title #strand { width: 100%; margin: 0; }
-  body.small #title .strand-grid { grid-template-columns: repeat(9, 1fr); gap: 4px; }
-  body.small #title .strand-tile { padding: 2px 1px; }
 }
-#strand { margin: 6px 0 2px; width: min(560px, 86vw); }
-.strand-head { font-size: max(9px, calc(11px * var(--us, 1))); letter-spacing: 0.3em; color: var(--muted); text-align: center; margin-bottom: calc(8px * var(--us, 1)); }
-/* 4 rows of 6 at 20 tiles (R36; the 4th row's 2 ragged tiles are the
-   same 6-wide rhythm 18 tiles had): names stay readable on a 360px
-   column (~50px each). #title scrolls (overflow-y: auto) if the stack
-   outgrows the band. */
-.strand-grid {
-  display: grid; grid-template-columns: repeat(6, 1fr); gap: calc(6px * var(--us, 1));
-}
-.strand-tile {
-  display: flex; flex-direction: column; align-items: center; gap: calc(2px * var(--us, 1));
-  background: var(--panel); border: 1px solid rgba(255,211,106,0.55); border-radius: 8px;
-  box-shadow: 0 0 10px rgba(255,211,106,0.15) inset;
-  padding: calc(7px * var(--us, 1)) 2px; font: inherit; color: var(--ink);
-}
-.st-icon { font-size: max(12px, calc(18px * var(--us, 1))); color: var(--amber); }
-.st-name { font-size: max(8px, calc(9px * var(--us, 1))); letter-spacing: 0.04em; color: var(--ink); line-height: 1.1; text-align: center; }
 .touch-only { display: none; }
 body.touch .touch-only { display: block; }
 
