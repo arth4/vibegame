@@ -249,15 +249,16 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 }
 .stick-base { width: 112px; height: 112px; border: 2px solid rgba(255,211,106,0.3); background: rgba(255,211,106,0.05); }
 .stick-knob { width: 56px; height: 56px; background: rgba(255,211,106,0.45); box-shadow: 0 0 16px rgba(255,211,106,0.5); }
+/* Playtest: the pad must be an obvious, easy target — a thumb shouldn't have
+   to hunt for it. Big, fully opaque, corner-anchored. */
 .dash-btn {
-  position: fixed; right: 16px; bottom: 24px; width: 64px; height: 64px; border-radius: 50%;
+  position: fixed; right: 16px; bottom: 24px; width: 84px; height: 84px; border-radius: 50%;
   display: none; align-items: center; justify-content: center; z-index: 20;
   border: 2px solid rgba(95,215,255,0.5); background: rgba(95,215,255,0.1);
-  color: var(--ink); font-size: 10px; letter-spacing: 0.14em; touch-action: none;
-  opacity: 0.55; transition: opacity 0.15s ease; /* playtest: out of the way until touched */
+  color: var(--ink); font-size: 11px; letter-spacing: 0.14em; touch-action: none;
 }
 body.touch .dash-btn { display: flex; }
-.dash-btn.active { background: rgba(95,215,255,0.3); box-shadow: 0 0 22px rgba(95,215,255,0.55); opacity: 1; }
+.dash-btn.active { background: rgba(95,215,255,0.3); box-shadow: 0 0 22px rgba(95,215,255,0.55); }
 
 /* ------------------------------------------------------------- STRAND */
 #title { overflow-y: auto; }
