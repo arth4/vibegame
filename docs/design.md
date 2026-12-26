@@ -60,16 +60,16 @@ skill still matters (kiting, saving the dash, baiting packs).
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.
-  A fullscreen button (title + game-over + pause) hides the browser bar on
-  Android. Rotate to landscape BEFORE entering fullscreen: a fullscreen in
-  the working landscape view just drops the bars, while a rotation inside
-  fullscreen doesn't reflow the viewport on some Androids (and a forced
-  orientation lock broke it outright, so it was removed). The camera zoom
-  is pinned on small viewports (it may zoom out from the first view, never
-  in) because entering fullscreen can recompute the viewport narrower. On
-  iOS the platform forbids document fullscreen, so the button hides and the
-  rotate hint stands in. A fresh touch run starts HELD under the MOVE/DASH
-  hint line until the first touch.
+  A fullscreen button (title + game-over + pause) puts Android phones into
+  landscape fullscreen: the browser bar is hidden and the screen locks
+  landscape after entry (the lock is only legal in fullscreen; released on
+  exit). Two guards make this safe on Androids whose viewport jumps on
+  fullscreen entry: the layout viewport is pinned to its pre-fullscreen
+  short edge via the viewport meta (main.js pinViewport), and the camera
+  zoom may only zoom out from the first view (render.js vsBase). On iOS the
+  platform forbids document fullscreen, so the button hides and the rotate
+  hint stands in. A fresh touch run starts HELD under the MOVE/DASH hint
+  line until the first touch.
 - **Juice**: particles, screen shake, hit-stop, hit flash, additive glow,
   vignette, drifting background motes, procedural music that intensifies.
 

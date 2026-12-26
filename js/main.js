@@ -56,7 +56,31 @@ initTouch(() => game.mode === 'playing'); // right-half dash zone only fires in-
 // the hint line; this guarantees the world can never stay frozen).
 window.addEventListener('pointerdown', () => { if (game.held) game.setHeld(false); }, true);
 
+// Some Androids recompute the layout viewport when entering fullscreen
+// (device-scale jump) — the whole page then renders physically bigger
+// (playtest b14: "much more zoomed in with larger UI", normal again on exit).
+// Counter it: remember the last NON-fullscreen short edge and, if a
+// fullscreen viewport comes in narrower, re-issue the viewport meta with an
+// initial-scale that restores the original layout size. Restored on exit.
+const vwMeta = document.querySelector('meta[name="viewport"]');
+let refShort = 0, lastVw = '';
+function applyVw(content) {
+  if (vwMeta && lastVw !== content) { lastVw = content; vwMeta.setAttribute('content', content); }
+}
+function pinViewport() {
+  const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const s = Math.min(window.innerWidth, window.innerHeight);
+  if (!isFs) {
+    refShort = s;
+    applyVw('width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
+  } else if (refShort > 0 && s < refShort - 4) {
+    const k = (s / refShort).toFixed(3);
+    applyVw(`width=device-width, initial-scale=${k}, maximum-scale=${k}, user-scalable=no`);
+  }
+}
+
 function resize() {
+  pinViewport();
   // Phone legibility can't key off max-width: a landscape phone has a WIDE
   // viewport. Key the small-screen class to the SHORT edge instead, and refit
   // the canvas.

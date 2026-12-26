@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b15</div>
+    <div class="build-tag">b16</div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -244,15 +244,14 @@ export function createUI(root, game, meta) {
   el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
   el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
 
-  // Fullscreen — the phone button (playtest request).
-  // Hides the browser chrome. Deliberately does NOT lock orientation: on
-  // Android Chrome, lock('landscape') during fullscreen entry can leave the
-  // viewport stuck at its pre-rotation (portrait) dimensions, so the page
-  // renders portrait-sized and scaled up — "cards huge, gameplay zoomed in,
-  // title cropped" (playtest R13). Instead: enter fullscreen, then rotate the
-  // phone yourself; a real rotation reflows the viewport correctly, and the
-  // rotate hint guides the player. iOS Safari allows no document fullscreen
-  // for web pages, so the button hides itself there.
+  // Fullscreen + AUTO-LANDSCAPE — the phone button (playtest request,
+  // re-confirmed R16: "should make it auto landscape on full screen").
+  // Hides the browser chrome and locks landscape (legal only while in
+  // fullscreen, so the lock is requested after entry). The viewport jump
+  // that fullscreen causes on some Androids is countered in main.js
+  // (pinViewport) — that, not the lock, was the scaling problem (the no-lock
+  // build zoomed in just as much, playtest b14). iOS Safari allows no
+  // document fullscreen for web pages, so the button hides itself there.
   // Title, game-over AND pause: a mid-run fullscreen exit (Android back
   // button) must have a way back in, and pause is always reachable.
   const fsBtns = [q('#fs-btn-title'), q('#fs-btn-over'), q('#fs-btn-pause')];
@@ -273,7 +272,8 @@ export function createUI(root, game, meta) {
             if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
           } else {
             const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-            req.call(document.documentElement).catch(() => {}); // no orientation lock (poisons the viewport, see above)
+            const p = req.call(document.documentElement);
+            if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape'); } catch (e2) {} }).catch(() => {});
           }
         } catch (err) {}
       });

@@ -40,14 +40,15 @@ press `Enter`.
 **On a phone**: the left half of the screen is a virtual stick, and the right
 half is the dash zone — tap anywhere there to dash (a faint arc shows the
 cooldown). Plus a pause button. Portrait works; landscape reads best. A
-**FULLSCREEN** button on the title, game-over and pause screens hides the
-browser bar on Android. The order matters: **rotate the phone to landscape
-first, then tap FULLSCREEN** — a fullscreen in the working landscape view
-just drops the browser bars; the game never force-rotates, and a rotation
-*inside* fullscreen doesn't reflow the viewport on some Androids. (The
-camera zoom is pinned so the fullscreen viewport jump can't zoom the game
-in.) iOS Safari doesn't allow web pages to go fullscreen, so the button
-hides itself there and a gentle rotate hint applies instead.
+**FULLSCREEN** button on the title, game-over and pause screens puts an
+Android phone into **landscape fullscreen** — browser bar hidden, screen
+locked landscape (the orientation lock is only legal while in fullscreen,
+so it's applied right after entry; released on exit). The fullscreen
+viewport jump some Androids do (page re-scales bigger) is countered by
+pinning the layout viewport to its pre-fullscreen size, and the camera
+zoom can only ever zoom out from the first view. iOS Safari doesn't allow
+web pages to go fullscreen, so the button hides itself there and a gentle
+rotate hint applies instead.
 
 ## Run it
 
