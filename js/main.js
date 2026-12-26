@@ -43,6 +43,9 @@ const ui = createUI(root, game, meta);
 
 initInput();
 initTouch(() => game.mode === 'playing'); // right-half dash zone only fires in-run
+// Safety net: the first touch of a run releases a HELD start (ui.js dismisses
+// the hint line; this guarantees the world can never stay frozen).
+window.addEventListener('pointerdown', () => { if (game.held) game.setHeld(false); }, true);
 
 function resize() {
   // Phone legibility can't key off max-width: a landscape phone has a WIDE

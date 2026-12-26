@@ -38,12 +38,13 @@ mutation** click or `1`/`2`/`3`. **Start / retry** — click anywhere, tap, or
 press `Enter`.
 
 **On a phone**: the left half of the screen is a virtual stick, and the right
-half is the dash zone — tap anywhere there to dash (a faint marker shows the
+half is the dash zone — tap anywhere there to dash (a faint arc shows the
 cooldown). Plus a pause button. Portrait works; landscape reads best. A
-**FULLSCREEN** button on the title and game-over screens puts an Android
-phone into landscape fullscreen (browser bar hidden); iOS Safari doesn't
-allow web pages to do that, so the button hides itself there and a gentle
-rotate hint applies instead.
+**FULLSCREEN** button on the title, game-over and pause screens hides the
+browser bar on Android — then rotate the phone to landscape yourself (the
+game does not force-rotate; a forced orientation lock broke the fullscreen
+layout). iOS Safari doesn't allow web pages to go fullscreen, so the button
+hides itself there and a gentle rotate hint applies instead.
 
 ## Run it
 

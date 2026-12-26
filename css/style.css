@@ -199,6 +199,9 @@ body.touch .controls > div:not(.touch-only) { display: none; }
 }
 .fs-btn.on { color: var(--ink); border-color: rgba(95,215,255,0.8); }
 @media (pointer: fine) { .fs-btn { display: none; } }
+
+/* Playtest build marker: which build is actually on the device. */
+.build-tag { font-size: 10px; letter-spacing: 0.24em; color: rgba(138,146,184,0.55); }
 @keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* --------------------------------------------------------------- CARDS */
@@ -256,6 +259,16 @@ body.small .card-icon { font-size: 44px; }
 body.small .card-name { font-size: 16px; }
 body.small .card-desc { font-size: 13.5px; min-height: 60px; }
 body.small .card-key { font-size: 12px; }
+/* The landscape band is short: compress the title so it needs little or no
+   scrolling (scrolling still works — see the .overflow rule on .overlay). */
+@media (orientation: landscape) {
+  body.small h1 { font-size: clamp(34px, 6vw, 54px); }
+  body.small .overlay { gap: 10px; padding: 14px 16px; }
+  body.small .strand-tile { padding: 7px 3px; }
+  body.small .st-icon { font-size: 20px; }
+  body.small .st-name { font-size: 11px; }
+}
+
 body.small #strand { width: min(620px, 92vw); }
 body.small .strand-grid { grid-template-columns: repeat(5, 1fr); gap: 7px; }
 body.small .strand-tile { padding: 10px 4px; }

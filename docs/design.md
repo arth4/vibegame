@@ -60,9 +60,12 @@ skill still matters (kiting, saving the dash, baiting packs).
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.
-  A fullscreen button (title + game-over) locks Android phones into
-  landscape fullscreen; on iOS the platform forbids it, so the button
-  hides and the rotate hint stands in.
+  A fullscreen button (title + game-over + pause) hides the browser bar on
+  Android; the player rotates the phone themselves (a forced orientation
+  lock during fullscreen broke the viewport, so it was removed). On iOS the
+  platform forbids document fullscreen, so the button hides and the rotate
+  hint stands in. A fresh touch run starts HELD under the MOVE/DASH hint
+  line until the first touch.
 - **Juice**: particles, screen shake, hit-stop, hit flash, additive glow,
   vignette, drifting background motes, procedural music that intensifies.
 

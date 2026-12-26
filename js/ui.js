@@ -48,6 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
+    <div class="build-tag">b13</div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -240,12 +241,15 @@ export function createUI(root, game, meta) {
   el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
   el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
 
-  // Fullscreen + landscape lock — the phone button (playtest request).
-  // Android Chrome: hides the browser chrome AND may lock landscape (the lock
-  // is only legal while fullscreen, so it's requested after entry). iOS
-  // Safari allows neither for web pages (video-only fullscreen, no
-  // orientation lock), so the button hides itself there; the rotate hint
-  // remains the honest answer on iPhone.
+  // Fullscreen — the phone button (playtest request).
+  // Hides the browser chrome. Deliberately does NOT lock orientation: on
+  // Android Chrome, lock('landscape') during fullscreen entry can leave the
+  // viewport stuck at its pre-rotation (portrait) dimensions, so the page
+  // renders portrait-sized and scaled up — "cards huge, gameplay zoomed in,
+  // title cropped" (playtest R13). Instead: enter fullscreen, then rotate the
+  // phone yourself; a real rotation reflows the viewport correctly, and the
+  // rotate hint guides the player. iOS Safari allows no document fullscreen
+  // for web pages, so the button hides itself there.
   // Title, game-over AND pause: a mid-run fullscreen exit (Android back
   // button) must have a way back in, and pause is always reachable.
   const fsBtns = [q('#fs-btn-title'), q('#fs-btn-over'), q('#fs-btn-pause')];
@@ -266,8 +270,7 @@ export function createUI(root, game, meta) {
             if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
           } else {
             const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
-            const p = req.call(document.documentElement);
-            if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape'); } catch (e2) {} }).catch(() => {});
+            req.call(document.documentElement).catch(() => {}); // no orientation lock (poisons the viewport, see above)
           }
         } catch (err) {}
       });
