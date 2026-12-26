@@ -20,17 +20,17 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.projCount += 1; },
   },
   {
-    id: 'pierce', name: 'Piercing Glow', icon: '→', max: 5, cost: 10, tint: '#e9fbb6', hue: 142,
+    id: 'pierce', name: 'Piercing Glow', icon: '→', max: 5, tint: '#e9fbb6', hue: 142,
     desc: 'Beams pass through +1 creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
   },
   {
-    id: 'oversize', name: 'Overbright', icon: '◉', max: 5, cost: 15, tint: '#effbb6', hue: 124,
+    id: 'oversize', name: 'Overbright', icon: '◉', max: 5, tint: '#effbb6', hue: 124,
     desc: 'Beams are 35% bigger and hit harder.',
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
   },
   {
-    id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5, cost: 10, tint: '#b7fbb6', hue: 286,
+    id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5, tint: '#b7fbb6', hue: 286,
     desc: 'Dash cooldown −15%.',
     apply: (g) => { g.player.stats.dashCdMax *= 0.85; },
   },
@@ -40,58 +40,77 @@ export const MUTATIONS = [
     apply: (g) => { g.player.maxHp = Math.round(g.player.maxHp * 1.25 + 10); g.player.hp = Math.min(g.player.maxHp, g.player.hp + 25); },
   },
   {
-    id: 'leech', name: 'Sap', icon: '⌬', max: 5, cost: 15, tint: '#d0fbb6', hue: 214,
+    id: 'leech', name: 'Sap', icon: '⌬', max: 5, tint: '#d0fbb6', hue: 214,
     desc: 'Heal 8% of the damage you deal.',
     apply: (g) => { g.player.stats.lifesteal += 0.08; },
   },
   {
-    id: 'crit', name: 'Critical Flash', icon: '✦', max: 4, cost: 20, tint: '#e2fbb6', hue: 160,
+    id: 'crit', name: 'Critical Flash', icon: '✦', max: 4, tint: '#e2fbb6', hue: 160,
     desc: '+15% chance to crit for double damage.',
     apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.15); },
   },
   {
-    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 3, cost: 30, tint: '#dcfbb6', hue: 178,
+    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 3, tint: '#dcfbb6', hue: 178,
     desc: 'Also fire a slow homing bolt with each pulse.',
     apply: (g) => { g.player.stats.seeker += 1; },
   },
   {
-    id: 'aoe', name: 'Detonator', icon: '✹', max: 3, cost: 25, tint: '#d6fbb6', hue: 196,
+    id: 'aoe', name: 'Detonator', icon: '✹', max: 3, tint: '#d6fbb6', hue: 196,
     desc: 'Kills burst, damaging nearby creatures.',
     apply: (g) => { g.player.stats.aoeRadius += 55; g.player.stats.aoeDmg += 14; },
   },
   {
-    id: 'thorns', name: 'Thorns', icon: '◬', max: 3, cost: 20, tint: '#bdfbb6', hue: 268,
+    id: 'thorns', name: 'Thorns', icon: '◬', max: 3, tint: '#bdfbb6', hue: 268,
     desc: 'Reflect 30% of damage from creatures that touch you.',
     apply: (g) => { g.player.stats.thorns += 0.3; },
   },
   // --- Novel-mechanic set (FE-cleared specs, desc strings final) ------------
   {
-    id: 'hollow', name: 'Hollow Light', icon: '◌', max: 1, cost: 25, tint: '#b6fbc0', hue: 316,
+    id: 'hollow', name: 'Hollow Light', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
     desc: 'While dim: mobs can\'t touch you. You can\'t fire; dashes cut.',
     apply: (g) => { g.player.stats.dimVeil = 1; },
   },
   {
-    id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 1, cost: 20, tint: '#b6fbca', hue: 344,
+    id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 1, tint: '#b6fbca', hue: 344,
     desc: 'With 40+ glow, your dash blazes wide and costs 30.',
     apply: (g) => { g.player.stats.dashFlare = 1; },
   },
   {
-    id: 'seeddash', name: 'Seed Dash', icon: '❋', max: 2, tint: '#cafbb6', hue: 232,
-    desc: 'Dashes plant a 4s seed that sucks in nearby motes.',
-    apply: (g) => { g.player.stats.seedN += 1; },
+    // R36: replaces Seed Dash (player playtest: "weird, boring, convoluted").
+    // Slow Light — the kill is the beat: every mob kill holds the world
+    // (hitstop), and chained kills hold less, so a kill spree settles back to
+    // base. The Warden's 0.35s kill-stay stays the loudest beat in the game.
+    id: 'slowlight', name: 'Slow Light', icon: '✱', max: 2, tint: '#d6fbb6', hue: 196,
+    desc: 'Every kill holds the world for a beat; chained kills hold less.',
+    apply: (g) => { g.player.stats.slowLight += 1; },
   },
   {
-    id: 'blackfeast', name: 'Black Feast', icon: '◑', max: 1, cost: 25, tint: '#b6fbc5', hue: 330,
+    // Dark Drink — the veil pays: while dim, kills give double glow. The
+    // Hollow vs blind-Warden retreat becomes an investment, not just a brake.
+    id: 'darkdrink', name: 'Dark Drink', icon: '◒', max: 1, tint: '#cafbb6', hue: 232,
+    desc: 'While dim, kills give double light.',
+    apply: (g) => { g.player.stats.darkDrink = 1; },
+  },
+  {
+    // First Light — the survival chore ends with a punch: the first kill
+    // after each re-light hits 2x and flares. Multiplies with Fever on
+    // purpose: re-light -> fever -> first kill = 4x on that one hit.
+    id: 'firstlight', name: 'First Light', icon: '☀', max: 1, tint: '#e2fbb6', hue: 160,
+    desc: 'First kill after re-lighting hits 2× and flares.',
+    apply: (g) => { g.player.stats.firstLight = 1; },
+  },
+  {
+    id: 'blackfeast', name: 'Black Feast', icon: '◑', max: 1, tint: '#b6fbc5', hue: 330,
     desc: 'Kills cost 3 glow; each missing glow point is +1% damage.',
     apply: (g) => { g.player.stats.blackFeast = 1; },
   },
   {
-    id: 'lastlight', name: 'Last Light', icon: '❂', max: 1, cost: 30, tint: '#c3fbb6', hue: 250,
+    id: 'lastlight', name: 'Last Light', icon: '❂', max: 1, tint: '#c3fbb6', hue: 250,
     desc: 'Once: dying at 50+ glow burns it all, re-lighting you.',
     apply: (g) => { g.player.stats.lastLight = 1; },
   },
   {
-    id: 'fever', name: 'Re-light Fever', icon: '☄', max: 2, cost: 20, tint: '#b6fbca', hue: 344,
+    id: 'fever', name: 'Re-light Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
     desc: 'After each re-light: 2s of double damage and fire rate.',
     apply: (g) => { g.player.stats.feverMax += 2; },
   },
@@ -105,15 +124,26 @@ const RAD = {
 };
 
 export function rollOptions(game, count = 3) {
-  // game.unlocked: Set of card ids available this run (Lumen unlocks).
-  // Absent/empty = all unlocked (the headless default, so tests are stable).
-  const unlocked = game.unlocked && game.unlocked.size ? game.unlocked : null;
-  const available = MUTATIONS.filter((m) => (game.mutCount[m.id] || 0) < m.max && (!unlocked || unlocked.has(m.id)));
-  let pool = shuffle(available.slice());
+  // All 20 cards are in the pool from run 1 (R36: the Lumen gate is gone).
+  // Weighted pick: a card you already own (any level, not maxed) rolls at
+  // 1.5x — the build nudges toward coherence without railroading (FE R36:
+  // on the 20-card pool an owned card lands in ~21% of rolls vs 15%
+  // uniform; self-limiting as paths max out).
+  const available = MUTATIONS.filter((m) => (game.mutCount[m.id] || 0) < m.max);
+  const weight = (m) => ((game.mutCount[m.id] || 0) > 0 ? 1.5 : 1);
+  const pool = shuffle(available.slice());
   const picks = [];
-  for (const m of pool) {
-    if (picks.length >= count) break;
-    picks.push(m);
+  while (picks.length < count && pool.length) {
+    let total = 0;
+    for (const m of pool) total += weight(m);
+    let r = Math.random() * total;
+    let idx = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      r -= weight(pool[i]);
+      if (r <= 0) { idx = i; break; }
+    }
+    picks.push(pool[idx]);
+    pool.splice(idx, 1); // without replacement: 3 distinct cards
   }
   while (picks.length < count) picks.push(RAD); // pad with fallback (late-run: most cards maxed)
   return picks.slice(0, count);

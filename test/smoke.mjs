@@ -11,8 +11,8 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote } from '../js/entities.js';
-import { MUTATIONS } from '../js/mutations.js';
+import { makeEnemy } from '../js/entities.js';
+import { MUTATIONS, rollOptions } from '../js/mutations.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -44,7 +44,7 @@ function scriptedInput(g, i, t) {
 // dim stretches) — a real player picks those knowing the trade, so the
 // auto-pick skips them. Their cost is the card's design, not an economy
 // regression; B still picks fully at random and exercises them.
-const GLOW_COST = new Set(['blackfeast', 'flaredash', 'hollow']);
+const GLOW_COST = new Set(['blackfeast', 'flaredash', 'hollow', 'darkdrink']);
 function pickMutation(g) {
   const opts = g.levelUpOptions;
   const ok = [];
@@ -245,7 +245,7 @@ function checkState(g) {
   console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, survived the boss, expired`);
 }
 
-// --- F: the novel cards (R29) — forced-state checks for the new mechanics ---
+// --- F: the novel cards (R29 + R36) — forced-state checks for the new mechanics ---
 // The random pick in B exercises these for crash-safety; F asserts each one's
 // CORE effect deterministically, so a silent regression (dropped boss flag,
 // missing clamp, fever granted by the wrong flare) can't pass the gate green.
@@ -275,21 +275,54 @@ function checkState(g) {
   for (let i = 0; i < 20; i++) g.update(dt); // let the dash end
   assert(p.dashBig === false, 'F: flare dash — dashBig clears when the dash ends');
 
-  // Seed Dash: a dash plants a seed at its start; a mote is pulled to it.
-  p.stats.seedN = 1;
-  g.glow = 60;
-  for (let i = 0; i < 60 && p.dashCd > 0; i++) g.update(dt); // wait out the dash CD
-  g.input.dash = true;
+  // Slow Light: the kill is the beat. First kill of a chain = full hold
+  // (base 0.03 + 0.08), a chained kill holds half (0.03 + 0.04), and a
+  // fresh chain (window 1.5s expired) starts back at the full hold — so a
+  // sustained spree settles to base and never stalls the world.
+  p.stats.slowLight = 1;
+  g.glow = 30;
+  const s1 = makeEnemy('mote', p.x + 10, p.y, 1);
+  g.enemies.push(s1);
+  g.damageEnemy(s1, 1e9);
+  assert(Math.abs(g.hitstop - 0.11) < 1e-9, `F: slow light — first kill of a chain holds 0.11s (${g.hitstop})`);
+  for (let i = 0; i < 10; i++) g.update(dt); // let the freeze run out (chain window still open)
+  const s2 = makeEnemy('mote', p.x + 20, p.y, 1);
+  g.enemies.push(s2);
+  g.damageEnemy(s2, 1e9);
+  assert(Math.abs(g.hitstop - 0.07) < 1e-9, `F: slow light — a chained kill holds 0.07s (${g.hitstop})`);
+  for (let i = 0; i < 100; i++) g.update(dt); // let the 1.5s chain window expire
+  const s3 = makeEnemy('mote', p.x + 30, p.y, 1);
+  g.enemies.push(s3);
+  g.damageEnemy(s3, 1e9);
+  assert(Math.abs(g.hitstop - 0.11) < 1e-9, `F: slow light — a fresh chain starts back at the full hold (${g.hitstop})`);
+
+  // Dark Drink: while dim, a mob kill pays double light (the veil invests).
+  p.stats.darkDrink = 1;
+  g.dim = true; g.glow = 25;
+  const d1 = makeEnemy('mote', p.x + 40, p.y, 1);
+  g.enemies.push(d1);
+  g.damageEnemy(d1, 1e9);
+  assert(Math.abs(g.glow - 41) < 0.5, `F: dark drink — a dim kill pays 16 glow (${g.glow.toFixed(1)})`);
+
+  // First Light: the first kill after each re-light hits 2x and is consumed.
+  p.stats.firstLight = 1;
+  for (let i = 0; i < 10 && g.hitstop > 0; i++) g.update(dt); // drain d1's kill freeze
+  g.glow = 10; g.dim = true;
   g.update(dt);
-  g.input.dash = false;
-  assert(g.seeds.length === 1 && g.seeds[0].max === 4, 'F: seed dash — plants a 4s seed at dash start');
-  const s0 = g.seeds[0];
-  p.x += 400; // walk away: the seed's pull is now the only force on a nearby mote
-  const mote = makeMote(s0.x + 60, s0.y, 1);
-  g.motes.push(mote);
-  for (let i = 0; i < 60; i++) { g.update(dt); if (mote.dead) break; }
-  const dSeed = Math.hypot(mote.x - s0.x, mote.y - s0.y);
-  assert(dSeed < 55, `F: seed dash — the seed pulls motes (60 -> ${dSeed.toFixed(0)}px)`);
+  g.glow = 45;
+  g.update(dt);                         // re-light: flare + arm the 2x
+  assert(g.firstLightArmed === 1, 'F: first light — the re-light arms the 2x');
+  const f1 = makeEnemy('mote', p.x + 50, p.y, 1);
+  f1.hp = 10; f1.maxHp = 10;
+  g.enemies.push(f1);
+  g.damageEnemy(f1, 10);
+  assert(f1.dead === true, 'F: first light — the armed hit is 2x (10 dmg kills a 10hp target)');
+  assert(g.firstLightArmed === 0, 'F: first light — the kill consumes the arm');
+  const f2 = makeEnemy('mote', p.x + 60, p.y, 1);
+  f2.hp = 20; f2.maxHp = 20;
+  g.enemies.push(f2);
+  g.damageEnemy(f2, 10);
+  assert(f2.hp === 10 && !f2.dead, 'F: first light — the next hit is back to 1x');
 
   // Black Feast: a kill costs 3 glow (not +8).
   p.stats.blackFeast = 1;
@@ -318,7 +351,7 @@ function checkState(g) {
   g.damagePlayer(5, null);
   assert(g.mode === 'gameover', 'F: last light — the second death is a real death');
   checkState(g);
-  console.log('F novel cards| hollow, flare dash, seed, feast, fever, last light — all asserted');
+  console.log('F novel cards| hollow, flare dash, slow/dark/first light, feast, fever, last light — all asserted');
 }
 
 // --- G: death means something (R32) — chained-hurt pain + cause of death ----
@@ -417,6 +450,35 @@ function checkState(g) {
   g2.mutCount.bulwark = 1;
   assert(g2.beaconTint() === tint('beam'), 'H: beacon — non-inversions do not floor');
   console.log('H fold-ins   | swallow blend (no teleport) + beacon tint (dominant + inversion floor) — all asserted');
+}
+
+// --- I: the deck (R36) — 20 cards, no gate, weighted toward owned paths ---
+{
+  const { g } = makeGame();
+  g.start();
+  // The deck: 20 cards, no cost fields (the Lumen gate is gone), no unlock
+  // gate (the "same mutations" report was the 5-card starter pool, not RNG).
+  assert(MUTATIONS.length === 20, `I: the deck is 20 cards (${MUTATIONS.length})`);
+  assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
+  for (const id of ['slowlight', 'darkdrink', 'firstlight'])
+    assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
+  assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
+  // Maxed cards leave the pool (unchanged rule).
+  g.mutCount.beam = 8; // Focal Beam max
+  for (let r = 0; r < 200; r++)
+    assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: a maxed card never rolls');
+  delete g.mutCount.beam;
+  // The 1.5x stack weight, measured: with beam owned (1/8, 20-card pool),
+  // beam appears in 21.4% of rolls vs 15.0% uniform (3/20). 2000 rolls:
+  // weighted mean ~428 (sigma ~18), uniform ~300. The band [365, 560] sits
+  // ~3.4 sigma under the weighted mean and ~4 sigma over the uniform, so a
+  // green run can't flake and a regression to plain shuffle fails it.
+  g.mutCount.beam = 1;
+  let beamRolls = 0;
+  for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
+  assert(beamRolls >= 365 && beamRolls <= 560,
+    `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~428, uniform would be ~300)`);
+  console.log(`I deck        | 20 cards, gateless, weighted (${beamRolls}/2000) — all asserted`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

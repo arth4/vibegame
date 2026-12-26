@@ -50,13 +50,20 @@ skill still matters (kiting, saving the dash, baiting packs).
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your
   weapon damage), so dashing is a tool, not just an escape.
-- **Lumens — the across-runs loop**: every death banks `score/150` Lumens.
-  Six mutation cards are always in the pool; eight more unlock permanently for
-  Lumens. Run #2 is a different game: new builds, new best score.
+- **The Deck**: 20 mutation cards, all available from run 1 (R36 removed
+  the Lumen gate that had locked 13 of them — the "always the same cards"
+  report was the 5-card starter pool, not broken RNG). Level-up offers 3;
+  a card you already own rolls at 1.5×, so a build leans toward coherence
+  without railroading. Several cards invert the rules (the dim economy,
+  the kill as a beat, death as a resource) rather than scale stats — the
+  fork is the fun. Radiance pads a roll when most paths are maxed.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
-- **Mutations** (14): damage, fire rate, +projectile, pierce, projectile
-  size, move speed, dash cooldown, max HP, regen, lifesteal, crit, homing
-  bolts, aoe-on-kill, thorns.
+- **Mutations** (20): damage, fire rate, +projectile, pierce, projectile
+  size, dash cooldown, max HP, lifesteal, crit, homing bolts, aoe-on-kill,
+  thorns — and the novel set: dim-veil (Hollow), flare dash, kill-hitstop
+  rhythm (Slow Light), dim double-glow (Dark Drink), re-light 2× kill
+  (First Light), kill-cost damage (Black Feast), one-shot revive (Last
+  Light), re-light fever.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.

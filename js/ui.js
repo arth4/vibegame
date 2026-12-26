@@ -6,7 +6,7 @@ import { fmtTime } from './util.js';
 import { CFG } from './config.js';
 import { MUTATIONS } from './mutations.js';
 
-export function createUI(root, game, meta) {
+export function createUI(root, game) {
   root.innerHTML = `
   <div id="bossbar" class="hidden"><div class="bosslabel">WARDEN</div><div class="bosstrack"><div class="bossfill"></div></div></div>
   <div id="hud" class="hidden">
@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b33 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b36 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -139,7 +139,7 @@ export function createUI(root, game, meta) {
     }
     if (m === 'title') {
       el.titleBest.textContent = String(game.best);
-      if (meta) renderStrand();
+      renderStrand();
     }
   }
 
@@ -187,20 +187,17 @@ export function createUI(root, game, meta) {
       : `conic-gradient(rgba(95,215,255,0.4) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.08) 0)`;
   }
 
-  // Lumens: permanent mutation unlocks, shown on the title screen.
+  // The STRAND: the full mutation deck as a showcase on the title screen
+  // (R36: the Lumen gate is gone — all cards live from run 1, so this is a
+  // menu of what you can become, not a shop).
   function renderStrand() {
-    if (!meta) return;
-    el.strand.innerHTML = `<div class="strand-head">STRAND&nbsp;&nbsp;<span class="lumen-count">${meta.lumens}</span> ✶ LUMENS</div><div class="strand-grid"></div>`;
+    el.strand.innerHTML = `<div class="strand-head">STRAND</div><div class="strand-grid"></div>`;
     const grid = el.strand.querySelector('.strand-grid');
     for (const m of MUTATIONS) {
-      const unlocked = !m.cost || meta.unlocked.has(m.id);
-      const tile = document.createElement('button');
-      tile.className = 'strand-tile' + (unlocked ? '' : ' locked');
-      tile.innerHTML = `<span class="st-icon">${m.icon}</span><span class="st-name">${m.name}</span><span class="st-cost">${unlocked ? (m.cost ? 'OWNED' : 'START') : m.cost + ' ✶'}</span>`;
+      const tile = document.createElement('div');
+      tile.className = 'strand-tile';
+      tile.innerHTML = `<span class="st-icon">${m.icon}</span><span class="st-name">${m.name}</span>`;
       tile.addEventListener('pointerdown', (e) => e.stopPropagation()); // a tile tap must not start the run
-      if (!unlocked && m.cost && meta.lumens >= m.cost) {
-        tile.addEventListener('click', (e) => { e.stopPropagation(); meta.unlock(m.id, m.cost); renderStrand(); });
-      }
       grid.appendChild(tile);
     }
     show(el.strand, true);
@@ -232,7 +229,7 @@ export function createUI(root, game, meta) {
     });
   }
 
-  function showGameOver(stats, best, newBest, lumensEarned) {
+  function showGameOver(stats, best, newBest) {
     el.goTitle.textContent = newBest ? 'A new record in the deep' : 'You faded into the dark';
     el.goCause.textContent = stats.cause ? '— ' + stats.cause : '';
     el.stats.innerHTML = `
@@ -243,8 +240,7 @@ export function createUI(root, game, meta) {
         <div><label>KILLS</label><span>${stats.kills.toLocaleString()}</span></div>
         <div><label>LEVEL</label><span>${stats.level}</span></div>
         <div><label>DEPTH</label><span>${stats.depth}</span></div>
-      </div>
-      <div class="lumen-line">+${lumensEarned || 0} LUMENS &rarr; STRAND</div>`;
+      </div>`;
   }
 
   // number keys pick a mutation

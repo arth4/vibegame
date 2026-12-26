@@ -413,17 +413,6 @@ export function updateMote(m, game, dt) {
     m.vx += (dx / d) * pull * dt;
     m.vy += (dy / d) * pull * dt;
   }
-  // Seed Dash: light seeds pull motes the player's own magnet can't reach
-  // (110px, same pull curve) — self-limiting harvest.
-  if (game.seeds) for (const s of game.seeds) {
-    const sdx = s.x - m.x, sdy = s.y - m.y;
-    const sd = Math.hypot(sdx, sdy) || 1;
-    if (sd < 110) {
-      const pull = CFG.xp.magnetPull * (1 - sd / 110) + 200;
-      m.vx += (sdx / sd) * pull * dt;
-      m.vy += (sdy / sd) * pull * dt;
-    }
-  }
   // damping so they don't rocket
   m.vx *= Math.pow(0.9, dt * 60);
   m.vy *= Math.pow(0.9, dt * 60);

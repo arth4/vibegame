@@ -29,9 +29,9 @@ browser game: open it and play.
 - **The Warden** — every 90 seconds the depth rises and a **Warden** appears.
   The cave falls quiet, you focus the boss, and when it dies the whole field
   bursts into light. Survive as long as you can.
-- **Lumens** — every death banks part of your score as **Lumens**. Lumens
-  unlock eight permanent new mutation cards, so run two is a different game
-  from run one.
+- **The deck** — every level-up you pick one of twenty mutation cards, all
+  available from your first run. Cards you already own are nudged (1.5×
+  weight), so your build leans toward coherence instead of spinning its wheels.
 
 **Pause** `P`/`Esc` (or the pause button on touch) · **Mute** `M` · **Pick a
 mutation** click or `1`/`2`/`3`. **Start / retry** — click anywhere, tap, or
@@ -106,7 +106,7 @@ js/
   game.js            the simulation (movement, combat, beacon, Warden heartbeat)
   entities.js        creatures, projectiles, light-motes, particles
   director.js        spawning, difficulty, the Warden cadence
-  mutations.js       the 14 mutation cards (6 starter, 8 lumen-unlockable)
+  mutations.js       the 20 mutation cards (all available from run 1)
   render.js          canvas renderer (additive neon glow)
   audio.js           procedural WebAudio (music + SFX, no assets)
   ui.js              HUD, title, evolve cards, game-over

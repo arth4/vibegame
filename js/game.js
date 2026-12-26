@@ -111,7 +111,9 @@ export class Game {
     this.dimT = 0;       // visual dim blend 0..1 (~300 ms): the ghost state is seen, not just flagged
     this.flareRing = -1; // seconds since the flare ring; <0 = inactive
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
-    this.seeds = [];      // Seed Dash light seeds {x, y, life, max} (Art draws them)
+    this.slowChain = 0;   // Slow Light: kills already landed in the current chain
+    this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
+    this.firstLightArmed = 0; // First Light: armed at the re-light, consumed by the next kill
     this.feverT = 0;      // Re-light Fever: seconds left of 2x damage + fire rate
     this.mutCount = {};
     this.lastMut = null; // most recently picked card (tie-break for beaconTint)
@@ -160,7 +162,9 @@ export class Game {
         thorns: 0,
         dimVeil: 0,   // Hollow Light: 1 = dim is harmless vs mobs (no firing)
         dashFlare: 0, // Flare Dash: 1 = 40+ glow dashes burn 30 for a wide hit
-        seedN: 0,     // Seed Dash stacks (seed life = 2 + 2*seedN seconds)
+        slowLight: 0, // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
+        darkDrink: 0, // Dark Drink: 1 = dim kills give double glow
+        firstLight: 0,// First Light: 1 = first kill after each re-light hits 2x + flares
         blackFeast: 0,// Black Feast: 1 = kills cost glow, missing glow = damage
         lastLight: 0, // Last Light: 1 = once, dying at 50+ glow revives you
         feverMax: 0,  // Re-light Fever: seconds of 2x after each re-light
@@ -227,8 +231,11 @@ export class Game {
     this.handleContacts();
     this.updateShockwave(dt);
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
-    for (const s of this.seeds) s.life -= dt;
-    this.seeds = this.seeds.filter((s) => s.life > 0);
+    // Slow Light chain window ticks in sim time (the hitstop freeze pauses it).
+    if (this.slowChainT > 0) {
+      this.slowChainT -= dt;
+      if (this.slowChainT <= 0) this.slowChain = 0;
+    }
     this.feverT = Math.max(0, this.feverT - dt);
 
     // Player projectiles
@@ -291,11 +298,6 @@ export class Game {
       // visual). Burning 30 at 40-59 glow drops you into dim — power with teeth.
       p.dashBig = !!p.stats.dashFlare && this.glow >= 40;
       if (p.dashBig) { this.gainGlow(-30); this.flareRing = 0; }
-      // Seed Dash: plant a light seed where the dash started.
-      if (p.stats.seedN > 0) {
-        const life = 2 + 2 * p.stats.seedN; // 4s first stack, 6s at two
-        this.seeds.push({ x: p.x, y: p.y, life, max: life });
-      }
     }
 
     let tvx, tvy;
@@ -352,6 +354,8 @@ export class Game {
       this.flare();
       // Re-light Fever: the survival chore is the DPS metronome.
       if (this.player.stats.feverMax > 0) this.feverT = this.player.stats.feverMax;
+      // First Light: the chore ends with a punch — arm the 2x until the next kill.
+      if (this.player.stats.firstLight) this.firstLightArmed = 1;
     }
     if (this.dim) this.player.hp = Math.min(this.player.maxHp, this.player.hp + G.dimHeal * dt);
   }
@@ -543,6 +547,10 @@ export class Game {
 
   damageEnemy(e, dmg, allowAoe = true) {
     if (e.dead) return;
+    // First Light: while armed, every hit is the 2x (consumed by the kill,
+    // so a hit that doesn't finish the target keeps the punch queued).
+    // Multiplies with Fever on purpose — re-light fever first kill = 4x.
+    if (this.player.stats.firstLight && this.firstLightArmed) dmg *= 2;
     e.hp -= dmg;
     e.hitFlash = 1;
     if (this.player.stats.lifesteal > 0)
@@ -565,12 +573,44 @@ export class Game {
     this.kills++;
     this.streak++;
     this.streakT = 0;
-    // The deep feeds your light — unless Black Feast, where kills COST glow
-    // (the Warden keeps its +80 dump: the built-in anti-snowball).
-    this.gainGlow(e.boss ? CFG.glow.gainWarden : (this.player.stats.blackFeast ? -3 : CFG.glow.gainKill));
+    // The deep feeds your light — unless Black Feast, where kills COST glow.
+    // Dark Drink: while dim, mob kills pay DOUBLE (the veil invests).
+    // The Warden keeps its +80 dump: the built-in anti-snowball.
+    const S = this.player.stats;
+    const killGlow = e.boss ? CFG.glow.gainWarden : (S.blackFeast ? -3 : (this.dim && S.darkDrink ? CFG.glow.gainKill * 2 : CFG.glow.gainKill));
+    this.gainGlow(killGlow);
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
-    this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
+    // Slow Light: the kill is the beat. The first kill of a chain gets the
+    // full hold; each chained kill (within 1.5s) holds half as much, so a
+    // sustained spree settles back to the base hitstop and never stalls the
+    // world. Boss kills keep their 0.35s (set below; Math.max dominates).
+    if (!e.boss && S.slowLight > 0) {
+      const k = this.slowChain;
+      let bonus = (S.slowLight >= 2 ? 0.12 : 0.08) * Math.pow(0.5, k);
+      if (bonus <= 0.005) bonus = 0;
+      this.slowChain = this.slowChainT > 0 ? k + 1 : 1;
+      this.slowChainT = 1.5;
+      this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop + bonus);
+    } else {
+      this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
+    }
+    // First Light: the armed 2x is consumed by the kill — and the chore ends
+    // with a push, visual + scatter only (110px, kb 200, no damage).
+    if (S.firstLight && this.firstLightArmed) {
+      this.firstLightArmed = 0;
+      this.flareRing = 0;
+      for (const o of this.enemies) {
+        if (o.dead) continue;
+        const dx = o.x - e.x, dy = o.y - e.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 <= 110 * 110) {
+          const d = Math.sqrt(d2) || 1;
+          o.kbx += (dx / d) * 200;
+          o.kby += (dy / d) * 200;
+        }
+      }
+    }
     this.addShake(e.boss ? 18 : 2);
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
