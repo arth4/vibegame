@@ -53,22 +53,19 @@ export function depthEnv(game, d) {
 export function directorUpdate(d, game, dt) {
   const ds = game.depthScale;
 
-  // Depth / boss cadence
+  // Portal acts (R39): while the portal stands, the waiting room owns the
+  // arena — the 90s clock is frozen and nothing spawns (no normal, no
+  // siege, no Warden). The descent (game.descendPortal) restarts the clock
+  // and re-keys the rhythm window.
+  if (game.portal) return;
+
+  // Warden cadence. Portal acts: the tick no longer advances the depth —
+  // that happens through the portal. The tick is now purely the heartbeat:
+  // each act ends with a Warden at the 90s mark of that depth.
   game.depthTimer += dt;
   if (game.depthTimer >= CFG.depth.every) {
     game.depthTimer -= CFG.depth.every;
-    game.depth++;
-    game.recomputeScale();
-    game.audio.play('depth');
-    game.addShake(14);
-    game.flash(0.15, game.depthColor());
-    // A Warden is the heartbeat of each depth — only if none is alive.
     if (game.depth % CFG.depth.bossEvery === 0 && !game.bossAlive()) spawnWarden(game);
-    d.sieged = false;   // one siege per depth
-    d.bossDownAt = null; // new depth = new window: a stale timestamp from the
-    // previous cycle's depthTimer base would key the envelope wrong (a
-    // boss-less depth, if bossEvery ever > 1, would sit in quiet forever).
-    game.emit('depth', game.depth);
   }
 
   // Timestamp the Warden's death (depthTimer space). Must run BEFORE the

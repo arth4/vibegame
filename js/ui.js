@@ -51,7 +51,7 @@ export function createUI(root, game) {
     <p class="deepdims">The deep dims — kills feed your light; in the dark you heal but strike weak</p>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b38 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b39 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -364,7 +364,9 @@ export function createUI(root, game) {
   game.on('deepchoice', showDeepChoice);
 
   game.on('levelup', showLevelUp);
-  game.on('depth', (d) => toast('DEPTH ' + d));
+  // Portal acts (R39): depth advances through the portal, not the old 90s
+  // tick — the toast now announces the descent + the new world.
+  game.on('descend', ({ depth, theme }) => toast('DEPTH ' + depth + ' — ' + CFG.themes.names[theme]));
   game.on('start', () => setMode());
 
   return { setMode, updateHud, updateDash, showGameOver, setMuted };

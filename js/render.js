@@ -60,6 +60,26 @@ for (let i = 0; i < 46; i++) {
   BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
 }
 
+// World themes (R39): the skin registry. A skin is a PALETTE TABLE, not a
+// re-implementation — every draw path reads identity from `this.skin` and
+// falls back to the original neon palette, so geometry, timing and behavior
+// stay byte-identical across worlds; only the identity changes. R40-R42 add
+// the other nine worlds (garden, abyss, candy, frost, circuit, myth, pantry,
+// starlight, inkwell) with per-world shape work.
+// Hazard cues stay universal (the Warden's telegraph/charge/shockwave/blind
+// lines keep their red safety language — QA-verified legibility floors);
+// only the body art wears the skin.
+const SKINS = {
+  neon: {}, // the original cave: an empty skin means every fallback below
+  ember: {
+    player: { body: '#ff7a2f', core: '#ffd166', heart: '#fff3d6', head: '#fff8e7' },
+    enemy: { mote: '#ffb347', dart: '#ff8c42', husk: '#e85d2a', spitter: '#ff9e3d' },
+    warden: { spore: '#ff8a4a', ring: '#5a2a12', void: '#241008' },
+    proj: '#ffcf6e',
+    mote: '#ffd98c',
+  },
+};
+
 // Cavern-wall texture: two 256px tiles, precomputed ONCE and tiled in
 // drawBackground with slow camera parallax (per frame: drawImage only).
 // R38 (b37: "just octagon looking things… I was thinking more
@@ -193,6 +213,7 @@ export class Renderer {
     const ctx = this.ctx;
     const W = g.viewW, H = g.viewH;
     this.bgTime += dt;
+    this.skin = SKINS[g.theme] || {}; // portal acts (R39): the world you're in
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const camX = g.player.x, camY = g.player.y;
@@ -206,22 +227,24 @@ export class Renderer {
 
     this.drawBackground(W, H, camX, camY);
 
-    // XP motes — dim pale-green dots
+    // XP motes — dim pale-green dots (skinned: the world's own light)
     const S = this.ss;
+    const moteC = this.skin.mote || '#b6ff9e';
     for (const m of g.motes) {
       if (!vis(m.x, m.y)) continue;
       const x = sx(m.x), y = sy(m.y) + Math.sin(m.bob) * 2 * S;
-      this.glow(x, y, m.radius * 3, '#b6ff9e', 0.3);
-      this.core(x, y, 2, '#b6ff9e');
+      this.glow(x, y, m.radius * 3, moteC, 0.3);
+      this.core(x, y, 2, moteC);
     }
 
-    // Player projectiles — warm gold streaks (yours: fast, sharp)
+    // Player projectiles — warm gold streaks (yours: fast, sharp; skinned)
+    const projC = this.skin.proj || null;
     for (const p of g.projectiles) {
       if (!vis(p.x, p.y)) continue;
       const x = sx(p.x), y = sy(p.y);
       const ang = Math.atan2(p.vy, p.vx);
       const r = p.radius * S;
-      const gs = glowSprite(p.color);
+      const gs = glowSprite(projC || p.color);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = 0.95;
@@ -257,6 +280,23 @@ export class Renderer {
       ctx.strokeStyle = withAlpha('#ff5252', Math.max(0, 1 - 0.7 * sw.r / sw.max) * 0.8); // floor 0.24: a player at the zone edge must still see the wave arrive
       ctx.lineWidth = Math.max(2, 10 * S);
       ctx.beginPath(); ctx.arc(sx(sw.x), sy(sw.y), Math.max(1, sw.r * S), 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // The descent portal (R39): opened on a Warden's death — a gate, not a
+    // pickup (no core, no bob; counter-rotating arcs). Theme-neutral cool
+    // white: the descent belongs to every world, not to one of them.
+    if (g.portal) {
+      const px = sx(g.portal.x), py = sy(g.portal.y);
+      const grow = Math.min(1, g.portal.t / 0.6);
+      const R = CFG.portal.r * S * (0.4 + 0.6 * grow);
+      const spin = this.bgTime * 1.2;
+      ctx.globalCompositeOperation = 'lighter';
+      this.glow(px, py, R * 2.2, '#9fd8ff', 0.25 * grow);
+      ctx.strokeStyle = withAlpha('#cfeaff', (0.5 + 0.3 * Math.sin(this.bgTime * 3)) * grow);
+      ctx.lineWidth = Math.max(1.5, 4 * S);
+      ctx.beginPath(); ctx.arc(px, py, R, spin, spin + 4.4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px, py, R * 0.82, -spin * 1.3, -spin * 1.3 + 3.6); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -350,12 +390,19 @@ export class Renderer {
     const g = this.game;
     const cx = W / 2, cy = H / 2;
 
-    // Depth biome tint: the cave wall itself shifts hue as you descend.
-    // t = 0 at depth 1 (byte-identical base palette), ramping to 0.3 by depth
-    // 9 — a mood shift, not a repaint (the depth flash sells the transition).
-    const t = Math.min(1, (g.depth - 1) / 8) * 0.3;
-    const bg0 = t ? mixHex(CFG.palette.bg0, hslHex(g.depthColorHue(), 0.45, 0.3), t) : CFG.palette.bg0;
-    const bg1 = t ? mixHex(CFG.palette.bg1, hslHex(g.depthColorHue(), 0.5, 0.16), t) : CFG.palette.bg1;
+    // Cave base: a themed world (R39) owns its own cave — no per-depth ramp,
+    // no depth-9 tint (the world IS the identity; the descent flash + toast
+    // sell the transition). Neon keeps the original behavior: the biome tint
+    // shifts hue as you descend, t = 0 at depth 1 (byte-identical base).
+    const tw = CFG.themes.worlds[g.theme];
+    let bg0, bg1;
+    if (tw) {
+      bg0 = tw.bg0; bg1 = tw.bg1;
+    } else {
+      const t = Math.min(1, (g.depth - 1) / 8) * 0.3;
+      bg0 = t ? mixHex(CFG.palette.bg0, hslHex(g.depthColorHue(), 0.45, 0.3), t) : CFG.palette.bg0;
+      bg1 = t ? mixHex(CFG.palette.bg1, hslHex(g.depthColorHue(), 0.5, 0.16), t) : CFG.palette.bg1;
+    }
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = bg0;
     ctx.fillRect(0, 0, W, H);
@@ -444,10 +491,18 @@ export class Renderer {
     // designed exception to "warm = you": while dim, you are the DARK thing
     // on screen. Dark steel, not bright ghost — the tail dissolves, the
     // head anchor stays trackable, same hue family as the HUD's dim fill.
-    const bodyC = dimT > 0.01 ? mixHex(CFG.palette.player, '#43536e', dimT) : CFG.palette.player;
-    const coreC = dimT > 0.01 ? mixHex(CFG.palette.playerCore, '#5b6b8c', dimT) : CFG.palette.playerCore;
-    const heartC = dimT > 0.01 ? mixHex('#fff6d8', '#43536e', dimT) : '#fff6d8';
-    const headC = dimT > 0.01 ? mixHex('#ffffff', '#6f7f9f', dimT) : '#ffffff';
+    // Skinned palette (R39): the world's version of you. The dim recede
+    // still mixes toward the same dark steel — "you are the dark thing"
+    // reads in every world.
+    const skp = this.skin.player || {};
+    const pBody = skp.body || CFG.palette.player;
+    const pCore = skp.core || CFG.palette.playerCore;
+    const pHeart = skp.heart || '#fff6d8';
+    const pHead = skp.head || '#ffffff';
+    const bodyC = dimT > 0.01 ? mixHex(pBody, '#43536e', dimT) : pBody;
+    const coreC = dimT > 0.01 ? mixHex(pCore, '#5b6b8c', dimT) : pCore;
+    const heartC = dimT > 0.01 ? mixHex(pHeart, '#43536e', dimT) : pHeart;
+    const headC = dimT > 0.01 ? mixHex(pHead, '#6f7f9f', dimT) : pHead;
     if (dimT > 0.01) {
       ga *= 1 - 0.55 * dimT;                                 // the halo recedes ~half
       ga *= 0.82 + 0.18 * Math.sin(this.bgTime * 13.0);      // the gutter (5× the vignette's 2.6 rad/s — one shared 2.42s period, no beating)
@@ -504,9 +559,15 @@ export class Renderer {
     const ctx = this.ctx;
     const S = this.ss;
     const r = e.radius;
+    // Skinned world palette (R39): the swarm's identity. Hazard cues stay
+    // universal — the Warden's telegraph/charge/shockwave/blind lines keep
+    // their red safety language (QA legibility floors); only the body art
+    // wears the skin.
+    const skE = this.skin.enemy || {};
+    const skW = e.kind === 'warden' ? (this.skin.warden || {}) : null;
 
     // Warden telegraph: lerp red -> white-hot, spikes extend
-    let color = e.color;
+    let color = skE[e.kind] || e.color;
     let tele = 0;
     let ph = 1; // overall alpha for the Warden body (1 = solid)
     if (e.kind === 'warden') {
@@ -583,10 +644,10 @@ export class Renderer {
         this.core(x, y, r * 0.75, color);
         this.core(x, y, r * 0.28, e.blind ? '#ff9a9a' : '#ffffff'); // white-hot pupil (red when blind)
         ctx.globalAlpha = 1;
-        this.glow(x, y, r * 1.2, '#ff8a8a', (e.blind ? 0.2 : 0.9) * ph); // its own spore color, not the player's cream
+        this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', (e.blind ? 0.2 : 0.9) * ph); // its own spore color, not the player's cream
         // Archetype tells: same red silhouette, identity read from the aura.
         if (e.arch >= 2) { // A2: a dark-red ring a touch beyond the spikes (static)
-          ctx.strokeStyle = withAlpha('#7a1f1f', 0.85 * ph);
+          ctx.strokeStyle = withAlpha((skW && skW.ring) || '#7a1f1f', 0.85 * ph);
           ctx.lineWidth = Math.max(1, 3 * S);
           ctx.beginPath(); ctx.arc(x, y, r * 1.7 * S, 0, TAU); ctx.stroke();
         }
@@ -595,7 +656,7 @@ export class Renderer {
           ctx.globalAlpha = ph;
           ctx.setLineDash([Math.max(4, 7 * S), Math.max(5, 9 * S)]); // 7px dash is 2.3px at 1/3 scale — too fine to read as dashed on a phone
           ctx.lineDashOffset = -this.bgTime * 30 * S;
-          ctx.strokeStyle = '#2a0f14';
+          ctx.strokeStyle = (skW && skW.void) || '#2a0f14';
           ctx.lineWidth = Math.max(1.5, 2.5 * S); // the dashed ring is A3's only at-a-glance tell vs A2
           ctx.beginPath(); ctx.arc(x, y, r * 2.05 * S, 0, TAU); ctx.stroke();
           ctx.restore();

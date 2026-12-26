@@ -25,7 +25,9 @@ function makeGame() {
   const g = new Game();
   const ev = { levelup: 0, depth: 0, boss: 0, bossdown: 0, gameover: null };
   g.on('levelup', (opts) => { ev.levelup++; assert(Array.isArray(opts) && opts.length >= 1, 'levelup emits options'); });
-  g.on('depth', (d) => { ev.depth++; assert(d >= 2, 'depth event has depth'); });
+  // Portal acts (R39): depth advances through the portal — 'descend' is the
+  // event, ev.depth counts descents.
+  g.on('descend', (s) => { ev.depth++; assert(s.depth >= 2, 'descend event has depth'); });
   g.on('boss', () => { ev.boss++; });
   g.on('gameover', (s) => { ev.gameover = s; });
   g.setCamera(1280, 720);
@@ -40,6 +42,20 @@ function scriptedInput(g, i, t) {
   g.input.dash = (i % 150) < 4;
 }
 
+// Portal acts (R39): depth advances through the portal, not the clock. A bot
+// that wants to descend takes the same beat a real player takes: when the
+// portal stands, walk in. Returns true when the portal input was used.
+function towardPortal(g, p) {
+  if (!g.portal) return false;
+  const dx = g.portal.x - p.x, dy = g.portal.y - p.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = dx / d, ny = dy / d;
+  g.input.right = nx > 0.15; g.input.left = nx < -0.15;
+  g.input.down = ny > 0.15; g.input.up = ny < -0.15;
+  g.input.dash = false;
+  return true;
+}
+
 // C and D measure the core kill->light economy ("killers keep their glow").
 // Three cards' designed cost is the glow economy (Black Feast: kills cost
 // glow; Flare Dash: dashes burn 30; Hollow: while dim you can't fire, so a
@@ -51,7 +67,16 @@ function pickMutation(g) {
   const opts = g.levelUpOptions;
   const ok = [];
   for (let i = 0; i < opts.length; i++) if (!GLOW_COST.has(opts[i].id)) ok.push(i);
-  g.chooseMutation(ok.length ? ok[(Math.random() * ok.length) | 0] : (Math.random() * opts.length) | 0);
+  if (ok.length) { g.chooseMutation(ok[(Math.random() * ok.length) | 0]); return; }
+  // Forced to take a glow-cost card (rare: all 3 options are). A real
+  // player takes the survivable one and never Black Feast — it inverts the
+  // kill economy (kills cost 3 instead of feeding +8) and a bot with no
+  // agency cannot recover: the R39 1-in-~30 dim-collapse tail was exactly
+  // this fallback rolling Black Feast.
+  const safe = [];
+  for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'blackfeast') safe.push(i);
+  const pool = safe.length ? safe : opts.map((o, i) => i);
+  g.chooseMutation(pool[(Math.random() * pool.length) | 0]);
 }
 
 function checkState(g) {
@@ -94,7 +119,7 @@ function checkState(g) {
   Object.assign(p.stats, { damage: 8000, fireRate: 12, projCount: 10, pierce: 5, speed: 500, dashCdMax: 0.1, aoeRadius: 120, aoeDmg: 500 });
   const dt = 1 / 60;
   let t = 0;
-  for (let i = 0; i < 170 * 60; i++) { scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
+  for (let i = 0; i < 170 * 60; i++) { if (!towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
   let guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
   for (let i = 0; i < 120; i++) g.update(dt);
   guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (magnet)
@@ -136,7 +161,7 @@ function checkState(g) {
   let t = 0, maxConc = 0, maxBeacon = 0, dimFrames = 0;
   const levelTimes = [];
   for (let i = 0; i < frames; i++) {
-    scriptedInput(g, i, t);
+    if (!towardPortal(g, p)) scriptedInput(g, i, t);
     g.update(dt);
     t += dt;
     if (g.dim) dimFrames++;
@@ -227,11 +252,19 @@ function checkState(g) {
     // income vs 5/s decay), not kiting luck — a bare kiter's kill rate has a
     // rare collapse tail (one 69%-dim run in ~30 green rounds) that would
     // flake the deploy gate on a healthy build.
-    Object.assign(p.stats, { aoeRadius: 50, aoeDmg: 10 });
+    // damage: 6000 (R39): a base-12 killer takes ~174s to drop the 5000hp
+    // Warden, but while the Warden lives normal spawns pause (the R30
+    // heartbeat) — the 90-120s tail was then kill-free, glow decayed 5/s,
+    // and the case flaked ~10% of runs on the glow it happened to have at
+    // the 90s mark (pre-existing on b38; QA R39 caught the flake). A
+    // competent killer drops the Warden in one hit: the tail becomes the
+    // designed release — kill, portal, descent, refill — and the economy
+    // is measured across a real act boundary.
+    Object.assign(p.stats, { aoeRadius: 50, aoeDmg: 10, damage: 6000 });
     let dimFrames = 0, t = 0;
     const frames = 120 * 60;
     for (let i = 0; i < frames; i++) {
-      scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
+      if (!towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
       if (g.dim) dimFrames++;
       if (g.mode === 'levelup') pickMutation(g);
     }
@@ -615,6 +648,46 @@ function checkState(g) {
   assert(m2.locked !== true, `K: distant motes are not prematurely locked`);
   checkState(g);
   console.log('K magnet lock | a started pull is a finished pull — asserted');
+}
+
+// --- L: portal act (R39) — the Warden's death opens the descent -----------
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0; p.stats.damage = 1e6; // one-shot Warden
+  const dt = 1 / 60;
+  // Wait for the Warden (depth 1: it arrives at the 90s mark).
+  while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
+  assert(g.bossAlive(), 'L: the Warden arrives at the 90s mark');
+  g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
+  assert(g.portal, 'L: the Warden’s death opens the portal');
+  const px0 = g.portal.x, py0 = g.portal.y;
+  // Waiting room: the clock is frozen, nothing spawns.
+  const t0 = g.depthTimer;
+  for (let i = 0; i < 600; i++) g.update(dt); // 10s
+  assert(Math.abs(g.depthTimer - t0) < 1e-9, `L: the depth clock is frozen while the portal stands (${g.depthTimer} vs ${t0})`);
+  assert(g.enemies.length === 0, `L: nothing spawns in the waiting room (${g.enemies.length} enemies)`);
+  // Unclaimed light follows you down: motes convert to XP on descent.
+  g.motes.push(makeMote(px0 + 5, py0, 3, CFG.palette.mote));
+  const xp0 = p.xp;
+  for (let i = 0; i < 60 && g.portal; i++) { p.x = px0; p.y = py0; g.update(dt); }
+  assert(g.depth === 2 && g.portal === null, `L: stepping in descends (depth=${g.depth})`);
+  assert(g.theme === 'ember', `L: the next world is themed (theme=${g.theme})`);
+  assert(p.xp >= xp0 + 3, `L: unclaimed motes convert to XP on descent (xp ${xp0} -> ${p.xp})`);
+  assert(g.depthTimer < 1, `L: the heartbeat restarts (depthTimer=${g.depthTimer})`);
+  // The new world refills (quiet phase: a slow start, but it starts).
+  for (let i = 0; i < 600; i++) g.update(dt); // 10s
+  assert(g.enemies.length > 0, `L: the new world refills (${g.enemies.length} enemies at +10s)`);
+  // No immediate repeat: the 2nd Warden's death -> 2nd descent.
+  while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
+  g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
+  const portal2 = g.portal;
+  assert(portal2, 'L: the 2nd Warden death reopens the portal');
+  for (let i = 0; i < 60 && g.portal; i++) { p.x = portal2.x; p.y = portal2.y; g.update(dt); }
+  assert(g.depth === 3 && g.theme !== 'ember', `L: no immediate repeat (d3 theme=${g.theme})`);
+  checkState(g);
+  console.log('L portal act | death opens the descent, themed worlds, no repeats — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

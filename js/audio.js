@@ -129,6 +129,17 @@ export class GameAudio {
           this._tone({ t, type: 'sine', f0: 55, f1: 41, dur: 1.6, gain: 0.2, attack: 0.5 });
           this._tone({ t: t + 0.4, type: 'sine', f0: 110, f1: 108, dur: 2.2, gain: 0.07, attack: 0.15 });
           break;
+        case 'descent':
+          // Portal acts (R39): stepping through — the floor drops away
+          // (fast sink, brighter than 'dim') and the new world blooms in.
+          // The arrival chime sits at 880-1760Hz so it can't muddy a
+          // same-frame 'levelup' arpeggio (220-330Hz) — the mote-to-XP
+          // conversion on descent can feed a level-up.
+          this._tone({ t, type: 'sine', f0: 220, f1: 44, dur: 0.5, gain: 0.2, attack: 0.05 });
+          this._noiseHit({ t, dur: 0.4, gain: 0.08, type: 'lowpass', f0: 900, f1: 160 });
+          this._tone({ t: t + 0.45, type: 'triangle', f0: 880, dur: 0.6, gain: 0.1, attack: 0.01 });
+          this._tone({ t: t + 0.58, type: 'triangle', f0: 1760, dur: 0.7, gain: 0.05, attack: 0.01 });
+          break;
         case 'shatter':
           // Remembered: you break, not die — a high glass burst over the flare
           // pop. Owns the 2.5-5kHz band so it rides the same-frame 'flare'
@@ -154,22 +165,8 @@ export class GameAudio {
           this._tone({ t: t + 0.12, type: 'sine', f0: 587.33, dur: 0.55, gain: 0.14, attack: 0.01 });
           this._tone({ t: t + 0.12, type: 'sine', f0: 1174.66, dur: 0.4, gain: 0.035, attack: 0.01 });
           break;
-        case 'depth': {
-          const ctx = this._ctx; // swelling riser that lands on a low thump
-          const src = ctx.createBufferSource(); src.buffer = this._noise();
-          const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.8;
-          f.frequency.setValueAtTime(250, t);
-          f.frequency.exponentialRampToValueAtTime(2600, t + 1.25);
-          const g = ctx.createGain();
-          g.gain.setValueAtTime(0.0001, t);
-          g.gain.exponentialRampToValueAtTime(0.24, t + 1.2);
-          g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-          src.connect(f); f.connect(g); g.connect(this._master);
-          src.start(t); src.stop(t + 1.55);
-          this._tone({ t, type: 'sine', f0: 55, f1: 110, dur: 1.3, gain: 0.07, attack: 0.9 });
-          this._tone({ t: t + 1.3, type: 'sine', f0: 64, f1: 36, dur: 0.6, gain: 0.45, attack: 0.004 });
-          break;
-        }
+        // (R39 removed the old 'depth' riser with the 90s-tick depth advance;
+        // the descent now plays its own 'descent' voice.)
         case 'boss': {
           const ctx = this._ctx; // deep boom + detuned low growl with slow tremolo
           this._tone({ t, type: 'sine', f0: 60, f1: 26, dur: 0.9, gain: 0.5, attack: 0.01 });
@@ -288,8 +285,8 @@ export class GameAudio {
     const t = this._ctx.currentTime;
     try {
       // State-aware: while unlit (dim) or while a Warden lives (boss) the bed
-      // stays darkened — 'boss' and 'depth' fire on the same frame, so this
-      // must not undo what setBoss/setDim just scheduled (proven clobber, R7).
+      // stays darkened — 'boss' and 'descend' can fire on the same frame, so
+      // this must not undo what setBoss/setDim just scheduled (proven clobber, R7).
       const target = this._dimmed ? 140 : this._boss ? 300 : 400 + 900 * v;
       const level = this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1);
       this._pad.padFilter.frequency.setTargetAtTime(target, t, 1.2);

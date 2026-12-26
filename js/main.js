@@ -107,7 +107,9 @@ game.on('gameover', (stats) => {
   if (isNew) { game.best = stats.score; saveBest(stats.score); }
   ui.showGameOver(stats, game.best, isNew);
 });
-game.on('depth', (d) => audio.setIntensity(Math.min(1, d / 8)));
+// Portal acts (R39): depth advances through the portal, not the old 90s
+// tick — the descent is the beat the music bed steps up on.
+game.on('descend', ({ depth }) => audio.setIntensity(Math.min(1, depth / 8)));
 game.on('dim', (on) => audio.setDim(on));
 game.on('boss', () => audio.setBoss(true));
 game.on('bossdown', () => audio.setBoss(false));

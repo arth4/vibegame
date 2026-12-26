@@ -77,6 +77,39 @@ export const CFG = {
     bossEvery: 1,
   },
 
+  // Portal acts (R39): the Warden's death is the curtain. Its kill already
+  // dissolved the field (clearField); a portal opens on the corpse and you
+  // walk into it to descend — new depth, new world. While it stands, the 90s
+  // clock is frozen and nothing spawns: a true breath, no pressure to enter.
+  // The 90s Warden heartbeat is preserved: each act ends with the Warden at
+  // the 90s mark of that depth (director.js).
+  portal: { r: 55 },
+
+  // World themes (R39): every depth is a different world — pure surface
+  // reskin (player, enemies, Warden, projectiles, motes, background); the
+  // simulation underneath is byte-identical. Depth 1 is always 'neon' (the
+  // original cave); depth 2+ is a random draw from `active` that never
+  // repeats the world you're in. `active` grows as skins land (R40-R42);
+  // `all` is the campaign's 11-world roadmap.
+  themes: {
+    all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell'],
+    active: ['neon', 'ember'],
+    names: {
+      neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Garden', abyss: 'the Abyss',
+      candy: 'the Candyland', frost: 'the Frost', circuit: 'the Circuit', myth: 'the Myth',
+      pantry: 'the Pantry', starlight: 'the Starlight', inkwell: 'the Inkwell',
+    },
+    // Per-world cave identity (headless-safe: descent flash + background).
+    // `neon` is absent here on purpose: it keeps the original per-depth ramp
+    // and depth-9 tint (byte-identical d1). A themed world owns its whole
+    // palette — the "warm is reserved for player+Warden" rule applies WITHIN
+    // a world, and a theme's player/Warden skins carry the contrast
+    // (Art-verified per skin in R40-R42).
+    worlds: {
+      ember: { bg0: '#0d0503', bg1: '#200d05', hue: 18 },
+    },
+  },
+
   spawn: {
     initialDelay: 1.0,
     maxConcurrent: 120,  // a horde you can see the edges of, not a wall

@@ -28,17 +28,29 @@ skill still matters (kiting, saving the dash, baiting packs).
 1. Wave director spawns creatures from the edges, scaling with time ("depth").
 2. Kills drop light-motes → magnet pulls them in → level up.
 3. On level up: the world freezes; pick 1 of 3 **mutations**.
-4. Every 90 seconds the depth rises: palette shifts, pressure up, and a
-   **Warden** appears. The cave falls quiet — normal spawns pause while the
-   Warden lives; when it dies, the whole field bursts into light-motes and
-   the arena breathes for a few seconds. The heartbeat of the run. (If a
-   Warden is still alive when the next tick lands, that tick's Warden is
-   skipped — the live one is the heartbeat; the depth still rises.)
-5. On the **5th Warden kill** (once per run): the field's release plays, then
+4. **Portal acts** (R39): each act is 90 s long and ends on a **Warden** at
+   the 90s mark. The cave falls quiet while the Warden lives; when it dies
+   the whole field bursts into light-motes and a **portal** opens where it
+   fell. The 90s clock stops, nothing spawns, and the world stands still —
+   a true breath. You walk into the portal to descend: new depth, new world,
+   and the heartbeat restarts (the next Warden lands at the 90s mark of the
+   new depth). The descent is a beat you *take*, not a transition that
+   happens to you. Unclaimed motes convert to XP — no light is left behind.
+5. **The worlds** (R39): depth 1 is the original neon cave; every descent
+   after that is a randomly chosen world (never the same world twice in a
+   row). A world reskins everything that has an identity — player, swarm,
+   Warden, projectiles, motes, and the cave itself — while the simulation
+   underneath stays byte-identical (same creatures, same verbs, same
+   numbers). The campaign is 11 worlds; R39 ships the architecture + the
+   Ember Deep, R40–R42 add the rest (Garden, Abyss, Candyland, Frost,
+   Circuit, Myth, Pantry, Starlight, Inkwell).
+6. On the **5th Warden kill** (once per run): the field's release plays, then
    the dark breathes for a beat and **THE DEEP OFFERS** — pick 1 of 3 deep
    cards, or keep your light (declining is a real branch). The deep's cards
    are rule-inversions, not stat bumps: they re-shape the rest of the run.
-6. Die → game over with stats + best score (localStorage). Retry in one tap.
+   (The offer and the portal are independent beats: the 5th kill opens both,
+   you resolve the cards, then walk through.)
+7. Die → game over with stats + best score (localStorage). Retry in one tap.
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
@@ -55,7 +67,20 @@ skill still matters (kiting, saving the dash, baiting packs).
   the halo gutters at a 2 Hz harmonic of the vignette's breath). The title
   teaches it in one line.
 - **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
-  Warden (boss, each depth — hunts you, and hunts your *light*).
+  Warden (boss, each act — hunts you, and hunts your *light*).
+- **Portal act**: the Warden's death is the curtain call. The portal opens on
+  the corpse; the clock stops and nothing spawns — a safe waiting room (no
+  enemies: you cannot be hunted there, though glow keeps decaying, so
+  dawdling costs your light). Walking in advances the depth, changes the
+  world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
+  the one mid-depth siege, the Warden finale at 90 s).
+- **World themes**: the skin registry (render.js) is a palette table, not a
+  re-implementation — every draw path reads identity from the active skin and
+  falls back to the neon defaults, so geometry and behavior are
+  byte-identical across worlds. Hazard cues stay universal: the Warden's
+  telegraph, charge line, shockwave, and blind orbit keep their red safety
+  language in every world (legibility floors, QA-verified); only the body
+  art wears the skin.
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your

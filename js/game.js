@@ -5,7 +5,7 @@
 //   - this.emit() (events the UI subscribes to: levelup, gameover, depth, boss)
 
 import { CFG } from './config.js';
-import { clamp, rand, chance, dist, dist2, angleTo, TAU, damp } from './util.js';
+import { clamp, rand, choice, chance, dist, dist2, angleTo, TAU, damp } from './util.js';
 import {
   updateEnemy, makeProjectile, updateProjectile,
   updateEProj, updateMote, updateParticle, burst, spawnParticle,
@@ -64,6 +64,10 @@ export class Game {
   }
 
   depthColorHue() {
+    // Portal acts (R39): a themed world has a fixed identity hue — the world
+    // IS the identity, so no per-depth ramp. Only neon keeps the ramp below.
+    const w = CFG.themes.worlds[this.theme];
+    if (w) return w.hue;
     // The old linear ramp ran through the RESERVED warm window (0-90°) at
     // d6-d8 — the art doc allows warm only for the player + Warden, never for
     // the full-screen cave fill (FE-ordered fix). d1-5 keep the cool ramp
@@ -94,6 +98,8 @@ export class Game {
     this.time = 0;
     this.depth = 1;
     this.depthTimer = 0;
+    this.portal = null;   // portal acts (R39): open on a Warden's death — walk in to descend
+    this.theme = 'neon';  // the world you're in (depth 1 = the original cave)
     this.kills = 0;
     this.score = 0;
     this.newBest = false;
@@ -259,6 +265,21 @@ export class Game {
 
     this.updatePlayer(dt);
     this.dashHit();
+
+    // Portal acts (R39): the waiting room. The world still ticks (you can
+    // reposition, motes drift, glow runs), but the director stands down —
+    // no spawns, frozen 90s clock. Stepping into the ring descends.
+    if (this.portal) {
+      this.portal.t += dt;
+      const p = this.player;
+      // The descent is a beat you TAKE (R39 QA N1): an absent (shattered)
+      // player can't take it — the check resumes on the first frame back.
+      // Without this, shattering inside the trigger descended the corpse.
+      if (p.absentT <= 0 && Math.hypot(p.x - this.portal.x, p.y - this.portal.y) < CFG.portal.r + p.radius) {
+        this.descendPortal();
+      }
+    }
+
     directorUpdate(this.director, this, dt);
     this.updateFiring(dt);
 
@@ -484,6 +505,36 @@ export class Game {
     this.enemies = this.enemies.filter((e) => !e.dead);
     this.addShake(14);
     this.flash(0.26, CFG.palette.mote);
+  }
+
+  // Portal acts (R39): the descent. Unclaimed light follows you — motes
+  // convert to XP, nothing is left behind. New depth, new world (never the
+  // same world twice in a row), and the 90s heartbeat restarts: the next
+  // Warden arrives at the 90s mark of the new depth.
+  descendPortal() {
+    const from = this.theme;
+    for (const m of this.motes) if (!m.dead) this.gainXp(m.value);
+    this.motes = [];
+    this.depth++;
+    this.theme = this.pickTheme(from);
+    this.portal = null;
+    this.depthTimer = 0;
+    this.recomputeScale();
+    const d = this.director;
+    d.bossDownAt = 0; // rhythm re-key: the new depth opens in the exhale
+    d.sieged = false; // (x0.5 for 12s), builds through surge + the one siege,
+    d.bossWas = false; // and ends on the Warden at the 90s mark
+    d.timer = CFG.spawn.initialDelay;
+    this.flash(0.3, this.depthColor());
+    this.addShake(12);
+    this.audio.play('descent');
+    this.emit('descend', { depth: this.depth, theme: this.theme, from });
+  }
+
+  // The next world: a random themed world, never the one you're leaving.
+  pickTheme(exclude) {
+    const pool = CFG.themes.active.filter((t) => t !== exclude);
+    return pool.length ? choice(pool) : 'neon';
   }
 
   // Pre-scatter a ring of light so the opening seconds aren't dead air.
@@ -716,6 +767,10 @@ export class Game {
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.clearField(); // the release: the whole field becomes light, then the arena breathes
+      // Portal acts (R39): the descent is a place you walk into — the portal
+      // opens where the Warden fell. While it stands, the director stands down
+      // (frozen clock, no spawns); stepping in calls descendPortal().
+      this.portal = { x: e.x, y: e.y, t: 0 };
       // The deep's moment (R37): the 5th Warden KILL — count kills, not
       // spawns, so any future bossEvery change keeps the trigger honest.
       // Once per run; the offer queues here and speaks after the breath.
