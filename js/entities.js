@@ -117,6 +117,7 @@ function moveToward(e, p, speed, dt, aOverride) {
 }
 
 // --- Warden boss: telegraphed, readable patterns --------------------------
+const SWALLOW = 0.15; // s — the dim-snap blend ("the dark swallows the Warden")
 function updateWarden(e, game, dt, ang) {
   e.stateT -= dt;
   const p = game.player;
@@ -129,6 +130,9 @@ function updateWarden(e, game, dt, ang) {
       e.sweepA = Math.random() * TAU;
       e.sweepT = 2.0; // 2.0s: the first volley shouldn't punish the dim itself
       e.summonT = CFG.warden.blindSummon.every;
+      // "Swallowed" (1.1): the dark takes the player's light and the Warden is
+      // pulled into the orbit — but over 150 ms, not as a visible teleport.
+      e.fromX = e.x; e.fromY = e.y; e.swallowT = SWALLOW;
     }
     // It is finding you in the dark: the orbit center homes in on where you actually
     // are — close-range crawl, far-range sprint, so a dimmed kite can't skip the fight.
@@ -140,8 +144,18 @@ function updateWarden(e, game, dt, ang) {
       e.lsy += (hdy / hdl) * step;
     }
     e.sweepA += dt * 0.6;
-    e.x = e.lsx + Math.cos(e.sweepA) * 320;
-    e.y = e.lsy + Math.sin(e.sweepA) * 320;
+    const ox = e.lsx + Math.cos(e.sweepA) * 320;
+    const oy = e.lsy + Math.sin(e.sweepA) * 320;
+    if (e.swallowT > 0) {
+      // Blend from the pre-dim position into the orbit so the dim-mid-charge
+      // snap reads as the dark swallowing it, not a teleport.
+      e.swallowT = Math.max(0, e.swallowT - dt);
+      const u = e.swallowT / SWALLOW;
+      e.x = e.fromX + (ox - e.fromX) * (1 - u);
+      e.y = e.fromY + (oy - e.fromY) * (1 - u);
+    } else {
+      e.x = ox; e.y = oy;
+    }
     e.sweepT -= dt;
     if (e.sweepT <= 0) {
       e.sweepT = 2.5;

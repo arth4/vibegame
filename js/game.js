@@ -11,7 +11,7 @@ import {
   updateEProj, updateMote, updateParticle, burst, spawnParticle,
 } from './entities.js';
 import { makeDirector, directorUpdate, depthScale } from './director.js';
-import { rollOptions, applyMutation } from './mutations.js';
+import { rollOptions, applyMutation, MUTATIONS } from './mutations.js';
 
 const NOOP = { play() {}, setIntensity() {}, startMusic() {}, stopMusic() {}, muted: false };
 
@@ -114,6 +114,7 @@ export class Game {
     this.seeds = [];      // Seed Dash light seeds {x, y, life, max} (Art draws them)
     this.feverT = 0;      // Re-light Fever: seconds left of 2x damage + fire rate
     this.mutCount = {};
+    this.lastMut = null; // most recently picked card (tie-break for beaconTint)
     this.enemies = [];
     this.projectiles = [];
     this.enemyProjectiles = [];
@@ -681,6 +682,36 @@ export class Game {
       this.audio.play('levelup');
       this.emit('levelup', this.levelUpOptions);
     }
+  }
+
+  // Build identity (1.1): the beacon ring tints toward the dominant stack —
+  // highest card count, tie -> most recently picked. No card (or no tint
+  // defined) = the classic gold. The ring is the build's face, not the body.
+  // Inversion floor (FE R33): a HELD rule-inversion always telegraphs — the
+  // ring is at least as cool as any one you carry (coolest wins). Without it
+  // the dial lies about the exact builds it exists to celebrate (beam-6 +
+  // hollow-1 would read as plain gold). Only the four named max-1 inversions
+  // floor; defense/sustain can and should dominate on their own stacks.
+  beaconTint() {
+    let bestId = null, bestC = 0;
+    for (const id of Object.keys(this.mutCount)) {
+      if (this.mutCount[id] > bestC) { bestC = this.mutCount[id]; bestId = id; }
+    }
+    let m = bestId && MUTATIONS.find((c) => c.id === bestId);
+    if (bestId && this.lastMut && this.mutCount[this.lastMut] === bestC) {
+      const t = MUTATIONS.find((c) => c.id === this.lastMut);
+      if (t) m = t;
+    }
+    let floor = null;
+    for (const id of ['hollow', 'blackfeast', 'flaredash', 'lastlight']) {
+      if ((this.mutCount[id] || 0) > 0) {
+        const c = MUTATIONS.find((c) => c.id === id);
+        if (!floor || c.hue > floor.hue) floor = c;
+      }
+    }
+    if (!m) return floor ? floor.tint : null; // a radiance-only build: gold, unless an inversion is held
+    if (floor && floor.hue > m.hue) m = floor;
+    return m.tint || null;
   }
 
   chooseMutation(i) {

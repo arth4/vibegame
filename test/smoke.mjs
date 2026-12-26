@@ -12,6 +12,7 @@
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote } from '../js/entities.js';
+import { MUTATIONS } from '../js/mutations.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -369,6 +370,53 @@ function checkState(g) {
   assert(g.causeOf(null, false) === 'eaten by spores', 'G: mob spores are named');
   checkState(g);
   console.log('G death      | chain pain (escalate/cap/decay) + cause of death — all asserted');
+}
+
+// --- H: 1.1 fold-ins (R33) — beacon build-identity tint + swallowed dim snap -
+{
+  // Swallowed: when the dark takes the player, the Warden is pulled into the
+  // blind orbit over ~150 ms, not as a visible teleport.
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  const dt = 1 / 60;
+  const w = makeEnemy('warden', p.x + 100, p.y, 1);
+  w.state = 'charge'; w.stateT = 0.3; w.charge = 0; // mid-charge when the light dies
+  g.enemies.push(w);
+  const x0 = w.x, y0 = w.y;
+  g.glow = 10; g.dim = true; // the dark takes the player
+  g.update(dt);
+  const moved = Math.hypot(w.x - x0, w.y - y0);
+  assert(w.blind === true, 'H: swallow — the Warden goes blind on dim');
+  assert(moved < 60, `H: swallow — the first frame blends, not teleports (${moved.toFixed(0)}px)`);
+  for (let i = 0; i < 30; i++) g.update(dt); // 0.5s > the 150 ms blend
+  assert(w.swallowT <= 0, 'H: swallow — the blend ends and the orbit owns the Warden');
+  checkState(g);
+
+  // Beacon build identity: the ring tints toward the dominant stack
+  // (highest count, tie -> most recently picked); no build = classic gold.
+  const { g: g2 } = makeGame();
+  g2.start();
+  const tint = (id) => MUTATIONS.find((m) => m.id === id).tint;
+  assert(g2.beaconTint() === null, 'H: beacon — no build = no tint (classic gold)');
+  g2.mutCount.beam = 2; g2.lastMut = 'beam';
+  assert(g2.beaconTint() === tint('beam'), 'H: beacon — the dominant stack tints the ring');
+  g2.mutCount.rapid = 2; g2.lastMut = 'rapid';
+  assert(g2.beaconTint() === tint('rapid'), 'H: beacon — a tie goes to the most recent pick');
+  g2.mutCount.rapid = 3; g2.lastMut = 'beam';
+  assert(g2.beaconTint() === tint('rapid'), 'H: beacon — the higher stack wins, even if not last picked');
+  // Inversion floor (FE R33): a held max-1 rule-inversion always telegraphs.
+  g2.mutCount.beam = 6; g2.lastMut = 'beam';
+  g2.mutCount.hollow = 1;
+  assert(g2.beaconTint() === tint('hollow'), 'H: beacon — a held Hollow floors the ring under beam-6');
+  g2.mutCount.flaredash = 1;
+  assert(g2.beaconTint() === tint('flaredash'), 'H: beacon — the coolest held inversion wins');
+  delete g2.mutCount.hollow; delete g2.mutCount.flaredash;
+  assert(g2.beaconTint() === tint('beam'), 'H: beacon — no inversion held = the dominant stack again');
+  g2.mutCount.bulwark = 1;
+  assert(g2.beaconTint() === tint('beam'), 'H: beacon — non-inversions do not floor');
+  console.log('H fold-ins   | swallow blend (no teleport) + beacon tint (dominant + inversion floor) — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

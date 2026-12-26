@@ -230,7 +230,7 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.dimT);
+    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.dimT, g.beaconTint());
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -393,8 +393,9 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, dimT = 0) {
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, dimT = 0, ringC = null) {
     const ctx = this.ctx;
+    const S = this.ss; // world->screen scale (declared first: the beacon ring below uses it)
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
     const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
@@ -418,13 +419,14 @@ export class Renderer {
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
       const rr = (p.radius * (2.4 + beacon) + pulse * 8 * streakMult) * S;
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = withAlpha('#ffe9a8', (0.22 + 0.5 * streakMult) * (0.6 + 0.4 * pulse));
+      // Build identity (1.1): the ring is tinted toward the dominant mutation
+      // stack (pre-mixed hex from the card table); no build = classic gold.
+      ctx.strokeStyle = withAlpha(ringC || '#ffe9a8', (0.22 + 0.5 * streakMult) * (0.6 + 0.4 * pulse));
       ctx.lineWidth = Math.max(1, (2 + 3 * streakMult) * S);
       ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    const S = this.ss;
     const fx = Math.cos(p.facing), fy = Math.sin(p.facing);
     const seg = [[0, 1.0], [9 * S, 0.72], [17 * S, 0.5]]; // head + two trailing segments
     for (let i = seg.length - 1; i >= 0; i--) {
