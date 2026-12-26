@@ -59,7 +59,8 @@ export class Renderer {
     this.game = game;
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.bgTime = 0;
+    this.vs = 1;
+    this.vsBase = null; // first small-viewport zoom: the zoom may go out from here, never in
   }
 
   resize() {
@@ -76,7 +77,19 @@ export class Renderer {
     // bit more there: the arena was reading as cropped/zoomed (playtest).
     const small = Math.min(w, h);
     const div = (w > h && small < 600) ? 640 : 520;
-    this.vs = Math.min(1, small / div);
+    const vs = Math.min(1, small / div);
+    // Some Androids recompute the viewport NARROWER when entering fullscreen
+    // (device-scale jump) — the camera must not follow it (playtest: "the
+    // full screen version is much more zoomed in with larger UI", and
+    // exiting restored it). On small viewports the zoom may go OUT from the
+    // first view (more arena), but never in.
+    if (small < 600) {
+      if (this.vsBase == null) this.vsBase = vs;
+      this.vs = Math.max(vs, this.vsBase);
+    } else {
+      this.vs = vs;
+      this.vsBase = null;
+    }
     this.game.setCamera(w, h);
   }
 
