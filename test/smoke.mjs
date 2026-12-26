@@ -862,7 +862,9 @@ function checkState(g) {
 {
   const TILES = new Set(['fracA', 'fracB', 'emberField', 'emberCrack', 'frostFern', 'iceLattice', 'geode', 'farLights', 'strata', 'inkGrain', 'wash',
     // R42 solid-object bakes (candy/starlight/circuit)
-    'gumdrops', 'candyFudge', 'sprinkles', 'starField', 'constellations', 'nebula', 'traces', 'chipGlow', 'chipAnchors']);
+    'gumdrops', 'candyFudge', 'sprinkles', 'starField', 'constellations', 'nebula', 'traces', 'chipGlow', 'chipAnchors',
+    // R43 solid-object bakes (ocean/garden/myth/pantry)
+    'godRays', 'seaFloor', 'coral', 'meadow', 'dirtPath', 'flowers', 'marble', 'greekeye', 'columns', 'tablecloth', 'crumbs', 'utensils']);
   const DETAILS = new Set(['seam', 'crack', 'pillar', 'farlight', 'inkline']);
   // detail types that COUNT ticks around the rim (n = TAU·R / detailGap):
   // a 0 there is a divide-by-zero → n = Infinity → an infinite draw loop.
@@ -910,13 +912,60 @@ function checkState(g) {
   for (const k of ['body', 'core', 'heart', 'head']) assert(hex(NEON_SKIN.dim?.[k]), `N: neon dim.${k}`);
   assert(NEON_SKIN.relight && NEON_SKIN.relight.ring === true, 'N: neon relight table');
   assert(NEON_SKIN.shape !== undefined, 'N: neon shape table ({} = shipped geometry)');
+  // QA b43 MINOR 2(a): object-name RESOLUTION. A typo in shape.*.object renders
+  // NOTHING (silent — the canvas just skips an unknown case). Gate every name
+  // against the real draw cases so the silent-orphan class can't ship.
+  const SWARM_OBJ = new Set(['gummy', 'candyArrow', 'lollipop', 'wrap', 'star5', 'starDart', 'moon', 'cometSpit', 'chipS', 'via', 'chip', 'cap', 'sardine', 'sardineDart', 'jelly', 'puffer', 'aphid', 'mite', 'worm', 'beetle', 'shadow', 'harpy', 'golem', 'trident', 'crumb', 'sugar', 'cookie', 'pepper']);
+  const WARDEN_OBJ = new Set(['candyStriped', 'pulsar', 'cpu', 'shark', 'hornet', 'gorgon', 'spoon']);
+  const PICKUP_OBJ = new Set(['wrapCandy', 'starPick', 'padPick', 'pearl', 'berry', 'coin', 'sugarCube']);
+  const PORTAL_OBJ = new Set(['candyGate', 'starGate', 'socketGate', 'currentGate', 'flowerGate', 'columnGate', 'plateGate']);
+  const SEG_SHAPE = new Set(['diamond', 'gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant']);
+  const checkShapeNames = (s, name) => {
+    if (!s || !s.shape) return;
+    for (const k of ['mote', 'dart', 'husk', 'spitter']) {
+      const o = s.shape[k] && s.shape[k].object;
+      if (o !== undefined) assert(SWARM_OBJ.has(o), `N: ${name} swarm ${k}.object "${o}" is a real draw case`);
+    }
+    const wo = s.shape.warden && s.shape.warden.object;
+    if (wo !== undefined) assert(WARDEN_OBJ.has(wo), `N: ${name} warden.object "${wo}" is a real draw case`);
+    const po = s.shape.pickup && s.shape.pickup.object;
+    if (po !== undefined) assert(PICKUP_OBJ.has(po), `N: ${name} pickup.object "${po}" is a real draw case`);
+    const to = s.shape.portal && s.shape.portal.object;
+    if (to !== undefined) assert(PORTAL_OBJ.has(to), `N: ${name} portal.object "${to}" is a real draw case`);
+    const sg = s.shape.player && s.shape.player.segShape;
+    if (sg !== undefined) assert(SEG_SHAPE.has(sg), `N: ${name} player.segShape "${sg}" is a real draw branch`);
+  };
   for (const w of CFG.themes.active) {
     if (w === 'neon') continue;
     const tw = CFG.themes.worlds[w];
     assert(tw && hex(tw.bg0) && hex(tw.bg1) && hex(tw.vign) && num(tw.hue), `N: ${w} base pair + hue + vignette`);
+    // R43: the first tune: consumer. A tune block rescales the sim
+    // (density × spawn, radius/hp × scale, speed ÷ scale) — gate the range
+    // so a tune can't quietly become a different game (a 5× scale would be).
+    if (tw.tune) {
+      assert(num(tw.tune.spawn) && tw.tune.spawn >= 0.5 && tw.tune.spawn <= 1.5, `N: ${w} tune.spawn in [0.5, 1.5]`);
+      assert(num(tw.tune.scale) && tw.tune.scale >= 0.7 && tw.tune.scale <= 1.6, `N: ${w} tune.scale in [0.7, 1.6]`);
+    }
     checkEnv(tw, w);
     checkSkin(SKINS[w], w);
+    checkShapeNames(SKINS[w], w);
     assert(BEATS[w] && typeof BEATS[w].make === 'function' && BEATS[w].n > 0 && hex(BEATS[w].color), `N: ${w} has a signature beat`);
+  }
+  // QA b43 MINOR 2(b): BEATS.make() FINITENESS. R40 BLOCKER: a seed that
+  // forgot a key (e.g. `vy`) returns NaN → the beat is silently invisible on
+  // that world. Call every make() with a deterministic rand and assert no
+  // NaN/Infinity in any numeric field — the gate now owns this bug class.
+  {
+    let seed = 1;
+    const rDet = (a, b) => { seed = (seed * 1664525 + 1013904223) % 4294967296; return a + (seed / 4294967296) * (b - a); };
+    for (const [w, b] of Object.entries(BEATS)) {
+      const p = b.make(rDet);
+      assert(p && typeof p === 'object', `N: BEATS.${w}.make() returns an object`);
+      for (const k of Object.keys(p)) {
+        if (typeof p[k] === 'number') assert(Number.isFinite(p[k]), `N: BEATS.${w}.make() ${k} is finite (R40 NaN class)`);
+      }
+      assert(Number.isFinite(p.vx) && Number.isFinite(p.vy), `N: BEATS.${w}.make() defines finite vx + vy`);
+    }
   }
   // THE DESCENT + the room: the two new universal visuals are fully param'd.
   const V = CFG.portal.visual;

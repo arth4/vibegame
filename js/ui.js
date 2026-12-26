@@ -52,7 +52,7 @@ export function createUI(root, game) {
     <p class="deepdims">The deep dims — kills feed your light; in the dark you heal but strike weak</p>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b42 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b43 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">

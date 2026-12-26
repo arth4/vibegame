@@ -124,6 +124,29 @@ const BEATS = {
     make: (r) => ({ x: r(0, 1), y: 0.08 + r(0, 1) * 0.84, vx: (r(0, 1) < 0.5 ? 1 : -1) * (60 + r(0, 1) * 50), vy: 0,
       r: 2.5 + r(0, 1) * 1.5, trail: 22 + r(0, 1) * 14, a: 0.7 + r(0, 1) * 0.25 }),
   },
+  // R43 object beats — a THING moving through the place (solid form, no
+  // halo): the water gets rising bubbles, the meadow drifting petals, the
+  // temple laurel leaves, the picnic floating sugar.
+  ocean: {   // bubbles rising off the sand, wobbling
+    n: 24, color: '#bfeef5',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 6 - 3, vy: -(9 + r(0, 1) * 11),
+      r: 1.5 + r(0, 1) * 2.6, a: 0.12 + r(0, 1) * 0.10, fl: 0.5 + r(0, 1) * 0.8, ph: r(0, 1) * TAU }),
+  },
+  garden: {   // petals falling and swaying
+    n: 18, color: '#ffd0e8',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 8 - 4, vy: 10 + r(0, 1) * 10,
+      r: 3 + r(0, 1) * 2.5, rot: r(0, 1) * TAU, spin: 0.4 + r(0, 1) * 0.5, a: 0.55 + r(0, 1) * 0.35 }),
+  },
+  myth: {   // laurel leaves drifting through the temple air
+    n: 16, color: '#d8c888',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: (r(0, 1) < 0.5 ? 1 : -1) * (6 + r(0, 1) * 6), vy: 4 + r(0, 1) * 5,
+      r: 4 + r(0, 1) * 3, rot: r(0, 1) * TAU, spin: 0.3 + r(0, 1) * 0.4, a: 0.5 + r(0, 1) * 0.35 }),
+  },
+  pantry: {   // sugar crystals floating off the table, twinkling
+    n: 22, color: '#fff0d0',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: r(0, 1) * 6 - 3,
+      r: 1.6 + r(0, 1) * 1.6, a: 0.5 + r(0, 1) * 0.4, fl: 0.06 + r(0, 1) * 0.10, ph: r(0, 1) * TAU }),
+  },
 };
 const BEAT_SEEDS = {};
 function beatSeeds(theme) {
@@ -328,6 +351,98 @@ const SKINS = {
       proj: { stretchMul: 1.4, wideMul: 0.8 },
       pickup: { object: 'padPick' },
       portal: { object: 'socketGate' },
+    },
+  },
+  // R43 — the second SOLID-OBJECT batch. Identity triads: ocean = THE FISH
+  // (the SARDINE school, THE GREAT WHITE); garden = THE LADYBUG (the APHID
+  // crawl, THE HORNET); myth = THE HERO (the SHADOW harpies, THE GORGON);
+  // pantry = THE ANT (the CRUMB swarm, THE SPOON). Same object doctrine as
+  // R42: flat fill + hard edge, the player keeps its warm gold, the Warden
+  // wears a constant dark ring, hazards stay universal red.
+  ocean: {
+    material: 'object',
+    player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
+    dim: { body: '#04161c', core: '#0a2430', heart: '#081e28', head: '#123a48' },
+    // silver/teal school against the deep blue — the cool side of a cool world;
+    // warm is the player (gold fish) + pickup (pearl) + red.
+    enemy: { mote: '#9fd8e8', dart: '#b8ecf5', husk: '#6fb8d8', spitter: '#7fd8c8' },
+    warden: { spore: '#8fd8e8', ring: '#08242e', void: '#041014' },
+    proj: '#ffe9a8',
+    mote: '#fff3c4',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'sardine' },    dart: { object: 'sardineDart' },
+      husk: { object: 'jelly' },      spitter: { object: 'puffer' },
+      warden: { object: 'shark' },
+      player: { segShape: 'fish', tailStretch: 1.3 },
+      proj: { stretchMul: 1.2, wideMul: 1.0 },
+      pickup: { object: 'pearl' },
+      portal: { object: 'currentGate' },
+    },
+  },
+  garden: {
+    material: 'object',
+    // THE LADYBUG — warm gold-orange body, dark spots (read as a ladybug at a
+    // glance; "warm = you" holds).
+    player: { body: '#ffb84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
+    dim: { body: '#0a1c08', core: '#142c10', heart: '#10260c', head: '#1e4016' },
+    // cool violet/blue bugs break the green field (the swarm never sits on the
+    // meadow's own hue).
+    enemy: { mote: '#c8a0ff', dart: '#a888ff', husk: '#8870e0', spitter: '#d0b0ff' },
+    warden: { spore: '#ffd848', ring: '#2a2008', void: '#141004' },
+    proj: '#fff0a0',
+    mote: '#ffe6a3',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'aphid' },      dart: { object: 'mite' },
+      husk: { object: 'worm' },       spitter: { object: 'beetle' },
+      warden: { object: 'hornet' },
+      player: { segShape: 'ladybug', tailStretch: 1.0 },
+      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      pickup: { object: 'berry' },
+      portal: { object: 'flowerGate' },
+    },
+  },
+  myth: {
+    material: 'object',
+    player: { body: '#ffd848', core: '#fff8e0', heart: '#fffdf0', head: '#ffffff' },
+    dim: { body: '#14100c', core: '#201a14', heart: '#1a140e', head: '#2c241a' },
+    // shadow harpies — cool stone-gray/blue, sculpted silhouettes.
+    enemy: { mote: '#8890b0', dart: '#a0a8d0', husk: '#707a9a', spitter: '#b0b8d8' },
+    warden: { spore: '#9fe8a8', ring: '#1a2a1a', void: '#0a140a' },
+    proj: '#ffe98a',
+    mote: '#ffe6a3',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'shadow' },     dart: { object: 'harpy' },
+      husk: { object: 'golem' },      spitter: { object: 'trident' },
+      warden: { object: 'gorgon' },
+      player: { segShape: 'hero', tailStretch: 1.1 },
+      proj: { stretchMul: 1.2, wideMul: 1.0 },
+      pickup: { object: 'coin' },
+      portal: { object: 'columnGate' },
+    },
+  },
+  pantry: {
+    material: 'object',
+    // THE ANT — warm amber, 3 body segments (head+thorax+abdomen = the worm's
+    // 3 segments, a perfect fit).
+    player: { body: '#d89048', core: '#ffe8c0', heart: '#fff2e0', head: '#fffdf4' },
+    dim: { body: '#140c04', core: '#20160c', heart: '#1a1208', head: '#2c2012' },
+    // cool sugar/crumb tones break the warm wood table.
+    enemy: { mote: '#a8e0f0', dart: '#c0ecf5', husk: '#80c8e0', spitter: '#b8d8f0' },
+    warden: { spore: '#d8e0e8', ring: '#2a3038', void: '#14181c' },
+    proj: '#ffe9a8',
+    mote: '#fff0c0',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'crumb' },      dart: { object: 'sugar' },
+      husk: { object: 'cookie' },     spitter: { object: 'pepper' },
+      warden: { object: 'spoon' },
+      player: { segShape: 'ant', tailStretch: 1.0 },
+      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      pickup: { object: 'sugarCube' },
+      portal: { object: 'plateGate' },
     },
   },
 };
@@ -819,6 +934,255 @@ function makeTiles() {
         return [R, G, B, A];
       });
     })(),
+    // ================= R43 — the second SOLID-OBJECT batch (b43) =
+    // Same seamless-by-construction rules: torus noise (pnoise) for mottle,
+    // integer-frequency bands for wrap-exact patterns, margin-contained
+    // objects for the fingerprints.
+    // OCEAN — god rays (anchor): 3 diagonal light shafts, integer frequency
+    // (period 1 in both axes), soft gaussian.
+    godRays: canvasTile(512, [180, 230, 240], (x, y) => {
+      const u = x / 512, v = y / 512;
+      const shaft = (a, b, c, w) => Math.exp(-(Math.sin(TAU * (a * u + b * v - c)) ** 2) / (2 * w * w));
+      return Math.max(0.55 * shaft(2, 1, 0.15, 0.05), 0.4 * shaft(1, 2, 0.5, 0.07), 0.3 * shaft(3, 1, 0.75, 0.045));
+    }),
+    // OCEAN — sandy floor mottle (source-over).
+    seaFloor: canvasTile(256, [210, 190, 150], (x, y) => {
+      const u = x / 256, v = y / 256;
+      return 0.3 + 0.5 * (0.6 * pnoise(u * 3, v * 3, 3, 71) + 0.4 * pnoise(u * 7, v * 7, 7, 77));
+    }),
+    // OCEAN — coral heads + kelp (fingerprint). b43 self-review: the v1 head
+    // (4 equal lobes at 90°) read as a WALLPAPER GRID OF FLOWER CROSSES and
+    // outshouted the sardine swarm. Now: 4 BIG irregular heads (random lobe
+    // count/angle, some branching stalks instead of lobes) in MUTED tones
+    // (mixed toward the sea base — the coral is set-dressing, not confetti),
+    // + 4 slow kelp strands for vertical movement.
+    coral: (() => {
+      // b43 self-review fold #2: the v1 (4 heads / 512 tile @ s:480) still read
+      // as a PERIODIC GRID of 4-lobed clusters — the phone view (720px) is only
+      // 1.5× the 480 tile, so the same 4 heads tiled visibly. Fix: a tile LARGER
+      // than the phone view width (s:900) with 11 DIVERSE heads (blobs / lobed /
+      // stalked, a wide size range) — no horizontal repeat exists on the phone,
+      // so the field reads as scattered coral, not a wallpaper.
+      const S = 900, rng = mulberry32(91);
+      const base = [0.05, 0.26, 0.31]; // the sea bg1 — mixing toward it = "in the water"
+      const mixB = (c, f) => [c[0] + (base[0] - c[0]) * f, c[1] + (base[1] - c[1]) * f, c[2] + (base[2] - c[2]) * f];
+      const raw = [[0.78, 0.42, 0.44], [0.85, 0.56, 0.38], [0.66, 0.44, 0.6], [0.42, 0.66, 0.55], [0.82, 0.5, 0.5]];
+      const cols = raw.map((c) => mixB(c, 0.38)); // muted, in-water
+      const heads = [];
+      for (let i = 0; i < 11; i++) {
+        const kind = rng(); // <0.30 plain blob · <0.70 lobed · else stalked
+        const lobes = [];
+        if (kind >= 0.30) {
+          const n = 4 + ((rng() * 3) | 0); // 4-6
+          for (let l = 0; l < n; l++)
+            lobes.push({ ang: rng() * TAU, dist: 0.5 + rng() * 0.6, sz: 0.18 + rng() * 0.24 });
+        }
+        // 100px margin: max lobe extent r·(dist+sz) = 62·(1.1+0.42) ≈ 94px, and
+        // the stalk reaches ~r·1.45 ≈ 90px above the head centre — both inside
+        // the margin, so no head clips a seam (kd()'s torus distance is the
+        // backstop).
+        heads.push({ x: 100 + rng() * (S - 200), y: 100 + rng() * (S - 200), r: 22 + rng() * 40,
+          col: cols[(rng() * cols.length) | 0], lobes, stalk: kind >= 0.70 || rng() < 0.3 });
+      }
+      const kelp = [];
+      for (let i = 0; i < 7; i++) kelp.push({ x: 60 + rng() * (S - 120), amp: 10 + rng() * 14, ph: rng() * TAU, w: 3 + rng() * 2.5 });
+      const kd = (px, q) => { let d = Math.abs(px - q); if (d > S / 2) d = S - d; return d; };
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
+        for (const k of kelp) {
+          // a wavy vertical strand (sin of v, period 1 — wrap-exact)
+          const kx = k.x + Math.sin(TAU * v + k.ph) * k.amp;
+          if (kd(x, kx) < k.w / 2) over([0.18, 0.42, 0.38], 0.8);
+        }
+        for (const h of heads) {
+          const d = Math.hypot(kd(x, h.x), kd(y, h.y));
+          const hr = h.r * 0.55;
+          if (d < hr) over(h.col, 0.95);
+          else if (d < hr + 1.5) over(mixB(h.col, 0.7), 0.8);
+          for (const l of h.lobes) {
+            const lx = h.x + Math.cos(l.ang) * h.r * l.dist, ly = h.y + Math.sin(l.ang) * h.r * l.dist;
+            if (Math.hypot(kd(x, lx), kd(y, ly)) < h.r * l.sz) over(h.col, 0.9);
+          }
+          if (h.stalk) {
+            // a branching stalk: 2 short segments rising from the head. QA b43
+            // MINOR: point-sampling every 2px was this 900² bake's hot path — a
+            // single point-to-segment distance is the same shape at ~20× less
+            // work (the stalks are margin-contained, so no torus wrap is needed).
+            const sx = h.x, sy = h.y - hr;
+            for (const off of [-0.25, 0.3]) {
+              const ex = sx + off * h.r * 0.8, ey = sy - h.r * (0.6 + Math.abs(off));
+              const dx = ex - sx, dy = ey - sy, L2 = dx * dx + dy * dy;
+              let u = ((x - sx) * dx + (y - sy) * dy) / L2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+              if (Math.hypot(x - (sx + u * dx), y - (sy + u * dy)) < 2.4) over(h.col, 0.85);
+            }
+          }
+        }
+        return [R, G, B, A];
+      });
+    })(),
+    // GARDEN — grass mottle (anchor).
+    meadow: canvasTile(256, [90, 160, 70], (x, y) => {
+      const u = x / 256, v = y / 256;
+      return 0.3 + 0.55 * (0.6 * pnoise(u * 4, v * 4, 4, 101) + 0.4 * pnoise(u * 9, v * 9, 9, 107));
+    }),
+    // GARDEN — a winding dirt path (source-over): a broad S-band, noise-edged.
+    dirtPath: canvasTile(512, [150, 110, 66], (x, y) => {
+      const u = x / 512, v = y / 512;
+      const center = 0.5 + 0.16 * Math.sin(TAU * (v * 2 + 0.1 * Math.sin(TAU * u)));
+      const d = Math.abs(u - center);
+      return Math.max(0, 0.85 * Math.exp(-(d * d) / (2 * 0.06 * 0.06)) + 0.2 * pnoise(u * 6, v * 6, 6, 113));
+    }),
+    // GARDEN — flowers + blades (fingerprint). b43 self-review: v1's 14
+    // tiny (7-13px) flowers were invisible at phone scale — the meadow's
+    // only fingerprint was the grass blades. 10 bigger flowers (11-18px)
+    // with a visible centre now.
+    flowers: (() => {
+      const S = 512, rng = mulberry32(113);
+      const cols = [[0.95, 0.72, 0.82], [0.95, 0.85, 0.5], [0.7, 0.78, 0.95], [0.9, 0.55, 0.62]];
+      const fl = [];
+      for (let i = 0; i < 10; i++) fl.push({ x: 40 + rng() * (S - 80), y: 40 + rng() * (S - 80), r: 11 + rng() * 7, col: cols[(rng() * cols.length) | 0] });
+      const blades = [];
+      for (let i = 0; i < 40; i++) blades.push({ x: rng() * S, y: rng() * S, h: 7 + rng() * 11 });
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
+        for (const b of blades) {
+          let dx = Math.abs(x - b.x); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - b.y); if (dy > S / 2) dy = S - dy;
+          if (dx < 1.3 && dy < b.h) over([0.42, 0.72, 0.34], 0.75);
+        }
+        for (const f of fl) {
+          let dx = Math.abs(x - f.x); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - f.y); if (dy > S / 2) dy = S - dy;
+          const d = Math.hypot(dx, dy);
+          if (d < f.r) over(f.col, 1);
+          else if (d < f.r + 1) over([f.col[0] * 0.6, f.col[1] * 0.6, f.col[2] * 0.6], 0.5);
+          if (d < f.r * 0.35) over([1, 0.95, 0.6], 0.95);
+        }
+        return [R, G, B, A];
+      });
+    })(),
+    // MYTH — marble floor (anchor). b43 self-review fold #2: the v1 was ONLY
+    // bright cream veins on the dark bg (a single-colour canvasTile), so it read
+    // as a cracked-ice MESH, not marble. Now a real floor: a 3×3 grid of large
+    // slabs with a subtle per-slab tone + thin dark seams — a flat stone surface
+    // the greek key and column ghosts sit ON.
+    marble: (() => {
+      const S = 256, rng = mulberry32(127);
+      const NS = 3, tone = [];
+      // b43 fold #2b: ±6% tone read as "identical tiles" at this brightness —
+      // widen to a real per-slab stone range (0.80..1.06) so each slab is its
+      // own stone, not a copied grid.
+      for (let i = 0; i < NS * NS; i++) tone.push(0.80 + rng() * 0.26);
+      return objTile(S, (u, v, x, y) => {
+        const sx = Math.min(NS - 1, Math.floor(u * NS)), sy = Math.min(NS - 1, Math.floor(v * NS));
+        const fx = u * NS - sx, fy = v * NS - sy;
+        const t = tone[sy * NS + sx];
+        // R43 FE fold #2 (gold-light sub-note): the 0.74/0.68/0.58 base at
+        // 0.5×0.55 effective alpha read taupe/"muddy" on the phone — the
+        // marble is a LIT stone, so brighten ~8% toward the light and raise
+        // the alpha so the floor holds its own presence under the key.
+        let r = 0.80 * t, g = 0.73 * t, b = 0.60 * t, a = 0.58;
+        if (fx < 0.015 || fy < 0.015) { r = 0.26; g = 0.23; b = 0.18; a = 0.72; } // slab seam
+        return [r, g, b, a];
+      });
+    })(),
+    // MYTH — Greek-key meander (source-over): a repeating square-wave border
+    // in two horizontal bands. b43 self-review: at full gold it outshouted
+    // the marble floor (the frame read as dashed rails) — the colour is a
+    // MUTED antique gold now; the layer's alpha does the rest (config 0.5→0.18).
+    greekeye: canvasTile(256, [150, 128, 80], (x, y) => {
+      const u = x / 256, v = y / 256;
+      const bandAt = (c, w) => Math.exp(-((v - c) ** 2) / (2 * w * w));
+      const wave = (u) => (Math.floor(u * 12) % 2 === 0) ? 1 : 0.15;
+      const inBand = (c) => Math.abs(v - c) < 0.045;
+      let t = 0;
+      if (inBand(0.25)) t = Math.max(t, wave(u) * 0.9);
+      if (inBand(0.75)) t = Math.max(t, wave(u + 0.5) * 0.9);
+      return t * 0.7 + 0.3 * (bandAt(0.25, 0.02) + bandAt(0.75, 0.02));
+    }),
+    // MYTH — marble columns (fingerprint). b43 self-review: v1's bright
+    // beige bars at α0.8 made the frame read as GIANT RAILROAD LADDER — the
+    // columns must be GHOSTS in the marble (the floor, not the bars): muted
+    // stone, soft flutes, the layer's α (config 0.8→0.38) does the rest.
+    columns: (() => {
+      const S = 512, rng = mulberry32(131);
+      const cols = [];
+      for (let i = 0; i < 3; i++) cols.push({ x: 0.2 * S + i * 0.3 * S + rng() * 20 - 10, w: 46 + rng() * 14 });
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
+        const stone = [0.55, 0.5, 0.42], flute = [0.4, 0.36, 0.3], base = [0.48, 0.44, 0.36];
+        for (const c of cols) {
+          let dx = Math.abs(x - c.x); if (dx > S / 2) dx = S - dx;
+          if (dx < c.w / 2) {
+            over(stone, 0.9);
+            // flutes (soft vertical grooves)
+            const n = 5;
+            for (let f = 0; f < n; f++) {
+              const fx = -c.w / 2 + ((f + 0.5) / n) * c.w;
+              if (Math.abs(dx - Math.abs(fx)) < 2) over(flute, 0.5);
+            }
+            // base + capital bands
+            let dy = Math.abs(y - 0.85 * S); if (dy > S / 2) dy = S - dy;
+            let dy2 = Math.abs(y - 0.12 * S); if (dy2 > S / 2) dy2 = S - dy2;
+            if (dy < 12 || dy2 < 12) over(base, 0.9);
+          }
+        }
+        return [R, G, B, A];
+      });
+    })(),
+    // PANTRY — checkered tablecloth (anchor). b43 self-review: v1's 8-cell
+    // 0.16/0.5 contrast read as a GIANT BROWN CHESSBOARD (the frame's
+    // protagonist). Now 12 cells, closer tones (0.10/0.28) — the cloth is
+    // the SURFACE, and the config α (0.30→0.13) keeps it under the crumbs.
+    tablecloth: canvasTile(256, [222, 202, 168], (x, y) => {
+      const u = x / 256, v = y / 256;
+      const cell = (Math.floor(u * 12) + Math.floor(v * 12)) % 2;
+      return cell ? 0.10 : 0.28;
+    }),
+    // PANTRY — crumb mottle (source-over).
+    crumbs: canvasTile(256, [200, 170, 120], (x, y) => {
+      const u = x / 256, v = y / 256;
+      return 0.25 + 0.5 * pnoise(u * 8, v * 8, 8, 137);
+    }),
+    // PANTRY — plates + utensils (fingerprint). b43 self-review: v1's plates
+    // were GIANT PALE BLOBS (53-81px at phone scale) and the "fork/knife"
+    // read as chopsticks. Now: 3 small plates drawn as RINGS (a plate from
+    // above is a rim with a recessed well, not a filled disc) in a subdued
+    // china tone, + a real fork (3 tines) and knife (blade + handle) in
+    // muted steel.
+    utensils: (() => {
+      const S = 512, rng = mulberry32(139);
+      const plates = [];
+      for (let i = 0; i < 3; i++) plates.push({ x: 110 + rng() * (S - 220), y: 110 + rng() * (S - 220), r: 24 + rng() * 14 });
+      const fx = 0.30 * S, fy = 0.32 * S;   // fork, upper-left, pointing up
+      const kx = 0.70 * S, ky = 0.72 * S;   // knife, lower-right, pointing up
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
+        const china = [0.82, 0.78, 0.7], well = [0.7, 0.66, 0.58], metal = [0.52, 0.54, 0.58];
+        for (const p of plates) {
+          let dx = Math.abs(x - p.x); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - p.y); if (dy > S / 2) dy = S - dy;
+          const d = Math.hypot(dx, dy);
+          if (d < p.r * 0.72) over(well, 0.85);           // the recessed well
+          if (d > p.r * 0.72 && d < p.r) over(china, 0.9); // the rim ring
+          if (d > p.r && d < p.r + 1.2) over([0.45, 0.42, 0.36], 0.6);
+        }
+        // fork: 3 tines + neck + handle
+        for (const t of [-4, 0, 4])
+          if (Math.abs(x - fx - t) < 1.2 && y > fy - 30 && y < fy - 15) over(metal, 0.8);
+        if (Math.abs(x - fx) < 4 && y > fy - 16 && y < fy - 10) over(metal, 0.8);
+        if (Math.abs(x - fx) < 2 && y > fy - 11 && y < fy + 26) over(metal, 0.8);
+        // knife: blade (rounded tip) + handle
+        if (Math.abs(x - kx) < 4.5 && y > ky - 26 && y < ky) over(metal, 0.8);
+        if (Math.hypot(x - kx, y - (ky - 26)) < 4.5 && y < ky - 26) over(metal, 0.8);
+        if (Math.abs(x - kx) < 2.5 && y > ky && y < ky + 26) over(metal, 0.8);
+        return [R, G, B, A];
+      });
+    })(),
   };
 }
 
@@ -1305,6 +1669,59 @@ export class Renderer {
       fillPoly(ctx, body, '#c9a052', 0.95 * gr);
       strokePoly(ctx, body, Math.max(1, 2.5 * S), edgeC, 0.9 * gr);
       fillPoly(ctx, roundedRectPts(px, py, r * 0.55, r * 0.55, r * 0.08), '#fff8e0', 0.9 * gr);
+    } else if (obj === 'currentGate') { // a whirlpool — the current pulls you down
+      // R43 FE fold #4: the v1's 3 concentric arcs read as "a generic portal
+      // ring," the least-working of the four gate icons. Now a true VORTEX: 3
+      // spiral arms winding inward and rotating — the current visibly pulls
+      // toward the dark "down" centre, with bubbles being drawn in.
+      const rot = t * 0.8;
+      for (let arm = 0; arm < 3; arm++) {
+        const off = arm * TAU / 3;
+        ctx.beginPath();
+        for (let s2 = 0; s2 <= 22; s2++) {
+          const f = s2 / 22; // 0 (outer) -> 1 (centre)
+          const rad = r * (0.95 - f * 0.8);
+          const a = rot + off + f * 2.3; // winds inward as it tightens
+          const x = px + Math.cos(a) * rad, y = py + Math.sin(a) * rad;
+          if (s2 === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = withAlpha(arm % 2 ? '#9fe8f0' : '#bfeef5', (0.7 - arm * 0.1) * gr);
+        ctx.lineWidth = Math.max(1.5, 3 * S);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 5; i++) { // bubbles being sucked in
+        const f = (t * 0.3 + i * 0.2) % 1;
+        const a = rot * 0.6 + i * 1.7, rad = r * (0.9 - f * 0.7);
+        corePx(ctx, px + Math.cos(a) * rad, py + Math.sin(a) * rad, r * 0.06 * (1 - f * 0.5), '#ffffff', 0.7 * gr);
+      }
+      fillPoly(ctx, discPts(px, py, r * 0.2), '#04141c', 0.8 * gr); // the dark "down"
+      corePx(ctx, px, py, r * 0.09, '#bfeef5', 0.9 * gr);
+    } else if (obj === 'flowerGate') { // a flower — the garden opens for you
+      const rot = t * 0.3;
+      for (let i = 0; i < 6; i++) {
+        const a = rot + (i / 6) * TAU, petal = discPts(px + Math.cos(a) * r * 0.55, py + Math.sin(a) * r * 0.55, r * 0.4);
+        fillPoly(ctx, petal, '#ffd0e8', 0.85 * gr);
+        strokePoly(ctx, petal, Math.max(1, 1.5 * S), '#7a3a52', 0.7 * gr);
+      }
+      const c = discPts(px, py, r * 0.35);
+      fillPoly(ctx, c, '#ffd848', 0.95 * gr); strokePoly(ctx, c, Math.max(1, 1.5 * S), '#7a5a1a', 0.8 * gr);
+      corePx(ctx, px, py, r * 0.16, '#ffffff', 0.9 * gr);
+    } else if (obj === 'columnGate') { // a laurel wreath — the temple opens
+      const rot = t * 0.25;
+      for (let i = 0; i < 14; i++) {
+        const a = rot + (i / 14) * TAU;
+        fillPoly(ctx, roundedRectPts(px + Math.cos(a) * r * 0.6, py + Math.sin(a) * r * 0.6, r * 0.16, r * 0.42, r * 0.06, a + Math.PI / 2), '#d8c888', 0.85 * gr);
+      }
+      const c = discPts(px, py, r * 0.32);
+      fillPoly(ctx, c, '#ffd848', 0.95 * gr); strokePoly(ctx, c, Math.max(1, 1.5 * S), '#7a5a1a', 0.8 * gr);
+      corePx(ctx, px, py, r * 0.15, '#ffffff', 0.9 * gr);
+    } else if (obj === 'plateGate') { // a plate — the picnic sets the place
+      const body = discPts(px, py, r * 0.9);
+      fillPoly(ctx, body, '#f4f0e8', 0.9 * gr); strokePoly(ctx, body, Math.max(1.5, 3 * S), '#c8b898', 0.9 * gr);
+      strokePoly(ctx, discPts(px, py, r * 0.62), Math.max(1, 2 * S), '#d8ccb0', 0.8 * gr);
+      line(ctx, px, py + r * 0.35, px, py - r * 0.2, Math.max(1.5, 2.5 * S), '#b0a890', 0.8 * gr);
+      for (const off of [-1, 0, 1]) line(ctx, px + off * r * 0.1, py - r * 0.2, px + off * r * 0.1, py - r * 0.4, Math.max(1, 1.5 * S), '#b0a890', 0.8 * gr);
+      corePx(ctx, px, py, r * 0.14, '#ffffff', 0.9 * gr);
     }
   }
 
@@ -1316,9 +1733,15 @@ export class Renderer {
     const t = this.bgTime;
     const edge = mixHex(col, '#000000', 0.35);
     if (pk.object === 'wrapCandy') {
-      fillPoly(ctx, triPts([x - r, y], [x - r * 1.6, y - r * 0.55], [x - r * 1.6, y + r * 0.55]), mixHex(col, '#000000', 0.2));
+      // R43 fold (FE b42 carry-over 2b): the relight motes' wrapper is STRONG
+      // — both twist ends, wider, darker, plus a crease band across the body
+      // (the wrap's fold line). At the moment-frame size a single faint
+      // triangle read as a bump, not a wrapper.
+      fillPoly(ctx, triPts([x - r * 0.95, y], [x - r * 1.7, y - r * 0.65], [x - r * 1.7, y + r * 0.65]), mixHex(col, '#000000', 0.45));
+      fillPoly(ctx, triPts([x + r * 0.95, y], [x + r * 1.7, y - r * 0.65], [x + r * 1.7, y + r * 0.65]), mixHex(col, '#000000', 0.45));
       const body = discPts(x, y, r);
       fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      strokePoly(ctx, roundedRectPts(x, y, r * 0.16, r * 1.85, r * 0.08), Math.max(0.75, 1.2 * S), mixHex(col, '#000000', 0.4), 0.9); // the crease
       corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.45, '#ffffff');
     } else if (pk.object === 'starPick') {
       const pts = starPts(x, y, 5, r * 1.15, r * 0.5, t * 0.5);
@@ -1328,6 +1751,24 @@ export class Renderer {
       const sq = roundedRectPts(x, y, r * 1.5, r * 1.5, r * 0.4, t * 0.3);
       fillPoly(ctx, sq, col); strokePoly(ctx, sq, Math.max(0.75, S), edge);
       fillPoly(ctx, roundedRectPts(x, y, r * 0.7, r * 0.7, r * 0.2, t * 0.3), mixHex(col, '#ffffff', 0.5), 0.9);
+    } else if (pk.object === 'pearl') {
+      const body = discPts(x, y, r);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.4, '#ffffff');
+    } else if (pk.object === 'berry') {
+      line(ctx, x, y - r * 0.8, x, y - r * 1.3, Math.max(0.75, S), mixHex(col, '#000000', 0.3));
+      const body = discPts(x, y, r * 0.95);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.35, '#ffffff');
+    } else if (pk.object === 'coin') {
+      const body = discPts(x, y, r);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      strokePoly(ctx, discPts(x, y, r * 0.7), Math.max(0.75, S), mixHex(col, '#ffffff', 0.4), 0.8);
+      corePx(ctx, x - r * 0.28, y - r * 0.28, r * 0.28, '#ffffff');
+    } else if (pk.object === 'sugarCube') {
+      const sq = roundedRectPts(x, y, r * 1.3, r * 1.3, r * 0.3, t * 0.3);
+      fillPoly(ctx, sq, col); strokePoly(ctx, sq, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.25, y - r * 0.25, r * 0.3, '#ffffff');
     }
   }
 
@@ -1644,6 +2085,36 @@ export class Renderer {
           const sq = roundedRectPts(px, py, b.r * 2, b.r * 2, b.r * 0.5);
           fillPoly(ctx, sq, beat.color, b.a);
           strokePoly(ctx, sq, Math.max(0.75, bs), mixHex(beat.color, '#000000', 0.4), b.a);
+        } else if (g.theme === 'ocean') { // a bubble: a ring + a highlight dot, wobbling up
+          const wob = Math.sin(this.bgTime * b.fl * TAU + b.ph) * 2 * bs;
+          const R = Math.max(b.r * bs, 1.5);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha(beat.color, b.a * vis);
+          ctx.lineWidth = Math.max(0.75, 1.2 * bs);
+          ctx.beginPath(); ctx.arc(px + wob, py, R, 0, TAU); ctx.stroke();
+          corePx(ctx, px + wob - R * 0.3, py - R * 0.3, Math.max(0.5, R * 0.28), '#ffffff', b.a * 0.8);
+        } else if (g.theme === 'garden') { // a petal: a flat swaying ellipse, falling
+          const rot = b.rot + this.bgTime * b.spin;
+          const sway = Math.sin(this.bgTime * 0.8 + b.ph) * 6 * bs;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.save(); ctx.translate(px + sway, py); ctx.rotate(rot);
+          ctx.fillStyle = withAlpha(beat.color, b.a);
+          ctx.beginPath(); ctx.ellipse(0, 0, b.r * bs, b.r * 0.55 * bs, 0, 0, TAU); ctx.fill();
+          ctx.restore();
+        } else if (g.theme === 'myth') { // a laurel leaf: a pointed shape, drifting
+          const rot = b.rot + this.bgTime * b.spin;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
+          ctx.fillStyle = withAlpha(beat.color, b.a);
+          ctx.beginPath();
+          ctx.moveTo(0, -b.r * bs);
+          ctx.quadraticCurveTo(b.r * 0.5 * bs, 0, 0, b.r * bs);
+          ctx.quadraticCurveTo(-b.r * 0.5 * bs, 0, 0, -b.r * bs);
+          ctx.fill(); ctx.restore();
+        } else if (g.theme === 'pantry') { // a sugar crystal: a small twinkling diamond
+          const tw = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph), 2);
+          ctx.globalCompositeOperation = 'lighter';
+          fillPoly(ctx, starPts(px, py, 4, b.r * bs, b.r * 0.4 * bs, this.bgTime * 0.3 + b.ph), beat.color, b.a * tw);
         } else { // ember / abyss: soft rising/sinking speck
           const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
           this.glow(px, py, Math.max(b.r * bs, 1.5), beat.color, b.a * (0.4 + 0.6 * fl) * vis);
@@ -1704,7 +2175,7 @@ export class Renderer {
     // 1.2×) and the shape is enlarged so it reaches PAST the rim — the
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
-    const objSeg = pshp.segShape === 'gummy' || pshp.segShape === 'star' || pshp.segShape === 'square';
+    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant'].includes(pshp.segShape);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
       this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, bodyC,
@@ -1774,12 +2245,72 @@ export class Renderer {
           fillPoly(ctx, pts, segC);
           strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), segEdge, 0.9);
           if (i === 0) corePx(ctx, bx, by, rPx * 0.38, '#ffffff');
+        } else if (pshp.segShape === 'fish') {           // THE FISH — a fish body + tail fin, facing
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const tx = bx - c * rPx * 1.1, ty = by - s * rPx * 1.1;
+          const fin = triPts([tx, ty],
+            [tx - c * rPx * 0.7 - s * rPx * 0.6, ty - s * rPx * 0.7 + c * rPx * 0.6],
+            [tx - c * rPx * 0.7 + s * rPx * 0.6, ty - s * rPx * 0.7 - c * rPx * 0.6]);
+          fillPoly(ctx, fin, bodyC, 0.95); strokePoly(ctx, fin, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          const body = discPts(bx, by, rPx * 1.2);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          if (i === 0) corePx(ctx, bx + c * rPx * 0.5, by + s * rPx * 0.5, rPx * 0.35, '#ffffff');
+        } else if (pshp.segShape === 'ladybug') {        // THE LADYBUG — a spotted beetle
+          const a = p.facing;
+          const body = discPts(bx, by, rPx * 1.35);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+          line(ctx, bx - Math.sin(a) * rPx * 1.2, by + Math.cos(a) * rPx * 1.2, bx + Math.sin(a) * rPx * 1.2, by - Math.cos(a) * rPx * 1.2, Math.max(0.7, 1.1 * S), mixHex(bodyC, '#000000', 0.4), 0.8);
+          const spot = mixHex(bodyC, '#000000', 0.55);
+          for (const [ox, oy] of [[-0.55, -0.45], [0.55, -0.45], [-0.6, 0.4], [0.6, 0.4]])
+            corePx(ctx, bx + ox * rPx, by + oy * rPx, rPx * 0.2, spot, 0.9);
+          corePx(ctx, bx + Math.cos(a) * rPx * 0.85, by + Math.sin(a) * rPx * 0.85, rPx * 0.32, segC, 0.95);
+        } else if (pshp.segShape === 'hero') {           // THE HERO — a spear-bearing figure
+          if (i === 0) {
+            // R43 FE fold #1: the v1 (thin 1.3S spear + tiny torso + a white
+            // head-core) read as "a glowy dot" at phone scale — the exact R42
+            // failure for the player sprite. Now a SOLID figure the eye catches
+            // before the glow: a broad cloak torso, a crested head, and a THICK
+            // spear held over the shoulder. Rotated to face, like the Wardens.
+            ctx.save(); ctx.translate(bx, by); ctx.rotate(p.facing);
+            const edge = mixHex(bodyC, '#000000', 0.4);
+            const spC = mixHex(bodyC, '#ffffff', 0.3); // the spear reads bright
+            line(ctx, -rPx * 0.5, rPx * 0.75, rPx * 1.5, -rPx * 0.75, Math.max(1.2, 2.4 * S), spC, 0.95);
+            fillPoly(ctx, triPts([rPx * 1.9, -rPx * 1.05], [rPx * 1.15, -rPx * 0.95], [rPx * 1.55, -rPx * 0.4]), spC, 0.95);
+            const torso = triPts([-rPx * 0.62, rPx * 0.9], [rPx * 0.62, rPx * 0.9], [0, -rPx * 0.4]);
+            fillPoly(ctx, torso, bodyC); strokePoly(ctx, torso, Math.max(0.75, 1.3 * S), edge, 0.95);
+            const head = discPts(0, -rPx * 0.62, rPx * 0.44);
+            fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(0.75, 1.3 * S), edge, 0.95);
+            fillPoly(ctx, triPts([0, -rPx * 1.28], [-rPx * 0.3, -rPx * 0.78], [rPx * 0.3, -rPx * 0.78]), spC, 0.95); // crest
+            corePx(ctx, 0, rPx * 0.25, rPx * 0.2, '#ffffff', 0.85); // light = a chest accent
+            ctx.restore();
+          } else {                                        // trail: marble orbs
+            const orb = discPts(bx, by, rPx * 1.1);
+            fillPoly(ctx, orb, bodyC); strokePoly(ctx, orb, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+            corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.25, segC, 0.9);
+          }
+        } else if (pshp.segShape === 'ant') {            // THE ANT — head + thorax + abdomen
+          const a = p.facing;
+          const body = discPts(bx, by, rPx * 1.2);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+          if (i === 0) {
+            for (const off of [-1, 1])
+              line(ctx, bx + Math.cos(a) * rPx * 0.9, by + Math.sin(a) * rPx * 0.9,
+                bx + Math.cos(a) * rPx * 1.7 - Math.sin(a) * off * rPx * 0.5, by + Math.sin(a) * rPx * 1.7 + Math.cos(a) * off * rPx * 0.5,
+                Math.max(0.6, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.8);
+            corePx(ctx, bx + Math.cos(a) * rPx * 0.5, by + Math.sin(a) * rPx * 0.5, rPx * 0.32, segC, 0.95);
+          } else corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.22, segC, 0.85);
         } else {                                          // a gold square, crisp
           // R42 fold (FE closing: "make the circuit player actually gold"):
           // the body wears the GOLD body colour like the gummy — the head
           // was filling with the cream core and reading as a pale blob.
           // The light is the accent inside, not the body.
-          const pts = roundedRectPts(bx, by, rPx * 2.3, rPx * 2.3, rPx * 0.5, t * 0.5);
+          // R43 fold (FE b42 carry-over 2a): the body is a touch larger
+          // relative to its core (2.3→2.5) — the flat chip is the read.
+          const pts = roundedRectPts(bx, by, rPx * 2.5, rPx * 2.5, rPx * 0.55, t * 0.5);
+          // R43 fold (FE b42 carry-over 1b): a 1–2px dark gap shadow under
+          // the packet — when the player sits on the Warden's plate the two
+          // objects need a seam to stay two objects.
+          fillPoly(ctx, roundedRectPts(bx, by, rPx * 2.5 + 2.5 * S, rPx * 2.5 + 2.5 * S, rPx * 0.65, t * 0.5), mixHex(bodyC, '#000000', 0.7), 0.45);
           fillPoly(ctx, pts, bodyC);
           strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
           if (i === 0) corePx(ctx, bx, by, rPx * 0.38, '#ffffff');
@@ -1967,10 +2498,12 @@ export class Renderer {
       case 'warden': {
         if (this.skin.material === 'object') {
           // R42: the object Warden (THE PEPPERMINT / THE PULSAR / THE
-          // CORRUPT CORE) — solid body art; the universal red hazard code
+          // CORRUPT CORE, and R43's directional THE GREAT WHITE / HORNET /
+          // GORGON / SPOON) — solid body art; the universal red hazard code
           // below (arch rings, telegraph line, charge, shockwave, blind
-          // orbit) is untouched.
-          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph);
+          // orbit) is untouched. ang = the facing (toward the player).
+          const wAng = Math.atan2(this.game.player.y - e.y, this.game.player.x - e.x);
+          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng);
         } else {
           // slow-rotating spikes — the world's cut of the boss's silhouette
           // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
@@ -2217,6 +2750,157 @@ export class Renderer {
         corePx(ctx, mx, my, r * 0.3, light);
         corePx(ctx, mx, my, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
         break; }
+      // ---- OCEAN (the SARDINE school) ----
+      case 'sardine': { // a small flat fish, facing its heading
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const tx = x - c * r * 0.85, ty = y - s * r * 0.85;
+        fillPoly(ctx, triPts([tx, ty],
+          [tx - c * r * 0.6 - s * r * 0.5, ty - s * r * 0.6 + c * r * 0.5],
+          [tx - c * r * 0.6 + s * r * 0.5, ty - s * r * 0.6 - c * r * 0.5]), color, 0.9);
+        const body = discPts(x, y, r * 0.75);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + c * r * 0.35, y + s * r * 0.35, r * 0.16, '#ffffff');
+        break; }
+      case 'sardineDart': { // a slim fast fish, forked tail
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const tx = x - c * r * 1.25, ty = y - s * r * 1.25;
+        fillPoly(ctx, triPts([tx, ty],
+          [tx - c * r * 0.7 - s * r * 0.55, ty - s * r * 0.7 + c * r * 0.55],
+          [tx - c * r * 0.35 + s * r * 0.2, ty - s * r * 0.35 - c * r * 0.2]), color, 0.9);
+        const body = discPts(x, y, r * 0.6);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x + c * r * 0.35, y + s * r * 0.35, r * 0.16, '#ffffff');
+        break; }
+      case 'jelly': { // a jellyfish: a dome + 3 waving tentacles
+        const body = discPts(x, y - r * 0.25, r * 0.9);
+        fillPoly(ctx, body, color);
+        fillPoly(ctx, semiDiscPts(x, y - r * 0.25, r * 0.9), mixHex(color, '#000000', 0.3), 0.3);
+        strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        for (let i = -1; i <= 1; i++) {
+          const wx = x + i * r * 0.45, wy = y + r * 0.45, sw = Math.sin(t * 3 + i * 1.1) * r * 0.25;
+          line(ctx, wx, wy, wx + sw, wy + r * 0.85, Math.max(0.75, 1.1 * S), color, 0.7);
+        }
+        corePx(ctx, x - r * 0.3, y - r * 0.45, r * 0.15, '#ffffff');
+        break; }
+      case 'puffer': { // a pufferfish: a spiky round body + a mouth
+        const a = e.angle;
+        for (let i = 0; i < 8; i++) {
+          const ang = i * TAU / 8 + t * 0.3, sx0 = x + Math.cos(ang) * r * 0.85, sy0 = y + Math.sin(ang) * r * 0.85;
+          line(ctx, sx0, sy0, x + Math.cos(ang) * r * 1.15, y + Math.sin(ang) * r * 1.15, Math.max(0.75, 1.2 * S), edge, 0.9);
+        }
+        const body = discPts(x, y, r * 0.85);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        corePx(ctx, x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.22 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      // ---- GARDEN (the APHID crawl) ----
+      case 'aphid': { // a small bug: an oval body + head + two legs
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (const off of [-1, 1])
+          line(ctx, x - c * r * 0.2, y - s * r * 0.2, x - c * r * 0.2 - s * off * r * 0.5, y - s * r * 0.2 + c * off * r * 0.5, Math.max(0.6, 1 * S), edge, 0.7);
+        const body = discPts(x - c * r * 0.15, y - s * r * 0.15, r * 0.6);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x + c * r * 0.45, y + s * r * 0.45, r * 0.28, color);
+        strokePoly(ctx, discPts(x + c * r * 0.45, y + s * r * 0.45, r * 0.28), Math.max(0.6, 1 * S), edge, 0.8);
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.1, '#ffffff');
+        break; }
+      case 'mite': { // a smaller, faster bug
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const body = discPts(x, y, r * 0.5);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.1 * S), edge);
+        fillPoly(ctx, triPts([x + c * r * 0.9, y + s * r * 0.9],
+          [x - c * r * 0.5 - s * r * 0.4, y - s * r * 0.5 + c * r * 0.4],
+          [x - c * r * 0.5 + s * r * 0.4, y - s * r * 0.5 - c * r * 0.4]), color, 0.8);
+        corePx(ctx, x + c * r * 0.25, y + s * r * 0.25, r * 0.12, '#ffffff');
+        break; }
+      case 'worm': { // a caterpillar: 3 linked segments
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (let i = 2; i >= 0; i--) {
+          const bx = x - c * i * r * 0.7 + Math.sin(t * 4 + i) * r * 0.12, by = y - s * i * r * 0.7 + Math.cos(t * 4 + i) * r * 0.12;
+          const seg = discPts(bx, by, r * (0.7 - i * 0.1));
+          fillPoly(ctx, seg, i === 0 ? light : color); strokePoly(ctx, seg, Math.max(0.75, 1.3 * S), edge);
+        }
+        corePx(ctx, x + c * r * 0.4, y + s * r * 0.4, r * 0.14, '#ffffff');
+        break; }
+      case 'beetle': { // a beetle: a hard shell + mandibles
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const body = discPts(x, y, r * 0.8);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        line(ctx, x - c * r * 0.8, y - s * r * 0.8, x + c * r * 0.8, y + s * r * 0.8, Math.max(0.8, 1.2 * S), edge, 0.7); // elytra seam
+        for (const off of [-1, 1])
+          line(ctx, x + c * r * 0.75, y + s * r * 0.75, x + c * r * 1.1 - s * off * r * 0.3, y + s * r * 1.1 + c * off * r * 0.3, Math.max(0.7, 1.1 * S), edge, 0.9);
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.2, '#ffffff');
+        break; }
+      // ---- MYTH (the SHADOW harpies) ----
+      case 'shadow': { // a wisp of shadow: a teardrop with a trailing tail
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        fillPoly(ctx, triPts([x - c * r * 1.3, y - s * r * 1.3],
+          [x - c * r * 0.2 - s * r * 0.6, y - s * r * 0.2 + c * r * 0.6],
+          [x - c * r * 0.2 + s * r * 0.6, y - s * r * 0.2 - c * r * 0.6]), color, 0.5);
+        const body = discPts(x, y, r * 0.65);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x + c * r * 0.3, y + s * r * 0.3, r * 0.16, '#ffffff');
+        break; }
+      case 'harpy': { // a winged shadow: body + two wing triangles
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a), flap = 0.5 + 0.5 * Math.sin(t * 9);
+        for (const off of [-1, 1]) {
+          const wx = x - s * off * r * 0.4, wy = y + c * off * r * 0.4;
+          fillPoly(ctx, triPts([wx, wy],
+            [wx - c * r * 0.9 - s * off * r * (0.5 + flap * 0.5), wy - s * r * 0.9 + c * off * r * (0.5 + flap * 0.5)],
+            [wx - c * r * 0.4 + s * off * r * 0.3, wy - s * r * 0.4 - c * off * r * 0.3]), color, 0.8);
+        }
+        const body = discPts(x, y, r * 0.55);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x + c * r * 0.3, y + s * r * 0.3, r * 0.14, '#ffffff');
+        break; }
+      case 'golem': { // a blocky marble golem: a square body + a square head
+        const rot = 0.12 * Math.sin(t * 0.6);
+        const body = roundedRectPts(x, y + r * 0.2, r * 1.3, r * 1.1, r * 0.2, rot);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.6 * S), edge);
+        const head = roundedRectPts(x, y - r * 0.75, r * 0.8, r * 0.7, r * 0.15, rot);
+        fillPoly(ctx, head, light); strokePoly(ctx, head, Math.max(0.75, 1.4 * S), edge);
+        corePx(ctx, x - r * 0.18, y - r * 0.78, r * 0.12, '#ffffff');
+        corePx(ctx, x + r * 0.18, y - r * 0.78, r * 0.12, '#ffffff');
+        break; }
+      case 'trident': { // a trident: a shaft + three prongs
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        line(ctx, x - c * r * 1.1, y - s * r * 1.1, x + c * r * 0.7, y + s * r * 0.7, Math.max(1, 2 * S), color, 0.9);
+        for (const off of [-1, 0, 1]) {
+          const px = x + c * r * 0.7 - s * off * r * 0.45, py = y + s * r * 0.7 + c * off * r * 0.45;
+          line(ctx, px, py, px + c * r * 0.5, py + s * r * 0.5, Math.max(1, 2 * S), light, 0.95);
+        }
+        corePx(ctx, x + c * r * 1.15, y + s * r * 1.15, r * 0.18, '#ffffff');
+        break; }
+      // ---- PANTRY (the CRUMB swarm) ----
+      case 'crumb': { // a food crumb: a small irregular chunk
+        const rot = e.angle + 0.3 * Math.sin(t * 1.5);
+        const pts = roundedRectPts(x, y, r * 1.2, r * 0.9, r * 0.2, rot);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), edge);
+        corePx(ctx, x - r * 0.25, y - r * 0.2, r * 0.13, light);
+        break; }
+      case 'sugar': { // a sugar crystal: a small twinkling diamond
+        const p = 1 + 0.15 * Math.sin(t * 6 + e.seed);
+        const pts = starPts(x, y, 4, r * 0.9 * p, r * 0.4 * p, e.angle + t * 0.4);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge);
+        corePx(ctx, x, y, r * 0.16, '#ffffff');
+        break; }
+      case 'cookie': { // a cookie: a disc + 3 chips
+        const body = discPts(x, y, r * 1.0);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.6 * S), edge);
+        fillPoly(ctx, semiDiscPts(x, y, r * 1.0), mixHex(color, '#000000', 0.3), 0.25);
+        for (const [ox, oy] of [[-0.35, -0.2], [0.3, 0.1], [0.0, 0.42]])
+          corePx(ctx, x + ox * r, y + oy * r, r * 0.18, edge, 0.85);
+        corePx(ctx, x - r * 0.3, y - r * 0.4, r * 0.13, '#ffffff');
+        break; }
+      case 'pepper': { // a peppercorn: a small spiky ball
+        for (let i = 0; i < 6; i++) {
+          const ang = i * TAU / 6 + t * 0.4;
+          line(ctx, x + Math.cos(ang) * r * 0.7, y + Math.sin(ang) * r * 0.7,
+            x + Math.cos(ang) * r * 1.05, y + Math.sin(ang) * r * 1.05, Math.max(0.7, 1.1 * S), edge, 0.9);
+        }
+        const body = discPts(x, y, r * 0.75);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + Math.cos(e.angle) * r * 0.5, y + Math.sin(e.angle) * r * 0.5, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
     }
   }
 
@@ -2225,7 +2909,7 @@ export class Renderer {
   // rings, telegraph line, charge, shockwave, blind orbit) is drawn by the
   // shipped case around this call. color is the pre-lerped hazard red
   // (the probe pipeline re-lerps toward #ffd7d7 here, verbatim). r CSS px.
-  drawObjectWarden(x, y, S, r, color, skW, tele, ph) {
+  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0) {
     const ctx = this.ctx;
     const t = this.bgTime;
     // color is the caller's PRE-lerped hazard red: drawEnemy already lerps
@@ -2271,6 +2955,11 @@ export class Renderer {
       corePx(ctx, x, y, r * 0.3, '#ffffff');
     } else if (obj === 'cpu') { // THE CORRUPT CORE — a CPU: big red square, pin legs, heat-sink cross
       const half = r * 1.0;
+      // R43 fold (FE b42 carry-over 1a): a dark under-plate — a hair bigger
+      // than the plate, in the world's void colour. When the player's gold
+      // packet sits on the Warden, the plate↔packet pair needs this seam to
+      // read as two objects, not one warm smudge.
+      fillPoly(ctx, roundedRectPts(x, y, half * 2 + 5 * S, half * 2 + 5 * S, r * 0.3), (skW && skW.void) || mixHex(bodyC, '#000000', 0.6), 0.9);
       for (const o of [-0.6, -0.2, 0.2, 0.6])
         for (const [lx, ly] of [[o * half, -(half + r * 0.14)], [o * half, half + r * 0.14],
                                  [-(half + r * 0.14), o * half], [half + r * 0.14, o * half]])
@@ -2280,6 +2969,72 @@ export class Renderer {
       fillPoly(ctx, roundedRectPts(x, y, r * 1.3, r * 0.3, r * 0.1), light, 0.9);
       fillPoly(ctx, roundedRectPts(x, y, r * 0.3, r * 1.3, r * 0.1), light, 0.9);
       corePx(ctx, x, y, r * 0.3, '#ffffff');
+    } else if (obj === 'shark') { // THE GREAT WHITE — a long shark, head toward you
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const L = r * 1.5;
+      const body = [[L * 1.1, 0], [L * 0.5, r * 0.5], [-L * 0.9, r * 0.32], [-L * 1.05, 0],
+                    [-L * 0.9, -r * 0.32], [L * 0.5, -r * 0.5]];
+      fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2.5 * S), edgeC);
+      const dorsal = triPts([-L * 0.1, -r * 0.3], [L * 0.2, -r * 0.95], [L * 0.55, -r * 0.28]);
+      fillPoly(ctx, dorsal, bodyC); strokePoly(ctx, dorsal, Math.max(1, 2 * S), edgeC);
+      const tail = triPts([-L * 0.9, 0], [-L * 1.4, -r * 0.55], [-L * 1.4, r * 0.42]);
+      fillPoly(ctx, tail, bodyC); strokePoly(ctx, tail, Math.max(1, 2 * S), edgeC);
+      corePx(ctx, L * 0.7, -r * 0.16, r * 0.14, '#ffffff');
+      for (let i = 0; i < 3; i++) line(ctx, L * 0.2 - i * r * 0.2, -r * 0.3, L * 0.2 - i * r * 0.2, r * 0.2, Math.max(0.8, 1.2 * S), edgeC, 0.6);
+      ctx.restore();
+    } else if (obj === 'hornet') { // THE HORNET — a big striped wasp, head toward you
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const flap = 0.6 + 0.4 * Math.sin(t * 12);
+      for (const off of [-1, 1]) fillPoly(ctx, roundedRectPts(-r * 0.1, off * r * 0.75 * flap, r * 0.5, r * 1.1 * flap, r * 0.2, off * 0.3), light, 0.45);
+      const ab = discPts(-r * 0.7, 0, r * 0.7);
+      fillPoly(ctx, ab, bodyC); strokePoly(ctx, ab, Math.max(1, 2.2 * S), edgeC);
+      for (let i = 0; i < 3; i++) line(ctx, -r * 0.7 - r * 0.28 + i * r * 0.3, -r * 0.5, -r * 0.7 - r * 0.28 + i * r * 0.3, r * 0.5, Math.max(1, 2 * S), edgeC, 0.85);
+      const stinger = triPts([-r * 1.3, 0], [-r * 1.65, -r * 0.14], [-r * 1.65, r * 0.14]);
+      fillPoly(ctx, stinger, edgeC);
+      fillPoly(ctx, discPts(0, 0, r * 0.5), bodyC); strokePoly(ctx, discPts(0, 0, r * 0.5), Math.max(1, 2 * S), edgeC);
+      const hd = discPts(r * 0.55, 0, r * 0.35);
+      fillPoly(ctx, hd, bodyC); strokePoly(ctx, hd, Math.max(1, 2 * S), edgeC);
+      corePx(ctx, r * 0.6, -r * 0.14, r * 0.12, '#ffffff');
+      for (const off of [-1, 1]) line(ctx, r * 0.6, off * r * 0.2, r * 0.95, off * r * 0.55, Math.max(0.8, 1.2 * S), edgeC, 0.8);
+      ctx.restore();
+    } else if (obj === 'gorgon') { // THE GORGON — a medusa head, face toward you
+      // R43 FE fold #2: the v1's 9 straight radial spikes read "spiked sun /
+      // sea urchin," not Medusa. Now SNAKES — S-curved gold-shifted strokes
+      // that travel and wave (the HAIR is the read), a gold laurel across the
+      // brow, and a distinct face. The red stays the hazard; the gold says
+      // "the temple's boss."
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const snakeC = mixHex(bodyC, '#e8c868', 0.5); // gold-shifted = hair, not spikes
+      for (let i = 0; i < 11; i++) {
+        const a = (Math.PI - 1.35) + i * (2.7 / 10);
+        let px = Math.cos(a) * r * 0.45, py = Math.sin(a) * r * 0.45;
+        for (let k = 1; k <= 3; k++) {
+          const f = k / 3;
+          const wob = Math.sin(t * 2.5 + i * 0.9 + f * 3.5) * r * 0.17 * f;
+          const nx = Math.cos(a) * r * (0.45 + f * 1.15) - Math.sin(a) * wob;
+          const ny = Math.sin(a) * r * (0.45 + f * 1.15) + Math.cos(a) * wob;
+          line(ctx, px, py, nx, ny, Math.max(1, 2.0 * S), snakeC, 0.9);
+          px = nx; py = ny;
+        }
+        corePx(ctx, px, py, r * 0.11, snakeC, 0.95); // the snake's head
+      }
+      const face = discPts(r * 0.15, 0, r * 0.72);
+      fillPoly(ctx, face, bodyC); strokePoly(ctx, face, Math.max(1, 2.5 * S), edgeC);
+      for (let i = 0; i < 5; i++) { // a gold laurel across the brow
+        const la = -0.55 + i * 0.275;
+        corePx(ctx, r * 0.15 + Math.cos(la) * r * 0.58, -r * 0.32 + Math.sin(la) * r * 0.16, r * 0.1, '#e8c868', 0.85);
+      }
+      corePx(ctx, r * 0.38, -r * 0.2, r * 0.16, '#ffffff');
+      corePx(ctx, r * 0.38, r * 0.2, r * 0.16, '#ffffff');
+      ctx.restore();
+    } else if (obj === 'spoon') { // THE SPOON — a giant spoon, bowl toward you
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const hdl = roundedRectPts(-r * 1.3, 0, r * 1.6, r * 0.4, r * 0.2);
+      fillPoly(ctx, hdl, bodyC); strokePoly(ctx, hdl, Math.max(1, 2 * S), edgeC);
+      const bowl = discPts(r * 0.9, 0, r * 0.85);
+      fillPoly(ctx, bowl, bodyC); strokePoly(ctx, bowl, Math.max(1, 2.5 * S), edgeC);
+      fillPoly(ctx, discPts(r * 1.05, 0, r * 0.55), light, 0.5);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
   }

@@ -41,9 +41,11 @@ skill still matters (kiting, saving the dash, baiting packs).
    row). A world reskins everything that has an identity — player, swarm,
    Warden, projectiles, motes, and the cave itself — while the simulation
    underneath stays byte-identical (same creatures, same verbs, same
-   numbers). Eight worlds are shipped (neon, ember, frost, abyss, inkwell,
-    candy, starlight, circuit);
-    the campaign targets ~20 (see "World themes" below).
+   numbers — with the one player-authorized exception: a world's optional
+   `tune:` block, data-only, Case N range-gated; see "World themes" below).
+   Twelve worlds are shipped (neon, ember, frost, abyss, inkwell, candy,
+   starlight, circuit, ocean, garden, myth, pantry);
+   the campaign targets ~20 (see "World themes" below).
 6. On the **5th Warden kill** (once per run): the field's release plays, then
    the dark breathes for a beat and **THE DEEP OFFERS** — pick 1 of 3 deep
    cards, or keep your light (declining is a real branch). The deep's cards
@@ -145,6 +147,30 @@ skill still matters (kiting, saving the dash, baiting packs).
   tuning block can't quietly break balance). The roster now names the
   player's **OCEAN** world: you are a fish, the swarm is the school, the
   Warden is the great white — bigger, slower, fewer.
+   **The 20-world roster** (b41 shipped 8: neon, ember, frost, abyss, inkwell,
+   candy, starlight, circuit). The remaining 12 are batched 4 per build, each
+   with a distinct FORM (material language), not just a palette — the R42
+   directive: no batch may ship where every entry is a recoloured glow.
+   b43: **ocean** (solid-aquatic — THE FISH / sardine school / THE GREAT
+   WHITE; the first `tune:` consumer, `spawn 0.7 scale 1.4`), **garden**
+   (solid-organic — THE LADYBUG / aphid crawl / THE HORNET), **myth**
+   (solid-classical — THE HERO, a spear-bearing figure in gold+marble /
+   shadow harpies / THE GORGON), **pantry** (solid-domestic — THE ANT at a
+   picnic / crumb swarm / THE SPOON). b44: **numbers** (typographic — Σ /
+   drifting digits / THE OROBOROS ∞), **desert** (solid-arid — THE LIZARD /
+   peppergrass beetles / THE SCORPION), **microbe** (solid-petri — THE
+   CILLIATE / bacteria rods / THE VIRUS), **space** (celestial-glow — THE
+   COMET / the asteroid belt / THE RED GIANT; distinct from starlight's
+   constellations — this is a solar system, not a night sky). b45: **storm**
+   (pattern-weather — THE WISP / rain streaks / THE THUNDERBIRD), **swamp**
+   (glow+object — THE FIREFLY / midge swarm / THE HERON), **crystal**
+   (pattern-faceted — THE SHARD / prism motes / THE GEM CORE), **mecha**
+   (solid-industrial — THE GEARBOT / nuts & bolts / THE PILLAR MACHINE).
+   Material-language mix across the 20: glow (neon, abyss, space), pattern
+   (frost, inkwell, numbers, storm, crystal), solid-object (candy, starlight,
+   circuit, ocean, garden, myth, pantry, desert, microbe, swamp, mecha; ember
+   reads as warm-glow). Every entry names its player, swarm, and Warden
+   silhouette — that triad is the ship gate.
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your

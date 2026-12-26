@@ -149,17 +149,21 @@ export const CFG = {
   // repeats the world you're in. `active` grows as skins land (R40-R42);
   // `all` is the campaign's 11-world roadmap.
   themes: {
-    all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell'],
+    all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell', 'ocean'],
     // R40: Frost/Abyss/Inkwell land — the pool now spans warm, cold, dark
     // and near-monochrome, so any adjacent pair in a run is a hard contrast.
     // R42: Candyland/Starlight/Circuit land — the campaign's first
     // SOLID-OBJECT worlds (fill + edge, no halos; the player directive that
     // not everything is a glowy blob).
-    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit'],
+    // R43: +4 SOLID-OBJECT worlds (ocean/garden/myth/pantry) — the second
+    // object batch. ocean is the campaign's first `tune:` consumer.
+    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit', 'ocean', 'garden', 'myth', 'pantry'],
+    // Place nouns (FE's R40 condition): a name you can die "in". The R43
+    // object batch gets real places — "the Myth" was an abstraction.
     names: {
-      neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Garden', abyss: 'the Abyss',
-      candy: 'the Candyland', frost: 'the Frost Hollow', circuit: 'the Circuit', myth: 'the Myth',
-      pantry: 'the Pantry', starlight: 'the Starlight', inkwell: 'the Inkwell',
+      neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Undergrowth', abyss: 'the Abyss',
+      candy: 'the Candyland', frost: 'the Frost Hollow', circuit: 'the Circuit', myth: 'the Marble Temple',
+      pantry: 'the Picnic', starlight: 'the Starlight', inkwell: 'the Inkwell', ocean: 'the Open Water',
     },
     // Per-world environment (R41 Art spec, probe-verified on the phone
     // model): brightness is IDENTITY — center pocket L* 26-41, abyss 15-20.
@@ -312,6 +316,90 @@ export const CFG = {
           rim: '#d8b45a', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
           detail: 'pillar', detailRgb: '#d8b45a', detailA: 0.28, detailW: 2.2, detailGap: 24, detailAdd: true,
           pulse: '#6fe8c8', pulseA: 0.30,
+        },
+      },
+      // OCEAN (R43): the open water — god-ray shafts from the surface over a
+      // sandy floor with coral anchors. The first `tune:` consumer: the school
+      // is bigger, slower and FEWER (a fish in the open, not a bug in a cave).
+      ocean: {
+        bg0: '#04141c', bg1: '#0d4250', hue: 195, vign: '#01080b',
+        tune: { spawn: 0.7, scale: 1.4 },   // R43: fewer, bigger, slower
+        ground: [
+          // 0.16 → 0.20 (R43 FE fold #5): ocean-plain was the murkiest empty
+          // world — the shafts carry "open water," so a touch more contrast.
+          { tile: 'godRays', alpha: 0.20, s: 900, z: 0.05, drift: [1.2, 0.5], add: true },   // light shafts (anchor)
+          { tile: 'seaFloor', alpha: 0.34, s: 700, z: 0.07, drift: [0, 0], add: false },     // sand mottle (source-over)
+          // 0.8 → 0.55 (b43 self-review): the v1 coral cross-grid outshouted
+          // the sardine swarm; the heads are set-dressing, not confetti.
+          { tile: 'coral', alpha: 0.5, s: 900, z: 0.12, drift: [0, 0], add: false },        // coral + kelp (fingerprint, tile > view width)
+        ],
+        dust: { color: '#8fd8e8', alpha: 0.05 },
+        wall: {   // the waterline — deep band, bubble rim, light-shaft pulse
+          band: [3, 14, 20], bandW: 14,
+          rim: '#4ad0e0', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'farlight', detailRgb: '#3aa8c0', detailA: 0.20, detailW: 8, detailGap: 0, detailAdd: true,
+          pulse: '#7fe8f0', pulseA: 0.30,
+        },
+      },
+      // GARDEN (R43): a wild meadow — grass mottle under a dirt path, with
+      // flowers + blades as the fingerprint. Warm green, clearly a place you
+      // could walk through.
+      garden: {
+        bg0: '#08240e', bg1: '#245a1e', hue: 122, vign: '#020a04',
+        ground: [
+          { tile: 'meadow', alpha: 0.30, s: 800, z: 0.05, drift: [1.5, 1], add: false },    // grass mottle (anchor)
+          { tile: 'dirtPath', alpha: 0.40, s: 900, z: 0.06, drift: [0, 0], add: false },    // dirt mottle (source-over)
+          // 0.70 → 0.48 (R43 FE fold #3): the flowers and the aphid swarm sat
+          // at the same size/weight, so "what hunts me" competed with "what's a
+          // flower." The decoration recedes; the swarm (full weight) leads.
+          { tile: 'flowers', alpha: 0.48, s: 460, z: 0.12, drift: [0, 0], add: false },     // flowers + blades (fingerprint)
+        ],
+        dust: { color: '#b8e890', alpha: 0.055 },
+        wall: {   // the garden edge — dark band, leaf rim, growth pulse
+          band: [14, 26, 10], bandW: 13,
+          rim: '#7ad848', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#9fe870', detailA: 0.26, detailW: 1.3, detailGap: 34, detailAdd: true,
+          pulse: '#b8f070', pulseA: 0.30,
+        },
+      },
+      // MYTH (R43): a marble temple floor — veined marble under a Greek-key
+      // meander with column anchors. Warm stone + gold: classical, sculpted.
+      myth: {
+        bg0: '#1c1510', bg1: '#4a3a28', hue: 36, vign: '#0a0604',
+        ground: [
+          // b43 self-review hierarchy: the MARBLE is the floor (v1 buried it
+          // under bright column bars + gold dashed rails); the key is a faint
+          // antique hint; the columns are ghosts in the stone.
+          { tile: 'marble', alpha: 0.55, s: 800, z: 0.05, drift: [1, 0.6], add: false },   // marble slab floor (anchor)
+          { tile: 'greekeye', alpha: 0.14, s: 700, z: 0.07, drift: [0, 0], add: false },   // Greek-key meander (faint)
+          { tile: 'columns', alpha: 0.38, s: 900, z: 0.10, drift: [0, 0], add: false },    // marble columns (ghosts)
+        ],
+        dust: { color: '#e8d8a8', alpha: 0.05 },
+        wall: {   // the temple ring — marble band, gold meander rim, gold pulse
+          band: [40, 30, 18], bandW: 14,
+          rim: '#e8c868', rimA: 0.20, rimW: 2.5, rimSide: 'inner', rimAdd: true,
+          detail: 'pillar', detailRgb: '#e8c868', detailA: 0.30, detailW: 2.2, detailGap: 26, detailAdd: true,
+          pulse: '#ffd878', pulseA: 0.32,
+        },
+      },
+      // PANTRY (R43): a picnic table — checkered cloth under a crumb mottle,
+      // with plate/utensil anchors. Warm wood: domestic, every-day objects.
+      pantry: {
+        bg0: '#241408', bg1: '#5e3a1a', hue: 28, vign: '#0c0502',
+        ground: [
+          // b43 self-review: the cloth is the SURFACE (v1's 8-cell 0.16/0.5
+          // grid read as a giant chessboard); crumbs rise to the mid layer;
+          // the plates + real fork/knife are the fingerprint, softened.
+          { tile: 'tablecloth', alpha: 0.13, s: 700, z: 0.05, drift: [0, 0], add: false }, // checkered cloth (surface)
+          { tile: 'crumbs', alpha: 0.45, s: 500, z: 0.08, drift: [2, 1.5], add: false },   // crumb mottle (source-over)
+          { tile: 'utensils', alpha: 0.5, s: 800, z: 0.11, drift: [0, 0], add: false },    // plates + fork/knife (fingerprint)
+        ],
+        dust: { color: '#e8c890', alpha: 0.05 },
+        wall: {   // the table edge — wood band, warm rim, warm pulse
+          band: [46, 28, 12], bandW: 14,
+          rim: '#d89850', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#e8b070', detailA: 0.26, detailW: 1.3, detailGap: 40, detailAdd: true,
+          pulse: '#f0c080', pulseA: 0.30,
         },
       },
     },

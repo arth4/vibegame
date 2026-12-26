@@ -92,7 +92,10 @@ export function directorUpdate(d, game, dt) {
     // at exactly intervalFloor — the same floor the unmodified sim already
     // produces (45-58 concurrent, measured), so the env can never push
     // maxConcurrent past what the floor allows, let alone near the 120 cap.
-    const interval = clamp(1.5 / ds.rate / depthEnv(game, d), CFG.spawn.intervalFloor, CFG.spawn.intervalMax);
+    // worldTune().spawn divides the density in BEFORE the floor clamp, so a
+    // "fewer" world (ocean 0.7) only lengthens the interval toward intervalMax
+    // — it can never push past the same floor the unmodified sim uses.
+    const interval = clamp(1.5 / (ds.rate * worldTune(game).spawn) / depthEnv(game, d), CFG.spawn.intervalFloor, CFG.spawn.intervalMax);
     d.timer = interval * rand(0.7, 1.2);
     // One difficulty dial (ds.rate) drives both tempo and wave size; the old
     // depth>3 term double-counted depth and left minutes 1-3 at batch 1.
@@ -116,6 +119,29 @@ export function directorUpdate(d, game, dt) {
   }
 }
 
+// World tuning (R43, OCEAN is the first consumer): a per-world data knob in
+// the env table that adjusts SPAWN DENSITY and CREATURE SCALE. The rules stay
+// byte-identical — this only rescales the same spawn/damage math, so the sim
+// is a parameterized version of itself, not a different game. `spawn`
+// multiplies density (0.7 = 30% fewer, the interval is divided by it);
+// `scale` makes creatures bigger + tougher + slower (radius and hp × scale,
+// speed ÷ scale) so a "bigger, slower, fewer" world like the ocean stays
+// balanced by construction. Case N gates the range so a tune block can't
+// quietly break balance (a 5× scale would be a different game).
+function worldTune(game) {
+  const t = (CFG.themes.worlds[game.theme] || {}).tune;
+  return { spawn: t && t.spawn ? t.spawn : 1, scale: t && t.scale ? t.scale : 1 };
+}
+// Apply the scale half after speed is set (it divides speed by scale).
+function applyWorldTune(e, game) {
+  const s = worldTune(game).scale;
+  if (s === 1) return;
+  e.radius *= s;
+  e.hp *= s;
+  e.maxHp *= s;
+  e.speed /= s; // bigger, slower
+}
+
 function spawnOne(game, d, kind) {
   kind = kind || pickKind(game);
   const c = CFG.creatures[kind];
@@ -128,6 +154,7 @@ function spawnOne(game, d, kind) {
   const e = makeEnemy(kind, x, y, game.depthScale.hp);
   e.speed = c.speed * game.depthScale.speed;
   e.dmg = c.dmg * game.depthScale.dmg;
+  applyWorldTune(e, game);
   game.enemies.push(e);
 }
 
@@ -163,6 +190,7 @@ function spawnWarden(game) {
   e.maxHp = e.hp;
   e.speed = c.speed * game.depthScale.speed;
   e.dmg = c.dmg * game.depthScale.dmg;
+  applyWorldTune(e, game); // the ocean's Warden is THE GREAT WHITE — bigger + slower
   game.enemies.push(e);
   game.audio.play('boss');
   game.addShake(10);
