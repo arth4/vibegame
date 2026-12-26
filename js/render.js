@@ -147,6 +147,32 @@ const BEATS = {
     make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 4 - 2, vy: r(0, 1) * 6 - 3,
       r: 1.6 + r(0, 1) * 1.6, a: 0.5 + r(0, 1) * 0.4, fl: 0.06 + r(0, 1) * 0.10, ph: r(0, 1) * TAU }),
   },
+  // R44 beats — numbers: chalk dust settling; desert: tumbleweeds rolling;
+  // microbe: spores drifting; space: solar-wind streaks.
+  numbers: {   // chalk dust drifting down off the board, slow settle
+    n: 22, color: '#d8e8d8',
+    // b44 QA M1: the beat is a SOLID chalk tick now (no halo) and the board
+    // is dark slate, so the dust carries real alpha to stay visible.
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 8 - 4, vy: 5 + r(0, 1) * 7,
+      r: 1.2 + r(0, 1) * 1.6, a: 0.18 + r(0, 1) * 0.14, fl: 0.3 + r(0, 1) * 0.5, ph: r(0, 1) * TAU }),
+  },
+  desert: {   // tumbleweeds rolling across the dunes (the desert's signature)
+    n: 3, color: '#c8a878',
+    make: (r) => ({ x: r(0, 1), y: 0.15 + r(0, 1) * 0.7, vx: (r(0, 1) < 0.5 ? 1 : -1) * (50 + r(0, 1) * 40), vy: 0,
+      r: 10 + r(0, 1) * 8, a: 0.5 + r(0, 1) * 0.3, ph: r(0, 1) * TAU }),
+  },
+  microbe: {   // spores drifting through the agar, slow swirl
+    n: 20, color: '#d0e8b0',
+    // b44 QA M1: a solid spore dot now (the object worlds carry no beat
+    // halos); alpha bumped so the dots still read on the dark agar.
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: r(0, 1) * 6 - 3, vy: r(0, 1) * 6 - 3,
+      r: 1.2 + r(0, 1) * 1.8, a: 0.16 + r(0, 1) * 0.16, fl: 0.4 + r(0, 1) * 0.6, ph: r(0, 1) * TAU }),
+  },
+  space: {   // solar-wind streaks flowing across the belt
+    n: 16, color: '#a8b8e8',
+    make: (r) => ({ x: r(0, 1), y: r(0, 1), vx: 30 + r(0, 1) * 40, vy: (r(0, 1) * 8 - 4) * 0.3,
+      r: 2 + r(0, 1) * 2, a: 0.06 + r(0, 1) * 0.06, len: 20 + r(0, 1) * 25, fl: 0.3 + r(0, 1) * 0.5, ph: r(0, 1) * TAU }),
+  },
 };
 const BEAT_SEEDS = {};
 function beatSeeds(theme) {
@@ -228,7 +254,10 @@ const SKINS = {
       dart: { dartLen: 1.5, dartWid: 0.7, tipDot: 1 },
       husk: { sides: 7, spin: 0.12, cracked: false, facets: 1 },
       spitter: { sides: 6, spikeLen: 0.5, mouthGlow: 0.9 },
-      warden: { spikes: 12, spikeLenMul: 1.2, spikeWidMul: 0.6 },
+      // b44 rep pass (Art Critic): the 12-spike orb read "a pink sun". Now
+      // THE GLACIER — a crown of jagged ice shards (object Warden; the
+      // enemies keep the world's glow language).
+      warden: { object: 'glacier' },
       player: { segShape: 'diamond', tailStretch: 1.1 },
       proj: { stretchMul: 1.3 },
       pickup: { haloMul: 1.2 },
@@ -252,7 +281,11 @@ const SKINS = {
       dart: { dartLen: 1.2, dartWid: 1.15, tipDot: 1 },
       husk: { sides: 8, spin: 0.08, cracked: false, tendrils: 4 },
       spitter: { sides: 0, mouthGlow: 1.6, lure: 1 },
-      warden: { spikes: 6, spikeLenMul: 1.8, spikeWidMul: 0.5 },
+      // b44 rep pass (Art Critic): the stretched 6-spike orb read "a spiky
+      // sun — no body, no tail, no maw". Now THE LEVIATHAN — a long
+      // undulating serpent (object Warden; the enemies keep the world's
+      // glow language).
+      warden: { object: 'leviathan' },
       player: { tailStretch: 1.4 },
       proj: { stretchMul: 1.1 },
       pickup: { haloMul: 1.3 },
@@ -445,6 +478,99 @@ const SKINS = {
       portal: { object: 'plateGate' },
     },
   },
+  // R44 batch — the third four: numbers/desert/microbe/space.
+  numbers: {
+    material: 'object',
+    // THE SIGMA — gold chalk on the board (warm = you; the chalk strokes are
+    // flat, the object path's natural home).
+    player: { body: '#ffd84d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf6' },
+    dim: { body: '#0c1410', core: '#141e18', heart: '#101a14', head: '#1a241c' },
+    // chalk blue/white glyphs break the green board (cool on green).
+    enemy: { mote: '#b8d8e8', dart: '#d0e8f5', husk: '#90b8d0', spitter: '#c0d8e0' },
+    warden: { spore: '#d8e8e0', ring: '#101c18', void: '#08100c' },
+    proj: '#fff0b0',
+    mote: '#fff3c4',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'digit' },      dart: { object: 'digitDart' },
+      husk: { object: 'piSym' },      spitter: { object: 'percentSym' },
+      warden: { object: 'infinity' },
+      player: { segShape: 'sigma', tailStretch: 1.1 },
+      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      pickup: { object: 'chalkStick' },
+      portal: { object: 'tombGate' },
+    },
+  },
+  desert: {
+    material: 'object',
+    // THE LIZARD — a gold reptile on sun-bleached sand.
+    player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
+    dim: { body: '#1c1206', core: '#2a1c0c', heart: '#241808', head: '#32220e' },
+    // dark beetles on the light sand — the strongest threat contrast of the
+    // batch (the swarm is DARK, the world is BRIGHT).
+    enemy: { mote: '#5a4028', dart: '#6a4c30', husk: '#4c3420', spitter: '#64482c' },
+    warden: { spore: '#e8c890', ring: '#2a1408', void: '#180a04' },
+    proj: '#ffe9a8',
+    mote: '#fff0c0',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'pepperBeetle' }, dart: { object: 'desertAnt' },
+      husk: { object: 'tickBug' },      spitter: { object: 'thornBug' },
+      warden: { object: 'scorpion' },
+      player: { segShape: 'lizard', tailStretch: 1.2 },
+      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      pickup: { object: 'cactusFruit' },
+      portal: { object: 'cactusGate' },
+    },
+  },
+  microbe: {
+    material: 'object',
+    // THE CILLIATE — a gold paramecium: oval body, a fringe of wiggling
+    // cilia, a dark nucleus.
+    player: { body: '#ffd04d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf4' },
+    dim: { body: '#0e180c', core: '#162212', heart: '#121e0e', head: '#1c2a14' },
+    // pink/cream bacteria break the green agar (cool-pink on green).
+    enemy: { mote: '#e8a8b0', dart: '#f0c0c8', husk: '#d090a0', spitter: '#e8c0c8' },
+    warden: { spore: '#e8b0b8', ring: '#200c10', void: '#120608' },
+    proj: '#ffe9a8',
+    mote: '#fff0c0',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'bacillus' },    dart: { object: 'rodDart' },
+      husk: { object: 'coccus' },      spitter: { object: 'vibrio' },
+      warden: { object: 'virus' },
+      player: { segShape: 'ciliate', tailStretch: 1.0 },
+      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      pickup: { object: 'nutrientDrop' },
+      portal: { object: 'colonyGate' },
+    },
+  },
+  space: {
+    material: 'object',
+    // THE MOON — a small gold-cream moon with craters. (The roster had it as
+    // THE COMET, but starlight already wears the comet — celestial triads
+    // must stay distinct: starlight = the star, space = its moon.)
+    player: { body: '#ffd860', core: '#fff4c8', heart: '#fffbe8', head: '#fffef8' },
+    dim: { body: '#0a0c1c', core: '#12142c', heart: '#101224', head: '#1a1c36' },
+    // grey tumbling rocks break the deep blue; the meteor spitter runs warm.
+    enemy: { mote: '#a8a8b8', dart: '#b8b8c8', husk: '#888898', spitter: '#c0b8a8' },
+    // b44 rep pass (Art Critic): the redGiant's pink spore body + dark
+    // sunspots read "a pink cratered planet" — a star is red-ORANGE with
+    // no surface features.
+    warden: { spore: '#ff5a30', ring: '#200808', void: '#100404' },
+    proj: '#ffe9a8',
+    mote: '#fff0c0',
+    relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
+    shape: {
+      mote: { object: 'asteroid' },    dart: { object: 'asteroidDart' },
+      husk: { object: 'boulder' },     spitter: { object: 'meteor' },
+      warden: { object: 'redGiant' },
+      player: { segShape: 'moon', tailStretch: 1.3 },
+      proj: { stretchMul: 1.1, wideMul: 1.0 },
+      pickup: { object: 'cometShard' },
+      portal: { object: 'ringGate' },
+    },
+  },
 };
 
 // Ground-structure bakes (R41; math copied verbatim from the probe-verified
@@ -571,40 +697,81 @@ function makeTiles() {
     // NEON (R38 bakes, unchanged — the reference cave's identity): Julia
     // filament web (whisper) + Mandelbrot seahorse valley (the visible read,
     // now at α 0.22 / 760px — the "invisible background" fix).
-    fracA: fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
+    fracA: () => fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
       [143, 180, 255], 0.05, 0.30, 45, 5),
-    fracB: fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
+    fracB: () => fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
       [150, 168, 240], 0.06, 0.55, 55, 6),
     // EMBER: soft 2-octave magma braise (0.35+0.5n — the 0.25+0.75n variant
     // plate-rejected as a cloud pattern) under a web of FINE hairline cracks
     // (high escape band vstar 45: low bands read as chunky "crown" wallpaper
     // at phone scale — probed refusal).
-    emberField: canvasTile(256, [150, 66, 26], (x, y) => {
+    emberField: () => canvasTile(256, [150, 66, 26], (x, y) => {
       const u = x / 256, v = y / 256;
       return 0.35 + 0.5 * (0.6 * pnoise(u * 4, v * 4, 4, 11) + 0.4 * pnoise(u * 9, v * 9, 9, 23));
     }),
-    emberCrack: fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 120, julia: true },
+    emberCrack: () => fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 120, julia: true },
       [255, 122, 40], 0.0, 1.0, 45, 4.0),
-    // FROST: fine dendritic ice ferns (wider coast + faint set fill — frost
-    // spreads, it doesn't crack) over a Voronoi ice-plate lattice (3×3 cells
-    // — big polygonal plates, the visible read).
-    frostFern: fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
-      [190, 225, 255], 0.05, 0.55, 18, 7),
+    // FROST: fine dendritic ice ferns. b44 follow-up (FE flag + Art Critic
+    // fail: the Julia "damask" scroll tiled on a lockable motif grid — the
+    // most-tiled frame in the campaign): a Julia set is self-similar, so its
+    // scroll motif repeats at a SUB-tile period no tile size can fix. Now
+    // REAL ferns: 5 aperiodic fractal sprigs (recursive branching strokes,
+    // rng position/scale/rotation), margin-contained — frost as OBJECTS,
+    // not wallpaper (also the AC's "no element asserts a form" fix for
+    // frost). Bbox-skip + point-to-segment (the coral-stalk hot-path
+    // recipe), 150px margin (max sprig reach ~130px).
+    frostFern: () => {
+      const S = 900, rng = mulberry32(37);
+      const segs = [];
+      const branch = (x, y, ang, len, wdt, depth) => {
+        if (depth >= 3 || len < 5) return;
+        const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+        const dx = x2 - x, dy = y2 - y;
+        segs.push({ x, y, dx, dy, L2: len * len || 1, w: wdt,
+          mnx: Math.min(x, x2) - 5, mxx: Math.max(x, x2) + 5,
+          mny: Math.min(y, y2) - 5, mxy: Math.max(y, y2) + 5 });
+        const kids = depth === 0 ? 3 : 2;
+        for (let k = 0; k < kids; k++) {
+          const spread = (k - (kids - 1) / 2) * (0.55 + rng() * 0.3);
+          branch(x2, y2, ang + spread + (rng() - 0.5) * 0.2,
+                 len * (0.55 + rng() * 0.15), wdt * 0.62, depth + 1);
+        }
+      };
+      // Re-shoot catch: 5 sprigs on 900px read sparse/faint (thin lines at
+      // low alpha can't carry a layer) — 9 sprigs, slightly thicker roots.
+      for (let i = 0; i < 9; i++)
+        branch(150 + rng() * (S - 300), 150 + rng() * (S - 300), rng() * TAU,
+               38 + rng() * 22, 3.0 + rng() * 1.2, 0);
+      return objTile(S, (u, v, x, y) => {
+        let A = 0;
+        for (const s of segs) {
+          if (x < s.mnx || x > s.mxx || y < s.mny || y > s.mxy) continue;
+          let t = ((x - s.x) * s.dx + (y - s.y) * s.dy) / s.L2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const d = Math.hypot(x - (s.x + t * s.dx), y - (s.y + t * s.dy));
+          if (d < s.w) A = Math.max(A, (1 - d / s.w) * 0.55);
+        }
+        return A <= 0.003 ? [0, 0, 0, 0] : [0.75, 0.88, 1.0, A];
+      });
+    },
     // FROST (R41 FE): three LARGE soft geode pockets per tile — non-repeating
     // anchors that break the lattice's strict grid ("wallpaper" read).
     // Huge + soft like the abyss far-lights: shapes the eye lands on, never
     // a repeatable pattern.
-    geode: torusBlob(512, [
+    geode: () => torusBlob(512, [
       { x: 0.22, y: 0.30, r: 0.40, a: 0.5 }, { x: 0.78, y: 0.72, r: 0.50, a: 0.6 },
       { x: 0.60, y: 0.12, r: 0.34, a: 0.4 },
     ], [210, 240, 255]),
-    iceLattice: (() => {
-      const cells = 3, edgeW = 2.2, seed = 7;
+    iceLattice: () => {
+      // b44 re-shoot fold (FE flag + Art Critic fail): v1 was a strict 3x3
+      // Voronoi grid — the damask wallpaper period was lockable. Now 11 rng
+      // centres: a natural aperiodic crackle. The torus-wrapped distance
+      // below is unchanged, so the seam stays exact.
+      const edgeW = 2.2, rng = mulberry32(7);
       const centers = [];
-      for (let i = 0; i < cells; i++) for (let j = 0; j < cells; j++)
-        centers.push([(i + 0.18 + 0.64 * hash2(i, j, seed)) / cells, (j + 0.18 + 0.64 * hash2(j, i, seed + 5)) / cells]);
-      return canvasTile(256, [205, 232, 255], (x, y) => {
-        const u = x / 256, v = y / 256;
+      for (let i = 0; i < 11; i++) centers.push([rng(), rng()]);
+      return canvasTile(512, [205, 232, 255], (x, y) => {
+        const u = x / 512, v = y / 512;
         let d1 = 1e9, d2 = 1e9;
         for (const [cu, cv] of centers) {
           let du = Math.abs(u - cu); if (du > 0.5) du = 1 - du;
@@ -615,23 +782,39 @@ function makeTiles() {
         const gap = d2 - d1; // small near cell boundaries
         return Math.exp(-((edgeW - gap) ** 2) / (2 * 0.9 * 0.9)) * (gap < edgeW + 1.2 ? 1 : 0);
       });
-    })(),
+    },
     // ABYSS: 4 huge soft far-lights per 900px tile (bioluminescence in the
     // distance — deliberately huge+soft, never pickup-shaped) + faint
     // horizontal pressure strata.
-    farLights: torusBlob(512, [
+    farLights: () => torusBlob(512, [
       { x: 0.24, y: 0.30, r: 0.30, a: 0.75 }, { x: 0.74, y: 0.62, r: 0.42, a: 0.9 },
       { x: 0.52, y: 0.12, r: 0.22, a: 0.55 }, { x: 0.16, y: 0.82, r: 0.26, a: 0.6 },
     ], [90, 220, 200]),
-    strata: canvasTile(256, [70, 160, 150], (x, y) => {
+    strata: () => canvasTile(256, [70, 160, 150], (x, y) => {
       const u = x / 256, v = y / 256;
-      return Math.max(0, 0.35 + 0.65 * Math.sin(v * TAU * 2.2 + pnoise(u * 3, v * 0.8, 3, 17) * 1.6));
+      // b44 re-shoot fold (FE fold #1, the ship gate): v1 was sin(v*TAU*2.2)
+      // + NON-periodic pnoise — 2.2 cycles per tile is a hard luminance jump
+      // at the vertical seam, and the aperiodic wobble jumped at both seams.
+      // The flip then alternated the sawtooth's direction, so the cells read
+      // as visible brightness patches (the "clearly brighter rectangle").
+      // Re-shoot catch #2: a wobble of ~1.9 rad PHASE range at tile scale
+      // still leaves bright sub-regions inside the cell at fixed positions
+      // (the flip mirrors them) — a 1-cell-wide bright rectangle the eye
+      // locks onto. A stratum's undulation must be SMALL relative to the
+      // band spacing or the cell patches return: now +/-.4 rad (a ~13px
+      // lean on a 200px band) depending on u ONLY — v-free, so the band
+      // runs the full cell width at one gently wandering y, and the cell
+      // content is uniform. Torus-exact (integer 1u, 2u); the strata are
+      // the exempt "waves/dune arcs" class.
+      const w = 0.5 * Math.sin(TAU * (u + 0.3) + 0.8)
+        + 0.3 * Math.sin(TAU * (2 * u + 0.9) + 2.4);
+      return Math.max(0, 0.35 + 0.65 * Math.sin(TAU * 2 * v + 0.5 * w));
     }),
     // INKWELL: per-pixel paper grain under near-opaque deep-indigo ink
     // washes (the one source-over layer — a darkening can only reach the
     // wash's own luminance, so the blotches go deep to read).
-    inkGrain: canvasTile(256, [235, 215, 180], (x, y) => 0.3 + 0.7 * hash2(x, y, 41)),
-    wash: torusBlob(512, [
+    inkGrain: () => canvasTile(256, [235, 215, 180], (x, y) => 0.3 + 0.7 * hash2(x, y, 41)),
+    wash: () => torusBlob(512, [
       { x: 0.20, y: 0.22, r: 0.20, a: 0.85 }, { x: 0.72, y: 0.16, r: 0.16, a: 0.75 },
       { x: 0.82, y: 0.68, r: 0.24, a: 0.9 }, { x: 0.38, y: 0.74, r: 0.18, a: 0.8 },
       { x: 0.50, y: 0.44, r: 0.30, a: 0.6 },
@@ -644,12 +827,29 @@ function makeTiles() {
     // CANDYLAND — gumdrops (the non-repeating anchor): 3 HUGE flat-shaded
     // pastel mounds per 512 tile, crisp rim + hard shaded base + top
     // highlight — a solid mound, not a glow.
-    gumdrops: objTile(512, (u, v) => {
-      const domes = [
-        { x: 0.22, y: 0.30, r: 0.42, a: 0.70, col: [0.98, 0.62, 0.80] },   // strawberry
-        { x: 0.76, y: 0.66, r: 0.50, a: 0.68, col: [0.50, 0.90, 0.70] },  // mint
-        { x: 0.58, y: 0.10, r: 0.34, a: 0.66, col: [0.74, 0.64, 0.95] },  // lilac
+    gumdrops: () => objTile(512, (u, v) => {
+      // b44 R44 (all-theme tiling rule; coordinator re-shoot finding): the
+      // fixed 3-dome motif tiled on an exact 900px lattice — the re-shoot
+      // frame showed a lockable 2x2 grid (the player's "exact grid pattern"
+      // failure class). Now an aperiodic field: 7 domes at rng positions
+      // with a wide size range — the eye can't lock a period (the
+      // starfield/coral logic), and the per-cell flips keep neighbours
+      // different. Torus wrap unchanged, so domes may cross the seam.
+      const rng = mulberry32(77);
+      const cols = [
+        [0.98, 0.62, 0.80],   // strawberry
+        [0.50, 0.90, 0.70],   // mint
+        [0.74, 0.64, 0.95],   // lilac
       ];
+      const domes = [];
+      for (let i = 0; i < 7; i++) {
+        domes.push({
+          x: rng(), y: rng(),
+          r: 0.16 + rng() * 0.22,
+          a: 0.62 + rng() * 0.10,
+          col: cols[i % 3],
+        });
+      }
       const q8 = (t) => Math.max(0, Math.min(1, t));
       const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
       let R = 0, G = 0, B = 0, A = 0;
@@ -672,7 +872,7 @@ function makeTiles() {
     }),
     // CANDYLAND — fudge floor: 2-octave warm mottle (0.35+0.5n — a mottle,
     // never a cloud pattern), the probe's measured braise.
-    candyFudge: canvasTile(256, [168, 74, 118], (x, y) => {
+    candyFudge: () => canvasTile(256, [168, 74, 118], (x, y) => {
       const u = x / 256, v = y / 256;
       return 0.35 + 0.5 * (0.6 * pnoise(u * 4, v * 4, 4, 31) + 0.4 * pnoise(u * 9, v * 9, 9, 37));
     }),
@@ -681,7 +881,7 @@ function makeTiles() {
     // candy, not bone (all-cream probed as bone/lichen). Each: flat pastel
     // body + same-hue dark 1px edge + a tiny white shine. Kept inside a
     // margin — seamless by construction.
-    sprinkles: (() => {
+    sprinkles: () => {
       const S = 256, rng = mulberry32(13);
       const N = 34, margin = 10;
       const pastels = [
@@ -717,11 +917,11 @@ function makeTiles() {
         }
         return [R, G, B, A];
       });
-    })(),
+    },
     // STARLIGHT — star field (THE fingerprint): 110 small CRISP flat 5-point
     // stars + 8 bright 4-pointed stars per 256 tile — 0.5px AA edge, NO
     // halo. Points, not glows (R42).
-    starField: (() => {
+    starField: () => {
       const S = 256, rng = mulberry32(21);
       const stars = [];
       for (let i = 0; i < 110; i++)
@@ -745,61 +945,102 @@ function makeTiles() {
         }
         return [col[0], col[1], col[2], t];
       });
-    })(),
+    },
     // STARLIGHT — constellations: 14 nodes + a winding link chain + 3 chords,
     // 1px gaussian lines + node dots — a real line-drawing in the sky.
     // Torus-exact per-segment distance (9 endpoint offsets).
-    constellations: (() => {
+    constellations: () => {
       const S = 512, rng = mulberry32(29);
-      const nodes = [];
-      for (let i = 0; i < 14; i++) nodes.push([rng() * S, rng() * S]);
-      const links = [];
-      let prev = 0;
-      for (let i = 1; i < 14; i++) { links.push([prev, i]); prev = i; } // random winding chain
-      links.push([3, 9], [5, 11], [0, 12]); // a few chords
+      // b44 re-shoot fold (Art Critic fail): v1's 14-node WINDING CHAIN ran
+      // across the torus seams into two long parallel line families — a
+      // lockable rhombus grid. Now 5 LOCAL figures (3-5 stars, short links
+      // that bend at the stars — real constellations are clusters, not a
+      // lattice). The constellations ARE the pattern now; there is no grid
+      // to lock. NO LONG CHORDS: a
+      // single long segment in a tiled plane repeats into an infinite
+      // parallel family — two of them at different angles is exactly the
+      // rhombus lattice the AC vetoed (re-shoot catch). Every link stays
+      // inside its figure.
+      // QA b44 final (MAJOR): per-figure bbox rejection — 17 links × 9
+      // wrap offsets per pixel was the starlight hitch (2.3s). The figures
+      // are local clusters: a pixel outside a figure's bbox does none of
+      // its work. Same rng sequence as before — the figures are unchanged.
+      const figs = [];
+      for (let f = 0; f < 5; f++) {
+        const bx = 60 + rng() * (S - 120), by = 60 + rng() * (S - 120);
+        const R = 26 + rng() * 34;
+        const n = 3 + ((rng() * 3) | 0);
+        const nodes = [];
+        for (let k = 0; k < n; k++)
+          nodes.push([bx + (rng() - 0.5) * 2 * R, by + (rng() - 0.5) * 2 * R]);
+        const links = [];
+        for (let k = 1; k < n; k++) links.push([k - 1, k]);
+        if (rng() < 0.5) links.push([0, n - 1]);
+        // bbox = node extent + 10 (node glow 4.2σ ≈ 1e-4 — sub-1/255;
+        // links stay inside the node hull). A node within 10px of a seam
+        // has a wrapped glow at the opposite edge — there the figure
+        // can't be rejected on that axis (the torus distance below
+        // still handles the wrap).
+        let mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9, wrapX = false, wrapY = false;
+        for (const [nx, ny] of nodes) {
+          if (nx < 10 || nx > S - 10) wrapX = true;
+          if (ny < 10 || ny > S - 10) wrapY = true;
+          mnx = Math.min(mnx, nx - 10); mxx = Math.max(mxx, nx + 10);
+          mny = Math.min(mny, ny - 10); mxy = Math.max(mxy, ny + 10);
+        }
+        figs.push({ nodes, links, mnx: wrapX ? 0 : mnx, mxx: wrapX ? S : mxx,
+          mny: wrapY ? 0 : mny, mxy: wrapY ? S : mxy });
+      }
       return canvasTile(S, [205, 215, 255], (x, y) => {
         let t = 0;
-        for (const [i0, i1] of links) {
-          const [x0, y0] = nodes[i0], [x1, y1] = nodes[i1];
-          let best = 1e9;
-          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-            const X0 = x0 + ox, Y0 = y0 + oy, X1 = x1 + ox, Y1 = y1 + oy;
-            const dx = X1 - X0, dy = Y1 - Y0;
-            const L2 = dx * dx + dy * dy || 1;
-            let tt = ((x - X0) * dx + (y - Y0) * dy) / L2;
-            tt = tt < 0 ? 0 : tt > 1 ? 1 : tt;
-            const d = Math.hypot(x - (X0 + dx * tt), y - (Y0 + dy * tt));
-            if (d < best) best = d;
+        for (const F of figs) {
+          if (x < F.mnx || x > F.mxx || y < F.mny || y > F.mxy) continue;
+          for (const [i0, i1] of F.links) {
+            const [x0, y0] = F.nodes[i0], [x1, y1] = F.nodes[i1];
+            let best = 1e9;
+            for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+              const X0 = x0 + ox, Y0 = y0 + oy, X1 = x1 + ox, Y1 = y1 + oy;
+              const dx = X1 - X0, dy = Y1 - Y0;
+              const L2 = dx * dx + dy * dy || 1;
+              let tt = ((x - X0) * dx + (y - Y0) * dy) / L2;
+              tt = tt < 0 ? 0 : tt > 1 ? 1 : tt;
+              const d = Math.hypot(x - (X0 + dx * tt), y - (Y0 + dy * tt));
+              if (d < best) best = d;
+            }
+            t = Math.max(t, Math.exp(-(best * best) / (2 * 0.75 * 0.75)));
           }
-          t = Math.max(t, Math.exp(-(best * best) / (2 * 0.75 * 0.75)));
-        }
-        for (const [nx, ny] of nodes) {
-          let dx = Math.abs(x - nx); if (dx > S / 2) dx = S - dx;
-          let dy = Math.abs(y - ny); if (dy > S / 2) dy = S - dy;
-          const d = Math.hypot(dx, dy);
-          t = Math.max(t, Math.exp(-(d * d) / (2 * 2.4 * 2.4)));
+          for (const [nx, ny] of F.nodes) {
+            let dx = Math.abs(x - nx); if (dx > S / 2) dx = S - dx;
+            let dy = Math.abs(y - ny); if (dy > S / 2) dy = S - dy;
+            const d = Math.hypot(dx, dy);
+            t = Math.max(t, Math.exp(-(d * d) / (2 * 2.4 * 2.4)));
+          }
         }
         return t;
       });
-    })(),
+    },
     // STARLIGHT — nebula (the anchor): R42 fold — the soft additive pools
-    // read as a glow (the player's exact complaint). Now a FLAT milky-way
-    // band: two diagonal gaussian streaks, wrap-exact (integer frequency
-    // only — sin(TAU·(nu + mv − c)) has period 1 in both axes), drawn
-    // source-over by the ground loop. A solid shape in the sky.
-    nebula: canvasTile(512, [150, 160, 255], (x, y) => {
+    // read as a glow (the player's exact complaint); now a flat milky-way
+    // band. Re-shoot catch #2: the rhombus grid the AC vetoed SURVIVED the
+    // constellation re-bake because it was THIS bake — two families of
+    // straight diagonal stripes (1,1) and (2,-1) crossing into a lockable
+    // lattice. Two families at different angles IS the rhombus. Now ONE
+    // meandering stream: a single family (no crossing, exempt
+    // "waves/dune arcs" class) whose centreline wanders with integer-
+    // harmonic meander in u (w 1-periodic in u → F(u+1,v)=F(u,v)+1 →
+    // torus-exact), core + wide halo on the same path = one feature.
+    nebula: () => canvasTile(512, [150, 160, 255], (x, y) => {
       const u = x / 512, v = y / 512;
-      const band = (a, b, c, w) => {
-        const d = Math.sin(TAU * (a * u + b * v - c));
-        return Math.exp(-(d * d) / (2 * w * w));
-      };
-      return Math.max(0.7 * band(1, 1, 0.32, 0.055), 0.4 * band(2, -1, 0.71, 0.09));
+      const w = 0.06 * Math.sin(TAU * 2 * u + 1.1) + 0.045 * Math.sin(TAU * 3 * u + 2.9);
+      const d = Math.sin(TAU * (u + v - 0.32 + w));
+      return 0.7 * Math.exp(-(d * d) / (2 * 0.05 * 0.05))
+        + 0.25 * Math.exp(-(d * d) / (2 * 0.16 * 0.16));
     }),
     // CIRCUIT — traces (THE fingerprint): 13 Manhattan walks (2-4
     // axis-aligned segments) — copper body + dark solder edge + VIA PADS
     // (bright ring, dark hole). Right-angle routing is the fingerprint.
     // Torus-exact axis-aligned segment distance.
-    traces: (() => {
+    traces: () => {
       const S = 256, rng = mulberry32(53);
       const segs = [], vias = [];
       const N = 13;
@@ -817,25 +1058,38 @@ function makeTiles() {
         vias.push([x, y]);
       }
       const copper = [0.86, 0.66, 0.34], edge = [0.42, 0.33, 0.16], pad = [0.95, 0.78, 0.42], hole = [0.05, 0.12, 0.09];
+      // QA b44 final (MAJOR): the 9-offset min per segment per pixel was the
+      // circuit hitch (1.19s). Axis-aligned segments are SEPARABLE on the
+      // torus: min over (ox,oy) of sqrt(fx²+fy²) = sqrt(min fx² + min fy²),
+      // so the fixed axis folds to a 1D torus distance (skip if > 2.1) and
+      // the variable axis to a 3-candidate interval clamp. Same `best`.
+      const seg2 = segs.map(([x0, y0, x1, y1]) => {
+        const horiz = Math.abs(x0 - x1) >= Math.abs(y0 - y1);
+        const a = horiz ? x0 : y0, b = horiz ? x1 : y1;
+        return { horiz, lo: Math.min(a, b), hi: Math.max(a, b), fixed: horiz ? y0 : x0 };
+      });
       return objTile(S, (u, v, x, y) => {
         let R = 0, G = 0, B = 0, A = 0;
         const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
-        for (const [x0, y0, x1, y1] of segs) {
-          const horiz = Math.abs(x0 - x1) >= Math.abs(y0 - y1);
-          let best = 1e9;
-          for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
-            const X0 = x0 + ox, Y0 = y0 + oy, X1 = x1 + ox, Y1 = y1 + oy;
-            let d;
-            if (horiz) { const lo = Math.min(X0, X1), hi = Math.max(X0, X1); d = Math.hypot(x - Math.max(lo, Math.min(x, hi)), y - Y0); }
-            else { const lo = Math.min(Y0, Y1), hi = Math.max(Y0, Y1); d = Math.hypot(x - X0, y - Math.max(lo, Math.min(y, hi))); }
-            if (d < best) best = d;
+        for (const s of seg2) {
+          const f = s.horiz ? y : x, m = s.horiz ? x : y;
+          let df = Math.abs(f - s.fixed); if (df > S / 2) df = S - df;
+          if (df > 2.1) continue;
+          let dm = 1e9;
+          for (const ox of [-S, 0, S]) {
+            const lo = s.lo + ox, hi = s.hi + ox;
+            const d = m < lo ? lo - m : m > hi ? m - hi : 0;
+            if (d < dm) dm = d;
           }
-          if (best < 1.15) over(copper, 1);
-          else if (best < 2.1) over(edge, 0.8);
+          const d = Math.hypot(dm, df);
+          if (d < 1.15) over(copper, 1);
+          else if (d < 2.1) over(edge, 0.8);
         }
         for (const [vx, vy] of vias) {
           let dx = Math.abs(x - vx); if (dx > S / 2) dx = S - dx;
+          if (dx > 4.0) continue;
           let dy = Math.abs(y - vy); if (dy > S / 2) dy = S - dy;
+          if (dy > 4.0) continue;
           const d = Math.hypot(dx, dy);
           if (d < 1.4) over(hole, 0.9);
           else if (d < 3.2) over(pad, 0.95);
@@ -843,28 +1097,36 @@ function makeTiles() {
         }
         return [R, G, B, A];
       });
-    })(),
+    },
     // CIRCUIT — chip glow (the anchor): 3 huge soft rounded-square "die"
     // light pools per 512 tile — the macro-motherboard's far glow
     // (rounded-rect SDF, torus offsets, gaussian edge).
-    chipGlow: canvasTile(512, [120, 210, 180], (x, y) => {
+    chipGlow: () => canvasTile(512, [120, 210, 180], (x, y) => {
       const u = x / 512, v = y / 512;
-      const chips = [
-        { x: 0.25, y: 0.30, w: 0.40, h: 0.34, cr: 0.10, a: 0.55 },
-        { x: 0.75, y: 0.68, w: 0.48, h: 0.42, cr: 0.12, a: 0.7 },
-        { x: 0.62, y: 0.14, w: 0.30, h: 0.26, cr: 0.08, a: 0.45 },
-      ];
+      // b44 R44: the fixed 3-pool motif tiled on the exact 900px lattice
+      // (coordinator re-shoot finding). Now 6 aperiodic pools — soft
+      // gaussians, so the 512->900 upscale stays lossless.
+      const rng = mulberry32(29);
+      const chips = [];
+      for (let i = 0; i < 6; i++) {
+        chips.push({
+          x: rng(), y: rng(),
+          w: 0.26 + rng() * 0.22, h: 0.22 + rng() * 0.20, cr: 0.10,
+          a: 0.45 + rng() * 0.25,
+        });
+      }
+      // QA b44 final (MAJOR): the rounded-rect SDF is monotone in each
+      // |dx|, |dy|, so min over the 9 offset pairs = f(min|dx|, min|dy|) —
+      // per-axis 1D torus distances, exactly the same `best` at ~9× less
+      // work (the pools are too big to bbox-reject meaningfully).
       let t = 0;
       for (const ch of chips) {
-        let best = 1e9;
-        for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) {
-          const dx = u - (ch.x + ox), dy = v - (ch.y + oy);
-          const qx = Math.abs(dx) - (ch.w / 2 - ch.cr);
-          const qy = Math.abs(dy) - (ch.h / 2 - ch.cr);
-          const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - ch.cr;
-          if (d < best) best = d;
-        }
-        t = Math.max(t, ch.a * Math.exp(-(Math.max(0, best) ** 2) / (2 * 0.075 * 0.075)));
+        let dx = Math.abs(u - ch.x); if (dx > 0.5) dx = 1 - dx;
+        let dy = Math.abs(v - ch.y); if (dy > 0.5) dy = 1 - dy;
+        const qx = dx - (ch.w / 2 - ch.cr);
+        const qy = dy - (ch.h / 2 - ch.cr);
+        const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - ch.cr;
+        t = Math.max(t, ch.a * Math.exp(-(Math.max(0, d) ** 2) / (2 * 0.075 * 0.075)));
       }
       return t;
     }),
@@ -873,23 +1135,39 @@ function makeTiles() {
     // silkscreen label"). Flat fills + dark edges, kept in a 60px margin
     // (seamless by construction, like sprinkles). The macro-motherboard's
     // BIG things — without them the traces read as wallpaper.
-    chipAnchors: (() => {
-      const S = 512;
-      const CX = 0.52 * S, CY = 0.40 * S, CW = 150, CH = 128, CR = 10;
-      const RX = 0.27 * S, RY = 0.78 * S, RW = 92, RH = 20, RA = -0.35;
+    chipAnchors: () => {
+      // b44 R44 (all-theme tiling rule; coordinator re-shoot finding): one
+      // chip + one resistor per 900px tile read as a two-column chip
+      // lattice. The coral recipe (b43): bake 1:1 with s, margin-contained,
+      // a DIVERSE component field at rng positions. 2 chips (one big, one
+      // medium) + 2 resistors + silkscreen; the 150px margin covers the
+      // max extent (chip0 half 132 + pins 15 = 147px). Component sizes are
+      // the old 512@900 world sizes (150px bake → 264 world, etc.), so the
+      // board reads the same size, just aperiodic.
+      const S = 900, rng = mulberry32(59);
       const dark = [0.10, 0.10, 0.13], pin = [0.72, 0.55, 0.25], die = [0.85, 0.68, 0.30];
       const tan = [0.80, 0.66, 0.42], leads = [0.65, 0.50, 0.25];
       const bands = [[0.12, 0.12, 0.12], [0.70, 0.12, 0.12], [0.80, 0.60, 0.15], [0.42, 0.15, 0.42]];
       const silkC = [0.85, 0.92, 0.85];
+      const chips = [
+        { x: 150 + rng() * (S - 300), y: 240 + rng() * (S - 480), w: 264, h: 226, cr: 18 },
+        { x: 150 + rng() * (S - 300), y: 150 + rng() * (S - 300), w: 185, h: 158, cr: 14 },
+      ];
+      const res = [
+        { x: 110 + rng() * (S - 220), y: 110 + rng() * (S - 220), w: 162, h: 35, a: rng() * Math.PI },
+        { x: 110 + rng() * (S - 220), y: 110 + rng() * (S - 220), w: 130, h: 30, a: rng() * Math.PI },
+      ];
+      // QA b44 final (MAJOR): per-component bbox skips. The lead tip is the
+      // resistor's max reach; the pin row is the chip's.
+      for (const r of res) r.reach2 = (r.w / 2 + 45) * (r.w / 2 + 45) + 9;
+      const silk = [
+        { x: chips[0].x, y: chips[0].y - chips[0].h / 2 - 42, w: 210, h: 5 },
+        { x: chips[0].x, y: chips[0].y - chips[0].h / 2 - 28, w: 140, h: 5 },
+      ];
       const rrDist = (px, py, cx, cy, w, h, cr) => {
         const qx = Math.abs(px - cx) - (w / 2 - cr), qy = Math.abs(py - cy) - (h / 2 - cr);
         return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - cr;
       };
-      const resLocal = (x, y) => {
-        const dx = x - RX, dy = y - RY, c = Math.cos(-RA), s = Math.sin(-RA);
-        return [dx * c - dy * s, dx * s + dy * c];
-      };
-      const silk = [{ x: 0.52, y: 0.165, w: 120, h: 3 }, { x: 0.52, y: 0.205, w: 80, h: 3 }];
       return objTile(S, (u, v, x, y) => {
         let R = 0, G = 0, B = 0, A = 0;
         const over = (c, al) => {
@@ -897,56 +1175,75 @@ function makeTiles() {
           R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al);
           A = al + A * (1 - al);
         };
-        // chip pins — 10 per long side, 8 per short side (gold, flat)
-        for (let i = 0; i < 10; i++) {
-          const px = CX - CW / 2 + ((i + 0.5) / 10) * CW;
-          if (Math.abs(x - px) < 6 && Math.abs(y - (CY - CH / 2 - 7)) < 7) over(pin, 1);
-          if (Math.abs(x - px) < 6 && Math.abs(y - (CY + CH / 2 + 7)) < 7) over(pin, 1);
+        for (const ch of chips) {
+          // QA b44 final (MAJOR): bbox skip — the pin row is the chip's max
+          // extent; outside it nothing draws (pins, body, die, notch).
+          if (Math.abs(x - ch.x) > ch.w / 2 + 16 || Math.abs(y - ch.y) > ch.h / 2 + 16) continue;
+          // chip pins — one per ~15px (gold, flat)
+          const nLong = Math.round(ch.w / 15), nShort = Math.round(ch.h / 15);
+          for (let i = 0; i < nLong; i++) {
+            const px = ch.x - ch.w / 2 + ((i + 0.5) / nLong) * ch.w;
+            if (Math.abs(x - px) < 5 && Math.abs(y - (ch.y - ch.h / 2 - 8)) < 7) over(pin, 1);
+            if (Math.abs(x - px) < 5 && Math.abs(y - (ch.y + ch.h / 2 + 8)) < 7) over(pin, 1);
+          }
+          for (let i = 0; i < nShort; i++) {
+            const py = ch.y - ch.h / 2 + ((i + 0.5) / nShort) * ch.h;
+            if (Math.abs(y - py) < 5 && Math.abs(x - (ch.x - ch.w / 2 - 8)) < 7) over(pin, 1);
+            if (Math.abs(y - py) < 5 && Math.abs(x - (ch.x + ch.w / 2 + 8)) < 7) over(pin, 1);
+          }
+          // chip body + lit die + notch dot
+          const dChip = rrDist(x, y, ch.x, ch.y, ch.w, ch.h, ch.cr);
+          if (dChip < 0) over(dark, 1); else if (dChip < 1.5) over(dark, 0.5);
+          const dDie = rrDist(x, y, ch.x, ch.y, ch.w * 0.49, ch.h * 0.48, 6);
+          if (dDie < 0) {
+            over(die, 0.95);
+            if (Math.hypot(x - (ch.x - ch.w * 0.15), y - (ch.y - ch.h * 0.16)) < 5) over([0.05, 0.05, 0.07], 0.9);
+          }
         }
-        for (let i = 0; i < 8; i++) {
-          const py = CY - CH / 2 + ((i + 0.5) / 8) * CH;
-          if (Math.abs(y - py) < 6 && Math.abs(x - (CX - CW / 2 - 7)) < 7) over(pin, 1);
-          if (Math.abs(y - py) < 6 && Math.abs(x - (CX + CW / 2 + 7)) < 7) over(pin, 1);
-        }
-        // chip body + lit die + notch dot
-        const dChip = rrDist(x, y, CX, CY, CW, CH, CR);
-        if (dChip < 0) over(dark, 1); else if (dChip < 1.5) over(dark, 0.5);
-        const dDie = rrDist(x, y, CX, CY, 74, 62, 6);
-        if (dDie < 0) {
-          over(die, 0.95);
-          if (Math.hypot(x - (CX - 22), y - (CY - 20)) < 5) over([0.05, 0.05, 0.07], 0.9);
-        }
-        // resistor: copper leads + tan body + four colour bands
-        const [lx, ly] = resLocal(x, y);
-        if (Math.abs(ly) < 3 && lx > RW / 2 && lx < RW / 2 + 26) over(leads, 1);
-        if (Math.abs(ly) < 3 && lx < -RW / 2 && lx > -RW / 2 - 26) over(leads, 1);
-        const dRes = rrDist(lx, ly, 0, 0, RW, RH, 4);
-        if (dRes < 0) over(tan, 1); else if (dRes < 1) over(tan, 0.5);
-        for (let i = 0; i < 4; i++) {
-          const bx = -RW / 2 + 18 + i * 18;
-          if (Math.abs(lx - bx) < 5 && Math.abs(ly) < RH / 2 + 1) over(bands[i], 0.9);
+        for (const rs of res) {
+          // resistor: copper leads + tan body + four colour bands.
+          // QA b44 final (MAJOR): reach = lead tip (w/2+45, |ly|<3); outside
+          // the reach circle nothing draws, no rotation math needed.
+          const dx = x - rs.x, dy = y - rs.y;
+          if (dx * dx + dy * dy > rs.reach2) continue;
+          const c = Math.cos(-rs.a), s = Math.sin(-rs.a);
+          const lx = dx * c - dy * s, ly = dx * s + dy * c;
+          if (Math.abs(ly) < 3 && lx > rs.w / 2 && lx < rs.w / 2 + 45) over(leads, 1);
+          if (Math.abs(ly) < 3 && lx < -rs.w / 2 && lx > -rs.w / 2 - 45) over(leads, 1);
+          const dRes = rrDist(lx, ly, 0, 0, rs.w, rs.h, 4);
+          if (dRes < 0) over(tan, 1); else if (dRes < 1) over(tan, 0.5);
+          for (let i = 0; i < 4; i++) {
+            const bx = -rs.w / 2 + 20 + i * (rs.w / 6);
+            if (Math.abs(lx - bx) < 6 && Math.abs(ly) < rs.h / 2 + 1) over(bands[i], 0.9);
+          }
         }
         // silkscreen label bars (the board's white printing)
         for (const bar of silk) {
-          const bx = bar.x * S, by = bar.y * S;
-          if (Math.abs(x - bx) < bar.w / 2 && Math.abs(y - by) < bar.h / 2 + 0.5) over(silkC, 0.55);
+          if (Math.abs(x - bar.x) < bar.w / 2 && Math.abs(y - bar.y) < bar.h / 2 + 0.5) over(silkC, 0.55);
         }
         return [R, G, B, A];
       });
-    })(),
+    },
     // ================= R43 — the second SOLID-OBJECT batch (b43) =
     // Same seamless-by-construction rules: torus noise (pnoise) for mottle,
     // integer-frequency bands for wrap-exact patterns, margin-contained
     // objects for the fingerprints.
     // OCEAN — god rays (anchor): 3 diagonal light shafts, integer frequency
     // (period 1 in both axes), soft gaussian.
-    godRays: canvasTile(512, [180, 230, 240], (x, y) => {
+    godRays: () => canvasTile(512, [180, 230, 240], (x, y) => {
       const u = x / 512, v = y / 512;
-      const shaft = (a, b, c, w) => Math.exp(-(Math.sin(TAU * (a * u + b * v - c)) ** 2) / (2 * w * w));
+      // b44 re-shoot fold (Art Critic): three fixed-frequency shaft families
+      // crossed into a lockable diamond lattice. A periodic wobble (integer
+      // harmonics — torus-exact) bends the shafts and de-evens their gaps:
+      // still light shafts, no grid.
+      const w = 0.9 * Math.sin(TAU * (2 * u + v) + 0.7)
+        + 0.6 * Math.sin(TAU * (u + 3 * v) + 2.1)
+        + 0.4 * Math.sin(TAU * (4 * u + 2 * v) + 4.0);
+      const shaft = (a, b, c, ww) => Math.exp(-(Math.sin(TAU * (a * u + b * v - c) + w) ** 2) / (2 * ww * ww));
       return Math.max(0.55 * shaft(2, 1, 0.15, 0.05), 0.4 * shaft(1, 2, 0.5, 0.07), 0.3 * shaft(3, 1, 0.75, 0.045));
     }),
     // OCEAN — sandy floor mottle (source-over).
-    seaFloor: canvasTile(256, [210, 190, 150], (x, y) => {
+    seaFloor: () => canvasTile(256, [210, 190, 150], (x, y) => {
       const u = x / 256, v = y / 256;
       return 0.3 + 0.5 * (0.6 * pnoise(u * 3, v * 3, 3, 71) + 0.4 * pnoise(u * 7, v * 7, 7, 77));
     }),
@@ -956,7 +1253,7 @@ function makeTiles() {
     // count/angle, some branching stalks instead of lobes) in MUTED tones
     // (mixed toward the sea base — the coral is set-dressing, not confetti),
     // + 4 slow kelp strands for vertical movement.
-    coral: (() => {
+    coral: () => {
       // b43 self-review fold #2: the v1 (4 heads / 512 tile @ s:480) still read
       // as a PERIODIC GRID of 4-lobed clusters — the phone view (720px) is only
       // 1.5× the 480 tile, so the same 4 heads tiled visibly. Fix: a tile LARGER
@@ -986,16 +1283,41 @@ function makeTiles() {
       }
       const kelp = [];
       for (let i = 0; i < 7; i++) kelp.push({ x: 60 + rng() * (S - 120), amp: 10 + rng() * 14, ph: rng() * TAU, w: 3 + rng() * 2.5 });
+      // QA b44 final (MAJOR): bbox rejection — this 900px per-pixel bake was
+      // the campaign's slowest (3.87s). Kelp: skip the sin for pixels outside
+      // the strand's sway envelope; heads: skip every distance for pixels
+      // outside the head's part-union bbox (all parts margin-contained, no
+      // wrap needed).
+      for (const k of kelp) { k.mnx = k.x - k.amp - k.w; k.mxx = k.x + k.amp + k.w; }
+      for (const h of heads) {
+        const hr = h.r * 0.55;
+        let mnx = h.x - hr - 1.5, mxx = h.x + hr + 1.5, mny = h.y - hr - 1.5, mxy = h.y + hr + 1.5;
+        for (const l of h.lobes) {
+          const lx = h.x + Math.cos(l.ang) * h.r * l.dist, ly = h.y + Math.sin(l.ang) * h.r * l.dist, rr = h.r * l.sz;
+          mnx = Math.min(mnx, lx - rr); mxx = Math.max(mxx, lx + rr);
+          mny = Math.min(mny, ly - rr); mxy = Math.max(mxy, ly + rr);
+        }
+        if (h.stalk) {
+          const sy = h.y - hr;
+          for (const off of [-0.25, 0.3]) {
+            mnx = Math.min(mnx, h.x + off * h.r * 0.8 - 2.4); mxx = Math.max(mxx, h.x + off * h.r * 0.8 + 2.4);
+            mny = Math.min(mny, sy - h.r * (0.6 + Math.abs(off)) - 2.4);
+          }
+        }
+        h.mnx = mnx; h.mxx = mxx; h.mny = mny; h.mxy = mxy;
+      }
       const kd = (px, q) => { let d = Math.abs(px - q); if (d > S / 2) d = S - d; return d; };
       return objTile(S, (u, v, x, y) => {
         let R = 0, G = 0, B = 0, A = 0;
         const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
         for (const k of kelp) {
+          if (x < k.mnx || x > k.mxx) continue;
           // a wavy vertical strand (sin of v, period 1 — wrap-exact)
           const kx = k.x + Math.sin(TAU * v + k.ph) * k.amp;
           if (kd(x, kx) < k.w / 2) over([0.18, 0.42, 0.38], 0.8);
         }
         for (const h of heads) {
+          if (x < h.mnx || x > h.mxx || y < h.mny || y > h.mxy) continue;
           const d = Math.hypot(kd(x, h.x), kd(y, h.y));
           const hr = h.r * 0.55;
           if (d < hr) over(h.col, 0.95);
@@ -1020,14 +1342,14 @@ function makeTiles() {
         }
         return [R, G, B, A];
       });
-    })(),
+    },
     // GARDEN — grass mottle (anchor).
-    meadow: canvasTile(256, [90, 160, 70], (x, y) => {
+    meadow: () => canvasTile(256, [90, 160, 70], (x, y) => {
       const u = x / 256, v = y / 256;
       return 0.3 + 0.55 * (0.6 * pnoise(u * 4, v * 4, 4, 101) + 0.4 * pnoise(u * 9, v * 9, 9, 107));
     }),
     // GARDEN — a winding dirt path (source-over): a broad S-band, noise-edged.
-    dirtPath: canvasTile(512, [150, 110, 66], (x, y) => {
+    dirtPath: () => canvasTile(512, [150, 110, 66], (x, y) => {
       const u = x / 512, v = y / 512;
       const center = 0.5 + 0.16 * Math.sin(TAU * (v * 2 + 0.1 * Math.sin(TAU * u)));
       const d = Math.abs(u - center);
@@ -1037,7 +1359,7 @@ function makeTiles() {
     // tiny (7-13px) flowers were invisible at phone scale — the meadow's
     // only fingerprint was the grass blades. 10 bigger flowers (11-18px)
     // with a visible centre now.
-    flowers: (() => {
+    flowers: () => {
       const S = 512, rng = mulberry32(113);
       const cols = [[0.95, 0.72, 0.82], [0.95, 0.85, 0.5], [0.7, 0.78, 0.95], [0.9, 0.55, 0.62]];
       const fl = [];
@@ -1062,13 +1384,13 @@ function makeTiles() {
         }
         return [R, G, B, A];
       });
-    })(),
+    },
     // MYTH — marble floor (anchor). b43 self-review fold #2: the v1 was ONLY
     // bright cream veins on the dark bg (a single-colour canvasTile), so it read
     // as a cracked-ice MESH, not marble. Now a real floor: a 3×3 grid of large
     // slabs with a subtle per-slab tone + thin dark seams — a flat stone surface
     // the greek key and column ghosts sit ON.
-    marble: (() => {
+    marble: () => {
       const S = 256, rng = mulberry32(127);
       const NS = 3, tone = [];
       // b43 fold #2b: ±6% tone read as "identical tiles" at this brightness —
@@ -1087,12 +1409,12 @@ function makeTiles() {
         if (fx < 0.015 || fy < 0.015) { r = 0.26; g = 0.23; b = 0.18; a = 0.72; } // slab seam
         return [r, g, b, a];
       });
-    })(),
+    },
     // MYTH — Greek-key meander (source-over): a repeating square-wave border
     // in two horizontal bands. b43 self-review: at full gold it outshouted
     // the marble floor (the frame read as dashed rails) — the colour is a
     // MUTED antique gold now; the layer's alpha does the rest (config 0.5→0.18).
-    greekeye: canvasTile(256, [150, 128, 80], (x, y) => {
+    greekeye: () => canvasTile(256, [150, 128, 80], (x, y) => {
       const u = x / 256, v = y / 256;
       const bandAt = (c, w) => Math.exp(-((v - c) ** 2) / (2 * w * w));
       const wave = (u) => (Math.floor(u * 12) % 2 === 0) ? 1 : 0.15;
@@ -1106,7 +1428,7 @@ function makeTiles() {
     // beige bars at α0.8 made the frame read as GIANT RAILROAD LADDER — the
     // columns must be GHOSTS in the marble (the floor, not the bars): muted
     // stone, soft flutes, the layer's α (config 0.8→0.38) does the rest.
-    columns: (() => {
+    columns: () => {
       const S = 512, rng = mulberry32(131);
       const cols = [];
       for (let i = 0; i < 3; i++) cols.push({ x: 0.2 * S + i * 0.3 * S + rng() * 20 - 10, w: 46 + rng() * 14 });
@@ -1132,18 +1454,18 @@ function makeTiles() {
         }
         return [R, G, B, A];
       });
-    })(),
+    },
     // PANTRY — checkered tablecloth (anchor). b43 self-review: v1's 8-cell
     // 0.16/0.5 contrast read as a GIANT BROWN CHESSBOARD (the frame's
     // protagonist). Now 12 cells, closer tones (0.10/0.28) — the cloth is
     // the SURFACE, and the config α (0.30→0.13) keeps it under the crumbs.
-    tablecloth: canvasTile(256, [222, 202, 168], (x, y) => {
+    tablecloth: () => canvasTile(256, [222, 202, 168], (x, y) => {
       const u = x / 256, v = y / 256;
       const cell = (Math.floor(u * 12) + Math.floor(v * 12)) % 2;
       return cell ? 0.10 : 0.28;
     }),
     // PANTRY — crumb mottle (source-over).
-    crumbs: canvasTile(256, [200, 170, 120], (x, y) => {
+    crumbs: () => canvasTile(256, [200, 170, 120], (x, y) => {
       const u = x / 256, v = y / 256;
       return 0.25 + 0.5 * pnoise(u * 8, v * 8, 8, 137);
     }),
@@ -1153,7 +1475,7 @@ function makeTiles() {
     // above is a rim with a recessed well, not a filled disc) in a subdued
     // china tone, + a real fork (3 tines) and knife (blade + handle) in
     // muted steel.
-    utensils: (() => {
+    utensils: () => {
       const S = 512, rng = mulberry32(139);
       const plates = [];
       for (let i = 0; i < 3; i++) plates.push({ x: 110 + rng() * (S - 220), y: 110 + rng() * (S - 220), r: 24 + rng() * 14 });
@@ -1182,7 +1504,282 @@ function makeTiles() {
         if (Math.abs(x - kx) < 2.5 && y > ky && y < ky + 26) over(metal, 0.8);
         return [R, G, B, A];
       });
-    })(),
+    },
+    // ---- R44 bakes: numbers / desert / microbe / space ----
+    // NUMBERS — chalk dust (anchor). b44 player fold: the v1 pnoise mottle
+    // read as "big blurry blobs". Now what an ERASED board actually has:
+    // fine dust grain (per-pixel hash — no correlated structure, so no seam)
+    // under thin horizontal eraser scrubs (pnoise stretched tall, integer
+    // period → wrap-exact).
+    // v2 re-shoot catch: the 15 stretched stripes read as a curtain — now a
+    // FEW BROAD eraser patches (4 soft pnoise cells, broken along u by a
+    // second noise so no patch runs the full width).
+    chalkDust: () => canvasTile(512, [220, 235, 225], (x, y) => {
+      const u = x / 512, v = y / 512;
+      const grain = hash2(x, y, 191);
+      // 3x2 blob field (not 4x4): fewer, broader patches — a 4x4 of soft
+      // blobs is its own visible grid (re-shoot player fold).
+      const scrub = pnoise(u * 3, v * 2, 3, 211);
+      const patch = pnoise(u * 9 + 40, v * 2, 3, 97);
+      const smudge = Math.max(0, scrub - 0.60) * Math.max(0, patch - 0.42);
+      return (grain > 0.88 ? (grain - 0.88) * 3.0 : 0) * 0.6 + smudge * 1.5;
+    }),
+    // NUMBERS — faint erased equations (fingerprint). Chalk glyphs (Σ π ∫ ×
+    // + 7 √ ∞ x²) as short strokes, a few soft eraser smudges underneath.
+    // Segment-distance bake (the R43 coral-stalk hot-path fix: one
+    // point-to-segment test, not a sample walk). Glyphs 60px off the seams.
+    equations: () => {
+      // b44 re-shoot fold (FE borderline + Art Critic fail: the same
+      // equation block repeated at the 1-tile period — the cleanest tile
+      // exposure in the batch): the board is now ONE 1400px bake at s:1440,
+      // wider than the phone viewport, so no two copies of any row share a
+      // frame (the farPlanet recipe). The irregular row rhythm below does
+      // the rest of the work.
+      const S = 1400, rng = mulberry32(233);
+      const GLYPHS = {
+        sigma:  [[0, 0, 1, 0], [1, 0, 0, 0.5], [0, 0.5, 1, 1], [0, 1, 1, 1]],
+        pi:     [[0, 0, 1, 0], [0.15, 0, 0.15, 1], [0.85, 0, 0.85, 1]],
+        integral: [[0.6, -0.1, 0.45, 0], [0.45, 0, 0.45, 1], [0.45, 1, 0.3, 1.1]],
+        times:  [[0, 0, 1, 1], [1, 0, 0, 1]],
+        plus:   [[0, 0.5, 1, 0.5], [0.5, 0, 0.5, 1]],
+        equals: [[0, 0.25, 1, 0.25], [0, 0.75, 1, 0.75]],
+        seven:  [[0, 0, 1, 0], [1, 0, 0.35, 1]],
+        sqrt:   [[0, 0.5, 0.25, 0.8], [0.25, 0.8, 0.45, 0.2], [0.45, 0.2, 1, 0.2]],
+        inf:    [[0.05, 0.5, 0.45, 0.2], [0.45, 0.2, 0.9, 0.5], [0.9, 0.5, 0.5, 0.8], [0.5, 0.8, 0.05, 0.5]],
+        x2:     [[0.1, 0, 0.45, 1], [0.45, 0, 0.1, 1], [0.65, 0.15, 0.9, 0.4], [0.9, 0.4, 0.65, 0.65]],
+      };
+      const names = Object.keys(GLYPHS);
+      // b44 player fold: v1 placed single glyphs at random spots — they read
+      // as "scattered confetti", not equations. Now they are WRITTEN ROWS,
+      // some crisp chalk, some half-erased. Re-shoot player fold: the EVEN
+      // 6-row grid tiled into a visible row lattice (an even grid mirrors
+      // onto itself, so the flip couldn't break it; the player: "still very
+      // obviously tiled"). Real blackboard rhythm instead: IRREGULAR row
+      // spacing (wide gaps, tight gaps), 1-4 glyphs per line, variable glyph
+      // size — the eye can't lock a period, and the flip's mirror now lands
+      // the rows at DIFFERENT heights in flipped cells. QA B1 fold: all
+      // rotation/endpoint math is hoisted to layout; the pixel loop is a
+      // bounding-box skip + point-to-segment.
+      const segs = [];
+      let y = 40 + rng() * 26;
+      while (y < S - 60) {
+        const n = 1 + Math.floor(rng() * 4);              // 1-4 symbols
+        const s = 20 + rng() * 14;                        // glyph size
+        const halfW = (n * s * 1.15) / 2 + 6;
+        if (halfW * 2 < S - 140) {
+          const cx = 70 + halfW + rng() * (S - 140 - 2 * halfW);
+          const rot = (rng() - 0.5) * 0.07;               // a hand, not a typesetter
+          const c = Math.cos(rot), s2 = Math.sin(rot);
+          const alpha = rng() < 0.3 ? 0.30 : 0.85;        // erased vs crisp
+          for (let k = 0; k < n; k++) {
+            const gx = cx + (k - (n - 1) / 2) * s * 1.15;   // glyph centre
+            const gy = y;
+            const g = GLYPHS[names[Math.floor(rng() * names.length)]];
+            for (const sg of g) {
+              const ax = gx + (sg[0] - 0.5) * s * c - (sg[1] - 0.5) * s * s2;
+              const ay = gy + (sg[0] - 0.5) * s * s2 + (sg[1] - 0.5) * s * c;
+              const bx = gx + (sg[2] - 0.5) * s * c - (sg[3] - 0.5) * s * s2;
+              const by = gy + (sg[2] - 0.5) * s * s2 + (sg[3] - 0.5) * s * c;
+              const dx = bx - ax, dy = by - ay;
+              const pad = 3.5;
+              segs.push({ ax, ay, dx, dy, L2: dx * dx + dy * dy || 1, a: alpha,
+                mnx: Math.min(ax, bx) - pad, mxx: Math.max(ax, bx) + pad,
+                mny: Math.min(ay, by) - pad, mxy: Math.max(ay, by) + pad });
+            }
+          }
+        }
+        y += 46 + rng() * 105;                            // uneven rhythm
+      }
+      const smudges = [];   // 2 soft eraser ghosts, margin by construction
+      for (let i = 0; i < 2; i++)
+        smudges.push({ x: 110 + rng() * (S - 220), y: 110 + rng() * (S - 220),
+          rx: 50 + rng() * 40, ry: 16 + rng() * 10 });
+      return objTile(S, (u, v, x, y) => {
+        let A = 0;
+        for (const s of smudges) {
+          const d = Math.hypot((x - s.x) / s.rx, (y - s.y) / s.ry);
+          if (d < 1) A = Math.max(A, (1 - d) * 0.14);
+        }
+        for (const sg of segs) {
+          if (x < sg.mnx || x > sg.mxx || y < sg.mny || y > sg.mxy) continue;
+          let t = ((x - sg.ax) * sg.dx + (y - sg.ay) * sg.dy) / sg.L2;
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const d = Math.hypot(x - (sg.ax + t * sg.dx), y - (sg.ay + t * sg.dy));
+          if (d < 2.6) A = Math.max(A, (1 - d / 2.6) * sg.a);
+        }
+        return A <= 0.003 ? [0, 0, 0, 0] : [0.88, 0.93, 0.89, A];
+      });
+    },
+    // DESERT — wind ripples (anchor): diagonal dune bands. Wrap-exact: every
+    // sine argument is an integer combination of u and v.
+    duneRipples: () => canvasTile(700, [228, 190, 128], (x, y) => {
+      const u = x / 700, v = y / 700;
+      // b44 FE fold #1: v1's two-direction nested sine read as a hard
+      // zigzag grid. Now BROAD dune arcs — 3 long-wavelength bands per tile
+      // (along v) gently undulating along u, low contrast (0.34 ± 0.16).
+      // Wrap-exact: every sine argument an integer combination of TAU·u/v.
+      return 0.34 + 0.16 * Math.sin(TAU * 3 * v + 1.1 * Math.sin(TAU * 2 * u));
+    }),
+    // DESERT — dry-mud cracks (source-over): a few jagged dark cracks,
+    // clamped 40px off the seams (crack width 1.8px → no seam clip).
+    sandCracks: () => {
+      const S = 512, rng = mulberry32(239);
+      const cracks = [];
+      for (let i = 0; i < 5; i++) {
+        const pts = [];
+        let cx = 60 + rng() * (S - 120), cy = 60 + rng() * (S - 120);
+        pts.push([cx, cy]);
+        for (let k = 0; k < 4; k++) {
+          cx = Math.max(40, Math.min(S - 40, cx + (rng() - 0.5) * 90));
+          cy = Math.max(40, Math.min(S - 40, cy + (rng() - 0.5) * 90));
+          pts.push([cx, cy]);
+        }
+        cracks.push(pts);
+      }
+      return objTile(S, (u, v, x, y) => {
+        let A = 0;
+        for (const pts of cracks)
+          for (let k = 1; k < pts.length; k++) {
+            const [ax, ay] = pts[k - 1], [bx, by] = pts[k];
+            const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+            let t = ((x - ax) * dx + (y - ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const d = Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+            if (d < 1.8) A = Math.max(A, (1 - d / 1.8) * 0.8);
+          }
+        return A <= 0.003 ? [0, 0, 0, 0] : [0.35, 0.24, 0.12, A];
+      });
+    },
+    // DESERT — saguaros (fingerprint): 2 per 900px tile — a trunk capsule +
+    // 1-2 arms (a capsule = segment + radius). Muted green with a dark rim.
+    // Margin 160 (max cactus reach from its centre ≈ 115px).
+    cacti: () => {
+      const S = 900, rng = mulberry32(241);
+      const caps = [];   // [x0, y0, x1, y1, radius]
+      for (let i = 0; i < 2; i++) {
+        const cx = 160 + rng() * (S - 320), cy = 160 + rng() * (S - 320);
+        const h = 90 + rng() * 40, w = 13 + rng() * 5;
+        caps.push([cx, cy + h / 2, cx, cy - h / 2, w]);          // trunk
+        const side = rng() < 0.5 ? -1 : 1;
+        const ay = cy - h * (0.1 + rng() * 0.25);
+        const ax2 = cx + side * (w + 16);
+        caps.push([cx, ay, ax2, ay, w * 0.7]);                    // arm out
+        caps.push([ax2, ay, ax2, ay - 30 - rng() * 16, w * 0.7]); // arm up
+        if (rng() < 0.7) {
+          const ay2 = cy + h * (0.05 + rng() * 0.2);
+          const ax3 = cx - side * (w + 14);
+          caps.push([cx, ay2, ax3, ay2, w * 0.7]);
+          caps.push([ax3, ay2, ax3, ay2 - 26 - rng() * 14, w * 0.7]);
+        }
+      }
+      const distSeg = (x, y, x0, y0, x1, y1) => {
+        const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+        let t = ((x - x0) * dx + (y - y0) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        return Math.hypot(x - (x0 + t * dx), y - (y0 + t * dy));
+      };
+      return objTile(S, (u, v, x, y) => {
+        let A = 0, edge = 0;
+        for (const c of caps) {
+          const d = distSeg(x, y, c[0], c[1], c[2], c[3], c[4]);
+          if (d < c[4]) A = 1;
+          else if (d < c[4] + 2.2 && edge < 1) edge = 1;
+        }
+        if (A >= 1) return [0.42, 0.58, 0.42, 0.9];
+        if (edge >= 1) return [0.2, 0.32, 0.22, 0.55];
+        return [0, 0, 0, 0];
+      });
+    },
+    // MICROBE — agar gel (anchor): soft nutrient mottle.
+    agarBase: () => canvasTile(600, [115, 158, 102], (x, y) => {
+      const u = x / 600, v = y / 600;
+      return 0.25 + 0.45 * pnoise(u * 5, v * 5, 5, 251);
+    }),
+    // MICROBE — growth rings (faint): soft circular colony fronts. Torus
+    // distance to each ring centre (S/2 wrap).
+    agarRings: () => canvasTile(900, [190, 230, 160], (x, y) => {
+      let a = 0;
+      for (const [cx, cy, R] of [[270, 360, 120], [640, 220, 90], [450, 690, 150]]) {
+        let dx = Math.abs(x - cx); if (dx > 450) dx = 900 - dx;
+        let dy = Math.abs(y - cy); if (dy > 450) dy = 900 - dy;
+        const d = Math.hypot(dx, dy) - R;
+        a = Math.max(a, Math.exp(-(d * d) / 162) * 0.5);
+      }
+      return a;
+    }),
+    // MICROBE — colony dot clusters (fingerprint): 6 dot clusters + 2 ring
+    // colonies (cream / pink). Torus distance per dot, 90px seam margin.
+    colonies: () => {
+      const S = 800, rng = mulberry32(257);
+      const dots = [];
+      for (let i = 0; i < 6; i++) {
+        const cx = 90 + rng() * (S - 180), cy = 90 + rng() * (S - 180);
+        const n = 6 + Math.floor(rng() * 9), spread = 30 + rng() * 25;
+        const col = rng() < 0.5 ? [0.9, 0.85, 0.7] : [0.85, 0.6, 0.65];
+        for (let k = 0; k < n; k++)
+          dots.push({ x: cx + (rng() - 0.5) * spread * 2, y: cy + (rng() - 0.5) * spread * 2, r: 2.5 + rng() * 2, col });
+      }
+      for (let i = 0; i < 2; i++) {
+        const cx = 100 + rng() * (S - 200), cy = 100 + rng() * (S - 200);
+        const R = 26 + rng() * 14, n = 10 + Math.floor(rng() * 4);
+        const col = rng() < 0.5 ? [0.9, 0.85, 0.7] : [0.85, 0.6, 0.65];
+        for (let k = 0; k < n; k++) {
+          const a = (k / n) * TAU + rng() * 0.2;
+          dots.push({ x: cx + Math.cos(a) * R, y: cy + Math.sin(a) * R, r: 2.5 + rng() * 1.5, col });
+        }
+      }
+      for (const d of dots) d.r2 = d.r * d.r;   // QA B1: precompute
+      return objTile(S, (u, v, x, y) => {
+        let R = 0, G = 0, B = 0, A = 0;
+        const over = (c, al) => { R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
+        for (const d of dots) {
+          let dx = Math.abs(x - d.x); if (dx > S / 2) dx = S - dx;
+          if (dx > d.r) continue;                // QA B1: bbox skip (~99% of px)
+          let dy = Math.abs(y - d.y); if (dy > S / 2) dy = S - dy;
+          if (dy > d.r) continue;
+          if (dx * dx + dy * dy < d.r2) over(d.col, 0.85);   // no hypot
+        }
+        return [R, G, B, A];
+      });
+    },
+    // SPACE — star field (anchor, additive): a cell-hashed star dot field.
+    // Integer cell count + dots contained in their cell = wrap-exact.
+    starField: () => canvasTile(700, [200, 210, 255], (x, y) => {
+      const N = 35, cs = 700 / N;
+      const ix = Math.floor(x / cs), iy = Math.floor(y / cs);
+      const h = mulberry32(ix * 731 + iy * 397 + 263);
+      if (h() > 0.45) return 0;
+      const ox = cs * (0.15 + h() * 0.7), oy = cs * (0.15 + h() * 0.7);
+      const d = Math.hypot(x - ix * cs - ox, y - iy * cs - oy);
+      const bright = h() < 0.12;
+      const r = bright ? 2.2 : 1.1;
+      return d < r ? (1 - d / r) * (bright ? 1 : 0.55) : 0;
+    }),
+    // SPACE — nebula haze (additive): a soft milky mottle.
+    nebulaHaze: () => canvasTile(900, [140, 120, 200], (x, y) => {
+      const u = x / 900, v = y / 900;
+      return 0.15 + 0.5 * pnoise(u * 3, v * 3, 3, 269);
+    }),
+    farPlanet: () => {
+      // b44 player + FE fold: v1 was a mid-sized ringed planet repeated on a
+      // visible 900px grid — it out-shone the player and stole the portal's
+      // "ringed planet" idea. Now ONE quiet distant giant: small, faint, in
+      // a corner of a 1440px tile (wider than the phone viewport at bs 0.5,
+      // so it never repeats across the width; the per-cell flip varies its
+      // corner on the vertical repeat).
+      const S = 1440, cx = 320, cy = 300, R = 62;
+      return objTile(S, (u, v, x, y) => {
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < R) {
+          const band = 0.12 * Math.sin((y - cy) * 0.05 + Math.sin(x * 0.011) * 0.8);
+          const limb = 1 - 0.3 * Math.max(0, (d - R * 0.7) / (R * 0.3));
+          return [0.42 + band * 0.4, 0.40 + band * 0.3, 0.52 + band * 0.3, (0.30 - band) * limb];
+        }
+        const rx = 100, ry = 24, rot = -0.35, ca = Math.cos(rot), sa = Math.sin(rot);
+        const lx = ca * (x - cx) + sa * (y - cy), ly = -sa * (x - cx) + ca * (y - cy);
+        const e = Math.hypot(lx / rx, ly / ry);
+        if (Math.abs(e - 1) < 0.03) return [0.55, 0.53, 0.65, 0.22];
+        return [0, 0, 0, 0];
+      });
+    },
   };
 }
 
@@ -1292,7 +1889,9 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.bgTime = 0; // background clock; undefined made frame 1 NaN (mote twinkle)
-    this.tiles = null; // ground-structure bakes (R41), built lazily on first draw
+    this.tiles = null; // ground-structure bake THUNKS (R44/QA-B1: per-tile lazy)
+    this._tileCache = null; // materialized canvases, per tile name
+    this.shadowOk = 'shadowBlur' in this.ctx; // b45 bloom: silhouette shadow-bloom capability
   }
 
   resize() {
@@ -1722,6 +2321,44 @@ export class Renderer {
       line(ctx, px, py + r * 0.35, px, py - r * 0.2, Math.max(1.5, 2.5 * S), '#b0a890', 0.8 * gr);
       for (const off of [-1, 0, 1]) line(ctx, px + off * r * 0.1, py - r * 0.2, px + off * r * 0.1, py - r * 0.4, Math.max(1, 1.5 * S), '#b0a890', 0.8 * gr);
       corePx(ctx, px, py, r * 0.14, '#ffffff', 0.9 * gr);
+    } else if (obj === 'tombGate') { // a chalk tombstone — the proof is complete
+      const stone = roundedRectPts(px, py + r * 0.1, r * 0.9, r * 0.9, r * 0.42);
+      fillPoly(ctx, stone, '#d8e4d8', 0.9 * gr); strokePoly(ctx, stone, Math.max(1.5, 3 * S), '#5a7a6a', 0.9 * gr);
+      line(ctx, px, py - r * 0.15, px, py + r * 0.2, Math.max(1, 2 * S), '#5a7a6a', 0.8 * gr);
+      line(ctx, px - r * 0.15, py - r * 0.05, px + r * 0.15, py - r * 0.05, Math.max(1, 2 * S), '#5a7a6a', 0.8 * gr);
+      for (const off of [-1, 1])
+        line(ctx, px + off * r * 0.5, py + r * 0.55, px + off * r * 0.62, py + r * 0.3, Math.max(0.75, 1.5 * S), '#7a9a80', 0.7 * gr);
+      corePx(ctx, px, py + r * 0.1, r * 0.14, '#ffffff', 0.9 * gr);
+    } else if (obj === 'cactusGate') { // a blooming saguaro — the desert opens
+      const trunk = roundedRectPts(px, py + r * 0.15, r * 0.4, r * 0.95, r * 0.2);
+      fillPoly(ctx, trunk, '#6a9a5a', 0.9 * gr); strokePoly(ctx, trunk, Math.max(1, 2 * S), '#3a5a30', 0.8 * gr);
+      const arm = roundedRectPts(px + r * 0.42, py - r * 0.05, r * 0.3, r * 0.6, r * 0.15);
+      fillPoly(ctx, arm, '#6a9a5a', 0.9 * gr); strokePoly(ctx, arm, Math.max(1, 2 * S), '#3a5a30', 0.8 * gr);
+      const bloom = starPts(px, py - r * 0.42, 6, r * 0.28, r * 0.14, t * 0.4);
+      fillPoly(ctx, bloom, '#ffd848', 0.95 * gr);
+      corePx(ctx, px, py - r * 0.42, r * 0.1, '#ffffff', 0.9 * gr);
+    } else if (obj === 'colonyGate') { // a colony: a ring of bacteria around a bright core
+      const rot = t * 0.25;
+      for (let i = 0; i < 12; i++) {
+        const a = rot + (i / 12) * TAU;
+        const cell = discPts(px + Math.cos(a) * r * 0.62, py + Math.sin(a) * r * 0.62, r * 0.14);
+        fillPoly(ctx, cell, '#e8c8c0', 0.85 * gr);
+      }
+      const c = discPts(px, py, r * 0.34);
+      fillPoly(ctx, c, '#fff0c0', 0.95 * gr); strokePoly(ctx, c, Math.max(1, 1.5 * S), '#b0a060', 0.8 * gr);
+      corePx(ctx, px, py, r * 0.14, '#ffffff', 0.9 * gr);
+    } else if (obj === 'ringGate') { // a ringed planet — the belt opens
+      const planet = discPts(px, py, r * 0.5);
+      fillPoly(ctx, planet, '#c8a878', 0.9 * gr); strokePoly(ctx, planet, Math.max(1, 2 * S), '#6a5030', 0.8 * gr);
+      corePx(ctx, px - r * 0.12, py - r * 0.1, r * 0.09, mixHex('#c8a878', '#000000', 0.4), 0.8 * gr);
+      corePx(ctx, px + r * 0.14, py + r * 0.12, r * 0.07, mixHex('#c8a878', '#000000', 0.4), 0.8 * gr);
+      ctx.save(); ctx.translate(px, py); ctx.rotate(-0.4 + Math.sin(t * 0.1) * 0.05);
+      ctx.strokeStyle = withAlpha('#e8d8a8', 0.8 * gr);
+      ctx.lineWidth = Math.max(1, 2.2 * S);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.85, r * 0.26, 0, 0, TAU); ctx.stroke();
+      const ma = t * 0.5;
+      corePx(ctx, Math.cos(ma) * r * 0.85, Math.sin(ma) * r * 0.26, r * 0.09, '#fff0c0', 0.9 * gr);
+      ctx.restore();
     }
   }
 
@@ -1769,6 +2406,28 @@ export class Renderer {
       const sq = roundedRectPts(x, y, r * 1.3, r * 1.3, r * 0.3, t * 0.3);
       fillPoly(ctx, sq, col); strokePoly(ctx, sq, Math.max(0.75, S), edge);
       corePx(ctx, x - r * 0.25, y - r * 0.25, r * 0.3, '#ffffff');
+    } else if (pk.object === 'chalkStick') { // a piece of chalk: a short stick with a broken end
+      const body = roundedRectPts(x, y, r * 1.7, r * 0.7, r * 0.15, t * 0.3);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      fillPoly(ctx, triPts([x - r * 0.85, y - r * 0.35], [x - r * 1.1, y], [x - r * 0.85, y + r * 0.35]), mixHex(col, '#000000', 0.4));
+      corePx(ctx, x - r * 0.3, y - r * 0.15, r * 0.18, '#ffffff');
+    } else if (pk.object === 'cactusFruit') { // a cactus fruit: a small pad with a stem + spine dots
+      line(ctx, x, y - r * 0.7, x, y - r * 1.2, Math.max(0.75, S), mixHex(col, '#000000', 0.3));
+      const body = discPts(x, y, r * 0.9);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      for (const [ox, oy] of [[-0.3, -0.2], [0.3, -0.1], [0, 0.3]])
+        corePx(ctx, x + ox * r, y + oy * r, r * 0.07, mixHex(col, '#000000', 0.5), 0.9);
+      corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.25, '#ffffff');
+    } else if (pk.object === 'nutrientDrop') { // a nutrient drop: a teardrop with a gloss
+      fillPoly(ctx, triPts([x, y - r * 0.95], [x - r * 0.55, y + r * 0.1], [x + r * 0.55, y + r * 0.1]), col);
+      const body = discPts(x, y + r * 0.15, r * 0.8);
+      fillPoly(ctx, body, col); strokePoly(ctx, body, Math.max(0.75, S), edge);
+      corePx(ctx, x - r * 0.25, y, r * 0.25, '#ffffff');
+    } else if (pk.object === 'cometShard') { // a comet shard: a gold shard with a streaking tail
+      line(ctx, x - r * 0.5, y + r * 0.3, x - r * 1.8, y + r * 1.1, Math.max(0.75, S), mixHex(col, '#ffffff', 0.3), 0.6);
+      const pts = starPts(x, y, 4, r * 1.05, r * 0.4, t * 0.5);
+      fillPoly(ctx, pts, col); strokePoly(ctx, pts, Math.max(0.75, S), edge);
+      corePx(ctx, x, y, r * 0.25, '#ffffff');
     }
   }
 
@@ -1933,6 +2592,16 @@ export class Renderer {
     ctx.restore();
   }
 
+  // QA b44 B1: makeTiles() now returns thunks — a tile's canvas is baked
+  // the first time ITS world is drawn (title screen pays for one world's
+  // ~2-3 tiles, not all 43). A world transition's flash covers the bake.
+  tileFor(name) {
+    if (!this._tileCache) this._tileCache = Object.create(null);
+    let cv = this._tileCache[name];
+    if (!cv) { cv = this.tiles[name](); this._tileCache[name] = cv; }
+    return cv;
+  }
+
   drawBackground(W, H, camX, camY) {
     const ctx = this.ctx;
     const g = this.game;
@@ -1982,7 +2651,7 @@ export class Renderer {
     const vis = 1 + (1 - bs);
     if (!this.tiles) this.tiles = makeTiles();
     for (const L of env.ground) {
-      const tile = this.tiles[L.tile];
+      const tile = this.tileFor(L.tile);
       const s = L.s * bs;
       const ox = (((camX * L.z + this.bgTime * L.drift[0]) % s) + s) % s;
       const oy = (((camY * L.z + this.bgTime * L.drift[1]) % s) + s) % s;
@@ -1993,9 +2662,51 @@ export class Renderer {
       // layer's 0.105: the study's ink blots washed out to flat brown.
       ctx.globalAlpha = Math.min(1, L.alpha * vis);
       const nx = Math.ceil(W / s) + 1, ny = Math.ceil(H / s) + 1;
-      for (let ix = 0; ix < nx; ix++)
-        for (let iy = 0; iy < ny; iy++)
-          ctx.drawImage(tile, ix * s - ox, iy * s - oy, s, s);
+      // b44 player fold: the repeated tile read as a VISIBLE GRID (the same
+      // gas giant / cactus pair / equation on an exact lattice). Each world
+      // tile cell gets a deterministic variant — up to 4 flips about its
+      // centre — so no two neighbours show the same arrangement. Stable
+      // across camera motion: the world-tile index (ix + floor(-ox/s))
+      // changes exactly when the content slides a whole tile, so the flip
+      // travels with the content, no popping.
+      const wx = Math.floor(-ox / s), wy = Math.floor(-oy / s);
+      for (let ix = 0; ix < nx; ix++) {
+        for (let iy = 0; iy < ny; iy++) {
+          const h = (ix + wx) * 374761393 + (iy + wy) * 668265263 + L.z * 1013904223;
+          const v = (Math.imul(h ^ (h >>> 13), 1274126177) ^ (h >>> 16)) >>> 0;
+          const fx = (v & 1) ? -1 : 1, fy = ((v >>> 1) & 1) ? -1 : 1;
+          // b44 follow-up (FE folds #2/#3 + coordinator): a MIRROR cannot
+          // break a small-N object lattice — a cactus PAIR mirrors onto the
+          // same pair, a plate cluster onto the same cluster. `jit` layers
+          // also get a per-cell POSITIONAL offset from the same world-cell
+          // hash (travels with the content, no popping, stable under
+          // camera motion). Seam-safe: the offset stays inside the bake's
+          // content margin, so content never crosses a cell seam.
+          let jx = 0, jy = 0;
+          if (L.jit) {
+            jx = (((v >>> 3) & 0xff) / 255 * 2 - 1) * L.jit;
+            jy = (((v >>> 11) & 0xff) / 255 * 2 - 1) * L.jit;
+          }
+          const dx = ix * s - ox + jx, dy = iy * s - oy + jy;
+          // Re-shoot catch: a per-cell ZOOM-IN was tried to also break the
+          // lattice on centre-symmetric bakes (mirrored fractal bands), but
+          // any scale > 1 steps the fractal band's position across the seam
+          // into visible lines (probe-confirmed at 10% AND 5%; the symmetric
+          // tiles keep their R41-approved look, which the player has never
+          // flagged). Flip-only is seam-exact: a mirrored cell shows
+          // tile(S) where the neighbour shows tile(0), and the bakes are
+          // torus-safe, so the wrap step across a seam is exactly 0.
+          // R44 re-shoot fold: `noflip` layers (continuous mottle) must not
+          // be mirrored — flipping a smooth field creates a visible fold
+          // line on the cell seam (candyFudge caught it); the flip only
+          // earns its keep on discrete object fields.
+          if (L.noflip || (fx === 1 && fy === 1)) ctx.drawImage(tile, dx, dy, s, s);
+          else {
+            ctx.save(); ctx.translate(dx + s / 2, dy + s / 2); ctx.scale(fx, fy);
+            ctx.drawImage(tile, -s / 2, -s / 2, s, s); ctx.restore();
+          }
+        }
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -2115,6 +2826,48 @@ export class Renderer {
           const tw = 0.4 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph), 2);
           ctx.globalCompositeOperation = 'lighter';
           fillPoly(ctx, starPts(px, py, 4, b.r * bs, b.r * 0.4 * bs, this.bgTime * 0.3 + b.ph), beat.color, b.a * tw);
+        } else if (g.theme === 'desert') { // a tumbleweed: a spiky ball rolling (roll = distance/radius)
+          const R = Math.max(b.r * bs, 3);
+          const roll = (b.vx * this.bgTime) / (b.r * bs) + b.ph;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.save(); ctx.translate(px, py + Math.sin(this.bgTime * 3 + b.ph) * 1.5 * bs); ctx.rotate(roll);
+          ctx.strokeStyle = withAlpha(beat.color, b.a);
+          ctx.lineWidth = Math.max(0.75, 1.3 * bs);
+          ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * TAU;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3);
+            ctx.lineTo(Math.cos(a) * R * 1.25, Math.sin(a) * R * 1.25);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (g.theme === 'space') { // solar wind: a faint streak flowing along the wind
+          const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
+          const L = b.len * bs * (0.6 + 0.4 * fl);
+          const m = Math.hypot(b.vx, b.vy) || 1;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = withAlpha(beat.color, b.a * (0.5 + 0.5 * fl) * vis);
+          ctx.lineWidth = Math.max(0.75, 1.2 * bs);
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - (b.vx / m) * L, py - (b.vy / m) * L);
+          ctx.stroke();
+        } else if (g.theme === 'numbers') { // chalk dust: a tiny solid tick falling with the drift
+          // b44 QA M1: solid, no halo — the object worlds carry no beat glow.
+          const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = withAlpha(beat.color, b.a * (0.5 + 0.5 * fl) * vis);
+          ctx.lineWidth = Math.max(1, 1.4 * bs);
+          const m2 = Math.hypot(b.vx, b.vy) || 1, L2 = (2.5 + b.r) * bs;
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px - (b.vx / m2) * L2, py - (b.vy / m2) * L2);
+          ctx.stroke();
+        } else if (g.theme === 'microbe') { // a spore: a solid dot through the agar, no halo
+          const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
+          ctx.globalCompositeOperation = 'source-over';
+          fillPoly(ctx, discPts(px, py, Math.max(b.r * bs, 1.2)), beat.color, b.a * (0.5 + 0.5 * fl) * vis);
         } else { // ember / abyss: soft rising/sinking speck
           const fl = 0.5 + 0.5 * Math.sin(this.bgTime * b.fl * TAU + b.ph);
           this.glow(px, py, Math.max(b.r * bs, 1.5), beat.color, b.a * (0.4 + 0.6 * fl) * vis);
@@ -2175,7 +2928,7 @@ export class Renderer {
     // 1.2×) and the shape is enlarged so it reaches PAST the rim — the
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
-    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant'].includes(pshp.segShape);
+    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon'].includes(pshp.segShape);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
       this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, bodyC,
@@ -2209,8 +2962,20 @@ export class Renderer {
       const [off, sc] = seg[i];
       const bx = x - fx * off, by = y - fy * off;
       const r = p.radius * sc;
-      this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl, bodyC,
-        Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * (objSeg ? 0.5 : 1) * ga);
+      // b45 BLOOM fold (FE R44 close: "a ball of light wearing a shape"):
+      // the per-segment POINT halo (the 3.4× glow sprite) is gone — the
+      // SILHOUETTE blooms instead: a zero-offset canvas shadow on the
+      // shape's own fills hugs the outline (any shape: gummy, hero, sigma,
+      // chip...). The bloom IS the fuel meter — radius and alpha scale
+      // with beacon × gl exactly like the old halo did. Fallback (no
+      // shadowBlur — pre-2013 engines): the old point glow, as shipped.
+      const segA = Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * (objSeg ? 0.5 : 1) * ga;
+      if (this.shadowOk) {
+        ctx.shadowColor = withAlpha(bodyC, Math.min(1, segA / Math.max(0.001, bodyA)));
+        ctx.shadowBlur = r * S * (objSeg ? 1.7 : 3.0) * beacon * gl;
+      } else {
+        this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl, bodyC, segA);
+      }
       ctx.globalAlpha = bodyA;
       // shape.player.segShape (R41): frost's worm is CRYSTALLINE — diamond
       // segments instead of round ones (neon default: circles). Enlarged
@@ -2235,8 +3000,8 @@ export class Renderer {
           const pts = discPts(bx, by, rPx * 1.45 * pr);
           fillPoly(ctx, pts, bodyC);
           strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
-          corePx(ctx, bx, by, rPx * 0.42 * pr, segC, 0.95); // the light inside
-          corePx(ctx, bx - rPx * 0.35 * pr, by - rPx * 0.4 * pr, rPx * 0.3 * pr, '#ffffff', 0.95); // gloss
+          corePx(ctx, bx, by, rPx * 0.26 * pr, segC, 0.95); // the light inside (b45: an accent, the bloom carries the glow)
+          corePx(ctx, bx - rPx * 0.35 * pr, by - rPx * 0.4 * pr, rPx * 0.2 * pr, '#ffffff', 0.95); // gloss
         } else if (pshp.segShape === 'star') {            // a 4-point star, longest tail
           // R42 fold (FE: "the packet/comet regressed into a white glow
           // dot"): the white core shrinks — the FLAT gold shape is the read,
@@ -2244,7 +3009,7 @@ export class Renderer {
           const pts = starPts(bx, by, 4, rPx * 2.1, rPx * 0.8, t * 0.8 + i * 0.5);
           fillPoly(ctx, pts, segC);
           strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), segEdge, 0.9);
-          if (i === 0) corePx(ctx, bx, by, rPx * 0.38, '#ffffff');
+          if (i === 0) corePx(ctx, bx, by, rPx * 0.22, '#ffffff'); // b45: accent, not the body
         } else if (pshp.segShape === 'fish') {           // THE FISH — a fish body + tail fin, facing
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
           const tx = bx - c * rPx * 1.1, ty = by - s * rPx * 1.1;
@@ -2254,7 +3019,7 @@ export class Renderer {
           fillPoly(ctx, fin, bodyC, 0.95); strokePoly(ctx, fin, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
           const body = discPts(bx, by, rPx * 1.2);
           fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
-          if (i === 0) corePx(ctx, bx + c * rPx * 0.5, by + s * rPx * 0.5, rPx * 0.35, '#ffffff');
+          if (i === 0) corePx(ctx, bx + c * rPx * 0.5, by + s * rPx * 0.5, rPx * 0.24, '#ffffff'); // b45: accent
         } else if (pshp.segShape === 'ladybug') {        // THE LADYBUG — a spotted beetle
           const a = p.facing;
           const body = discPts(bx, by, rPx * 1.35);
@@ -2263,7 +3028,7 @@ export class Renderer {
           const spot = mixHex(bodyC, '#000000', 0.55);
           for (const [ox, oy] of [[-0.55, -0.45], [0.55, -0.45], [-0.6, 0.4], [0.6, 0.4]])
             corePx(ctx, bx + ox * rPx, by + oy * rPx, rPx * 0.2, spot, 0.9);
-          corePx(ctx, bx + Math.cos(a) * rPx * 0.85, by + Math.sin(a) * rPx * 0.85, rPx * 0.32, segC, 0.95);
+          corePx(ctx, bx + Math.cos(a) * rPx * 0.85, by + Math.sin(a) * rPx * 0.85, rPx * 0.22, segC, 0.95); // b45: accent
         } else if (pshp.segShape === 'hero') {           // THE HERO — a spear-bearing figure
           if (i === 0) {
             // R43 FE fold #1: the v1 (thin 1.3S spear + tiny torso + a white
@@ -2297,8 +3062,71 @@ export class Renderer {
               line(ctx, bx + Math.cos(a) * rPx * 0.9, by + Math.sin(a) * rPx * 0.9,
                 bx + Math.cos(a) * rPx * 1.7 - Math.sin(a) * off * rPx * 0.5, by + Math.sin(a) * rPx * 1.7 + Math.cos(a) * off * rPx * 0.5,
                 Math.max(0.6, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.8);
-            corePx(ctx, bx + Math.cos(a) * rPx * 0.5, by + Math.sin(a) * rPx * 0.5, rPx * 0.32, segC, 0.95);
+            corePx(ctx, bx + Math.cos(a) * rPx * 0.5, by + Math.sin(a) * rPx * 0.5, rPx * 0.24, segC, 0.95); // b45: accent
           } else corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.22, segC, 0.85);
+        } else if (pshp.segShape === 'sigma') {          // THE SIGMA — a gold chalk Σ, rotated to face
+          // b44 FE fold #4: bigger (×1.25) and a true CHALK stroke — a wide
+          // gold under-line (the outline) with a bright white-chalk core on
+          // top. v1 was a single thin gold line: it read as a "gold
+          // scribble", not a chalked symbol.
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
+          const chalkEdge = mixHex(bodyC, '#000000', 0.35);
+          const k = 1.25 * rPx;
+          for (const [x0, y0, x1, y1] of [[-0.9, -0.9, 0.9, -0.9], [0.9, -0.9, -0.9, 0], [-0.9, 0, 0.9, 0.9], [-0.9, 0.9, 0.9, 0.9]]) {
+            const [ax, ay] = P(x0 * k, y0 * k), [px2, py2] = P(x1 * k, y1 * k);
+            line(ctx, ax, ay, px2, py2, Math.max(1.6, 4.2 * S), chalkEdge, 0.9);
+            line(ctx, ax, ay, px2, py2, Math.max(1.0, 2.4 * S), '#f4fff4', 0.95);
+          }
+          if (i === 0) corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // b45: accent
+        } else if (pshp.segShape === 'lizard') {         // THE LIZARD — a gold reptile: capsule body, legs, a whippy tail
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const edgeC2 = mixHex(bodyC, '#000000', 0.4);
+          for (const off of [-1, 1])
+            for (const k of [0.45, -0.45]) {
+              const legPh = Math.sin(t * 6 + i + (off > 0 ? 0 : Math.PI)) * 0.25;
+              line(ctx, bx + c * k * rPx - s * off * rPx * 0.5, by + s * k * rPx + c * off * rPx * 0.5,
+                bx + c * (k + legPh) * rPx - s * off * rPx * 1.05, by + s * (k + legPh) * rPx + c * off * rPx * 1.05,
+                Math.max(0.6, 1 * S), edgeC2, 0.85);
+            }
+          const sway = Math.sin(t * 8 + i) * rPx * 0.25;
+          const tail = triPts([bx - c * rPx * 0.9, by - s * rPx * 0.9],
+            [bx - c * rPx * 2.3 - s * (rPx * 0.5 + sway), by - s * rPx * 2.3 + c * (rPx * 0.5 + sway)],
+            [bx - c * rPx * 2.3 + s * (rPx * 0.5 + sway), by - s * rPx * 2.3 - c * (rPx * 0.5 + sway)]);
+          fillPoly(ctx, tail, bodyC, 0.9); strokePoly(ctx, tail, Math.max(0.6, 1 * S), edgeC2, 0.85);
+          const body = roundedRectPts(bx, by, rPx * 2.1, rPx * 1.15, rPx * 0.55, a);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edgeC2, 0.9);
+          if (i === 0) {
+            const head = discPts(bx + c * rPx * 1.05, by + s * rPx * 1.05, rPx * 0.62);
+            fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(0.75, 1.1 * S), edgeC2, 0.9);
+            corePx(ctx, bx + c * rPx * 1.3, by + s * rPx * 1.3, rPx * 0.2, '#ffffff'); // b45: accent
+          } else corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.2, segC, 0.85);
+        } else if (pshp.segShape === 'ciliate') {        // THE CILLIATE — an oval body, a fringe of wiggling cilia, a dark nucleus
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const body = roundedRectPts(bx, by, rPx * 2.3, rPx * 1.5, rPx * 0.75, a);
+          for (let k = 0; k < 12; k++) {
+            const ca = (k / 12) * TAU;
+            const wig = Math.sin(t * 8 + k * 1.3) * 0.3;
+            const ox = c * Math.cos(ca) - s * Math.sin(ca), oy = s * Math.cos(ca) + c * Math.sin(ca);
+            line(ctx, bx + ox * rPx * 1.05, by + oy * rPx * 0.72,
+              bx + ox * rPx * (1.4 + wig), by + oy * rPx * (1.05 + wig),
+              Math.max(0.5, 0.9 * S), mixHex(bodyC, '#ffffff', 0.35), 0.75);
+          }
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+          if (i === 0) {
+            fillPoly(ctx, roundedRectPts(bx - c * rPx * 0.35, by - s * rPx * 0.35, rPx * 0.9, rPx * 0.5, rPx * 0.25, a), mixHex(bodyC, '#000000', 0.45), 0.85);
+            corePx(ctx, bx + c * rPx * 0.8, by + s * rPx * 0.8, rPx * 0.2, '#ffffff'); // b45: accent
+          } else corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.2, segC, 0.85);
+        } else if (pshp.segShape === 'moon') {           // THE MOON — a cratered gold-cream disc
+          // b44 rep pass (Art Critic): at phone scale the 0.14-0.28 craters
+          // vanished — the player read as a plain glowing dot. Roundness +
+          // BIG craters is what separates a moon from the angular asteroids
+          // around it: craters up ~1.8×, and the disc a touch larger.
+          const body = discPts(bx, by, rPx * 1.35);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          for (const [ox, oy, rr] of [[-0.5, -0.4, 0.5], [0.45, 0.15, 0.38], [0.1, -0.75, 0.3]])
+            corePx(ctx, bx + ox * rPx, by + oy * rPx, rPx * rr, mixHex(bodyC, '#000000', 0.45), 0.85);
+          if (i === 0) corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // b45: accent
         } else {                                          // a gold square, crisp
           // R42 fold (FE closing: "make the circuit player actually gold"):
           // the body wears the GOLD body colour like the gummy — the head
@@ -2313,15 +3141,18 @@ export class Renderer {
           fillPoly(ctx, roundedRectPts(bx, by, rPx * 2.5 + 2.5 * S, rPx * 2.5 + 2.5 * S, rPx * 0.65, t * 0.5), mixHex(bodyC, '#000000', 0.7), 0.45);
           fillPoly(ctx, pts, bodyC);
           strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
-          if (i === 0) corePx(ctx, bx, by, rPx * 0.38, '#ffffff');
+          if (i === 0) corePx(ctx, bx, by, rPx * 0.22, '#ffffff'); // b45: accent
         }
       }
       else this.core(bx, by, r * 0.9, i === 0 ? coreC : bodyC);
       ctx.globalAlpha = 1;
+      if (this.shadowOk) ctx.shadowBlur = 0; // the silhouette bloom is per-segment
     }
-    this.glow(x, y, p.radius * (objSeg ? 1.2 : 2.2) * beacon * gl, heartC, bodyA * (objSeg ? 0.5 : 1) * ga);
+    // b45 bloom fold: the heart point-light shrinks to an inner accent —
+    // the silhouette bloom above carries the body's glow now.
+    this.glow(x, y, p.radius * (objSeg ? 0.9 : 1.25) * beacon * gl, heartC, bodyA * (objSeg ? 0.4 : 0.6) * ga);
     ctx.globalAlpha = bodyA;
-    this.core(x + fx * p.radius * 0.4 * S, y + fy * p.radius * 0.4 * S, p.radius * 0.5, headC);
+    this.core(x + fx * p.radius * 0.4 * S, y + fy * p.radius * 0.4 * S, p.radius * 0.38, headC);
     ctx.globalAlpha = 1;
 
     if (p.hp < p.maxHp) {
@@ -2496,7 +3327,10 @@ export class Renderer {
         break;
       }
       case 'warden': {
-        if (this.skin.material === 'object') {
+        // b44 rep pass: a Warden with its own `object` art routes to the
+        // object path even in glow-material worlds (abyss/frost) — the
+        // WARDEN switches, the enemies keep their designed glow language.
+        if (this.skin.material === 'object' || (shape.warden && shape.warden.object)) {
           // R42: the object Warden (THE PEPPERMINT / THE PULSAR / THE
           // CORRUPT CORE, and R43's directional THE GREAT WHITE / HORNET /
           // GORGON / SPOON) — solid body art; the universal red hazard code
@@ -2901,6 +3735,159 @@ export class Renderer {
         fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge);
         corePx(ctx, x + Math.cos(e.angle) * r * 0.5, y + Math.sin(e.angle) * r * 0.5, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
         break; }
+      // ---- NUMBERS (chalk glyphs on the blackboard: flat strokes, no fill) ----
+      case 'digit': { // a chalk zero: an open ring + a small inner tick
+        const a = e.angle;
+        strokeArc(ctx, x, y, r * 0.75, a + 0.5, a + TAU - 0.3, Math.max(1, 2.2 * S), color, 0.95, false);
+        line(ctx, x, y - r * 0.25, x, y + r * 0.25, Math.max(0.75, 1.4 * S), color, 0.8);
+        corePx(ctx, x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, r * 0.12, '#ffffff');
+        break; }
+      case 'digitDart': { // a chalk cross (×): two strokes, facing its heading
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        line(ctx, x - c * r * 0.8 - s * r * 0.8, y - s * r * 0.8 + c * r * 0.8,
+          x + c * r * 0.8 + s * r * 0.8, y + s * r * 0.8 - c * r * 0.8, Math.max(1, 2.2 * S), color, 0.95);
+        line(ctx, x - c * r * 0.8 + s * r * 0.8, y - s * r * 0.8 - c * r * 0.8,
+          x + c * r * 0.8 - s * r * 0.8, y + s * r * 0.8 + c * r * 0.8, Math.max(1, 2.2 * S), color, 0.95);
+        corePx(ctx, x + c * r * 0.9, y + s * r * 0.9, r * 0.12, '#ffffff');
+        break; }
+      case 'piSym': { // a pi (π): a bar + two legs, tilted with its heading
+        const a = e.angle + Math.sin(t * 1.2) * 0.15;
+        const c = Math.cos(a), s = Math.sin(a);
+        const P = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
+        const [x0, y0] = P(-r * 0.7, -r * 0.5), [x1, y1] = P(r * 0.7, -r * 0.5);
+        line(ctx, x0, y0, x1, y1, Math.max(1, 2.2 * S), color, 0.95);
+        const [lx0, ly0] = P(-r * 0.35, -r * 0.5), [lx1, ly1] = P(-r * 0.45, r * 0.55);
+        line(ctx, lx0, ly0, lx1, ly1, Math.max(1, 2 * S), color, 0.9);
+        const [rx0, ry0] = P(r * 0.35, -r * 0.5), [rx1, ry1] = P(r * 0.5, r * 0.55);
+        line(ctx, rx0, ry0, rx1, ry1, Math.max(1, 2 * S), color, 0.9);
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.12, '#ffffff');
+        break; }
+      case 'percentSym': { // a percent (%): a slash + two small rings, mouth on the front
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        line(ctx, x - c * r * 0.9, y - s * r * 0.9, x + c * r * 0.9, y + s * r * 0.9, Math.max(0.9, 1.8 * S), color, 0.9);
+        for (const off of [-1, 1]) {
+          const rx = x + c * off * r * 0.55 + s * off * r * 0.45;
+          const ry = y + s * off * r * 0.55 - c * off * r * 0.45;
+          strokeArc(ctx, rx, ry, r * 0.32, 0, TAU, Math.max(0.9, 1.6 * S), color, 0.9, false);
+        }
+        corePx(ctx, x + c * r * 0.55 + s * r * 0.45, y + s * r * 0.55 - c * r * 0.45, r * 0.12 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      // ---- DESERT (the peppergrass beetles: dark solids on bright sand) ----
+      case 'pepperBeetle': { // a small dark beetle: shell + head + 4 legs
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (const off of [-1, 1])
+          for (const k of [0.25, -0.25])
+            line(ctx, x + c * k * r * 0.6 - s * off * r * 0.4, y + s * k * r * 0.6 + c * off * r * 0.4,
+              x + c * k * r * 0.6 - s * off * r * 0.95, y + s * k * r * 0.6 + c * off * r * 0.95, Math.max(0.6, 1 * S), edge, 0.8);
+        const shell = discPts(x - c * r * 0.25, y - s * r * 0.25, r * 0.65);
+        fillPoly(ctx, shell, color); strokePoly(ctx, shell, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.3, color);
+        corePx(ctx, x + c * r * 0.6, y + s * r * 0.6, r * 0.1, '#ffffff');
+        break; }
+      case 'desertAnt': { // a 3-segment ant: 6 legs + antennae
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (const off of [-1, 1])
+          for (let k = 0; k < 3; k++)
+            line(ctx, x - c * (k - 1) * r * 0.55 - s * off * r * 0.3, y - s * (k - 1) * r * 0.55 + c * off * r * 0.3,
+              x - c * (k - 1) * r * 0.55 - s * off * r * 0.85, y - s * (k - 1) * r * 0.55 + c * off * r * 0.85, Math.max(0.5, 0.9 * S), edge, 0.7);
+        for (const off of [-1, 1])
+          line(ctx, x + c * r * 0.8, y + s * r * 0.8, x + c * r * 1.2 - s * off * r * 0.35, y + s * r * 1.2 + c * off * r * 0.35, Math.max(0.5, 0.8 * S), edge, 0.8);
+        for (let k = 2; k >= 0; k--) {
+          const seg = discPts(x - c * k * r * 0.6, y - s * k * r * 0.6, r * (k === 0 ? 0.35 : k === 1 ? 0.4 : 0.55));
+          fillPoly(ctx, seg, k === 0 ? light : color); strokePoly(ctx, seg, Math.max(0.6, 1.1 * S), edge);
+        }
+        corePx(ctx, x + c * r * 0.15, y + s * r * 0.15, r * 0.1, '#ffffff');
+        break; }
+      case 'tickBug': { // a fat tick: a plump body + 8 legs
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (let i = 0; i < 4; i++)
+          for (const off of [-1, 1]) {
+            const k = (i - 1.5) * 0.45;
+            line(ctx, x - c * k * r * 0.5 - s * off * r * 0.55, y - s * k * r * 0.5 + c * off * r * 0.55,
+              x - c * k * r * 0.5 - s * off * r * 1.05, y - s * k * r * 0.5 + c * off * r * 1.05, Math.max(0.6, 1 * S), edge, 0.75);
+          }
+        const body = discPts(x, y, r * 0.85);
+        fillPoly(ctx, body, color);
+        fillPoly(ctx, semiDiscPts(x, y, r * 0.85), mixHex(color, '#000000', 0.4), 0.3);
+        strokePoly(ctx, body, Math.max(0.75, 1.5 * S), edge);
+        corePx(ctx, x + c * r * 0.4, y + s * r * 0.4, r * 0.2 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      case 'thornBug': { // a thorn beetle: a round body + 6 spikes + a stinger
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (let i = 0; i < 6; i++) {
+          const ang = i * TAU / 6 + t * 0.3;
+          line(ctx, x + Math.cos(ang) * r * 0.7, y + Math.sin(ang) * r * 0.7,
+            x + Math.cos(ang) * r * 1.05, y + Math.sin(ang) * r * 1.05, Math.max(0.7, 1.1 * S), edge, 0.9);
+        }
+        fillPoly(ctx, triPts([x - c * r * 1.1, y - s * r * 1.1],
+          [x - c * r * 1.5 - s * r * 0.18, y - s * r * 1.5 + c * r * 0.18],
+          [x - c * r * 1.5 + s * r * 0.18, y - s * r * 1.5 - c * r * 0.18]), edge, 0.9);
+        const body = discPts(x, y, r * 0.75);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + c * r * 0.4, y + s * r * 0.4, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      // ---- MICROBE (the bacteria: soft solid cells on agar) ----
+      case 'bacillus': { // a rod (bacillus): a capsule along its heading
+        const body = roundedRectPts(x, y, r * 1.9, r * 0.95, r * 0.45, e.angle);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + Math.cos(e.angle) * r * 0.5, y + Math.sin(e.angle) * r * 0.5, r * 0.14, '#ffffff');
+        break; }
+      case 'rodDart': { // a slim fast rod
+        const body = roundedRectPts(x, y, r * 2.6, r * 0.6, r * 0.3, e.angle);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.1 * S), edge);
+        corePx(ctx, x + Math.cos(e.angle) * r * 1.1, y + Math.sin(e.angle) * r * 1.1, r * 0.12, '#ffffff');
+        break; }
+      case 'coccus': { // a coccus cluster: 4 overlapping cocci
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        for (const [ox, oy] of [[0.4, 0], [-0.3, 0.4], [-0.3, -0.4], [0.1, 0.6]]) {
+          const cell = discPts(x + ox * c * r - oy * s * r, y + ox * s * r + oy * c * r, r * 0.5);
+          fillPoly(ctx, cell, color); strokePoly(ctx, cell, Math.max(0.6, 1.1 * S), edge);
+        }
+        corePx(ctx, x + Math.cos(a) * r * 0.5, y + Math.sin(a) * r * 0.5, r * 0.12, '#ffffff');
+        break; }
+      case 'vibrio': { // a vibrio: a curved comma, the tail whips
+        const a = e.angle, tail = Math.sin(t * 5) * 0.35;
+        strokeArc(ctx, x - Math.cos(a) * r * 0.3, y - Math.sin(a) * r * 0.3, r * 0.85,
+          a + Math.PI - 1.6 + tail, a + Math.PI + 0.9 + tail, Math.max(1.2, 2.4 * S), color, 0.95, false);
+        corePx(ctx, x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
+        break; }
+      // ---- SPACE (the asteroid belt: tumbling faceted rock) ----
+      case 'asteroid': { // a faceted rock, slowly tumbling
+        const rot = e.angle + t * 0.5;
+        const RAD = [1.0, 0.72, 0.9, 0.68, 0.95, 0.8, 1.05];
+        const pts = RAD.map((rr, i) => [x + Math.cos(rot + i * TAU / 6) * r * rr, y + Math.sin(rot + i * TAU / 6) * r * rr]);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + Math.cos(rot + 2) * r * 0.3, y + Math.sin(rot + 2) * r * 0.3, r * 0.16, edge, 0.8);
+        corePx(ctx, x + Math.cos(rot + 4) * r * 0.45, y + Math.sin(rot + 4) * r * 0.45, r * 0.1, edge, 0.7);
+        corePx(ctx, x + Math.cos(rot) * r * 0.35, y + Math.sin(rot) * r * 0.35, r * 0.1, '#ffffff');
+        break; }
+      case 'asteroidDart': { // a slim tumbling shard
+        const rot = e.angle + t * 1.4;
+        const RAD = [1.7, 0.45, 1.1, 0.4];
+        const pts = RAD.map((rr, i) => [x + Math.cos(rot + i * TAU / 4) * r * rr, y + Math.sin(rot + i * TAU / 4) * r * rr]);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge);
+        corePx(ctx, x + Math.cos(rot) * r * 0.9, y + Math.sin(rot) * r * 0.9, r * 0.1, '#ffffff');
+        break; }
+      case 'boulder': { // a big boulder: 8-vertex rock + craters + a lit core
+        const rot = e.angle + t * 0.3;
+        const RAD = [1.25, 1.05, 1.3, 1.0, 1.28, 1.08, 1.3, 1.02];
+        const pts = RAD.map((rr, i) => [x + Math.cos(rot + i * TAU / 8) * r * rr, y + Math.sin(rot + i * TAU / 8) * r * rr]);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.9, 1.6 * S), edge);
+        corePx(ctx, x + Math.cos(rot + 1.5) * r * 0.45, y + Math.sin(rot + 1.5) * r * 0.45, r * 0.2, edge, 0.8);
+        corePx(ctx, x + Math.cos(rot + 4) * r * 0.55, y + Math.sin(rot + 4) * r * 0.55, r * 0.15, edge, 0.7);
+        corePx(ctx, x + Math.cos(rot + 5.5) * r * 0.35, y + Math.sin(rot + 5.5) * r * 0.35, r * 0.12, '#ffffff');
+        break; }
+      case 'meteor': { // a rock on fire: a faceted body + a hot streaking tail
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        const hot = 0.6 + 0.4 * Math.sin(t * 6);
+        line(ctx, x - c * r * 0.5, y - s * r * 0.5, x - c * r * 2.6, y - s * r * 2.6,
+          Math.max(1, 2.5 * S), mixHex(color, '#ff8844', 0.6), 0.5 * hot, true);
+        const rot = a + t * 0.6;
+        const RAD = [1.0, 0.75, 0.9, 0.7, 1.0, 0.8];
+        const pts = RAD.map((rr, i) => [x + Math.cos(rot + i * TAU / 6) * r * rr * 0.9, y + Math.sin(rot + i * TAU / 6) * r * rr * 0.9]);
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.3 * S), edge);
+        corePx(ctx, x + c * r * 0.4, y + s * r * 0.4, r * 0.18 * (0.8 + ready * 0.6) * (0.7 + 0.3 * hot), '#ffffff');
+        break; }
     }
   }
 
@@ -3035,6 +4022,189 @@ export class Renderer {
       fillPoly(ctx, bowl, bodyC); strokePoly(ctx, bowl, Math.max(1, 2.5 * S), edgeC);
       fillPoly(ctx, discPts(r * 1.05, 0, r * 0.55), light, 0.5);
       ctx.restore();
+    } else if (obj === 'infinity') { // THE OROBOROS — a giant chalk lemniscate
+      // The blackboard's boss: two chalk loops that breathe and drift. Chalk
+      // = double stroke (a wide dark under-line + a bright chalk line), the
+      // Warden's red body colour is the hazard, the light inner stroke is the
+      // chalk's worn heart.
+      // b44 FE fold #2: Warden scale — reach 1.17r → 1.6r (a boss, not a
+      // big pickup).
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang * 0.3 + Math.sin(t * 0.7) * 0.15);
+      const p = 1 + 0.05 * Math.sin(t * 1.4);
+      // b44 rep pass (Art Critic): v1's loops overlapped (offset 0.72r <
+      // radius 0.85r) — a VENN DIAGRAM, a set-theory picture. A lemniscate's
+      // loops TOUCH side by side: centre offset = loop radius.
+      for (const off of [-r * 0.85 * p, r * 0.85 * p]) {
+        strokeArc(ctx, off, 0, r * 0.85 * p, 0, TAU, Math.max(2, 5 * S), edgeC, 0.9, false);
+        strokeArc(ctx, off, 0, r * 0.85 * p, 0, TAU, Math.max(1.5, 3.2 * S), bodyC, 0.95, false);
+        strokeArc(ctx, off, 0, r * 0.58 * p, 0, TAU, Math.max(1, 1.6 * S), light, 0.8, false);
+      }
+      corePx(ctx, 0, 0, r * 0.16, '#ffffff');
+      ctx.restore();
+    } else if (obj === 'scorpion') { // THE SCORPION — fat open claws, splayed legs, a jointed tail over the back, a small stinger
+      // b44 FE fold #2: Warden scale ×1.25.
+      // b44 rep pass (Art Critic): v1 read as "a caterpillar / lumpy comma".
+      // b44.1 PLAYER CALL (live frame): v2 read PHALLIC — three tapering
+      // body discs stacked into a column, the tail ending in a big BRIGHT
+      // BULB at its tip, and the "crescent" pincers sweeping ~293° so they
+      // read as fat rings crowning the column. Now: a transverse CARAPACE
+      // (a disc, not a taper) + splayed LEGS + OPEN C-claws (~230° sweep,
+      // mouth-facing) + a SMALL stinger (short dark needle, tiny bright
+      // tip) that arcs over the REAR — nothing tapers toward a bulb.
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const sway = Math.sin(t * 2.2) * r * 0.08;
+      // legs: 3 per side, splayed under the carapace (the creature read)
+      for (const off of [-1, 1]) {
+        for (let i = 0; i < 3; i++) {
+          const lx = r * (0.28 - i * 0.36);
+          line(ctx, lx, off * r * 0.16, lx - r * 0.14, off * (r * (0.5 + i * 0.08)), Math.max(1, 1.6 * S), edgeC, 0.85);
+        }
+      }
+      // tail: 5-joint ribbon arcing back over the REAR (tip above the
+      // carapace's back third — off the body's central axis)
+      const P0 = [-r * 0.5, r * 0.05], P1 = [-r * 1.05, -r * 0.75],
+            P2 = [-r * 0.3, -r * 0.95 + sway];
+      const bez = (s) => {
+        const u = 1 - s;
+        return [u * u * P0[0] + 2 * u * s * P1[0] + s * s * P2[0],
+                u * u * P0[1] + 2 * u * s * P1[1] + s * s * P2[1]];
+      };
+      let prev = bez(0);
+      for (let i = 1; i <= 4; i++) {
+        const p = bez(i / 4);
+        line(ctx, prev[0], prev[1], p[0], p[1], Math.max(1.5, (3.4 - i * 0.45) * S), edgeC, 0.9);
+        const seg = discPts((prev[0] + p[0]) / 2, (prev[1] + p[1]) / 2, r * (0.3 - i * 0.04));
+        fillPoly(ctx, seg, bodyC); strokePoly(ctx, seg, Math.max(0.8, 1.3 * S), edgeC, 0.9);
+        prev = p;
+      }
+      // stinger: a SHORT dark needle + a TINY bright tip (v2's big bright
+      // bulb at the column's end was the phallic read)
+      const na = Math.atan2(P2[1] - P1[1], P2[0] - P1[0]);
+      const nd = triPts([prev[0], prev[1]],
+        [prev[0] + Math.cos(na - 0.42) * r * 0.32, prev[1] + Math.sin(na - 0.42) * r * 0.32],
+        [prev[0] + Math.cos(na + 0.42) * r * 0.32, prev[1] + Math.sin(na + 0.42) * r * 0.32]);
+      fillPoly(ctx, nd, edgeC);
+      corePx(ctx, prev[0], prev[1], r * 0.11, light, 0.9);
+      // carapace: a transverse disc + a head disc (a cluster, not a taper)
+      const el = (cx, cy, rx, ry) => { const p = []; for (let i = 0; i < 20; i++) { const a = i / 20 * TAU; p.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); } return p; };
+      const body = el(-r * 0.08, 0, r * 0.46, r * 0.44);
+      fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2 * S), edgeC);
+      const head = discPts(r * 0.42, 0, r * 0.27);
+      fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(1, 1.8 * S), edgeC);
+      // pincers: two OPEN C-claws (sweep ~4 rad, opening toward the mouth
+      // line) — the at-a-glance read
+      for (const off of [-1, 1]) {
+        const px = r * 1.06, py = off * r * 0.62;
+        const gap = Math.atan2(-off * 0.62, 0.42 - 1.06); // claw opens toward the mouth line
+        line(ctx, r * 0.55, off * r * 0.2, px, py, Math.max(1.5, 2.4 * S), edgeC, 0.85); // the arm
+        strokeArc(ctx, px, py, r * 0.46, gap - 2.0, gap + 2.0, Math.max(3, r * 0.3), bodyC, 0.95, false);
+        for (const e2 of [gap - 2.0, gap + 2.0]) // claw tips
+          corePx(ctx, px + Math.cos(e2) * r * 0.46, py + Math.sin(e2) * r * 0.46, r * 0.1, light, 0.95);
+      }
+      corePx(ctx, r * 0.52, -r * 0.14, r * 0.09, '#ffffff');
+      ctx.restore();
+    } else if (obj === 'leviathan') { // THE LEVIATHAN — a long undulating deep-sea serpent, maw toward you
+      // b44 rep pass (Art Critic): the stretched 6-spike orb read "a spiky
+      // sun — no body, no tail, no maw." Now a LONG undulating body (the
+      // read), a broad tail fin, small dorsal spikes in the skin's teal
+      // spore, and a bright maw — a creature, not a sun. The undulation is
+      // the life of it (the deep drifts).
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const und = t * 2.0;
+      const sp = (skW && skW.spore) || '#7fe8d0';
+      // dorsal spikes (under the body): small, along the back
+      for (let i = 1; i <= 4; i++) {
+        const s = i / 5;
+        const bx = r * (0.55 - s * 1.75), by = Math.sin(und - s * 2.4) * r * 0.2 * s;
+        const h = r * (0.34 - s * 0.05), hb = by - r * 0.26 * s;
+        fillPoly(ctx, triPts([bx - r * 0.14, hb], [bx, hb - h], [bx + r * 0.14, hb]), sp, 0.85);
+      }
+      // body: 6 discs, tail → head (so the head draws last, on top)
+      for (let i = 5; i >= 0; i--) {
+        const s = i / 5;
+        const bx = r * (0.7 - s * 1.9), by = Math.sin(und - s * 2.4) * r * 0.2 * s;
+        const seg = discPts(bx, by, r * (0.62 - s * 0.09));
+        fillPoly(ctx, seg, bodyC); strokePoly(ctx, seg, Math.max(1, 2.2 * S), edgeC);
+      }
+      // the tail fin — a broad wedge past the last segment
+      const tx = r * (0.7 - 1.9), ty = Math.sin(und - 2.4) * r * 0.2;
+      const tail = triPts([tx, ty],
+        [tx - r * 0.55, ty - r * 0.5 + Math.cos(und - 2.4) * r * 0.25],
+        [tx - r * 0.55, ty + r * 0.5 + Math.cos(und - 2.4) * r * 0.25]);
+      fillPoly(ctx, tail, bodyC); strokePoly(ctx, tail, Math.max(1, 2 * S), edgeC);
+      // the maw (bright, forward) + the eye (white, up)
+      corePx(ctx, r * 0.98, r * 0.18, r * 0.16, light, 0.95);
+      corePx(ctx, r * 0.82, -r * 0.32, r * 0.11, '#ffffff');
+      ctx.restore();
+    } else if (obj === 'glacier') { // THE GLACIER — a crown of jagged ice shards
+      // b44 rep pass (Art Critic): the 12-spike orb read "a pink sun — the
+      // word glacier does not survive contact with this frame." Now a
+      // CROWN of jagged ice shards (the world's named referent) in the
+      // skin's pale-ice spore over a dark crevasse base, a bright glacial
+      // heart. Shards sway slowly — ice calves, it doesn't spin.
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const ice = mixHex((skW && skW.spore) || '#9fd8ff', '#ffffff', 0.3);
+      const base = discPts(0, r * 0.28, r * 0.62);
+      fillPoly(ctx, base, (skW && skW.void) || '#101f30');
+      strokePoly(ctx, base, Math.max(1, 2.2 * S), edgeC);
+      for (let i = 0; i < 7; i++) {
+        const a = -Math.PI / 2 + (i - 3) * 0.33 + Math.sin(t * 0.7 + i * 1.2) * 0.035;
+        const L = r * (1.35 + ((i * 37) % 3) * 0.28) * (i === 3 ? 1.3 : 1);
+        const b = r * 0.3;
+        const tip = [Math.cos(a) * L, Math.sin(a) * L + r * 0.28];
+        const lft = [Math.cos(a + 0.24) * b, Math.sin(a + 0.24) * b + r * 0.34];
+        const rgt = [Math.cos(a - 0.24) * b, Math.sin(a - 0.24) * b + r * 0.34];
+        const shard = [lft, tip, rgt];
+        fillPoly(ctx, shard, i % 2 ? ice : mixHex(ice, '#ffffff', 0.35));
+        strokePoly(ctx, shard, Math.max(0.8, 1.6 * S), edgeC, 0.9);
+      }
+      corePx(ctx, 0, r * 0.1, r * 0.2, light, 0.95); // the glacial heart
+      ctx.restore();
+    } else if (obj === 'virus') { // THE VIRUS — a spiked sphere (corona), slow spin
+      // Distinct from the Gorgon: SHORT, THICK, symmetric spikes with round
+      // tips, no face, no hair — a pathogen, not a creature.
+      // b44 FE fold #2: Warden scale ×1.28 (reach 1.61r → 2.05r).
+      const spin = t * 0.15;
+      for (let i = 0; i < 12; i++) {
+        const a = spin + i * TAU / 12;
+        const x0 = x + Math.cos(a) * r * 1.0, y0 = y + Math.sin(a) * r * 1.0;
+        const x1 = x + Math.cos(a) * r * 1.85, y1 = y + Math.sin(a) * r * 1.85;
+        line(ctx, x0, y0, x1, y1, Math.max(1.5, 3 * S), edgeC, 0.9, false);
+        corePx(ctx, x1, y1, r * 0.2, bodyC, 0.95);
+        corePx(ctx, x1, y1, r * 0.1, light, 0.9);
+      }
+      const body = discPts(x, y, r * 1.05);
+      fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
+      corePx(ctx, x - r * 0.36, y - r * 0.24, r * 0.2, edgeC, 0.7);
+      corePx(ctx, x + r * 0.3, y + r * 0.36, r * 0.15, edgeC, 0.7);
+      corePx(ctx, x + r * 0.42, y - r * 0.42, r * 0.12, '#ffffff');
+    } else if (obj === 'redGiant') { // THE RED GIANT — a limb-darkened red-orange star
+      // The belt's boss: a huge star. b44 FE fold #6: the corona is warm
+      // EMBER/ORANGE-GOLD, not red (the shockwave telegraph owns "red").
+      // b44 rep pass (Art Critic): v1 read as "a pink cratered PLANET with
+      // ring arcs" — the pink spore body + dark sunspots = craters, the
+      // three constant-radius corona arcs = a planetary ring, the white
+      // core = a bright crater. A star has no surface features and no
+      // rings: now a LIMB-DARKENED red-orange disc (bright heart, dark
+      // limb), a continuous photosphere limb that HUGS the edge (a ring
+      // floats away from the body), and flare lobes that extend OUTWARD
+      // from the limb (the corona) — their radius pulses, so they never
+      // form a locked circle. No spots, no white crater, no face.
+      const pulse = 1 + 0.04 * Math.sin(t * 0.9);
+      const R = r * 1.5 * pulse;
+      for (let i = 0; i < 4; i++) {
+        const a = t * 0.12 + (i / 4) * TAU;
+        const fl = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.1));
+        strokeArc(ctx, x, y, R * 1.05 + fl * R * 0.4, a - 0.8 * fl, a + 0.8 * fl, Math.max(2, 5 * S), '#ff9638', 0.5 * fl, true);
+        strokeArc(ctx, x, y, R * 1.03 + fl * R * 0.24, a - 0.45 * fl, a + 0.45 * fl, Math.max(1.5, 3 * S), '#ffd27a', 0.55 * fl, true);
+      }
+      const body = discPts(x, y, R);
+      fillPoly(ctx, body, bodyC);                                  // dark limb
+      fillPoly(ctx, discPts(x, y, R * 0.78), mixHex(bodyC, '#ff9638', 0.45), 0.92); // warm mid
+      fillPoly(ctx, discPts(x, y, R * 0.45), mixHex(bodyC, '#ffd27a', 0.5), 0.92);  // bright heart
+      strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
+      // the photosphere limb — continuous, hugging the disc (additive)
+      strokeArc(ctx, x, y, R * 0.98, 0, TAU, Math.max(1.5, 2.5 * S), '#ffb060', 0.55, true);
     }
     ctx.globalAlpha = 1;
   }
@@ -3088,4 +4258,4 @@ export class Renderer {
 
 // Exported for the headless completeness gate (smoke Case N): the art
 // tables must be importable in Node (no browser globals at import time).
-export { SKINS, NEON_SKIN, BEATS };
+export { SKINS, NEON_SKIN, BEATS, makeTiles };

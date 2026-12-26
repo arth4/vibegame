@@ -130,6 +130,21 @@ skill still matters (kiting, saving the dash, baiting packs).
   (inkwell/frost), and solid objects (recognizable things: candy, stars,
   circuit traces, mushrooms, gears…) drawn with edges and fill, minimal
   halo. No batch of worlds may ship where every entry is a recoloured glow.
+  **Grounds must not tile visibly** (R44, player directive: "a very obvious
+  tile repeated look… unless the pattern very clearly lines up so you don't
+  notice the tiling, like the desert zigzag pattern"): a ground layer fails
+  if the eye can lock a repeat period — no even spacing of content (rows /
+  objects / patches), no N×N fields of blobs, and centre-symmetric bakes
+  are flip-proof (a mirrored band is the same band) so they must pass as a
+  NATURAL repetition instead. Exempt: patterns where regularity is the
+  subject (dune arcs, waves, checkered cloth, marble slabs, greek key,
+  growth rings). Passing tools: irregular layout (variable spacing / width
+  / size — the blackboard's rows), the per-cell flip (objects land at
+  different positions per cell), oversized tiles wider than the phone
+  viewport (no horizontal repeat), aperiodic noise. The check runs on
+  every theme — old and new — at creation and at every full re-shoot
+  (coordinator frame review + the FE's per-world question: "can you lock
+  a repeat period on this ground?").
   **Every world is a job description** (R42, player directive: "make sure
   they are all extremely unique and compelling" — e.g. "a theme where the
   player is a fish avoiding sharks, so enemies get bigger and fewer"):
@@ -160,8 +175,11 @@ skill still matters (kiting, saving the dash, baiting packs).
    drifting digits / THE OROBOROS ∞), **desert** (solid-arid — THE LIZARD /
    peppergrass beetles / THE SCORPION), **microbe** (solid-petri — THE
    CILLIATE / bacteria rods / THE VIRUS), **space** (celestial-glow — THE
-   COMET / the asteroid belt / THE RED GIANT; distinct from starlight's
-   constellations — this is a solar system, not a night sky). b45: **storm**
+   MOON / the asteroid belt / THE RED GIANT; distinct from starlight's
+   constellations — this is a solar system, not a night sky). R44 ruling: the
+   roster originally said THE COMET, but starlight already wears the comet —
+   two comet players fail the variety audit, so space is the moon that orbits
+   it. b45: **storm**
    (pattern-weather — THE WISP / rain streaks / THE THUNDERBIRD), **swamp**
    (glow+object — THE FIREFLY / midge swarm / THE HERON), **crystal**
    (pattern-faceted — THE SHARD / prism motes / THE GEM CORE), **mecha**

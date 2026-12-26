@@ -56,6 +56,7 @@ enjoyment.
 | **Game Designer** | Gameplay, mechanics, progression, pacing, player experience | `js/config.js` (tuning), `docs/design.md` | New mechanics, balance passes |
 | **Gameplay Developer** | Implements the systems that run the game | `js/game.js`, `js/entities.js`, `js/director.js`, `js/mutations.js` | Feature + bug work |
 | **Art Director** | Visual identity, graphics, silhouettes, UI look | `docs/art-direction.md`, `js/render.js`, `css/style.css` | New/changed visuals |
+| **Art Critic** | Aesthetic judgment: is each theme *beautiful* on its own, and *visually distinct* from every other theme in the campaign? | Nothing to own — **verdict only** | **Every world batch**, on one roster frame per world (player + enemies + Warden staged on the ground) |
 | **Audio Designer** | Music, SFX, the audio experience | `js/audio.js` | New sounds, intensity curve |
 | **Fun Evaluator** | Judges enjoyment; challenges bloat, pretension, boring mechanics. **Secondary mandate: Variety** — audit whether repeated play feels samey: do boss fights vary, does the environment change, does combat have rhythm (surge/siege/calm) instead of one texture forever? | Nothing to own — **verdict only** | **Every milestone. Often. Respect its calls.** |
 | **QA Engineer** | Tests, finds bugs, ensures reliability | `test/smoke.mjs`, bug reports | Before "done", after big changes |
@@ -84,8 +85,37 @@ design a slice → build a PLAYABLE slice →
 ### Parallelism, done safely
 - Delegate work that is **self-contained and non-overlapping** (one agent,
   one file) so parallel agents never edit the same file.
-- Review agents (Fun Evaluator, QA) are **read-only** and run in parallel.
+- Review agents (Fun Evaluator, QA, Art Critic) are **read-only** and run
+  in parallel.
 - The coordinator owns any file two agents might touch.
+
+### The Art Critic is the eye (player directive, R44)
+
+The FE judges *fun*, QA judges *correctness*; the Art Critic is the third
+independent verdict: *beauty and visual identity*.
+
+- Its three questions: (1) **On its own** — is this a beautiful frame:
+  composition, colour, silhouette, material, light? (2) **Against the
+  others** — could you tell this world apart from any other in the campaign
+  at a glance, or does it blur into the batch? (3) **Representation** —
+  do the drawn objects (the player, the enemy kinds, the Warden, the
+  background objects) actually look like what they are supposed to
+  represent — a cactus, a plate, a gear, a lily pad — or have they
+  collapsed into anonymous blobs and shapes? (Player directive, R44
+  follow-up: a world that is beautiful and distinct but whose things
+  don't read as their referents is still a failure of the form
+  directive — the R42 axis applied to individual objects, not just the
+  palette.)
+- Its input is one **roster frame** per world (harness scene `roster`:
+  player + the enemy kinds + the Warden, staged legibly on the world's
+  ground, real Renderer at phone scale — never a mockup). It judges each
+  theme individually, then makes a **comparative pass** across the whole
+  grid: which are the most beautiful, which are the samey, which two are
+  easiest to confuse.
+- It is **not a second Art Director.** It does not draw, spec, or fix; it
+  looks and says what is beautiful, what is muddy, what is samey. Its
+  findings are first-class directives, evaluated on their own merit —
+  same standing as the FE's fun findings.
 
 ## Definition of Done (all must be true)
 
@@ -120,6 +150,28 @@ design a slice → build a PLAYABLE slice →
   is drawn — glow vs. solid object vs. pattern — is a first-class axis of
   variety. A batch of worlds that are all "the same glow in a new colour" is
   a failure even if each one passes its individual legibility floor.
+- **No lockable tile period** — player directive, R44. A ground layer
+  fails the moment the eye can say "it repeats every X px": no even
+  spacing of content (rows / objects / patches), no N×N fields of blobs,
+  and centre-symmetric bakes are flip-proof (a mirrored fractal band is
+  the same band) — those must pass as a NATURAL repetition instead.
+  Exempt: patterns where regularity is the subject (dune arcs, waves,
+  checkered cloth, marble slabs, greek key, growth rings — they align so
+  cleanly the tiling is invisible; the desert is the player's positive
+  example). Passing tools: irregular layout (variable spacing / width /
+  size), the per-cell flip (objects land at different positions per
+  cell — but a MIRROR can't break a small-N lattice: a cactus pair
+  mirrors onto itself), per-cell positional jitter (margin-contained
+  object fields), oversized tiles wider than the phone viewport (no
+  horizontal repeat), aperiodic noise. Bakes must also be torus-exact
+  in LUMINANCE: a non-integer cycle count or an aperiodic noise field
+  leaves a brightness jump at the tile seam, and the flip's mirror
+  turns that jump into a visible cell patch (abyss strata caught it in
+  the re-shoot). The check runs on EVERY theme — old and new —
+  at creation and at every full re-shoot: coordinator frame review plus
+  the Fun Evaluator's per-world question ("can you lock a repeat period
+  on this ground?"). A world that tiles visibly is a failure even if its
+  palette and forms are otherwise distinct.
 - **Test early.** The core sim is written to run headless in Node
   (`test/smoke.mjs`) so logic is verified without a browser. Keep it that way.
 - **Browser-only code** (`render.js`, `ui.js`, `main.js`, `audio.js`) must

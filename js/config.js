@@ -147,9 +147,9 @@ export const CFG = {
   // simulation underneath is byte-identical. Depth 1 is always 'neon' (the
   // original cave); depth 2+ is a random draw from `active` that never
   // repeats the world you're in. `active` grows as skins land (R40-R42);
-  // `all` is the campaign's 11-world roadmap.
+  // `all` is the campaign's 20-world roadmap.
   themes: {
-    all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell', 'ocean'],
+    all: ['neon', 'ember', 'garden', 'abyss', 'candy', 'frost', 'circuit', 'myth', 'pantry', 'starlight', 'inkwell', 'ocean', 'numbers', 'desert', 'microbe', 'space', 'storm', 'swamp', 'crystal', 'mecha'],
     // R40: Frost/Abyss/Inkwell land — the pool now spans warm, cold, dark
     // and near-monochrome, so any adjacent pair in a run is a hard contrast.
     // R42: Candyland/Starlight/Circuit land — the campaign's first
@@ -157,13 +157,18 @@ export const CFG = {
     // not everything is a glowy blob).
     // R43: +4 SOLID-OBJECT worlds (ocean/garden/myth/pantry) — the second
     // object batch. ocean is the campaign's first `tune:` consumer.
-    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit', 'ocean', 'garden', 'myth', 'pantry'],
+    // R44: +4 (numbers/desert/microbe/space) — the third batch: a
+    // typographic pattern world (numbers), two solid-object worlds (desert,
+    // microbe), and the campaign's celestial-glow world (space). space is the
+    // second `tune:` consumer.
+    active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit', 'ocean', 'garden', 'myth', 'pantry', 'numbers', 'desert', 'microbe', 'space'],
     // Place nouns (FE's R40 condition): a name you can die "in". The R43
     // object batch gets real places — "the Myth" was an abstraction.
     names: {
       neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Undergrowth', abyss: 'the Abyss',
       candy: 'the Candyland', frost: 'the Frost Hollow', circuit: 'the Circuit', myth: 'the Marble Temple',
       pantry: 'the Picnic', starlight: 'the Starlight', inkwell: 'the Inkwell', ocean: 'the Open Water',
+      numbers: 'the Blackboard', desert: 'the Dune Sea', microbe: 'the Petri Dish', space: 'the Asteroid Belt',
     },
     // Per-world environment (R41 Art spec, probe-verified on the phone
     // model): brightness is IDENTITY — center pocket L* 26-41, abyss 15-20.
@@ -198,8 +203,12 @@ export const CFG = {
           // non-repeating anchors that break the lattice's wallpaper grid.
           // 0.05 was invisible on the bright base (ΔL ~+3) — 0.09 reads as
           // wide soft light pools while staying under the lattice (0.105).
-          { tile: 'geode', alpha: 0.09, s: 900, z: 0.05, drift: [2, 1.5], add: true },
-          { tile: 'frostFern', alpha: 0.075, s: 440, z: 0.06, drift: [4, 3], add: true },
+          { tile: 'geode', alpha: 0.09, s: 900, z: 0.05, drift: [2, 1.5], add: true, noflip: true },  // soft blob field: noflip (mirror-patch class, like farLights)
+          // b44 follow-up: the Julia damask was the lockable wallpaper grid
+          // (FE + Art Critic) — now aperiodic fern SPRIGS, 900px diverse
+          // field (bigger tile so a frame shows at most 1 copy), alpha up
+          // since thin lines need more than the old coast fill.
+          { tile: 'frostFern', alpha: 0.20, s: 900, z: 0.06, drift: [4, 3], add: true },
           { tile: 'iceLattice', alpha: 0.105, s: 560, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#cfe8ff', alpha: 0.065 },
@@ -222,7 +231,10 @@ export const CFG = {
       abyss: {
         bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
         ground: [
-          { tile: 'farLights', alpha: 0.045, s: 900, z: 0.05, drift: [3, 2], add: true },
+          // re-shoot catch: like duneRipples, the flip mirrored the soft
+          // blob field between cells (faint but visible density patch) —
+          // soft blob fields are the noflip class.
+          { tile: 'farLights', alpha: 0.045, s: 900, z: 0.05, drift: [3, 2], add: true, noflip: true },
           { tile: 'strata', alpha: 0.08, s: 400, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#6fd8c8', alpha: 0.06 },
@@ -261,7 +273,10 @@ export const CFG = {
           { tile: 'gumdrops', alpha: 0.62, s: 900, z: 0.05, drift: [2, 1.5], add: false }, // source-over mounds (non-repeating anchor)
           // R42 fold (solid, not a glow pool): the fudge braise is a FLAT
           // source-over mottle — chocolate texture, not a braise of light.
-          { tile: 'candyFudge', alpha: 0.08, s: 440, z: 0.06, drift: [3, 2], add: false }, // flat fudge mottle
+          // R44 re-shoot fold: noflip — the flip mirrored the smooth mottle
+          // into a visible fold line on each cell seam; mottle layers draw
+          // unflipped (the flip only earns its keep on object fields).
+          { tile: 'candyFudge', alpha: 0.08, s: 440, z: 0.06, drift: [3, 2], add: false, noflip: true }, // flat fudge mottle
           { tile: 'sprinkles', alpha: 0.90, s: 420, z: 0.12, drift: [0, 0], add: false }, // solid jimmies (the fingerprint)
         ],
         dust: { color: '#ffc8e0', alpha: 0.06 },
@@ -328,10 +343,12 @@ export const CFG = {
           // 0.16 → 0.20 (R43 FE fold #5): ocean-plain was the murkiest empty
           // world — the shafts carry "open water," so a touch more contrast.
           { tile: 'godRays', alpha: 0.20, s: 900, z: 0.05, drift: [1.2, 0.5], add: true },   // light shafts (anchor)
-          { tile: 'seaFloor', alpha: 0.34, s: 700, z: 0.07, drift: [0, 0], add: false },     // sand mottle (source-over)
+          { tile: 'seaFloor', alpha: 0.34, s: 700, z: 0.07, drift: [0, 0], add: false, noflip: true }, // sand mottle (source-over)
           // 0.8 → 0.55 (b43 self-review): the v1 coral cross-grid outshouted
           // the sardine swarm; the heads are set-dressing, not confetti.
-          { tile: 'coral', alpha: 0.5, s: 900, z: 0.12, drift: [0, 0], add: false },        // coral + kelp (fingerprint, tile > view width)
+          // FE flag: the kelp strands repeated at the same cell-to-cell
+          // positions — the per-cell offset breaks the strand lattice.
+          { tile: 'coral', alpha: 0.5, s: 900, z: 0.12, drift: [0, 0], add: false, jit: 20 },        // coral + kelp (fingerprint, tile > view width)
         ],
         dust: { color: '#8fd8e8', alpha: 0.05 },
         wall: {   // the waterline — deep band, bubble rim, light-shaft pulse
@@ -347,7 +364,7 @@ export const CFG = {
       garden: {
         bg0: '#08240e', bg1: '#245a1e', hue: 122, vign: '#020a04',
         ground: [
-          { tile: 'meadow', alpha: 0.30, s: 800, z: 0.05, drift: [1.5, 1], add: false },    // grass mottle (anchor)
+          { tile: 'meadow', alpha: 0.30, s: 800, z: 0.05, drift: [1.5, 1], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 0.06, drift: [0, 0], add: false },    // dirt mottle (source-over)
           // 0.70 → 0.48 (R43 FE fold #3): the flowers and the aphid swarm sat
           // at the same size/weight, so "what hunts me" competed with "what's a
@@ -391,8 +408,10 @@ export const CFG = {
           // grid read as a giant chessboard); crumbs rise to the mid layer;
           // the plates + real fork/knife are the fingerprint, softened.
           { tile: 'tablecloth', alpha: 0.13, s: 700, z: 0.05, drift: [0, 0], add: false }, // checkered cloth (surface)
-          { tile: 'crumbs', alpha: 0.45, s: 500, z: 0.08, drift: [2, 1.5], add: false },   // crumb mottle (source-over)
-          { tile: 'utensils', alpha: 0.5, s: 800, z: 0.11, drift: [0, 0], add: false },    // plates + fork/knife (fingerprint)
+          { tile: 'crumbs', alpha: 0.45, s: 500, z: 0.08, drift: [2, 1.5], add: false, noflip: true }, // crumb mottle (source-over)
+          // FE flag: plate clusters + cutlery sat on a lockable 2x3 lattice
+          // — the per-cell offset breaks it.
+          { tile: 'utensils', alpha: 0.5, s: 800, z: 0.11, drift: [0, 0], add: false, jit: 25 },    // plates + fork/knife (fingerprint)
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
         wall: {   // the table edge — wood band, warm rim, warm pulse
@@ -400,6 +419,204 @@ export const CFG = {
           rim: '#d89850', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
           detail: 'seam', detailRgb: '#e8b070', detailA: 0.26, detailW: 1.3, detailGap: 40, detailAdd: true,
           pulse: '#f0c080', pulseA: 0.30,
+        },
+      },
+      // NUMBERS (R44): the blackboard — chalk dust mottle under faint erased
+      // equations. Typographic PATTERN world: the swarm is chalk glyphs, the
+      // Warden is a giant chalk infinity that loops. Chalk is flat stroke,
+      // so the object draw path (fill/stroke, no halo) is its natural home.
+      numbers: {
+        // b44 player fold: a blackboard is a DARK flat slate with BRIGHT
+        // chalk — v1 was a mid-bright green with faint marks, so the board
+        // itself disappeared. Now dark slate (abyss-adjacent, the dark end
+        // of the band) with the chalk layer pushed to real contrast.
+        bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
+        ground: [
+          // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
+          // the phone viewport in BOTH directions (1440 was still 2.2
+          // copies tall: the frame showed the board + a mirrored copy,
+          // same rows visible twice). One continuous board; the 2x chalk
+          // upscale is the point (chalk from arm's length is soft).
+          { tile: 'chalkDust', alpha: 0.30, s: 2880, z: 0.05, drift: [0.6, 0.4], add: false, noflip: true },  // dust grain + eraser scrubs (anchor)
+          { tile: 'equations', alpha: 0.34, s: 2880, z: 0.10, drift: [0, 0], add: false, jit: 15 },          // written equation rows (fingerprint)
+        ],
+        dust: { color: '#cfe8d8', alpha: 0.04 },
+        wall: {   // the board's wooden frame — dark band, chalk-dust rim, chalk pulse
+          band: [8, 18, 14], bandW: 13,
+          rim: '#cfe8d8', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#b8d8c8', detailA: 0.22, detailW: 1.3, detailGap: 36, detailAdd: true,
+          pulse: '#e0f0e0', pulseA: 0.28,
+        },
+      },
+      // DESERT (R44): a dune sea — wind-ripple bands over cracked sand with
+      // saguaro anchors. The brightest ground in the campaign: sun-bleached
+      // tan, dark beetles, a gold lizard.
+      desert: {
+        // b44 FE fold #1: the "brightest ground in the campaign" promise
+        // never landed — v1 read as dark mud. True sun-bleached tan now.
+        // b44 FE re-shoot fold #5 (optional, landed): "tan at dusk" — the
+        // base sand was one notch too dark for the "brightest ground in the
+        // campaign" promise; true sun-bleached now (the dune arcs carry it).
+        bg0: '#5f3d1c', bg1: '#b08a48', hue: 38, vign: '#1a0e04',
+        ground: [
+          // re-shoot catch: the global per-cell FLIP mirrored the broad arcs
+          // between cells — a soft-brightness cell patch (visible rectangle
+          // in the roster, sub-threshold to the luminance probe). Pre-flip
+          // b43 passed with these exact tiles; noflip restores that state
+          // (soft pattern layers are the noflip class).
+          { tile: 'duneRipples', alpha: 0.38, s: 800, z: 0.05, drift: [1, 0.4], add: false, noflip: true },  // broad dune arcs (anchor)
+          { tile: 'sandCracks', alpha: 0.35, s: 600, z: 0.07, drift: [0, 0], add: false },     // dry-mud cracks (source-over)
+          // FE flag: the cactus PAIR mirrored onto the same pair — a mirror
+          // can't break a 2-object lattice; the per-cell offset can.
+          { tile: 'cacti', alpha: 0.55, s: 900, z: 0.11, drift: [0, 0], add: false, jit: 25 }, // saguaros (fingerprint)
+        ],
+        dust: { color: '#e8c890', alpha: 0.05 },
+        wall: {   // the dune ridge — sand band, warm rim, heat pulse
+          band: [56, 36, 16], bandW: 14,
+          rim: '#e8b060', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#d8a050', detailA: 0.28, detailW: 1.3, detailGap: 30, detailAdd: true,
+          pulse: '#f0c878', pulseA: 0.32,
+        },
+      },
+      // MICROBE (R44): a petri dish from above — the arena circle IS the
+      // dish. Agar gel under colony dots + growth rings. Pink bacteria on
+      // green agar; the Warden is a spiked virus.
+      microbe: {
+        bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
+        ground: [
+          { tile: 'agarBase', alpha: 0.30, s: 700, z: 0.05, drift: [0.4, 0.3], add: false, noflip: true }, // agar gel mottle (anchor)
+          { tile: 'agarRings', alpha: 0.12, s: 900, z: 0.07, drift: [0, 0], add: false },      // growth rings (faint)
+          { tile: 'colonies', alpha: 0.55, s: 800, z: 0.11, drift: [0, 0], add: false },       // colony dot clusters (fingerprint)
+        ],
+        dust: { color: '#a8d890', alpha: 0.05 },
+        wall: {   // the dish rim — b44 FE fold #7: rust-brown → glassy
+          // pale blue-white (a petri dish's edge is glass, not dirt)
+          band: [24, 32, 30], bandW: 13,
+          rim: '#cfe8e0', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#d8f0e8', detailA: 0.24, detailW: 1.3, detailGap: 34, detailAdd: true,
+          pulse: '#e0f8f0', pulseA: 0.30,
+        },
+      },
+      // SPACE (R44): the asteroid belt — a solar system, not a night sky
+      // (starlight is constellations; this is rock and starlight). Star
+      // field + nebula haze + one distant banded planet. Second `tune:`
+      // consumer: the belt is roomier and the rocks bigger/slower than a
+      // cave swarm (the red giant included).
+      space: {
+        bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
+        tune: { spawn: 0.8, scale: 1.3 },   // R44: the belt is roomier; rocks + giant run bigger/slower
+        ground: [
+          { tile: 'starField', alpha: 0.8, s: 700, z: 0.04, drift: [0.8, 0.3], add: true },   // stars + dust (anchor, additive)
+          { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 0.05, drift: [0.3, 0.1], add: true }, // milky haze (additive)
+          { tile: 'farPlanet', alpha: 0.4, s: 1440, z: 0.08, drift: [0, 0], add: false },     // one quiet gas giant (fingerprint; tile > phone viewport width)
+        ],
+        dust: { color: '#8898c8', alpha: 0.05 },
+        wall: {   // the belt's edge — deep-space band, starlight far-light rim
+          band: [8, 10, 26], bandW: 13,
+          rim: '#98a8e8', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'farlight', detailRgb: '#7888c8', detailA: 0.20, detailW: 8, detailGap: 0, detailAdd: true,
+          pulse: '#b8c8f0', pulseA: 0.32,
+        },
+      },
+      // STORM (b45): the Tempest — a bruised slate-VIOLET sky (AC directive:
+      // NOT a fourth navy; hue 255 kept at LOW saturation = weather, not
+      // amethyst — crystal owns the saturated violet). Pattern-weather:
+      // mottle + cumulus + puddles. Third `tune:` consumer: a storm is
+      // DENSE and FAST (the opposite knob from ocean/space's roomy).
+      storm: {
+        bg0: '#120f1a', bg1: '#262036', hue: 255, vign: '#06050a',
+        tune: { spawn: 1.2, scale: 0.9 },
+        ground: [
+          // continuous mottle = the noflip class (the flip would fold a
+          // smooth field into seam lines); torus-safe pnoise, no period.
+          { tile: 'stormMottle', alpha: 0.22, s: 700, z: 0.05, drift: [2.5, 1.5], add: true, noflip: true }, // bruised sky mottle (anchor)
+          // 4-5 DIVERSE cumulus per 900px tile, 170px margin, per-cell
+          // flip + jitter (the coral recipe): a pair can't mirror onto
+          // itself, the offset breaks the strand lattice.
+          { tile: 'cumulus', alpha: 0.55, s: 900, z: 0.07, drift: [1.6, 0.8], add: false, jit: 25 }, // big cumulus (fingerprint)
+          { tile: 'puddles', alpha: 0.4, s: 480, z: 0.12, drift: [0, 0], add: false, jit: 15 }, // rain puddles, bright rim (detail)
+        ],
+        dust: { color: '#c8d8f0', alpha: 0.04 },
+        wall: {   // the storm's edge — dark cloud band, rain far-light rim, lightning pulse
+          band: [10, 13, 19], bandW: 14,
+          rim: '#8fa8c8', rimA: 0.14, rimW: 2, rimSide: 'outer', rimAdd: true,
+          detail: 'farlight', detailRgb: '#5a6a8a', detailA: 0.22, detailW: 7, detailGap: 0, detailAdd: true,
+          pulse: '#d8e8ff', pulseA: 0.30,
+        },
+      },
+      // SWAMP (b45): the Bog — the campaign's only glow+object HYBRID: a
+      // muddy teal-brown bog (hue 110, clearly not Garden's sunlit green)
+      // where the GLOW channel is life (fireflies, glowing pools) and the
+      // OBJECT channel is the lily pad — the DOMINANT ground object
+      // (AC directive: flat dark circles = a form the batch hasn't had).
+      swamp: {
+        bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
+        ground: [
+          { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 0.05, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
+          // the pad IS the frame: 7-9 pads per 900 tile, varied size,
+          // 150px margin, per-cell flip + jitter (coral recipe).
+          { tile: 'lilyPads', alpha: 0.65, s: 900, z: 0.08, drift: [0.5, 0.3], add: false, jit: 20 }, // lily pads (fingerprint, dominant)
+          // the pools whisper, the firefly beat speaks: 2 dark pools with
+          // a bright green rim ring, additive glow accent.
+          { tile: 'glowPool', alpha: 0.5, s: 900, z: 0.10, drift: [0, 0], add: true, jit: 20 }, // glow pools (detail)
+        ],
+        dust: { color: '#b8d890', alpha: 0.04 },
+        wall: {   // the bank — dark mud band, moss rim, glow pulse
+          band: [12, 16, 8], bandW: 14,
+          rim: '#90b870', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#6a8a50', detailA: 0.30, detailW: 1.2, detailGap: 30, detailAdd: true,
+          pulse: '#b8e880', pulseA: 0.26,
+        },
+      },
+      // CRYSTAL (b45): the Geode — the campaign's only violet ground
+      // (hue 275, saturated — the AC gave the bruised grey-violet to
+      // storm). Pattern-FACETED: quantised flat facets (per-facet VALUE
+      // contrast), jagged veins, small geodes. NO regular grid
+      // (crystal growth is aperiodic — the R44 trap).
+      crystal: {
+        bg0: '#100a1c', bg1: '#2a1844', hue: 275, vign: '#050310',
+        ground: [
+          // pnoise QUANTISED to 4 flat levels = angular facets; aperiodic
+          // noise, no lockable period. noflip: a quantised field is the
+          // continuous-mottle class (a mirrored facet band folds at seams).
+          { tile: 'facetMottle', alpha: 0.5, s: 900, z: 0.05, drift: [0, 0], add: false, noflip: true }, // flat facets (anchor)
+          // 4 jagged bright veins per 900 tile, 150px margin, rng layout.
+          { tile: 'crystalVeins', alpha: 0.7, s: 900, z: 0.09, drift: [0.6, 0.3], add: true, jit: 20 }, // veins (fingerprint)
+          { tile: 'geodeDots', alpha: 0.8, s: 480, z: 0.12, drift: [0, 0], add: false, jit: 15 }, // small geodes (detail)
+        ],
+        dust: { color: '#d0a8f0', alpha: 0.04 },
+        wall: {   // the geode rim — dark violet band, amethyst rim, prismatic pulse
+          band: [14, 8, 24], bandW: 14,
+          rim: '#c090f0', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
+          detail: 'seam', detailRgb: '#9060c0', detailA: 0.30, detailW: 1.2, detailGap: 26, detailAdd: true,
+          pulse: '#e0c0ff', pulseA: 0.30,
+        },
+      },
+      // MECHA (b45): the Foundry — solid-industrial: steel grey + RUST
+      // (AC directive: Circuit's green/gold has never touched rust).
+      // Object-scale, not trace-scale: BIG plates (1-2 per 900px tile —
+      // the marble-slab class, regularity IS the subject), flanged pipes,
+      // oil stains. The only boxy Warden in the campaign.
+      mecha: {
+        bg0: '#141210', bg1: '#2e2822', hue: 35, vign: '#070505',
+        ground: [
+          // BIG plates: 2-3px seams + rivets, the seam layout mirrors per
+          // cell (flip) so no two neighbours match. Full-tile opaque: no
+          // jitter (a shift band would show on a continuous surface).
+          { tile: 'plateGrid', alpha: 0.85, s: 900, z: 0.05, drift: [0, 0], add: false }, // foundry plates (anchor)
+          // 1 horizontal + 1 vertical pipe per 900 tile, flange rings at
+          // regular spacing (natural-repetition class), 170px margin.
+          { tile: 'pipes', alpha: 0.7, s: 900, z: 0.09, drift: [0, 0], add: false, jit: 18 }, // flanged pipes (fingerprint)
+          // source-over dark stains = the inkwell-wash class (passed at
+          // 640px with noflip); rust streaks in the tile.
+          { tile: 'oilStains', alpha: 0.45, s: 640, z: 0.12, drift: [0, 0], add: false, noflip: true }, // oil + rust (detail)
+        ],
+        dust: { color: '#e8c890', alpha: 0.04 },
+        wall: {   // the foundry wall — dark steel band, rivet seams, amber warning pulse
+          band: [18, 15, 12], bandW: 16,
+          rim: '#8a7050', rimA: 0.20, rimW: 2.4, rimSide: 'inner', rimAdd: false,
+          detail: 'pillar', detailRgb: '#6a5a44', detailA: 0.40, detailW: 2.4, detailGap: 30, detailAdd: false,
+          pulse: '#e8a848', pulseA: 0.32,
         },
       },
     },
