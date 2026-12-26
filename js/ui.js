@@ -48,7 +48,7 @@ export function createUI(root, game, meta) {
     </div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b30 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b32 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -67,6 +67,7 @@ export function createUI(root, game, meta) {
 
   <div id="gameover" class="overlay hidden">
     <h2 id="go-title">You faded into the dark</h2>
+    <div id="go-cause" class="go-cause"></div>
     <div class="stats"></div>
     <div class="cta">CLICK or press <b>ENTER</b> to descend again</div>
     <button id="fs-btn-over" class="fs-btn">&#9974; FULLSCREEN</button>
@@ -84,7 +85,7 @@ export function createUI(root, game, meta) {
     pauseBtn: q('#pause-btn'),
     title: q('#title'), titleBest: q('.tb'), strand: q('#strand'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
-    gameover: q('#gameover'), goTitle: q('#go-title'), stats: q('.stats'),
+    gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), stats: q('.stats'),
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
   };
 
@@ -233,6 +234,7 @@ export function createUI(root, game, meta) {
 
   function showGameOver(stats, best, newBest, lumensEarned) {
     el.goTitle.textContent = newBest ? 'A new record in the deep' : 'You faded into the dark';
+    el.goCause.textContent = stats.cause ? '— ' + stats.cause : '';
     el.stats.innerHTML = `
       <div class="big">${stats.score.toLocaleString()}</div>
       <div class="newbest ${newBest ? 'on' : ''}">${newBest ? 'NEW BEST' : 'BEST ' + best.toLocaleString()}</div>

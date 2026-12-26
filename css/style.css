@@ -174,6 +174,8 @@ h1 {
   text-shadow: 0 0 40px rgba(255,211,106,0.35);
 }
 h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 800; letter-spacing: 0.24em; color: var(--ink); }
+/* Cause of death (R32): the small story line under the game-over title. */
+.go-cause { margin: calc(6px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(11px, calc(17px * var(--us, 1))); font-style: italic; color: var(--muted); letter-spacing: 0.08em; }
 .tag { margin: 0; font-size: max(10px, calc(15px * var(--us, 1))); letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
 .lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: max(10px, calc(14px * var(--us, 1))); }
 .lsub .keys { color: var(--amber); }

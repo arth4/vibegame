@@ -320,5 +320,56 @@ function checkState(g) {
   console.log('F novel cards| hollow, flare dash, seed, feast, fever, last light — all asserted');
 }
 
+// --- G: death means something (R32) — chained-hurt pain + cause of death ----
+{
+  const { g, ev } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9; // no level-ups, no heal
+  const dt = 1 / 60;
+  const wait = (frames) => { for (let k = 0; k < frames; k++) g.update(dt); }; // real sim time (update clamps dt to 1/30)
+
+  // Chain pain: the 2nd hit inside the window lands +15% harder...
+  const h0 = p.hp;
+  g.damagePlayer(10, null, false, 'spore');
+  const first = h0 - p.hp;
+  wait(30);                                 // 0.5s later — inside the 2s window
+  const h1 = p.hp;
+  g.damagePlayer(10, null, false, 'spore');
+  const second = h1 - p.hp;
+  assert(Math.abs(first - 10) < 0.01, `G: first hit is unescalated (${first.toFixed(1)})`);
+  assert(Math.abs(second - 11.5) < 0.01, `G: 2nd hit in the window escalates +15% (${second.toFixed(1)})`);
+
+  // ...caps at +40%...
+  for (let i = 0; i < 6; i++) { wait(30); g.damagePlayer(10, null, false, 'spore'); }
+  const h2 = p.hp;
+  wait(30);
+  g.damagePlayer(10, null, false, 'spore');
+  assert(Math.abs((h2 - p.hp) - 14) < 0.01, `G: chain pain caps at +40% (got ${(h2 - p.hp).toFixed(1)})`);
+
+  // ...and decays: after the window a lone hit is unescalated again.
+  for (let i = 0; i < 140; i++) g.update(dt); // ~2.3s
+  const h3 = p.hp;
+  g.damagePlayer(10, null, false, 'spore');
+  assert(Math.abs((h3 - p.hp) - 10) < 0.01, `G: chain decays after the window (${(h3 - p.hp).toFixed(1)})`);
+
+  // Cause of death: the killing blow is what the game-over screen names.
+  p.hp = 5;
+  const mob = makeEnemy('husk', p.x + 20, p.y, 1);
+  g.enemies.push(mob);
+  g.damagePlayer(20, mob, false);           // a mob's teeth
+  assert(g.mode === 'gameover', 'G: the killing blow kills');
+  assert(ev.gameover && ev.gameover.cause === 'swarmed by the husks',
+    `G: gameover names the cause (${ev.gameover && ev.gameover.cause})`);
+
+  // Every other path classifies (direct causeOf checks — no extra deaths needed).
+  assert(g.causeOf({ boss: true }, true) === 'the Warden', 'G: Warden contact names the Warden');
+  assert(g.causeOf(null, true, 'shockwave') === 'the Warden’s shockwave', 'G: shockwave is named');
+  assert(g.causeOf(null, true, 'spore') === 'the Warden’s spores', 'G: Warden spores are named');
+  assert(g.causeOf(null, false) === 'eaten by spores', 'G: mob spores are named');
+  checkState(g);
+  console.log('G death      | chain pain (escalate/cap/decay) + cause of death — all asserted');
+}
+
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
 process.exit(failures === 0 ? 0 : 1);

@@ -6,6 +6,13 @@ export const CFG = {
     maxHp: 100,
     speed: 250,          // px/sec — beats every mob so kiting works
     invuln: 0.6,         // seconds of i-frames after being hit
+    // Chained-hurt pain (R32): a hit landing within the window of the last one
+    // "chains" — damage escalates per chained hit, so a swarm closing in feels
+    // like a spiral (and "overrun" becomes a legible, avoidable state) instead
+    // of uniform chip. The cap keeps a pinned player bounded.
+    hurtChainWindow: 2,  // seconds
+    hurtChainStep: 0.15, // +15% damage per chained hit (2nd hit in the chain)
+    hurtChainCap: 0.4,   // ...capped at +40% (4th chained hit and beyond)
   },
 
   dash: {

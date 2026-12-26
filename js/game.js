@@ -120,6 +120,7 @@ export class Game {
     this.motes = [];
     this.particles = [];
     this.director = makeDirector();
+    this.lastCause = null; // a new run names no death until one happens
     this.player = this.freshPlayer();
   }
 
@@ -133,6 +134,7 @@ export class Game {
       xp: 0,
       xpNext: CFG.xp.basePerLevel,
       invuln: 0,
+      hurtChain: 0, hurtChainT: 0, // chained-hurt pain (R32)
       lastLightSpent: false,
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
       facing: 0,
@@ -238,7 +240,7 @@ export class Game {
       updateEProj(p, this, dt);
       const pl = this.player;
       if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
-        if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null, !!p.boss); }
+        if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null, !!p.boss, 'spore'); }
         p.dead = true;
       }
     }
@@ -317,6 +319,7 @@ export class Game {
 
     if (p.dashCd > 0) p.dashCd -= dt;
     if (p.invuln > 0) p.invuln -= dt;
+    if (p.hurtChainT > 0) { p.hurtChainT -= dt; if (p.hurtChainT <= 0) p.hurtChain = 0; }
     if (p.stats.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * dt);
   }
 
@@ -517,7 +520,7 @@ export class Game {
     if (!sw.hit && pl.invuln <= 0 && !pl.dashActive &&
         Math.abs(dist(pl.x, pl.y, sw.x, sw.y) - sw.r) < pl.radius + 14) {
       sw.hit = true;
-      this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true); // Warden-originated: base dmg × the Warden's own depthScale multiplier
+      this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier
     }
     if (sw.r > sw.max) this.shockwave = null;
   }
@@ -590,18 +593,33 @@ export class Game {
     }
   }
 
-  damagePlayer(amount, src, bossHit = false) {
+  // Cause of death (R32): the game-over line. Every damage path classifies
+  // from (src, bossHit, cause) — `cause` only disambiguates the two
+  // src=null, bossHit=true paths (Warden spores vs the shockwave).
+  causeOf(src, bossHit, cause) {
+    if (bossHit) return src ? 'the Warden' : (cause === 'shockwave' ? 'the Warden’s shockwave' : 'the Warden’s spores');
+    if (src) return 'swarmed by the ' + src.kind + 's'; // "by the darts" reads as a swarm, not a board game (FE)
+    return 'eaten by spores';
+  }
+
+  damagePlayer(amount, src, bossHit = false, cause) {
     const p = this.player;
     // Hollow Light: while dim, mob damage is void — but the Warden's teeth
     // (bossHit) still land. Checked FIRST: no i-frames, streak reset, or
     // hurt feedback for a hit that never happens.
     if (this.dim && p.stats.dimVeil && !bossHit) return;
-    p.hp -= amount;
+    // Chained-hurt pain (R32): hits landing inside the window escalate, so a
+    // swarm closing in feels like a spiral, not uniform chip.
+    p.hurtChain += 1;
+    p.hurtChainT = CFG.player.hurtChainWindow;
+    const pain = 1 + Math.min(CFG.player.hurtChainCap, (p.hurtChain - 1) * CFG.player.hurtChainStep);
+    this.lastCause = this.causeOf(src, bossHit, cause);
+    p.hp -= amount * pain;
     this.streak = 0; // a hit breaks the beacon
     this.streakT = 0;
     p.invuln = CFG.player.invuln;
-    this.addShake(7);
-    this.flash(0.12, '#ff4d6d');
+    this.addShake(7 + (pain - 1) * 10); // a full chain shakes ~50% harder than a lone hit
+    this.flash(0.12 + (pain - 1) * 0.1, '#ff4d6d');
     burst(this, p.x, p.y, '#ff6b81', 12, 200, 0.4);
     this.audio.play('hurt');
     if (src && p.stats.thorns > 0) this.damageEnemy(src, amount * p.stats.thorns);
@@ -629,6 +647,7 @@ export class Game {
     this.emit('gameover', {
       score: this.score, kills: this.kills,
       time: this.time, level: this.player.level, depth: this.depth,
+      cause: this.lastCause, // the last hit that landed (the killing blow)
     });
   }
 
