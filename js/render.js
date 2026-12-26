@@ -74,14 +74,17 @@ export class Renderer {
     // 720p -> 1.0. A landscape phone shows a wide, SHORT band, so zoom out a
     // bit more there: the arena was reading as cropped/zoomed (playtest).
     const small = Math.min(w, h);
-    // Phone viewports: one fixed divisor for portrait AND landscape, so every
-    // phone class sees the same world scale. 760 (playtest b19: "the camera
-    // shows a much smaller area than PC, like a big factor") — ~2x the arena
-    // area of the old 520/640. This is near the playability floor: below
-    // ~0.4 zoom the 5px bullets and motes go sub-pixel on a 720p screen.
-    // (The R15 "zoom may only go out" clamp is long gone; the fullscreen
-    // viewport jump is countered upstream by main.js pinViewport.)
-    const div = small < 600 ? 760 : 520;
+    // Phone viewports: the short edge maps to the PC's short edge in WORLD
+    // units (1080). A landscape phone then shows the SAME arena rectangle
+    // the PC shows — 1080 world px tall (vs the PC's 1080) and wider on the
+    // sides — and a portrait phone the same scale, taller
+    // (playtest b21: "emulate the PC appearance on phone as much as
+    // possible; landscape should be very close to PC"). Sprites are drawn
+    // at fixed screen size, so zooming out never makes them sub-pixel — it
+    // only shows more of the arena, which is exactly the ask.
+    // (The fullscreen viewport jump is countered upstream by main.js
+    // pinViewport; the R15 zoom clamp is long gone.)
+    const div = small < 600 ? 1080 : 520;
     this.vs = Math.min(1, small / div);
     this.game.setCamera(w, h, this.vs);
   }
