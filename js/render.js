@@ -80,10 +80,15 @@ for (let i = 0; i < 26; i++) {
   // it outran the world, not just the background. R59.7 PLAYER DIRECTIVE
   // (device): "no parallax may move faster than the player relative to
   // enemies — parallax should only SLOW layers, never increase." The
-  // fly-past cue is retired: the band is now 0.85-0.98 — the closest
-  // layer (well above the far-dust 0.15-0.5 band) but a hair BEHIND world
-  // speed: a near mist drifting, never a layer ahead of the world.
-  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 0.85 + rand(0, 0.13), r: rand(2.2, 4.6), tw: rand(0, TAU) });
+  // fly-past cue is retired. R59.8 PLAYER DIRECTIVE (device): "always make
+  // sure there is at least 1 background layer with z=1 so the player can
+  // get a true reference from that" → refined: "just check each theme for
+  // the closest layer to 1 and set it to 1 (if multiple at same then do
+  // them both)". The near dust IS the layer closest to 1 in every theme
+  // (ground < 0.15, far dust 0.15-0.5), so the whole layer sits at exactly
+  // z = 1.0: world speed, the 1:1 reference. The gate (Case O + T) is the
+  // general rule: in every theme the highest-z layer must be exactly 1.0.
+  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.0, r: rand(2.2, 4.6), tw: rand(0, TAU) });
 }
 
 // Signature beats (R40; alphas re-derived R41): one ambient motion per
@@ -3792,16 +3797,13 @@ export class Renderer {
       const twk = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
       this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), env.dust.color, env.dust.alpha * twk * m.z * 2 * vis);
     }
-    // Near dust (R47 close reference) — R59.8 (player): "make it background."
-    // R59.7 made it a hair SLOWER than the world (z 0.85-0.98, parallax
-    // never speeds a layer up — Case T gates z <= 1.0), and a layer slower
-    // than the world only reads correctly from BEHIND it: it is now drawn
-    // here in the background, right in front of the far dust. It is the
-    // CLOSEST background band — biggest, sharpest (R59.4 focus rule: sharp
-    // core + tight halo; the far dust stays soft), brightest — the eye's
-    // near reference against the far parallax crawling at ~10% speed.
-    // Screen space with the same wrap as BG_MOTES; the world's own dust
-    // colour, the per-world env.near.alpha (Case O floor 0.28).
+    // Near dust (R47 close reference) — R59.8 (player): "make it background"
+    // + "each theme's layer closest to 1 sits at exactly 1". The closest
+    // background band — biggest, sharpest (R59.4 focus rule: sharp core +
+    // tight halo; the far dust stays soft), brightest — at z = 1.0:
+    // world speed, the 1:1 reference the eye measures its own speed
+    // against. Screen space with the same wrap as BG_MOTES; the world's
+    // own dust colour, the per-world env.near.alpha (Case O floor 0.28).
     {
       const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
       const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };

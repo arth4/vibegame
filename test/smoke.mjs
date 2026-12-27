@@ -1160,23 +1160,30 @@ function checkState(g) {
 // frame, this has become a recurring error… there should always be a close
 // parallax layer to give the players movement a reference to compare to" +
 // "add a check for it and test all current and future themes."
-// The close reference is NEAR_DUST — the CLOSEST band (z 0.85-0.98: above
-// the far-dust 0.15-0.5 band, below world speed). R59.7 player directive
-// (device): "no parallax may move faster than the player relative to
-// enemies — parallax should only slow layers, never increase." The R47
-// fly-past cue (z > 1) is retired; the close reference now works by
-// PROXIMITY (biggest, sharpest, brightest band), not by outrunning the
-// world. It must be VISIBLE per world: env.near.alpha, floor 0.28
-// (below that it is sub-perception on the dark worlds). And a FAR band
-// (ground z ≤ 0.12) must exist to compare against: near only means
-// something when far is there.
+// The close reference is NEAR_DUST — the CLOSEST band, at exactly z = 1.0
+// (world speed — R59.8: the layer closest to 1 in every theme sits at 1,
+// the true 1:1 reference), above the far-dust 0.15-0.5 band, drawn in the
+// background (R59.8: "make it background"). R59.7 player directive (device):
+// "no parallax may move faster than the player relative to enemies —
+// parallax should only slow layers, never increase" — the R47 fly-past cue
+// (z > 1) is retired; 1.0 is the ceiling AND the near layer's place. It
+// must be VISIBLE per world: env.near.alpha, floor 0.28 (below that it is
+// sub-perception on the dark worlds). And a FAR band (ground z ≤ 0.12)
+// must exist to compare against: near only means something when far is
+// there.
 {
   assert(Array.isArray(NEAR_DUST) && NEAR_DUST.length >= 20, 'O: NEAR_DUST — the close parallax layer exists');
-  // R59.7: the band must stay the CLOSEST layer (above the far-dust band,
-  // z > 0.5) and a hair BEHIND world speed (z <= 1.0): a slow close
-  // reference, never a layer outrunning the world.
-  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z > 0.5 && m.z <= 1.0,
-    `O: NEAR_DUST mote z ${m.z} in (0.5, 1.0] — the closest band, but parallax never speeds a layer up`);
+  // R59.8 (device): "always make sure there is at least 1 background layer
+  // with z=1 so the player can get a true reference from that" → "just
+  // check each theme for the closest layer to 1 and set it to 1 (if
+  // multiple at same then do them both)". NEAR_DUST is the layer closest
+  // to 1 in every theme, so the WHOLE layer sits at exactly z = 1.0:
+  // world speed, the 1:1 reference. Without it the eye has nothing to
+  // measure its own speed against. (R59.7's ceiling still holds — 1.0 is
+  // the ceiling: parallax never speeds a layer UP, and 1.0 is the closest
+  // layer's place, not an overshoot.)
+  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z === 1.0,
+    `O: NEAR_DUST mote z ${m.z} === 1.0 — the near layer IS the world-speed reference`);
   for (const w of CFG.themes.active) {
     const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
     // b57 (device): the 0.12-0.18 band proved sub-perception on a real phone
@@ -1195,7 +1202,7 @@ function checkState(g) {
 // things to be more faded or blurry and the nearby fast moving things to be
 // more in focus. This design rule should be tested in all cases."
 // The contract per world — three ordered layers, ALL at or below world speed:
-//   ground tiles (z < 0.15, the deep floor) < far dust (z 0.15-0.5) < near dust (z 0.85-0.98)
+//   ground tiles (z < 0.15, the deep floor) < far dust (z 0.15-0.5) < near dust (z = 1.0, the true reference)
 // and four monotone properties along that order:
 //   fade:    a faster layer must never be MORE faded than a slower one (near.alpha >= dust.alpha)
 //   budget:  the far dust stays in its fade budget (<= 0.10) — its job is depth, not decoration
@@ -1205,8 +1212,14 @@ function checkState(g) {
 //            increase." z=1.0 is world speed (what the player experiences
 //            relative to the enemies). NO parallax family may exceed it:
 //            ground, BG_MOTES and NEAR_DUST all gated z <= 1.0. (R47's
-//            fly-past cue, z > 1, is retired by this directive; the close
-//            reference now works by proximity — size/sharpness/alpha.)
+//            fly-past cue, z > 1, is retired by this directive.)
+//   REFERENCE: R59.8 (device): "always make sure there is at least 1
+//            background layer with z=1 so the player can get a true
+//            reference from that" → "check each theme for the closest
+//            layer to 1 and set it to 1 (if multiple at same then do them
+//            both)". Per theme, the highest-z parallax layer (ground
+//            layers + the near dust) must be EXACTLY 1.0: the 1:1 the eye
+//            measures its own speed against.
 // The FOCUS half (near sharp / far soft) is enforced in render.js: NEAR_DUST
 // draws a sharp core + tight halo (in focus), BG_MOTES keeps its soft glow
 // (out of focus). Before R59.4 it was the opposite — the near layer was a
@@ -1223,6 +1236,13 @@ function checkState(g) {
       `T: ${w} — the near layer stays visible (alpha ${tw.near.alpha} >= 0.28, Case O floor)`);
     for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z < 0.15,
       `T: ${w} — ground layer '${L.tile}' (z ${L.z}) stays deeper than the far-dust band (z 0.15-0.5): speed order is the depth order`);
+    // R59.8 (device): the true-reference rule — each theme's layer CLOSEST
+    // to world speed must be at EXACTLY z=1.0 (if several share the top
+    // band, they all sit at 1). The ground is < 0.15 and the near dust is
+    // the top band, so this is: the near dust of this theme reads at 1.0.
+    const topZ = Math.max(...tw.ground.map((L) => L.z), ...NEAR_DUST.map((m) => m.z));
+    assert(topZ === 1.0,
+      `T: ${w} — the layer closest to world speed sits at EXACTLY z=1.0 (the true 1:1 reference; got ${topZ})`);
   }
   // R59.7 (device): the global speed ceiling — parallax SLOWS layers, never
   // speeds them up. z=1.0 is the speed the player moves relative to the
