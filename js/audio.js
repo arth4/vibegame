@@ -732,15 +732,25 @@ export class GameAudio {
     const third = th.third === 'M' ? 4 : th.third === 'm' ? 3 : 7;
     // R59.2 (device): "the chords seem very loud in undergrowth — did you
     // not reduce their volume globally?" — the gain IS global; the triad's
-    // PITCH is not. The triad sits at 4x/6x the theme's root, so F2 worlds
-    // (garden/crystal: 349/466/524Hz) render at the peak of a phone
-    // speaker's efficiency while D1/E1 worlds (mecha/abyss: 147-247Hz)
-    // render far quieter at the SAME gain — the mix is flat, the phone is
-    // not. Normalize the triad by the theme's root (sqrt ratio vs the
-    // campaign's median key, clamped): the chord sits at the same
+    // PITCH is not. The triad sits at 4x/6x the theme's root, so F2+ worlds
+    // (microbe: 523-786Hz) render at the peak of a phone speaker's
+    // efficiency while D1/E1 worlds (mecha/abyss: 147-247Hz) render far
+    // quieter at the SAME gain — the mix is flat, the phone is not.
+    // Normalize the triad by the theme's root: the chord sits at the same
     // PERCEIVED level in every key — hot keys down, inaudible-low keys up.
-    const TRI_REF = 65.41; // F2-1: the campaign's median root
-    const triMul = Math.min(1.15, Math.max(0.6, Math.sqrt(TRI_REF / th.root)));
+    // R59.10 (device): "the chords are way too loud in levels other than
+    // neon — in neon they are quite low pitch so hard to hear." The sqrt
+    // ratio was too gentle (microbe only −29%). NEON is the confirmed-
+    // right anchor (its 220-330Hz triad is the level the player accepts),
+    // so normalize LINEARLY vs neon's root (55Hz): each octave of chord
+    // pitch above neon costs a real share of gain.
+    //   neon 55 → 1.00 · numbers 73.4 → 0.75 · garden 87.3 → 0.63
+    //   starlight 98 → 0.56 · circuit 110 → 0.50 · microbe 130.8 → 0.45 (floor)
+    // Low roots stay at the 1.15 ceiling exactly as before (mecha/abyss
+    // were already clamped there — their chords are below the phone's band
+    // and need the full boost, which the player has never complained about).
+    const TRI_REF = 55; // A2: neon's root — the world where the level is right
+    const triMul = Math.min(1.15, Math.max(0.45, TRI_REF / th.root));
     const notes = [
       [r, th.pad, 0.5],                        // the world's root
       [r * 1.0045, th.pad, 0.4],               // detuned copy: slow beating, warm thickness
