@@ -25,7 +25,7 @@
 // bright = the pad filter's base opening (dark worlds stay dark).
 export const MUSIC_THEMES = {
   neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 72, bright: 420 },
-  ember:     { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380 }, // warm cave, the home key
+  ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380 }, // R58.8 FE variety: G1 — its OWN key (neon is A1; the campaign's most common adjacency no longer shares a song)
   frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620 }, // D2 dorian: cold, wide
   abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300 }, // E1 phrygian: the low drone
   inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360 },
