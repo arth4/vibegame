@@ -105,19 +105,26 @@ export function buildBar(worldKey, tier, barNo = 0, variant = 0) {
   const th = MUSIC_THEMES[worldKey] || MUSIC_THEMES.neon;
   const T = TIERS[tier] || TIERS.calm;
   // R58.5 player call (device): "one fixed run of notes over and over,
-  // very boring, not very procedural" — the b58.4 single repeating
-  // phrase was the other end of the pendulum. Now a world's tune has
-  // FORM, like music: TWO sections (A lands on the root — the answer;
-  // B lands on the fifth — the question), each on its OWN rhythm grid,
-  // and an 8-bar cycle of A A' B B' A A' B A (the ' = the answer, a
-  // step up, cadence held). variant (picked per descent by the host)
-  // draws one of the world's tune family, so each visit can bring a
-  // new phrase. Determinism preserved: pure in (world, tier, bar, var).
-  const rng = mulberry32(hashSeed(worldKey + ':' + tier + ':v' + (variant >>> 0)));
+  // very boring, not very procedural". R58.6 (device): "I would like the
+  // music constantly regenerating on the fly" — it is now: the melody is
+  // RE-ROLLED at every phrase boundary (every 8 bars, ~20-25s) from the
+  // world's musical language — same scale, same rhythm pocket, same
+  // A/B form, same cadences; only the notes are new. Phrase-level is the
+  // musical floor: re-rolling every bar is the b57 "random notes" failure
+  // (the ear needs ~8 bars to lock onto a phrase — an improviser works in
+  // phrases, not bar-by-bar). Generation cost is a dozen PRNG calls into
+  // a 16-element array — nothing the sequencer notices. The RHYTHM grids
+  // are seeded separately so the world's pocket is its identity across
+  // phrases. variant (picked per descent) salts the stream: each visit
+  // starts a different phrase-sequence. Determinism preserved: pure in
+  // (world, tier, bar, var) — the phrase number is derived from barNo.
+  const phrase = (barNo >>> 3); // floor(barNo / 8): the 8-bar phrase index
+  const gridRng = mulberry32(hashSeed(worldKey + ':' + tier + ':g'));
+  const rng = mulberry32(hashSeed(worldKey + ':' + tier + ':v' + (variant >>> 0) + ':p' + phrase));
   const nDeg = th.scale.length;
   const grids = RHYTHMS[tier] || RHYTHMS.calm;
-  const iA = (rng() * grids.length) | 0;
-  const iB = (iA + 1 + ((rng() * (grids.length - 1)) | 0)) % grids.length; // B gets a DIFFERENT grid
+  const iA = (gridRng() * grids.length) | 0;
+  const iB = (iA + 1 + ((gridRng() * (grids.length - 1)) | 0)) % grids.length; // B gets a DIFFERENT grid
   const stepsA = grids[iA], stepsB = grids[iB];
   const STEP = [-2, -1, -1, 1, 1, 2]; // small steps: in-key by construction
   // R58.5 player call: "modulate the rhythm a bit — different note
