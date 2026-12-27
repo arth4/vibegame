@@ -13,8 +13,8 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable } from '../js/entities.js';
-import { wardenPhasePlan } from '../js/director.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle } from '../js/entities.js';
+import { wardenPhasePlan, spawnBatch, depthScale } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
@@ -363,6 +363,12 @@ function checkState(g) {
   assert(g.shockwave === null, `E: the ring expires after r > max (${frames} frames)`);
   // depthScale.dmg creeps up with time, so compare with a small tolerance
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
+  // b59.27 (player, device): the 1→2 cliff — the per-level rate step is
+  // +0.35 (was +0.45) and the batch steps 1→2→3→4 (was 1→3→4), so the
+  // descent can at most DOUBLE the batch, never triple it
+  assert(Math.abs(depthScale(2, 0).rate - 1.35) < 1e-9, `E: the per-level rate step is +0.35 (depth 2 → ${depthScale(2, 0).rate})`);
+  assert(spawnBatch(1.9) === 1 && spawnBatch(2.1) === 2 && spawnBatch(3.1) === 3 && spawnBatch(4.6) === 4 && spawnBatch(10) === 4,
+    'E: the batch steps 1→2→3→4 at rate 2 / 3 / 4.5 — no 3× jump at any step');
   // R59.19: the PHASE SPINE — a 4-phase Warden (d10+) shifts at 3/4, 2/4,
   // 1/4: each crossing steps tempo + stats off the BASE and gives a breath.
   {
@@ -597,7 +603,7 @@ function checkState(g) {
   p.dashCd = 0; p.dashActive = false; p.dashT = 0;
   const shots = { n: 0 };
   const oldAudio = g.audio;
-  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
+  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, startCrackHiss() { return () => {}; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
   const ft = makeEnemy('mote', p.x + 300, p.y, 1);
   ft.hp = 1e9; ft.maxHp = 1e9;
   g.enemies.push(ft);
@@ -2028,8 +2034,154 @@ function checkState(g) {
     g.update(1 / 60);
     assert(g.enemies.every((e) => !e.ball || e.dead), 'S: a Warden killed mid-ball — the fish rejoin the school (no stale ring flags)');
   }
+  // b59.27: the Foundry's THE FOUNDRY SLAMS — the new verb `stomp`
+  // (phase 1+). The ring is the DELIVERY (the shock verb's look and
+  // budget, one-shot); the CRACK is the VERB: a jagged tear in the floor
+  // at the locked stomp point that stays `life` seconds, burns on the
+  // standard contact pass, then cools and seals.
+  g.theme = 'mecha';
+  assert(!gate('mecha', 0, 'stomp'), 'S: the stomp is never in the phase-0 read');
+  assert(gate('mecha', 1, 'stomp') && gate('mecha', 2, 'stomp'), 'S: the Foundry owns the stomp from phase 1');
+  assert(!gate('ocean', 3, 'stomp') && !gate('space', 3, 'stomp'), 'S: acts are world-owned — no other world gets the stomp');
+  {
+    const s = CFG.warden.acts.stomp;
+    // the fairness invariant: the windup's escape distance clears the
+    // band 4× over — see the ghost line on frame 1, be off it by impact
+    assert(s.lift * CFG.player.speed >= 4 * s.band,
+      `S: the fairness invariant — windup escape (${(s.lift * CFG.player.speed).toFixed(0)}px) ≥ 4× the band (${4 * s.band}px)`);
+    // the earlier blocks' furniture doesn't hunt into this test
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = []; g.shockwave = null;
+    p.invuln = 0; p.hurtChain = 0;
+    // 1. the aim-lock + the telegraph lead: the stomp point snapshots at
+    //    windup start (never re-centers), and no crack exists — nothing
+    //    can burn — for the WHOLE lift, even with the player on the line
+    const px0 = p.x, py0 = p.y;
+    const w = makeEnemy('warden', px0 + 300, py0, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    w.state = 'stompLift'; w.stateT = s.lift;
+    w.stompX = px0; w.stompY = py0; w.stompAng = 0; w.stompJag = g.crackJag();
+    g.enemies.push(w);
+    const hpLift = p.hp;
+    p.x = px0 + 250; p.y = py0 + 250; // the player MOVES — the point must not follow
+    // 120, not 70: the ball block's mid-ball kill left ~0.28s of boss-kill
+    // hitstop on the clock (the sim is frozen while it counts down), which
+    // eats 17 of the frames before the lift's 54 sim-frames can complete
+    let guard = 0;
+    while (w.state === 'stompLift' && guard++ < 120) {
+      assert(g.cracks.length === 0, 'S: no crack before impact — the ghost is draw-only, nothing can burn');
+      g.update(1 / 60);
+    }
+    assert(w.stompX === px0 && w.stompY === py0, 'S: the stomp point locks at windup start — it never re-centers');
+    assert(w.state === 'stompLand', `S: the mass lands and the crack fires (${w.state})`);
+    assert(g.cracks.length === 1 && Math.hypot(g.cracks[0].x - px0, g.cracks[0].y - py0) < 1, 'S: the crack lands exactly at the locked stomp point');
+    assert(g.shockwave !== null, 'S: the delivery ring fires from the stomp point');
+    assert(p.hp === hpLift, 'S: the lift costs a standing player nothing — the ghost is a warning, not a threat');
+    // 2. the crack burns at the STANDARD contact number (mote's dmg),
+    //    on the standard cadence — a floor that bites like a body, not
+    //    a damage number with a line shape
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = []; g.shockwave = null;
+    p.invuln = 0; p.hurtChain = 0;
+    g.addCrack(p.x, p.y, 0, g.crackJag()); // a fresh crack under the player, no Warden, no ring
+    const hpC = p.hp;
+    // b59.27 (QA N2): a floor that bites like a BODY — a live mote rides
+    // depthScale.dmg at contact, so the crack does too
+    const crackDmg = CFG.creatures.mote.dmg * g.depthScale.dmg;
+    g.update(1 / 60);
+    assert(Math.abs(p.hp - (hpC - crackDmg)) < 0.05, `S: the crack burns at the standard contact number (${(hpC - p.hp).toFixed(2)} vs ${crackDmg.toFixed(2)}) — the same as touching a mote, at this depth`);
+    let ticks = 1, guard2 = 0;
+    while (guard2++ < 150) { g.update(1 / 60); if (p.hp < hpC - crackDmg - 0.5) { ticks++; break; } }
+    assert(ticks >= 2, 'S: the crack ticks on a cadence (the 0.6s guard + i-frames), not every frame');
+    // 3. the delivery ring is one-shot at shock's budget: a player 100px
+    //    off the line is crossed exactly once and takes exactly that
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = []; g.shockwave = null;
+    p.invuln = 0; p.hurtChain = 0;
+    const sx0 = p.x + 200, sy0 = p.y;
+    p.x = sx0; p.y = sy0 - 100; // 100px off the line: clear of the band
+    const w3 = makeEnemy('warden', sx0 + 300, sy0, 1);
+    w3.maxHp = 1e9; w3.hp = 1e9; w3.phase = 1;
+    w3.state = 'stompLift'; w3.stateT = s.lift;
+    w3.stompX = sx0; w3.stompY = sy0; w3.stompAng = 0; w3.stompJag = g.crackJag();
+    g.enemies.push(w3);
+    const hpRing = p.hp;
+    // run until the impact has happened (w3 left the lift) AND the ring
+    // has fully expanded — the ring only EXISTS after the impact frame.
+    // depthScale drifts with run time, so the budget is snapshotted on
+    // the frame the ring first exists (the ring applies it near-then).
+    guard = 0; let scaleAtImpact = null;
+    while (guard++ < 200) {
+      g.update(1 / 60);
+      if (scaleAtImpact === null && g.shockwave) scaleAtImpact = g.depthScale.dmg;
+      if (w3.state !== 'stompLift' && g.shockwave === null) break;
+    }
+    const ringDmg = CFG.warden.shockwave.dmg * scaleAtImpact;
+    assert(Math.abs((hpRing - p.hp) - ringDmg) < 0.05, `S: the delivery ring is one-shot at shock's budget (${(hpRing - p.hp).toFixed(2)} vs ${ringDmg.toFixed(2)})`);
+    // 4. the Warden is immune to its own crack — the floor answers to
+    //    the Foundry (it stands on its own fracture the whole aftermath)
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = []; g.shockwave = null;
+    const w4 = makeEnemy('warden', p.x + 100, p.y, 1);
+    w4.maxHp = 1e9; w4.hp = 1e9; w4.phase = 1;
+    g.enemies.push(w4);
+    g.addCrack(p.x + 100, p.y, 0.7, g.crackJag()); // straight under the Warden
+    g.update(1 / 60); g.update(1 / 60);
+    assert(w4.hp === 1e9, 'S: the Warden is immune to its own crack and crosses it free');
+    // 5. never a grid: at most maxLive hot cracks at once — a third
+    //    stomp seals the oldest early (the cap makes a grid impossible,
+    //    not merely unlikely)
+    g.cracks = [];
+    g.addCrack(px0, py0, 0, g.crackJag());
+    g.addCrack(px0, py0, 1.2, g.crackJag());
+    g.addCrack(px0, py0, 2.4, g.crackJag());
+    const hot = g.cracks.filter((c) => c.age < c.life).length;
+    assert(hot <= s.maxLive, `S: never a grid — at most ${s.maxLive} hot cracks coexist (got ${hot})`);
+    // 6. no parallel: the stomp's angle re-rolls until it clears every
+    //    live crack by ≥ minAngle — scripted rng, so deterministic
+    const lineDiff = (a, b) => { let d = Math.abs(a - b) % Math.PI; if (d > Math.PI / 2) d = Math.PI - d; return d; };
+    g.cracks = [{ x: px0, y: py0, ang: 0, jag: [], age: 1, life: s.life, cool: s.cool, band: s.band, dmg: CFG.creatures.mote.dmg, contactCd: 0 }];
+    let seq = [0.05, 0.5]; // 0.05·π ≈ 0.16rad → parallel to the live crack (re-roll); 0.5·π = 90° → clear
+    const aPick = stompAngle(g, () => seq.shift());
+    assert(seq.length === 0 && lineDiff(aPick, 0) >= s.minAngle, `S: no parallel — the rolled angle re-rolls until it clears every live crack (${aPick.toFixed(2)}rad vs 0, min ${s.minAngle})`);
+    // 7. decay and restoration: the crack cools and is gone after
+    //    life + cool — no residual geometry, the floor is floor again
+    //    (the subtest-4 Warden is cleared: a live Foundry would chase
+    //    through the 9s decay window and stomp its own cracks in)
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = [{ x: px0, y: py0, ang: 0.5, jag: g.crackJag(), age: 0, life: s.life, cool: s.cool, band: s.band, dmg: CFG.creatures.mote.dmg, contactCd: 0 }];
+    guard = 0;
+    while (g.cracks.length && guard++ < (s.life + s.cool) * 60 + 30) g.update(1 / 60);
+    assert(g.cracks.length === 0, `S: the crack seals after life + cool (${(s.life + s.cool).toFixed(1)}s) — no residual geometry`);
+    // 8. the mid-lift kill: gravity doesn't care — the mass still lands
+    //    (the delivery ring fires), but the crack seals immediately
+    //    (life 0: no author left to keep it hot). Free spectacle, no
+    //    free hazard.
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = []; g.shockwave = null;
+    const w5 = makeEnemy('warden', px0 + 300, py0 + 400, 1);
+    w5.maxHp = 100; w5.hp = 100; w5.phase = 1;
+    w5.state = 'stompLift'; w5.stateT = s.lift;
+    w5.stompX = px0; w5.stompY = py0; w5.stompAng = 0.8; w5.stompJag = g.crackJag();
+    g.enemies.push(w5);
+    p.x = px0 + 420; p.y = py0 + 420; // far from the stomp point: the ring (max 300) never reaches
+    g.damageEnemy(w5, 1e9); // killed in the air
+    g.update(1 / 60);
+    assert(g.shockwave !== null, "S: killed in the air — the mass still lands (the ring fires)");
+    assert(g.cracks.length === 1 && g.cracks[0].life === 0, "S: the killed Warden's crack seals immediately (life 0)");
+    guard = 0;
+    while (g.cracks.length && guard++ < 120) g.update(1 / 60);
+    assert(g.cracks.length === 0, 'S: the killed Warden\'s crack is gone after its short cool');
+    // 9. the descent (QA MINOR-1): the crack is this room's floor — the
+    //    tear (and its hiss) ends with the room, it never burns the next
+    //    world. A hot crack lives 8.9s: longer than the walk to the gate,
+    //    so a last-moment stomp WOULD carry over without this.
+    g.cracks = [{ x: px0, y: py0, ang: 0.5, jag: g.crackJag(), age: 0, life: s.life, cool: s.cool, band: s.band, dmg: CFG.creatures.mote.dmg, contactCd: 0, hissStop: () => {} }];
+    g.descendPortal({ theme: 'ocean' });
+    assert(g.cracks.length === 0, 'S: the descent takes the floor with it — no crack burns the next world');
+  }
   checkState(g);
-  console.log('S theme acts  | strike / statues / scoop / well / ball — phase-gated, world-owned, all asserted');
+  console.log('S theme acts  | strike / statues / scoop / well / ball / stomp — phase-gated, world-owned, all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

@@ -7,6 +7,28 @@ import { CFG } from './config.js';
 // ---------------------------------------------------------------------------
 // Enemies
 // ---------------------------------------------------------------------------
+// b59.27: the angular difference between two LINES — a crack's angle is
+// modulo π (a line has no direction), folded to [0, π/2]. Two cracks
+// this far apart are not "the same line"; below minAngle they're
+// parallel and the floor starts reading as a grid.
+function angLineDiff(a, b) {
+  let d = Math.abs(a - b) % Math.PI;
+  if (d > Math.PI / 2) d = Math.PI - d;
+  return d;
+}
+
+// b59.27: the stomp's angle — a random line (modulo π) that re-rolls
+// against every live crack: no two live cracks run parallel, so the
+// floor reads as damage, never as a grid. `rng` is injectable (the smoke
+// drives it with a scripted sequence; production passes nothing).
+export function stompAngle(game, rng = Math.random) {
+  const s = CFG.warden.acts.stomp;
+  const live = (game.cracks || []).filter((c) => c.age < c.life);
+  let a = rng() * Math.PI;
+  for (let i = 0; i < 8 && live.some((c) => angLineDiff(a, c.ang) < s.minAngle); i++) a = rng() * Math.PI;
+  return a;
+}
+
 export function makeEnemy(kind, x, y, scale = 1) {
   const c = CFG.creatures[kind];
   const e = {
@@ -290,6 +312,22 @@ function updateWarden(e, game, dt, ang) {
           e.loopR0 = Math.max(60, Math.hypot(e.x - p.x, e.y - p.y)); // ease from where the shark IS
           e.ballR = b.r0;
         }
+        else if (k === 'stomp') {
+          // b59.27 (FE act): THE FOUNDRY SLAMS — the ring is the
+          // DELIVERY, the crack is the VERB. The stomp point locks at
+          // windup START on the player's position (the aim-lock grammar —
+          // never at impact), and the angle re-rolls against every live
+          // crack: no two live cracks run parallel, so the floor reads
+          // as damage, never as a grid. The jag is generated once here
+          // so the ghost line and the landed crack are the SAME tear.
+          const s = CFG.warden.acts.stomp;
+          e.state = 'stompLift';
+          e.stateT = s.lift;
+          e.stompX = p.x; e.stompY = p.y; // locks at windup START — the aim-lock grammar, never at impact
+          e.stompAng = stompAngle(game);   // no two live cracks run parallel
+          e.stompJag = game.crackJag();
+          game.audio.play('stompLift');
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -556,6 +594,44 @@ function updateWarden(e, game, dt, ang) {
       e.state = 'chase';
       e.stateT = rand(1.8, 2.8) * tempo;
     }
+    return;
+  }
+
+  if (e.state === 'stompLift') {
+    // b59.27 (FE act): THE FOUNDRY SLAMS — the lift is the tell AND the
+    // Warden's committed, vulnerable moment: it throws nothing and
+    // closes the gap to the locked stomp point at a speed that ARRIVES
+    // exactly at impact (a heavy lunge you can dodge — free shots land
+    // on the airborne mass). The ghost line (drawn from e.stompX/Y/ang
+    // + e.stompJag) is the announcement: read the line, step off it.
+    const d = dist(e.x, e.y, e.stompX, e.stompY);
+    if (d > 1) {
+      const v = Math.max(e.speed * 2.5, d / Math.max(e.stateT, 1 / 60));
+      e.x += ((e.stompX - e.x) / d) * v * dt;
+      e.y += ((e.stompY - e.y) / d) * v * dt;
+    }
+    e.angle = angleTo(e.x, e.y, e.stompX, e.stompY);
+    if (e.stateT <= 0) {
+      // the STOMP: the mass lands on the point. The ring (the shock
+      // verb's look and budget, one-shot) is the DELIVERY; the crack at
+      // the locked point is the VERB.
+      e.x = e.stompX; e.y = e.stompY;
+      game.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+      game.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag);
+      game.addShake(24); // the campaign's biggest (the boss-kill hitstop shake is 18)
+      game.audio.play('stompImpact');
+      e.state = 'stompLand';
+      e.stateT = CFG.warden.acts.stomp.land;
+    }
+    return;
+  }
+
+  if (e.state === 'stompLand') {
+    // b59.27 (FE): the aftermath breath — the crack hisses, the plates
+    // settle, the Foundry stands on the point it just broke and throws
+    // nothing (the ring was the verb's delivery — one thing at a time).
+    moveToward(e, p, e.speed * 0.3 * rest, dt);
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.6, 2.6) * tempo; }
     return;
   }
 

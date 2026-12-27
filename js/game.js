@@ -13,7 +13,7 @@ import {
 import { makeDirector, directorUpdate, depthScale } from './director.js';
 import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
-const NOOP = { play() {}, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
+const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
 
 // beaconTint reads every held card for build identity — the deep's three are
 // rule-inversions too and must telegraph like the pool's (looked up once, not
@@ -162,6 +162,7 @@ export class Game {
     this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
     this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
+    this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
     this.slowChain = 0;   // Slow Light: kills already landed in the current chain
     this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
@@ -368,6 +369,7 @@ export class Game {
     }
     this.handleContacts();
     this.updateShockwave(dt);
+    this.updateCracks(dt); // b59.27: the floor's burn ticks with the sim (freezes on pause, like the wave)
     if (this.strikeFX) { this.strikeFX.t -= dt; if (this.strikeFX.t <= 0) this.strikeFX = null; }
     this.updateBombs(dt);
     // Chain Arc: the zap lines fade in sim time (a zap is a hit, so it
@@ -700,6 +702,10 @@ export class Game {
     this.worldPath.push(this.theme); // the descent adds a place to the route
     this.portals = [];
     this.arena = null; // the room ends when you walk through the door (R41)
+    // b59.27 (QA MINOR-1): the crack IS this room's floor — the tear (and
+    // its hiss) ends with the room; it never burns the next world's floor
+    if (this.cracks) for (const c of this.cracks) if (c.hissStop) c.hissStop();
+    this.cracks = [];
     this.depthTimer = 0;
     this.recomputeScale();
     const d = this.director;
@@ -873,6 +879,100 @@ export class Game {
       this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier
     }
     if (sw.r > sw.max) this.shockwave = null;
+  }
+
+  // b59.27 (FE act): THE FOUNDRY SLAMS — the crack is the VERB. A jagged
+  // one-off tear in the b59.22 floor at the locked stomp point: it stays
+  // `life` seconds (the pressure — the fight routes around it), burns on
+  // the STANDARD enemy-contact pass (a floor that bites like a body),
+  // then cools `cool` and seals — the foundry re-pours its own floor.
+  // The shockwave ring that delivers it is the shock verb's, untouched.
+  crackJag() {
+    // One-off geometry (the FE ticket's build note): unique jag per crack,
+    // never a shared tile — repeated stomps compose as a starburst of
+    // damage, never a pattern. Points are {t, o}: distance along the line,
+    // perpendicular offset — the zig stays inside the band.
+    const L = this.spawnRadius;
+    const pts = [];
+    let o = 0;
+    for (let t = -L; t < L; t += 30 + Math.random() * 50) {
+      o = clamp(o + (Math.random() - 0.5) * 14, -13, 13);
+      pts.push({ t, o });
+    }
+    pts.push({ t: L, o });
+    return pts;
+  }
+
+  addCrack(x, y, ang, jag, killed = false) {
+    if (!this.cracks) this.cracks = [];
+    const s = CFG.warden.acts.stomp;
+    // Never a grid: at most maxLive HOT cracks at once. A third stomp
+    // seals the oldest early — it jumps straight into its cool and seals.
+    // (weight × life math should make this rare; the cap makes it impossible.)
+    if (!killed) {
+      const hot = this.cracks.filter((c) => c.age < c.life);
+      if (hot.length >= s.maxLive) {
+        hot.sort((a, b) => b.age - a.age);
+        const old = hot[0];
+        old.age = old.life;
+        // b59.27 (QA N1): the foundry re-pours the floor NOW — the sealed
+        // crack's decay clock stops with the seal, not at its original end
+        if (old.hissStop) { old.hissStop(); old.hissStopped = true; }
+      }
+    }
+    const crack = {
+      x, y, ang, jag,
+      age: 0,
+      life: killed ? 0 : s.life, // a mid-lift kill: the mass still lands, but no author is left to keep it hot — it seals during the cool (free spectacle, no free hazard)
+      cool: s.cool,
+      band: s.band,
+      // b59.27 (QA N2): the standard enemy-contact number — the same as
+      // touching a mote. A live mote rides depthScale.dmg at contact, so
+      // the floor does too: a depth-5 floor bites like a depth-5 body
+      dmg: CFG.creatures.mote.dmg,
+      contactCd: 0,
+      hissStopped: false,
+    };
+    // the hiss is the decay clock — a killed Warden's crack hisses only
+    // its short cool; QA N1: the voice is stoppable (early seal, descent)
+    crack.hissStop = this.audio.startCrackHiss(killed ? s.cool : s.life);
+    this.cracks.push(crack);
+  }
+
+  updateCracks(dt) {
+    if (!this.cracks || !this.cracks.length) return;
+    const pl = this.player;
+    for (const c of this.cracks) {
+      c.age += dt;
+      if (c.contactCd > 0) c.contactCd -= dt;
+      // b59.27 (QA N1): the hiss IS the decay clock — it stops when the
+      // clock runs out (life; a killed Warden's crack: its short cool).
+      // An early seal stops it earlier (addCrack's cap block).
+      const clock = c.life === 0 ? c.cool : c.life;
+      if (!c.hissStopped && c.age >= clock) { c.hissStopped = true; if (c.hissStop) c.hissStop(); }
+    }
+    // The burn: the standard contact pass — the same number as a mote
+    // touch (c.dmg), the same 0.6s cadence, the same i-frames + dash
+    // guard as handleContacts. A crossing tax, never a wall. The Warden
+    // is immune by construction (the crack only bites the player — the
+    // floor answers to the Foundry).
+    if (pl.invuln <= 0 && !pl.dashActive) {
+      for (const c of this.cracks) {
+        if (c.age >= c.life || c.contactCd > 0) continue; // cooling: the hiss has stopped
+        const dx = pl.x - c.x, dy = pl.y - c.y;
+        const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+        if (Math.abs(dx * ca + dy * sa) > this.spawnRadius) continue; // beyond the tear
+        const perp = Math.abs(-dx * sa + dy * ca);
+        if (perp < pl.radius + c.band / 2) {
+          c.contactCd = 0.6;
+          // b59.27 (QA N2): the floor bites like a body — the number rides
+          // the depth scale the same way a live mote contact does
+          this.damagePlayer(c.dmg * this.depthScale.dmg, null, false, 'crack');
+          break; // one tick per frame, same as the contact pass
+        }
+      }
+    }
+    this.cracks = this.cracks.filter((c) => c.age < c.life + c.cool);
   }
 
   // Delayed Fuse (b57 player idea): the dash's bomb burns its fuse in sim
@@ -1055,6 +1155,16 @@ export class Game {
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
     if (e.boss) {
+      if (e.state === 'stompLift') {
+        // b59.27 (FE ticket §10.10): killed in the air — gravity doesn't
+        // care. The mass still lands (the delivery ring, the biggest
+        // shake), but the crack seals immediately: no author is left to
+        // keep it hot. Free spectacle, no free hazard.
+        this.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+        this.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, true);
+        this.addShake(24);
+        this.audio.play('stompImpact');
+      }
       this.hitstop = 0.35; // the kill lands as an event: time holds, then the world bursts
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
@@ -1180,6 +1290,7 @@ export class Game {
         : cause === 'ball' ? 'the closing shoal' // b59.26 (QA N): the compression is the FISH, not the shark — name the verb that killed
         : "the " + noun + "'s attack");
     if (src) return 'swarmed by the ' + src.kind + 's'; // "by the darts" reads as a swarm, not a board game (FE)
+    if (cause === 'crack') return 'the crack in the floor'; // b59.27: name the verb that killed — the floor that bit back
     return 'the swarm';
   }
 

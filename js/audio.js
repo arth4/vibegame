@@ -510,16 +510,10 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.12, gain: 0.12, type: 'highpass', f0: 2200, q: 0.7 });
           break;
         }
-        case 'crackHiss': {
-          // b59.27 (FE act): the molten HISS — the crack's decay clock.
-          // Low in the mix: a background clock, not an alarm; when it
-          // stops, the floor is about to be floor again. `opt` is the
-          // crack's tuned life (a killed Warden's crack hisses only its
-          // short cool) — the exponential fade IS the cooling.
-          const dur = Math.max(0.4, opt || 8);
-          this._noiseHit({ t, dur, gain: 0.055, type: 'bandpass', f0: 2600, f1: 1600, q: 0.9 });
-          break;
-        }
+        // b59.27 (QA N1): the crack's hiss moved to startCrackHiss() below
+        // — it's a per-crack voice with a STOP handle, because the decay
+        // clock must end when the crack seals early or the descent takes
+        // the floor away, not only when the scheduled fade runs out.
         case 'phase': {
           // A3 void flicker: a "reversed" whoosh — bandpass sweeps up while the
           // gain snaps OFF instead of fading — plus a tiny detuned high-sine
@@ -559,10 +553,56 @@ export class GameAudio {
     } catch (e) {}
   }
 
+  // b59.27 (FE act): the molten HISS — the crack's decay clock. Low in
+  // the mix: a background clock, not an alarm; when it stops, the floor
+  // is about to be floor again. `dur` is the crack's tuned life (a killed
+  // Warden's crack hisses only its short cool) — the exponential fade IS
+  // the cooling. Returns stop(): QA N1 made the clock stoppable — an
+  // early seal or the descent kills the voice, it never outlives the crack.
+  startCrackHiss(dur) {
+    const dead = () => {};
+    if (!this._ok) return dead;
+    if (!this._ctx) { this.unlock(); if (!this._ctx) return dead; }
+    if (this._ctx.state !== 'running') return dead;
+    const ctx = this._ctx, t = ctx.currentTime;
+    const d = Math.max(0.4, dur || 8);
+    const src = ctx.createBufferSource(); src.buffer = this._noise();
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(2600, t);
+    f.frequency.exponentialRampToValueAtTime(1600, t + d);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.055, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d); // the fade IS the cooling
+    src.connect(f); f.connect(g); g.connect(this._sfxGain);
+    src.start(t); src.stop(t + d + 0.05);
+    this._crackHisses = this._crackHisses || [];
+    this._crackHisses.push({ src, g });
+    let stopped = false;
+    return () => {
+      if (stopped) return; stopped = true;
+      const i = (this._crackHisses || []).findIndex((h) => h.src === src);
+      if (i >= 0) this._crackHisses.splice(i, 1);
+      try {
+        const n = ctx.currentTime;
+        g.gain.cancelScheduledValues(n);
+        g.gain.setTargetAtTime(0.0001, n, 0.12);
+        src.stop(n + 0.4);
+      } catch (e) {}
+    };
+  }
+
   stopMusic() {
     this._musicWanted = false;
     this._well = false; // b59.25 (QA N1): the red-shift dies with the bed — a retry must not start red-shifted
     this._ball = false; // b59.26: the current drone dies with the bed, same seam
+    if (this._crackHisses) { // b59.27 (QA N1): a hiss can't outlive the run
+      const t0 = this._ctx ? this._ctx.currentTime : 0;
+      this._crackHisses.forEach((h) => {
+        try { h.g.gain.cancelScheduledValues(t0); h.g.gain.setTargetAtTime(0.0001, t0, 0.12); h.src.stop(t0 + 0.4); } catch (e) {}
+      });
+      this._crackHisses = [];
+    }
     if (!this._ok || !this._musicOn || !this._ctx) return;
     this._musicOn = false;
     clearInterval(this._seqTimer); this._seqTimer = null;

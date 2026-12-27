@@ -180,21 +180,32 @@ independent verdict: *beauty and visual identity*.
   Any future world adopting it must pass that same test on its own merit;
   the FE's named candidates (R54) are the abyss angler lure and the
   inkwell's last-warm-light — both subtle, both world-true.
-- **Solid floor = zero drift** — player directive, b59.27. Every ground
-  layer at z=1 (the b59.22 solid-floor stack) must have `drift: [0, 0]` and
-  no other self-movement. The 1:1 floor is the player's CONCRETE REFERENCE
-  for judging their own movement — anything that moves on it (drift or any
-  other autonomous motion) fakes a closer parallax layer and breaks that
-  reference. (Discovery case: the neon's fracA carried its z=0.06 far-haze
-  drift [5, 3.2] through b59.22's z=1 flattening and read on device as
-  "the parallax is sped up"; all 25 drifting z=1 layers across 14 worlds
-  were zeroed in b59.27.) Static per-cell layout is NOT motion and stays
-  legal: the per-cell flip, vflip, and `jit` are fixed arrangements that
-  travel with the world at exactly z=1. The only sanctioned autonomous
-  motion lives OUTSIDE the z=1 stack (the far dust band BG_MOTES,
-  z 0.15–0.5). If a world's light layer (godRays, nebula haze, star
-  fields) now feels too static on device, the fix is to move that layer to
-  a lower z where motion is legal — never to restore drift at z=1.
+- **Solid floor = zero drift, and the offset formula must carry the view
+  scale** — player directive, b59.27. Every ground layer at z=1 (the b59.22
+  solid-floor stack) must have `drift: [0, 0]` and no other self-movement.
+  The 1:1 floor is the player's CONCRETE REFERENCE for judging their own
+  movement — anything that moves on it (drift or any other autonomous
+  motion) fakes a closer parallax layer and breaks that reference.
+  (Discovery case: the neon's fracA carried its z=0.06 far-haze drift
+  [5, 3.2] through b59.22's z=1 flattening and read on device as "the
+  parallax is sped up"; all 25 drifting z=1 layers across 14 worlds were
+  zeroed in b59.27.) **Second device report, same symptom, different
+  root cause:** the layer offset was `camX * L.z` — camX in WORLD units
+  treated as screen px — while the world itself scrolls at `vs` screen-px
+  per world unit. On PC `vs = 1` so the error was invisible; on a phone
+  (`vs ≈ 0.36`) the floor texture outran the player by 1/vs ≈ 2.8×
+  ("the floor is clearly moving faster than the player"). The fix:
+  `camX * L.z * vs` for every parallax layer (ground stack AND the
+  BG_MOTES dust band). Any new camera-parallax math must carry the same
+  scale factor as `sx`/`sy` — a layer whose offset omits `vs` is NOT
+  1:1 on phone no matter what its z says. Static per-cell layout is NOT
+  motion and stays legal: the per-cell flip, vflip, and `jit` are fixed
+  arrangements that travel with the world at exactly z=1. The only
+  sanctioned autonomous motion lives OUTSIDE the z=1 stack (the far dust
+  band BG_MOTES, z 0.15–0.5). If a world's light layer (godRays, nebula
+  haze, star fields) now feels too static on device, the fix is to move
+  that layer to a lower z where motion is legal — never to restore drift
+  at z=1.
 - **No lockable tile period** — player directive, R44. A ground layer
   fails the moment the eye can say "it repeats every X px": no even
   spacing of content (rows / objects / patches), no N×N fields of blobs,

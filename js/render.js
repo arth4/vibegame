@@ -2808,6 +2808,31 @@ export class Renderer {
     const moteC = this.skin.mote || '#b6ff9e';
     const relight = this.skin.relight || NEON_SKIN.relight;
     const pickHalo = ((this.skin.shape || {}).pickup || {}).haloMul || 1;
+
+    // THE FOUNDRY SLAMS (b59.27): the crack is the VERB — a tear IN the
+    // b59.22 floor, drawn under every entity (it is the floor). A dark
+    // jagged gap (the floor's own absence) rimmed in hot metal — white-
+    // hot core fading to orange, the mecha threat channel. NO hazard red:
+    // hazard red stays the charge line's colour; the at-a-glance split is
+    // dark-gap-with-hot-rim (a hole in the floor) vs bright-flat-red-band
+    // (light on the floor). The ghost (stompLift) wears only the dim dark
+    // fracture — no glow: the moment it glows before impact it's a second
+    // red line and the charge-line split dies.
+    {
+      // b59.27 (QA MINOR-2): the tear can't run past the room's wall —
+      // the rim occludes it, like the wall occludes everything else
+      const clip = g.arena || null;
+      const stompB = g.enemies.find((e) => e.boss && e.state === 'stompLift');
+      if (stompB) this.drawCrack(stompB.stompX, stompB.stompY, stompB.stompAng, stompB.stompJag, sx, sy, 0, true, clip);
+      if (g.cracks) for (const c of g.cracks) {
+        const hot = c.age < c.life;
+        // k = the heat: 1 while hot, fading to 0 over the cool as the
+        // foundry re-pours its floor (the hiss is the ear version of this)
+        const coolK = hot ? 1 : Math.max(0, 1 - (c.age - c.life) / c.cool);
+        this.drawCrack(c.x, c.y, c.ang, c.jag, sx, sy, hot ? 1 : coolK * 0.85, false, clip);
+      }
+    }
+
     for (const m of g.motes) {
       if (!vis(m.x, m.y)) continue;
       const x = sx(m.x), y = sy(m.y) + Math.sin(m.bob) * 2 * S;
@@ -3827,8 +3852,15 @@ export class Renderer {
       for (const ch of L.tile) tseed = Math.imul(tseed, 31) + ch.charCodeAt(0) | 0;
       tseed ^= tseed >>> 16; tseed = Math.imul(tseed, 0x7feb352d); tseed ^= tseed >>> 15;
       const s = L.s * bs;
-      const tx = camX * L.z + this.bgTime * L.drift[0];
-      const ty = camY * L.z + this.bgTime * L.drift[1];
+      // b59.27 (player, device ×2: "the floor moves faster than the player"):
+      // the world scrolls at `vs` screen-px per world unit (sx below), so a
+      // layer's offset must be camX * L.z * VS — the old formula (no vs) was
+      // right on PC (vs = 1) but on a phone (vs ≈ 0.36) the floor texture
+      // outran the world by 1/vs ≈ 2.8×. The z=1 floor is now truly 1:1
+      // everywhere; the far layers keep their z-ratio parallax at true speed.
+      const vs = this.vs || 1;
+      const tx = camX * L.z * vs + this.bgTime * L.drift[0];
+      const ty = camY * L.z * vs + this.bgTime * L.drift[1];
       const ox = ((tx % s) + s) % s;
       const oy = ((ty % s) + s) % s;
       ctx.globalCompositeOperation = L.add ? 'lighter' : 'source-over';
@@ -3916,9 +3948,12 @@ export class Renderer {
     // so the smallest mote is a soft ~2px dust disc on the 360px band instead
     // of a 1px hard dot (R37). Color/alpha are the world's (R41): dust peaks
     // at 4-8 ΔL on every base — present, never pickup-shaped.
+    // b59.27: same world-lock for the dust — the far band moves at m.z of
+    // the WORLD's screen speed (× vs), not at m.z of raw world units
+    const mvs = this.vs || 1;
     for (const m of BG_MOTES) {
-      const px = ((m.x * W - camX * m.z) % W + W) % W;
-      const py = ((m.y * H - camY * m.z) % H + H) % H;
+      const px = ((m.x * W - camX * m.z * mvs) % W + W) % W;
+      const py = ((m.y * H - camY * m.z * mvs) % H + H) % H;
       const twk = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
       this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), env.dust.color, env.dust.alpha * twk * m.z * 2 * vis);
     }
@@ -4970,6 +5005,14 @@ export class Renderer {
         break;
       }
       case 'warden': {
+        // b59.27 (FE act): THE FOUNDRY SLAMS — the LIFT is draw-only
+        // (the well-swell precedent, QA N4): the hitbox stays put while
+        // the body rises as its mass commits; sin(π·u) peaks mid-lift
+        // and is back on the floor exactly at impact.
+        if (e.state === 'stompLift') {
+          const u = Math.min(1, Math.max(0, 1 - e.stateT / CFG.warden.acts.stomp.lift));
+          y = y - Math.sin(Math.PI * u) * 30 * S;
+        }
         // b44 rep pass: a Warden with its own `object` art routes to the
         // object path even in glow-material worlds (abyss/frost) — the
         // WARDEN switches, the enemies keep their designed glow language.
@@ -6129,6 +6172,66 @@ export class Renderer {
   // rings, telegraph line, charge, shockwave) is drawn by the
   // shipped case around this call. color is the pre-lerped hazard red
   // (the probe pipeline re-lerps toward #ffd7d7 here, verbatim). r CSS px.
+  // b59.27 (FE act): THE FOUNDRY SLAMS — one crack, drawn as a one-off
+  // jagged polyline. (cx, cy, ang, jag) are the world frame; jag = [{t,
+  // o}] distance along the line + perpendicular offset, generated ONCE
+  // at the roll — the ghost line and the landed crack are the same tear,
+  // and no two stomps share geometry (a starburst of damage, never a
+  // pattern). k = the heat: 0 = the dim ghost during the lift, 1 = fresh
+  // impact, fading over the cool. The dark gap is drawn WIDER than the
+  // 46px lethal band (draw fatter, lethal constant — the well-corona
+  // pattern): the edge of the gap is the edge of the danger.
+  drawCrack(cx, cy, ang, jag, sx, sy, k, ghost, clip = null) {
+    const ctx = this.ctx, S = this.ss;
+    const ca = Math.cos(ang), sa = Math.sin(ang);
+    const path = (shift = 0) => {
+      ctx.beginPath();
+      let first = true;
+      for (const q of jag) {
+        const px = sx(cx + ca * q.t - sa * (q.o + shift));
+        const py = sy(cy + sa * q.t + ca * (q.o + shift));
+        if (first) { ctx.moveTo(px, py); first = false; } else ctx.lineTo(px, py);
+      }
+    };
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (clip) { // the room's rim: the tear ends at the wall, not past it
+      ctx.beginPath();
+      ctx.arc(sx(clip.x), sy(clip.y), (clip.r - 10) * S, 0, Math.PI * 2);
+      ctx.clip();
+    }
+    if (ghost) {
+      // the dim dark fracture — the ground already showing where it's
+      // going to fail. No glow: the moment it glows before impact it's a
+      // second red line and the charge-line split dies.
+      ctx.strokeStyle = 'rgba(8, 5, 4, 0.5)';
+      ctx.lineWidth = 56 * S;
+      path(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(32, 22, 15, 0.6)';
+      ctx.lineWidth = 10 * S;
+      path(); ctx.stroke();
+    } else {
+      // the dark gap — the floor's own absence; it dims as the foundry
+      // re-pours its floor, then the crack seals and is gone
+      const gapA = 0.92 * (0.35 + 0.65 * k);
+      ctx.strokeStyle = `rgba(6, 4, 3, ${gapA.toFixed(3)})`;
+      ctx.lineWidth = 56 * S;
+      path(); ctx.stroke();
+      if (k > 0.02) {
+        // the molten rim: white-hot core fading to orange (the mecha
+        // threat channel — no hazard red), the far rim offset a few px
+        // along the fracture (the brick-bond plates have slipped)
+        ctx.strokeStyle = `rgba(255, 122, 26, ${(0.85 * k).toFixed(3)})`;
+        ctx.lineWidth = 7 * S;
+        path(4); ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 240, 210, ${(0.9 * k).toFixed(3)})`;
+        ctx.lineWidth = 2.6 * S;
+        path(); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0, well = 0) {
     const ctx = this.ctx;
     const t = this.bgTime;
