@@ -60,6 +60,18 @@ for (let i = 0; i < 46; i++) {
   BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
 }
 
+// NEAR dust (R47, player's own fix): the speed cue. Every far layer moves at
+// z < 1 (0.05-0.5× the camera), so on the phone the ONLY motion reference was
+// a background crawling at ~30 px/s — the player read the game as slow. This
+// layer moves FASTER than the camera (z 1.12-1.55) and is drawn on top of the
+// world: it flies past, which is the motion reference the eye was missing.
+// Same screen-space wrap as BG_MOTES, world dust colour, no cores, no bob,
+// never pickup-shaped.
+const NEAR_DUST = [];
+for (let i = 0; i < 18; i++) {
+  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.12 + rand(0, 0.43), r: rand(1.4, 3.4), tw: rand(0, TAU) });
+}
+
 // Signature beats (R40; alphas re-derived R41): one ambient motion per
 // world — the thing that makes a world a PLACE (FE: "no beat, no ship").
 // Screen-space like BG_MOTES: seeded once per theme at load, position a
@@ -864,10 +876,15 @@ function makeTiles() {
     // NEON (R38 bakes, unchanged — the reference cave's identity): Julia
     // filament web (whisper) + Mandelbrot seahorse valley (the visible read,
     // now at α 0.22 / 760px — the "invisible background" fix).
+    // R47 PLAYER CALL (device): "make the fractal lines thicker" — sigma is the
+    // coast band's half-width (+50% width) and amp raises the peak so the wider
+    // band doesn't wash the coast back out. The first pass doubled the width
+    // and it LOCKED the tile lattice (the mirrored eye repeat became a visible
+    // period — tiling guardrail); wide-but-soft is the readable middle.
     fracA: () => fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
-      [143, 180, 255], 0.05, 0.30, 45, 5, 512),   // 512px bake, drawn at 440 (downscale)
+      [143, 180, 255], 0.05, 0.42, 45, 7.5, 512),  // 512px bake, drawn at 440 (downscale)
     fracB: () => fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
-      [150, 168, 240], 0.06, 0.55, 55, 6, 1024), // 1024px bake, drawn at 760 (downscale)
+      [150, 168, 240], 0.06, 0.66, 55, 8.5, 1024), // 1024px bake, drawn at 760 (downscale)
     // EMBER: soft 2-octave magma braise (0.35+0.5n — the 0.25+0.75n variant
     // plate-rejected as a cloud pattern) under a web of FINE hairline cracks
     // (high escape band vstar 45: low bands read as chunky "crown" wallpaper
@@ -2728,6 +2745,47 @@ export class Renderer {
 
     this.drawOffscreenThreats(g, W, H, sx, sy);
     this.drawForeground(g, W, H, sx, sy);
+
+    // Near dust (R47 speed cue): the ONLY layer faster than the camera. Drawn
+    // on top of the world — it flies past, so the eye gets a true motion
+    // reference instead of the far parallax crawling at ~10% speed. Screen
+    // space with the same wrap as BG_MOTES; the world's own dust colour.
+    const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
+    const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };
+    for (const m of NEAR_DUST) {
+      const px = ((m.x * W - camX * m.z) % W + W) % W;
+      const py = ((m.y * H - camY * m.z) % H + H) % H;
+      const twk = 0.5 + 0.5 * Math.sin(this.bgTime * 1.4 + m.tw);
+      this.glow(px, py, Math.max(m.r * 3.2, 3), nd.color, nd.alpha * 2.4 * twk);
+    }
+
+    // Warden pre-warning (R47 player call: "a warden suddenly appeared"): the
+    // last CFG.warden.warn seconds before the 90s mark — a red EDGE pulse that
+    // BUILDS (faster, brighter as it nears) + the audio rumble + tremor. The
+    // universal threat colour (#ff5252), so every world reads it the same.
+    // Four linear edge bands, not a radial: on the portrait phone the screen
+    // edges are only ~180px from centre, so a radial (inner 0.34·min) never
+    // reached the left/right bands — only the corners lit. Edge bands work at
+    // any aspect ratio. (4s window, 4 fillRects — cost is a non-issue.)
+    // QA R47 minor: the director halts on gameover/deepchoice, so without
+    // this mode check the pulse would keep pulsing over the death screen —
+    // "the Warden is coming" where no Warden is coming.
+    if (g.wardenWarn > 0 && g.mode === 'playing') {
+      const u = 1 - g.wardenWarn / CFG.warden.warn; // 0 → 1 as arrival nears
+      const pulse = 0.55 + 0.45 * Math.sin(this.bgTime * (3 + 5 * u));
+      const wa = (0.10 + 0.28 * u) * pulse;
+      const band = Math.min(W, H) * 0.26;
+      const eg = (x0, y0, x1, y1) => {
+        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, `rgba(255,82,82,${wa.toFixed(3)})`);
+        gr.addColorStop(1, 'rgba(255,82,82,0)');
+        return gr;
+      };
+      ctx.fillStyle = eg(0, 0, band, 0);            ctx.fillRect(0, 0, band, H);       // left
+      ctx.fillStyle = eg(W, 0, W - band, 0);        ctx.fillRect(W - band, 0, band, H); // right
+      ctx.fillStyle = eg(0, 0, 0, band);            ctx.fillRect(0, 0, W, band);         // top
+      ctx.fillStyle = eg(0, H, 0, H - band);        ctx.fillRect(0, H - band, W, band);  // bottom
+    }
 
     // Glow: as your light fails, the dark closes in — and while you're dim it
     // keeps breathing, so the state has a pulse, not just a static gradient.

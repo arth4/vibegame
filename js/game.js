@@ -127,6 +127,7 @@ export class Game {
     this.flashColor = '#fff';
     this.levelRing = -1; // seconds since level-up flash; <0 = inactive
     this.calmT = 0;      // seconds of no normal spawns after a Warden clear
+    this.wardenWarn = 0; // s until the next Warden (0 = none imminent) — the pre-warning herald
     // The deep's moment (R37): the 5th Warden kill offers one of three
     // strategy-reshaping cards, once per run. The offer queues behind any
     // pending level-ups, then takes a 0.7s breath of dark before it speaks.

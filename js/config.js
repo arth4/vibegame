@@ -2,7 +2,9 @@
 
 export const CFG = {
   player: {
-    radius: 12,
+    radius: 14,        // R47 PLAYER CALL (device): "the player is a little bit
+                       // small" — +17% body. Collision + draw + magnet all key
+                       // off this one number, so it stays proportional.
     maxHp: 100,
     speed: 290,          // px/sec — beats every mob so kiting works. R46
                          // PLAYER CALL (live device test): "the starting
@@ -650,8 +652,10 @@ export const CFG = {
     neonEnv: {
       vign: '#03040c',
       ground: [
-        { tile: 'fracA', alpha: 0.07, s: 440, z: 0.06, drift: [5, 3.2], add: true },
-        { tile: 'fracB', alpha: 0.22, s: 760, z: 0.12, drift: [0, 0], add: true },
+        // R47 PLAYER CALL (device): "make the fractal lines thicker, still a bit
+        // hard to see" — line brightness up (the bakes got wider too, render.js).
+        { tile: 'fracA', alpha: 0.11, s: 440, z: 0.06, drift: [5, 3.2], add: true },
+        { tile: 'fracB', alpha: 0.30, s: 760, z: 0.12, drift: [0, 0], add: true },
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
       wall: {
@@ -719,6 +723,10 @@ export const CFG = {
     // same three moves with a new HP bar" (FE variety directive). Same red silhouette.
     shockwave: { radius: 300, speed: 460, telegraph: 0.7, dmg: 16 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire
     phase: { duration: 1.2 }, // A3 only: untargetable drift — evasion, not a freeze (a frozen ghost reads as a bug)
+    warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
+                      // suddenly appeared" — the last 4s before the 90s mark carry a
+                      // building rumble + red edge pulse + tremor, so the arrival is
+                      // HERALDED, not sprung.
   },
 
   fx: {

@@ -99,9 +99,13 @@ function pickMutation(g) {
   // player takes the survivable one and never Black Feast — it inverts the
   // kill economy (kills cost 3 instead of feeding +8) and a bot with no
   // agency cannot recover: the R39 1-in-~30 dim-collapse tail was exactly
-  // this fallback rolling Black Feast.
+  // this fallback rolling Black Feast. R47 QA flake catch (1-in-~40 Case C
+  // dim-gate fail): Flare Dash is the second card a bot can't use — the bot
+  // dashes on a timer, each dash burns 30 glow, and the glow pins at the dim
+  // threshold (probed: 19-25% dim frames vs 0% plain). A HUMAN wants Flare
+  // Dash; the bot just can't pay for it, so the fallback skips it too.
   const safe = [];
-  for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'blackfeast') safe.push(i);
+  for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'blackfeast' && opts[i].id !== 'flaredash') safe.push(i);
   const pool = safe.length ? safe : opts.map((o, i) => i);
   g.chooseMutation(pool[(Math.random() * pool.length) | 0]);
 }

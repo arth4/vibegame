@@ -159,12 +159,21 @@ function updateWarden(e, game, dt, ang) {
     e.sweepT -= dt;
     if (e.sweepT <= 0) {
       e.sweepT = 2.5;
+      // R47 PLAYER CALL (device): "the ring of red balls didn't come out of
+      // him, from a separate spot." The old code spore-d from the ORBIT
+      // CENTER (e.lsx/e.lsy — where it last sighted you), 320px away from the
+      // Warden's body on the sweep circle: the attack had no visible cause.
+      // An attack must leave the attacker: fire from e.x/e.y. The ring still
+      // covers the centre (any point on the orbit is 320px out, the ring
+      // reaches 480px), but now it ARRIVES at the centre ~2s after it visibly
+      // leaves the Warden — a dodgeable wave instead of an uncaused pop.
       for (let i = 0; i < CFG.warden.radialShots; i++) {
         const a = (i / CFG.warden.radialShots) * TAU;
-        spawnEProj(game, e.lsx, e.lsy, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
+        spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
       }
-      // Two-level cue: does the ring (spores 150px/s × 3.2s ≈ 480px) reach the player?
-      game.audio.play(Math.hypot(p.x - e.lsx, p.y - e.lsy) < 460 ? 'searchNear' : 'search');
+      // Two-level cue: does the ring (spores 150px/s × 3.2s ≈ 480px, now from
+      // the Warden's body) reach the player?
+      game.audio.play(Math.hypot(p.x - e.x, p.y - e.y) < 460 ? 'searchNear' : 'search');
     }
     // Stir the dark: a trickle of killable motes on the orbit. They are
     // TARGETS, not a drip: the trickle alone (+0.67 glow/s) can't outpace the

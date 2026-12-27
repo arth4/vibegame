@@ -13,6 +13,7 @@ export function makeDirector() {
     bossDownAt: null, // depthTimer of the last Warden death — the rhythm window starts at the kill
     bossWas: false,   // was a Warden alive last frame (transition detection for bossDownAt)
     sieged: false,    // the one-shot siege has fired this depth
+    warned: false,    // the pre-warning rumble has fired for the current window
   };
 }
 
@@ -75,6 +76,26 @@ export function directorUpdate(d, game, dt) {
   const alive = game.bossAlive();
   if (d.bossWas && !alive) d.bossDownAt = game.depthTimer;
   d.bossWas = alive;
+
+  // Warden pre-warning (R47 player call: "enemies less and less then a warden
+  // suddenly appeared"): the last `warn` seconds of a boss depth run a
+  // building herald — red edge pulse (render), rumble (audio, once at the
+  // start), rising tremor. Runs BEFORE the calm/boss early returns; it goes
+  // to 0 the same frame the Warden spawns (alive flips, else-branch). While
+  // the portal owns the clock the early return above FREEZES the field
+  // (not decays it); it clears on the next act's first frame, when
+  // toWarden is 90 again.
+  const toWarden = CFG.depth.every - game.depthTimer;
+  const bossDue = !alive && (game.depth % CFG.depth.bossEvery === 0);
+  if (bossDue && toWarden <= CFG.warden.warn && toWarden > 0) {
+    game.wardenWarn = toWarden;
+    const u = 1 - toWarden / CFG.warden.warn; // 0 → 1 as arrival nears
+    if (!d.warned) { d.warned = true; game.audio.play('wardenRumble'); game.addShake(6); }
+    else game.addShake(1.5 + 2.5 * u);
+  } else {
+    d.warned = false;
+    game.wardenWarn = 0;
+  }
 
   // Calm after a clear
   if (game.calmT > 0) { game.calmT -= dt; return; }

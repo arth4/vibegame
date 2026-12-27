@@ -28,6 +28,7 @@ export class GameAudio {
     this._dimmed = false; // the dim state darkens the whole music bed
     this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
+    this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
     this._lastShock = -1;    // shockwave boom: one per ring
   }
 
@@ -167,6 +168,17 @@ export class GameAudio {
           break;
         // (R39 removed the old 'depth' riser with the 90s-tick depth advance;
         // the descent now plays its own 'descent' voice.)
+        case 'wardenRumble': {
+          // R47 pre-warning (4s before the Warden's mark): the cave itself
+          // starts to hum — a slow rising sub-bed under low gravel. Builds
+          // INTO the 'boss' boom that lands at the end of the window.
+          if (t - this._lastRumble < 1.0) return;
+          this._lastRumble = t;
+          this._tone({ t, type: 'sine', f0: 28, f1: 52, dur: 3.6, gain: 0.26, attack: 0.9 });
+          this._tone({ t: t + 0.3, type: 'triangle', f0: 31, f1: 58, dur: 3.3, gain: 0.05, attack: 0.9 });
+          this._noiseHit({ t, dur: 3.6, gain: 0.03, type: 'lowpass', f0: 60, f1: 240 });
+          break;
+        }
         case 'boss': {
           const ctx = this._ctx; // deep boom + detuned low growl with slow tremolo
           this._tone({ t, type: 'sine', f0: 60, f1: 26, dur: 0.9, gain: 0.5, attack: 0.01 });

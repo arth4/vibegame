@@ -40,21 +40,19 @@ export function createUI(root, game) {
 
   <div id="title" class="overlay">
     <!-- R46 identity: the campaign name is a two-line lockup — DEEP big,
-         DIMENSIONS a wide-tracked subline. Minimal title (player call):
-         the STRAND card wall is gone; the name + tagline carry it. -->
+         DIMENSIONS a wide-tracked subline. R47 PLAYER CALL (device): "the
+         title screen is messy, way too much text — we don't need to explain
+         the game idea, just let them play." The idea-explainer and the
+         keyboard card are GONE: name, tagline, best, one whisper line of
+         controls per input, descend. -->
     <h1><span class="h1a">DEEP</span><span class="h1b">DIMENSIONS</span></h1>
     <p class="tag">Twenty places &middot; one small light</p>
     <div class="best-title">BEST <span class="tb"></span></div>
-    <div class="controls">
-      <div><b>MOVE</b> WASD / Arrows</div>
-      <div><b>DASH</b> Space / Shift</div>
-      <div><b>PAUSE</b> P&nbsp;&nbsp;<b>MUTE</b> M</div>
-      <div class="touch-only"><b>MOVE</b> drag on the left &nbsp;·&nbsp; <b>DASH</b> tap anywhere on the right</div>
-    </div>
-    <p class="deepdims">The deep dims — kills feed your light; in the dark you heal but strike weak</p>
+    <p class="hint touch-only">drag to move &middot; tap right to dash</p>
+    <p class="hint hint-keys">WASD move &middot; SPACE dash</p>
     <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
     <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b46 · <span class="vinfo">–</span></div>
+    <div class="build-tag">b47 · <span class="vinfo">–</span></div>
   </div>
 
   <div id="pause" class="overlay hidden">
