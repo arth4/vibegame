@@ -148,10 +148,12 @@ export const MUTATIONS = [
   },
   {
     // Boomerang (b57): every shot that leaves you comes back. After 45% of
-    // its range it turns home and can strike again on the way in. Level 2:
+    // its range it turns home and can strike NEW enemies on the way in
+    // (R59.1 device: never the same enemy twice — the return leg used to
+    // re-hit the Warden it had just struck and never come home). Level 2:
     // the return leg hits 50% harder.
     id: 'boomerang', name: 'Boomerang', icon: '↩', max: 2, tint: '#f0d9fb', hue: 285,
-    desc: 'Shots curve back to you after most of their range and can strike again. Level 2: the return leg hits 50% harder.',
+    desc: 'Shots curve back to you after most of their range and can strike new enemies on the way home — never the same enemy twice. Level 2: the return leg hits 50% harder.',
     apply: (g) => { g.player.stats.boomerang += 1; },
   },
   {

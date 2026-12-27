@@ -291,15 +291,20 @@ export function updateProjectile(p, game, dt) {
   // kiting is a damage source, so the meter runs on all of them.
   p.travel += Math.hypot(p.vx, p.vy) * dt;
   // Boomerang (b57): a shot that has flown 45% of its range turns home.
-  // The return leg can strike again (the hit ledger clears) and, at level
-  // 2, hits harder. Seeker bolts are exempt — they already curve for a target.
+  // The return leg can still strike NEW enemies on the way in, and at
+  // level 2 hits harder. Seeker bolts are exempt — they already curve for
+  // a target. R59.1 (device: "the shot didn't return… it just hit the
+  // warden twice — say the boomerang shot can't hit the same enemy
+  // twice"): the hit ledger used to CLEAR at the turn, so against the
+  // Warden — a body so big the shot always clips it — the return leg
+  // re-struck the boss and never came home. Now the ledger persists: a
+  // boomerang shot can't hit the same enemy twice.
   if (p.boomerang && !p.seeker && !p.returning) {
     if (p.travel >= p.speed * CFG.weapon.projLife * CFG.boomerang.turn) {
       p.returning = true;
       p.life = 2.0; // plenty of time to come home
       p.color = '#fff6d0'; // the return leg reads as crit gold
       if (game.player.stats.boomerang > 1) p.dmg *= CFG.boomerang.boost;
-      p.hit.clear();
     }
   }
   if (p.returning) {

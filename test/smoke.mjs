@@ -1341,6 +1341,25 @@ function checkState(g) {
       g.update(dt);
     }
     assert(rb.hp < 1e4, `R: boomerang — the return leg strikes again (${rb.hp})`);
+    // R59.1 (device: "the shot didn't return — it just hit the warden
+    // twice"): the return leg must NOT re-hit an enemy the shot already
+    // struck on the way out. A piercing shot clips a high-hp enemy on the
+    // out path, turns home, and meets the SAME enemy on the return line —
+    // it may take the outward hit and nothing else.
+    const rb2 = makeEnemy('mote', px - 120, py, 1);
+    rb2.hp = 1e4; rb2.maxHp = 1e4;
+    const bo3 = makeProjectile(p.x + 5, p.y, Math.PI, p.stats, false);
+    bo3.pierce = 1; // survives the outward clip so it still turns home
+    g.projectiles.push(bo3);
+    for (let i = 0; i < 400 && !bo3.dead; i++) {
+      g.enemies.length = 0;
+      g.enemies.push(rb2);
+      if (bo3.returning) { rb2.x = (bo3.x + px) / 2; rb2.y = (bo3.y + py) / 2; }
+      else { rb2.x = px - 120; rb2.y = py; }
+      g.update(dt);
+    }
+    assert(Math.abs(rb2.hp - (1e4 - p.stats.damage)) < 1e-6,
+      `R: boomerang — the return leg never re-hits the same enemy (${rb2.hp} vs ${1e4 - p.stats.damage})`);
     p.stats.boomerang = 0;
   }
 
