@@ -712,9 +712,12 @@ export class GameAudio {
       // R58.4 (device): "still didn't really hear the chords" — triad up
       // ~40%: the chord must OUT-WEIGH the SFX transients, which sit at
       // 1.5-3kHz, exactly where a phone speaker is most efficient.
-      [r * 4, 'sine', 0.22],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.16],
-      [r * 6, 'sine', 0.13],                   // the fifth, up two octaves
+      // R58.7 (device): "the chords are a bit loud now compared to the
+      // plucks" — the melody is the foreground: plucks up, triad down a
+      // notch (still well above the inaudible b58.2 level).
+      [r * 4, 'sine', 0.19],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.14],
+      [r * 6, 'sine', 0.11],                   // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
@@ -821,7 +824,8 @@ export class GameAudio {
         // R58.5: the per-note length from the tune (opener long, landing
         // longest — the cadence rings); the boss's staccato stays short.
         const dMul = (bar.dur && bar.dur[idx] != null) ? bar.dur[idx] : 1;
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9 * dMul, gain: stacc ? 0.14 : 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
+        // R58.7: pluck 0.12 → 0.16 — the melody in front of the chord bed.
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9 * dMul, gain: stacc ? 0.14 : 0.16, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
         if (!stacc && Math.random() < 0.5)
           this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
       }
