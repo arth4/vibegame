@@ -608,7 +608,12 @@ export class GameAudio {
     this._musicGain.gain.exponentialRampToValueAtTime(this._musicLevel(), t + 2); // slow fade-in
     this._musicGain.connect(this._master);
 
-    const padGain = ctx.createGain(); padGain.gain.value = 0.14;
+    // R58 player call (device): "the music is much quieter than the SFX".
+    // The pad was mix-conservative (0.14) and the bus sat at 0.3-0.55 —
+    // continuous music at ~1/5 of a kill thock. Pad up to 0.16 + the bus
+    // lift below: the bed now runs ~2x — present under the SFX, which keep
+    // their peaks (the master compressor is the ceiling, not the balance).
+    const padGain = ctx.createGain(); padGain.gain.value = 0.16;
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass'; padFilter.Q.value = 0.6;
     padFilter.frequency.value = th.bright;
@@ -650,7 +655,10 @@ export class GameAudio {
     this._restartSeq();
   }
 
-  _musicLevel() { return 0.3 + 0.25 * this._intensity; }
+  // R58 (device): 0.3+0.25i → 0.5+0.3i — the bus lift that puts the bed in
+  // conversation with the SFX (calm 0.5, deep run 0.8; the boss dim x0.75
+  // still lets the heartbeat own the Warden's frame).
+  _musicLevel() { return 0.5 + 0.3 * this._intensity; }
 
   // calm (<0.35) / active (0.35-0.7) / intense (0.7+) — the Warden forces boss.
   _tier() {
