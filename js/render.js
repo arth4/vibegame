@@ -2854,24 +2854,51 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    // Delayed Fuse (b57): your bomb burning its fuse. Amber — the Warden's
-    // telegraphs own red, so your armed floor reads as yours. The dashed
-    // ring is the live radius; the blink winds itself up as the fuse runs
-    // (phase accumulates in sim, so it freezes with the world).
+    // Delayed Fuse (b57): your bomb burning its fuse. R59 (device): "the
+    // bombs need a more unique look to set them apart, and the countdown
+    // shown visually (not a literal number or bar)". Now a DARK MINE BODY
+    // (no other object in the game is a dark circle) with an amber core
+    // that winds itself up, and the countdown is the FUSE: a solid amber
+    // ring that starts at the blast radius and burns INWARD to the charge,
+    // with a spark running around it (three revolutions over the fuse,
+    // accelerating in sim — it freezes with the world). The faint dashed
+    // ring keeps saying "this floor is live" at the true radius.
     if (g.bombs) for (const b of g.bombs) {
       if (!vis(b.x, b.y)) continue;
       const bx2 = sx(b.x), by2 = sy(b.y);
+      const fm = b.fuseMax || CFG.dashBomb.fuse;
+      const frac = Math.min(1, Math.max(0, 1 - b.fuse / fm)); // 0 fresh → 1 about to blow
       const blink = 0.5 + 0.5 * Math.sin(b.phase);
+      // the live radius: the faint dashed ring
       ctx.strokeStyle = withAlpha('#ffb648', 0.08 + 0.10 * blink);
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 7]);
       ctx.beginPath(); ctx.arc(bx2, by2, b.radius * S, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
+      // the countdown: the fuse ring burning inward + the spark on it
+      const cr = b.radius * (1 - frac) * S;
+      if (cr > 3 * S) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = withAlpha('#ffb648', 0.28 + 0.4 * frac);
+        ctx.lineWidth = Math.max(1, 1.8 * S);
+        ctx.beginPath(); ctx.arc(bx2, by2, cr, 0, TAU); ctx.stroke();
+        const sa = b.phase; // phase accumulates in sim, accelerating as the fuse runs
+        ctx.fillStyle = withAlpha('#fff3c4', 0.85 + 0.15 * blink);
+        ctx.beginPath(); ctx.arc(bx2 + Math.cos(sa) * cr, by2 + Math.sin(sa) * cr, Math.max(1.2, 2.6 * S), 0, TAU); ctx.fill();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      // the charge: a dark mine body, amber core winding up (blink rate
+      // accelerates in sim as the fuse runs out)
+      ctx.fillStyle = withAlpha('#2a1a08', 0.9);
+      ctx.beginPath(); ctx.arc(bx2, by2, (5.5 + 1.5 * frac) * S, 0, TAU); ctx.fill();
+      ctx.strokeStyle = withAlpha('#ffb648', 0.5 + 0.5 * blink);
+      ctx.lineWidth = Math.max(1, 1.6 * S);
+      ctx.beginPath(); ctx.arc(bx2, by2, (5.5 + 1.5 * frac) * S, 0, TAU); ctx.stroke();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = withAlpha('#ff9a3c', 0.3 + 0.45 * blink);
-      ctx.beginPath(); ctx.arc(bx2, by2, (3.5 + 2.5 * blink) * S, 0, TAU); ctx.fill();
-      ctx.fillStyle = withAlpha('#fff3c4', 0.4 + 0.6 * blink);
-      ctx.beginPath(); ctx.arc(bx2, by2, 2.2 * S, 0, TAU); ctx.fill();
+      ctx.fillStyle = withAlpha('#ff9a3c', 0.35 + 0.5 * blink);
+      ctx.beginPath(); ctx.arc(bx2, by2, (3 + 3 * blink + 2 * frac) * S, 0, TAU); ctx.fill();
+      ctx.fillStyle = withAlpha('#fff3c4', 0.45 + 0.55 * blink);
+      ctx.beginPath(); ctx.arc(bx2, by2, (1.8 + 1.4 * blink) * S, 0, TAU); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
     // The detonation: one fast ring out to the live radius, then gone.

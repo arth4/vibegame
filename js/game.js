@@ -467,7 +467,7 @@ export class Game {
         const D = CFG.dashBomb, n = p.stats.dashBomb;
         if (this.bombs.length >= D.maxLive) this.bombs.shift(); // the oldest burns out
         this.bombs.push({
-          x: p.x, y: p.y, fuse: D.fuse,
+          x: p.x, y: p.y, fuse: D.fuse, fuseMax: D.fuse, // fuseMax: the render's countdown (R59)
           radius: D.radius + (n - 1) * D.radiusStep,
           dmg: D.dmg + (n - 1) * D.dmgStep,
           kb: D.knockback,

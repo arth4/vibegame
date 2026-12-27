@@ -83,7 +83,11 @@ export const CFG = {
   // Delayed Fuse (b57 player idea): dashing leaves a bomb at the dash
   // origin — a short fuse, then a blast. Per level: more damage AND a wider
   // ring. The ring is the telegraph: you can see where your floor is live.
-  dashBomb: { fuse: 3, dmg: 30, dmgStep: 15, radius: 90, radiusStep: 25, knockback: 260, maxLive: 4 },
+  // R59 (device): "the bombs should do much more damage given the
+  // difficulty of hitting enemies with them — base bomb damage like 10x
+  // the base player projectile damage": 30 → 120 (weapon.damage 12 × 10),
+  // step keeps the 50% ratio.
+  dashBomb: { fuse: 3, dmg: 120, dmgStep: 60, radius: 90, radiusStep: 25, knockback: 260, maxLive: 4 },
   // Chain Arc (b57): a landed shot arcs to the nearest OTHER creature,
   // striking it for a fraction of the shot's own damage (so beam, oversize
   // and the streak all ride along). Level 2: a higher fraction AND the arc
