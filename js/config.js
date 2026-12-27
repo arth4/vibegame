@@ -223,7 +223,7 @@ export const CFG = {
     worlds: {
       ember: {
         bg0: '#3a1a08', bg1: '#7a3610', hue: 20, vign: '#120400',
-        tune: { spawn: 1.10, scale: 0.88, verbs: { charge: 1.3 } },   // R56: frantic pace; R58.8: the embers LUNGE (frantic)
+        tune: { spawn: 1.10, scale: 1.0, verbs: { charge: 1.3 } },   // R56: frantic pace; R58.8: the embers LUNGE (frantic); R59.21 (N.2 perceived floor): 0.88 → 1.0 — the dart clears half the player's drawn body
         // Ground layers: the tile bake (render.js makeTiles) owns the color —
         // it is baked into the canvas pixels; the table carries layout only.
         ground: [
@@ -278,7 +278,7 @@ export const CFG = {
       },
       abyss: {
         bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
-        tune: { spawn: 0.80, scale: 1.25, verbs: { phase: 1.5 } },   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent)
+        tune: { spawn: 0.80, scale: 1.45, verbs: { phase: 1.5 } },   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent); R59.21 (N.2 perceived floor): 1.25 → 1.45 — the angler is a long body, the deep's motes grow with it
         ground: [
           // re-shoot catch: like duneRipples, the flip mirrored the soft
           // blob field between cells (faint but visible density patch) —
@@ -333,7 +333,7 @@ export const CFG = {
       // white-hot charging body + striped FORM do the rest).
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
-        tune: { spawn: 1.25, scale: 0.80, verbs: { radial: 1.6 } },   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel)
+        tune: { spawn: 1.25, scale: 1.0, verbs: { radial: 1.6 } },   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
         ground: [
           // R46 re-shoot: the per-cell FLIP on a tile whose cells are
           // dome-dominated left a lockable tone step at the cell boundary
@@ -365,7 +365,7 @@ export const CFG = {
       // A VISIBLE night (L* 29.2 — dimmer than frost, brighter than abyss).
       starlight: {
         bg0: '#100e2a', bg1: '#3e3a78', hue: 250, vign: '#050412',
-        tune: { spawn: 1.00, scale: 0.85 },   // R56 FE fold: comets: small, fast streaks across the sky
+        tune: { spawn: 1.00, scale: 1.0 },   // R56 FE fold: comets: small, fast streaks across the sky; R59.21 (N.2 perceived floor): 0.85 → 1.0 — the comet heads fatten (the player's tail is trimmed to pay for it)
         ground: [
           // R42 fold (solid, not a glow pool): the nebula anchor is a FLAT
           // milky-way band (source-over), visible enough to see (FE cut was
@@ -390,7 +390,7 @@ export const CFG = {
       // green-teal (hue 152: clearly green against abyss's 190, neon's 200).
       circuit: {
         bg0: '#0c211a', bg1: '#2a5a44', hue: 152, vign: '#020806',
-        tune: { spawn: 1.15, scale: 0.85 },   // R56 FE fold: data: more, smaller, faster chips on the trace
+        tune: { spawn: 1.15, scale: 0.95 },   // R56 FE fold: data: more, smaller, faster chips on the trace; R59.21 (N.2 perceived floor): 0.85 → 0.95 — the via darts fatten + grow (still the campaign's trace-scale swarm)
         ground: [
           // R42 fold (solid, not a glow pool): flat die-substrate patches —
           // solder-mask regions, not pools of glow.
@@ -415,7 +415,7 @@ export const CFG = {
       // is bigger, slower and FEWER (a fish in the open, not a bug in a cave).
       ocean: {
         bg0: '#04141c', bg1: '#0d4250', hue: 195, vign: '#01080b',
-        tune: { spawn: 0.7, scale: 1.4, verbs: { summon: 1.6 } },   // R43: fewer, bigger, slower; R58.8: the leviathan CALLS THE SHOAL
+        tune: { spawn: 0.7, scale: 1.45, verbs: { summon: 1.6 } },   // R43: fewer, bigger, slower; R58.8: the leviathan CALLS THE SHOAL; R59.21 (N.2 perceived floor): 1.40 → 1.45 — the sardines fatten (the fish player trims to pay for it)
         ground: [
           // 0.16 → 0.20 (R43 FE fold #5): ocean-plain was the murkiest empty
           // world — the shafts carry "open water," so a touch more contrast.
@@ -444,7 +444,7 @@ export const CFG = {
         // R59.2 (device): "the enemies in undergrowth are tiny" — 0.95
         // read as specks of pollen at phone scale. Up to the frost/inkwell
         // tier: bigger + tougher + slower, balanced by construction.
-        tune: { spawn: 1.15, scale: 1.2 },   // R56 FE fold: more quick bugs; R59.2 device: bigger
+        tune: { spawn: 1.15, scale: 1.4 },   // R56 FE fold: more quick bugs; R59.2 device: bigger; R59.21 (N.2 perceived floor): 1.2 → 1.4 — the aphids grow real bodies (the ladybug trims a touch to pay for it)
         ground: [
           { tile: 'meadow', alpha: 0.30, s: 800, z: 0.05, drift: [1.5, 1], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 0.06, drift: [0, 0], add: false },    // dirt mottle (source-over)
@@ -488,7 +488,7 @@ export const CFG = {
       // with plate/utensil anchors. Warm wood: domestic, every-day objects.
       pantry: {
         bg0: '#241408', bg1: '#5e3a1a', hue: 28, vign: '#0c0502',
-        tune: { spawn: 0.90, scale: 1.10, acts: { 1: { verb: 'charge', twist: 'scoop' } } },   // R56 FE fold: the larder: fewer, chunkier, slower; R59.20 (FE): from phase 1 the Spoon SCOOPS — the lunge becomes a slow wide ladle
+        tune: { spawn: 0.90, scale: 1.45, acts: { 1: { verb: 'charge', twist: 'scoop' } } },   // R56 FE fold: the larder: fewer, chunkier, slower; R59.20 (FE): from phase 1 the Spoon SCOOPS — the lunge becomes a slow wide ladle; R59.21 (N.2 perceived floor): 1.10 → 1.45 — the crumbs are COOKIE CHUNKS now (the ant player trims to pay for it)
         ground: [
           // b43 self-review: the cloth is the SURFACE (v1's 8-cell 0.16/0.5
           // grid read as a giant chessboard); crumbs rise to the mid layer;
@@ -518,7 +518,7 @@ export const CFG = {
         // itself disappeared. Now dark slate (abyss-adjacent, the dark end
         // of the band) with the chalk layer pushed to real contrast.
         bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
-        tune: { spawn: 1.05, scale: 0.90, verbs: { charge: 1.4 } },   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges)
+        tune: { spawn: 1.05, scale: 1.0, verbs: { charge: 1.4 } },   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
         ground: [
           // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
           // the phone viewport in BOTH directions (1440 was still 2.2
@@ -554,7 +554,7 @@ export const CFG = {
         // base sand was one notch too dark for the "brightest ground in the
         // campaign" promise; true sun-bleached now (the dune arcs carry it).
         bg0: '#5f3d1c', bg1: '#b08a48', hue: 38, vign: '#1a0e04',
-        tune: { spawn: 0.60, scale: 0.85 },   // R56 FE fold: the open waste: sparse, small, skittish-fast
+        tune: { spawn: 0.60, scale: 0.95 },   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
         ground: [
           // re-shoot catch: the global per-cell FLIP mirrored the broad arcs
           // between cells — a soft-brightness cell patch (visible rectangle
@@ -581,7 +581,7 @@ export const CFG = {
       // green agar; the Warden is a spiked virus.
       microbe: {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
-        tune: { spawn: 1.50, scale: 0.70, verbs: { summon: 1.6 } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent)
+        tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
         ground: [
           { tile: 'agarBase', alpha: 0.30, s: 700, z: 0.05, drift: [0.4, 0.3], add: false, noflip: true }, // agar gel mottle (anchor)
           { tile: 'agarRings', alpha: 0.12, s: 900, z: 0.07, drift: [0, 0], add: false },      // growth rings (faint)
@@ -626,7 +626,7 @@ export const CFG = {
       // DENSE and FAST (the opposite knob from ocean/space's roomy).
       storm: {
         bg0: '#120f1a', bg1: '#262036', hue: 255, vign: '#06050a',
-        tune: { spawn: 1.0, scale: 1.1, verbs: { charge: 1.6 }, acts: { 2: { verb: 'strike' } } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" - 0.9 → 1.1 (bigger + tougher + slower, balanced by construction - the bog's R59.4 precedent); R59.15 (FE after device "too many enemies in level 2"): density 1.2 → 1.0 - the tempest's identity is SPEED + lightning + weather volume, not raw count (1.0 is still among the denser worlds); R59.20 (FE): from phase 2 it CALLS THE WEATHER (the strike — the first verb that rewards position history)
+        tune: { spawn: 1.0, scale: 1.3, verbs: { charge: 1.6 }, acts: { 2: { verb: 'strike' } } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" - 0.9 → 1.1 (bigger + tougher + slower, balanced by construction - the bog's R59.4 precedent); R59.15 (FE after device "too many enemies in level 2"): density 1.2 → 1.0 - the tempest's identity is SPEED + lightning + weather volume, not raw count (1.0 is still among the denser worlds); R59.20 (FE): from phase 2 it CALLS THE WEATHER (the strike — the first verb that rewards position history); R59.21 (N.2 perceived floor): 1.1 → 1.3 — the rain streaks clear half the wisp's drawn body (still thin, still weather — just weather with mass)
         ground: [
           // continuous mottle = the noflip class (the flip would fold a
           // smooth field into seam lines); torus-safe pnoise, no period.
@@ -653,7 +653,7 @@ export const CFG = {
       // (AC directive: flat dark circles = a form the batch hasn't had).
       swamp: {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
-        tune: { spawn: 0.85, scale: 1.25, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction)
+        tune: { spawn: 0.85, scale: 1.35, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction); R59.21 (N.2 perceived floor): 1.25 → 1.35 — the spore-moth wings fatten (the firefly's body is a full beetle, the floor rises with it)
         ground: [
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 0.05, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
@@ -679,7 +679,7 @@ export const CFG = {
       // (crystal growth is aperiodic — the R44 trap).
       crystal: {
         bg0: '#100a1c', bg1: '#2a1844', hue: 275, vign: '#050310',
-        tune: { spawn: 0.90, scale: 1.05, verbs: { shock: 1.3 } },   // R56: resonant; R58.8: the geode RESONATES (shockwave accent)
+        tune: { spawn: 0.90, scale: 1.18, verbs: { shock: 1.3 } },   // R56: resonant; R58.8: the geode RESONATES (shockwave accent); R59.21 (N.2 perceived floor): 1.05 → 1.18 — the shard darts widen (0.35 → 0.5r half-chord) so a needle is a shard, not a hairline
         ground: [
           // pnoise QUANTISED to 4 flat levels = angular facets; aperiodic
           // noise, no lockable period. noflip: a quantised field is the

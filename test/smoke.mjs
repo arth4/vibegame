@@ -20,6 +20,7 @@ import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, NEAR_DUST, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
+import { measureAll } from './size-probe.mjs';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -1208,7 +1209,43 @@ function checkState(g) {
     assert(bodyW >= CFG.player.radius / 2,
       `N: ${w} dart body width ${bodyW.toFixed(1)}px >= half the player radius (${CFG.player.radius / 2}px) — ink, not just a bounding box`);
   }
-  console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params, enemy-size floor — all asserted`);
+  // --- N.2: the PERCEIVED size floors (R59.21, device: "I compare it to my
+  // player (full body) and the enemy is a tiny dot — <5% of the body"). The
+  // gates above measure the HITBOX; this one measures what the player SEES.
+  // test/size-probe.mjs runs the REAL draw code (drawPlayer / drawEnemy, the
+  // world's own skin) against a bbox-recording canvas and takes the MINIMUM
+  // extent over a 128-phase sweep of each body's wobble clock (a full 2π
+  // covers every sin-based wobble in the file — pulses, tumbles, wing flaps,
+  // ink twinkles), so a floor holds at its TRUE worst phase (R59.21 QA
+  // MAJOR: sparse phase samples missed the true minima in 5 of 20 worlds).
+  // The Warden is measured at the world's tune scale — spawnWarden applies
+  // applyWorldTune, so the boss IS scaled (the old sc=1 assumption
+  // false-passed the desert at 1.455×). d = sqrt(bbox w × h): overall body
+  // size (the side of the equal-area square — a long thin fish measures as
+  // what it reads as).
+  //   floor 1 — the smallest basic enemy is at least HALF THE PLAYER SIZE
+  //             (R59.4, now measured on the drawn body, per world, against
+  //             that world's own player shape: the floor rises with a big
+  //             protagonist like the lizard or the fish, not a constant).
+  //   floor 2 — the WARDEN is always at least 1.5× THE PLAYER SIZE
+  //             (R59.21 directive: the boss is the biggest thing in the
+  //             room, in every world, at its archetype-0 body).
+  {
+    const rows = measureAll();
+    assert(rows.length === CFG.themes.active.length, `N.2: the probe covers every active world (${rows.length})`);
+    for (const r of rows) {
+      for (const k of ['mote', 'dart', 'husk', 'spitter', 'warden']) {
+        assert(r[k] && r[k].d > 0 && r[k].girth > 0, `N.2: ${r.world} ${k} has a drawn body (probe sanity)`);
+      }
+      assert(r.player.d > 0, `N.2: ${r.world} player has a drawn body (probe sanity)`);
+      const minE = ['mote', 'dart', 'husk', 'spitter'].map((k) => r[k]).reduce((a, b) => (b.d < a.d ? b : a));
+      assert(minE.d >= 0.5 * r.player.d,
+        `N.2: ${r.world} — smallest enemy (perceived d ${minE.d.toFixed(1)}) >= half the player (d ${r.player.d.toFixed(1)}, floor ${(0.5 * r.player.d).toFixed(1)})`);
+      assert(r.warden.d >= 1.5 * r.player.d,
+        `N.2: ${r.world} — the Warden (perceived d ${r.warden.d.toFixed(1)}) >= 1.5x the player (d ${r.player.d.toFixed(1)}, floor ${(1.5 * r.player.d).toFixed(1)})`);
+    }
+  }
+  console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params, enemy-size floor (hitbox + perceived, N.2) — all asserted`);
 }
 
 // Case O — the parallax reference (R54 PLAYER DIRECTIVE, device): "again
