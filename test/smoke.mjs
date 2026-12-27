@@ -964,6 +964,8 @@ function checkState(g) {
     'bacillus', 'rodDart', 'coccus', 'vibrio', 'asteroid', 'asteroidDart', 'boulder', 'meteor',
     // b45 (storm/swamp/crystal/mecha)
     'raindrop', 'rainStreak', 'rainBlob', 'cloudSpit', 'midge', 'mosquito', 'gnat', 'sporeMoth',
+    // b49 (storm husk: the 3rd rain-drop → a faceted hailstone)
+    'hail',
     'prism', 'shardDart', 'geodeChunk', 'crystalSpit', 'boltNut', 'screw', 'gearChunk', 'weldSpit',
     // b46 (inkwell v2 — paper and ink)
     'inkDrop', 'inkFling', 'inkPuddle', 'nibSpit']);
@@ -994,7 +996,9 @@ function checkState(g) {
     // b45
     'wisp', 'firefly', 'shard', 'gearbot',
     // b46 (inkwell v2)
-    'inkworm']);
+    'inkworm',
+    // b49 (the shapeless weakest tier got a form: abyss's angler, ember's spark)
+    'angler', 'spark']);
   const checkShapeNames = (s, name) => {
     if (!s || !s.shape) return;
     for (const k of ['mote', 'dart', 'husk', 'spitter']) {

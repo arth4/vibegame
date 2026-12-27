@@ -275,7 +275,10 @@ const SKINS = {
       husk: { sides: 5, spikeLen: 0.45, spin: 0.16, cracked: true, facets: 0 },
       spitter: { sides: 5, spikeLen: 0.5, mouthGlow: 1.3 },
       warden: { spikes: 10, spikeLenMul: 1.35, spikeWidMul: 0.8 },
-      player: { tailStretch: 1.35 },
+      // b49: the shapeless gold worm read as the same anonymous dot as neon
+      // (the weakest-tier pair). Now THE SPARK — an angular molten chunk with
+      // a white-hot heart, distinct from neon's smooth worm by form.
+      player: { segShape: 'spark', tailStretch: 1.35 },
       proj: { stretchMul: 1.25 },
       pickup: { haloMul: 1.1 },
     },
@@ -329,7 +332,10 @@ const SKINS = {
       // undulating serpent (object Warden; the enemies keep the world's
       // glow language).
       warden: { object: 'leviathan' },
-      player: { tailStretch: 1.4 },
+      // b49: the shapeless gold worm read as an anonymous glow-dot in the deep
+      // (the Leviathan had a body, the player didn't). Now THE ANGLER — the
+      // light is the LURE on a stalk (a warm point on a dark-ish body).
+      player: { segShape: 'angler', tailStretch: 1.4 },
       proj: { stretchMul: 1.1 },
       pickup: { haloMul: 1.3 },
     },
@@ -630,7 +636,7 @@ const SKINS = {
     relight: { color: '#f4feff', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
       mote: { object: 'raindrop' },     dart: { object: 'rainStreak' },
-      husk: { object: 'rainBlob' },      spitter: { object: 'cloudSpit' },
+      husk: { object: 'hail' },          spitter: { object: 'cloudSpit' }, // b49: the 3rd rain-drop → a faceted HAILSTONE
       warden: { object: 'thunderbird' },
       player: { segShape: 'wisp', tailStretch: 1.2 },
       proj: { stretchMul: 1.0, wideMul: 0.8 },
@@ -648,7 +654,10 @@ const SKINS = {
     // a solid body. R46 FE gate: the body value was one step too dark on
     // the muddy bog (it vanished) — lifted ~1 step; the lantern now pops
     // (see the tail-segment draw).
-    player: { body: '#4a3818', core: '#ffd84d', heart: '#fff4d8', head: '#5a4620' },
+    // b49: the body was one step too dark — it vanished on the muddy bog
+    // (the "anonymous cast"). Lifted ~2 steps to a visible warm brown; the
+    // gold lantern still pops against it.
+    player: { body: '#6b4f22', core: '#ffd84d', heart: '#fff4d8', head: '#7a5e2e' },
     // warm amber midges — warm danger on the cold dark (desert logic inverted)
     enemy: { mote: '#8a6a38', dart: '#9a7840', husk: '#7a5c30', spitter: '#b08848' },
     warden: { spore: '#4a5a54', ring: '#141c18', void: '#0c100e' },
@@ -3775,7 +3784,7 @@ export class Renderer {
     // 1.2×) and the shape is enlarged so it reaches PAST the rim — the
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
-    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot', 'inkworm'].includes(pshp.segShape);
+    const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot', 'inkworm', 'angler', 'spark'].includes(pshp.segShape);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
       this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, pBloom || bodyC,
@@ -3849,14 +3858,23 @@ export class Renderer {
           strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
           corePx(ctx, bx, by, rPx * 0.26 * pr, segC, 0.95); // the light inside (b45: an accent, the bloom carries the glow)
           corePx(ctx, bx - rPx * 0.35 * pr, by - rPx * 0.4 * pr, rPx * 0.2 * pr, '#ffffff', 0.95); // gloss
-        } else if (pshp.segShape === 'star') {            // a 4-point star, longest tail
-          // R42 fold (FE: "the packet/comet regressed into a white glow
-          // dot"): the white core shrinks — the FLAT gold shape is the read,
-          // the light is an accent inside it, not the body.
-          const pts = starPts(bx, by, 4, rPx * 2.1, rPx * 0.8, t * 0.8 + i * 0.5);
-          fillPoly(ctx, pts, segC);
-          strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), segEdge, 0.9);
-          if (i === 0) corePx(ctx, bx, by, rPx * 0.22, '#ffffff'); // b45: accent, not the body
+        } else if (pshp.segShape === 'star') {            // THE COMET — a flat gold 4-point star + a streaming tail
+          // b49 (the "blue-circle player"): the head was filled with the cream
+          // CORE and blew out to a white-hot circle at phone scale. Now the FLAT
+          // gold shape is the read (R42 logic), the white is a tiny accent, and
+          // a tapered streak streams back from the head so it reads as a moving
+          // comet — distinct from frost's symmetric glowing white diamond.
+          const pts = starPts(bx, by, 4, rPx * 2.2, rPx * 0.85, t * 0.8 + i * 0.5);
+          fillPoly(ctx, pts, bodyC);
+          strokePoly(ctx, pts, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          if (i === 0) {
+            const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+            const st = triPts([bx - c * rPx * 1.2 - s * rPx * 0.7, by - s * rPx * 1.2 + c * rPx * 0.7],
+              [bx - c * rPx * 1.2 + s * rPx * 0.7, by - s * rPx * 1.2 - c * rPx * 0.7],
+              [bx - c * rPx * 3.1, by - s * rPx * 3.1]);
+            fillPoly(ctx, st, withAlpha(bodyC, 0.5), 0.7);
+            corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // tiny accent, not the body
+          }
         } else if (pshp.segShape === 'fish') {           // THE FISH — a fish body + tail fin, facing
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
           const tx = bx - c * rPx * 1.1, ty = by - s * rPx * 1.1;
@@ -3900,17 +3918,35 @@ export class Renderer {
             fillPoly(ctx, orb, bodyC); strokePoly(ctx, orb, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
             corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.25, segC, 0.9);
           }
-        } else if (pshp.segShape === 'ant') {            // THE ANT — head + thorax + abdomen
-          const a = p.facing;
-          const body = discPts(bx, by, rPx * 1.2);
-          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
-          if (i === 0) {
-            for (const off of [-1, 1])
-              line(ctx, bx + Math.cos(a) * rPx * 0.9, by + Math.sin(a) * rPx * 0.9,
-                bx + Math.cos(a) * rPx * 1.7 - Math.sin(a) * off * rPx * 0.5, by + Math.sin(a) * rPx * 1.7 + Math.cos(a) * off * rPx * 0.5,
-                Math.max(0.6, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.8);
-            corePx(ctx, bx + Math.cos(a) * rPx * 0.5, by + Math.sin(a) * rPx * 0.5, rPx * 0.24, segC, 0.95); // b45: accent
-          } else corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.22, segC, 0.85);
+        } else if (pshp.segShape === 'ant') {            // THE ANT — a bold 3-part bug: head+thorax, a fat abdomen, a stinger, 6 legs, 2 antennae
+          // b49 (weakest tier): v1 was a single small disc + 2 thin legs — a weak dot at
+          // phone scale. Now the 3 player segments ARE the ant's 3 body parts: head+thorax
+          // (front, with 6 legs + 2 antennae + an eye), a fat abdomen (middle), a stinger (back).
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const edgeC = mixHex(bodyC, '#000000', 0.4);
+          if (i === 1) {                                  // the abdomen — the fattest part
+            const ab = discPts(bx, by, rPx * 1.35);
+            fillPoly(ctx, ab, bodyC); strokePoly(ctx, ab, Math.max(0.75, 1.2 * S), edgeC, 0.9);
+            corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.22, segC, 0.85);
+          } else if (i === 2) {                           // the stinger — a small triangle at the back
+            const st = triPts([bx - c * rPx * 0.5, by - s * rPx * 0.5],
+              [bx - c * rPx * 1.7, by - s * rPx * 1.7],
+              [bx - c * rPx * 0.6 - s * rPx * 0.5, by - s * rPx * 0.6 + c * rPx * 0.5]);
+            fillPoly(ctx, st, bodyC, 0.9); strokePoly(ctx, st, Math.max(0.6, 1.0 * S), edgeC, 0.85);
+          } else {                                        // head + thorax (front)
+            const body = discPts(bx, by, rPx * 1.25);
+            fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edgeC, 0.9);
+            for (const off of [-1, 1])                    // 6 legs (3 pairs)
+              for (const k of [0.4, 0.0, -0.4])
+                line(ctx, bx + c * k * rPx * 0.5 - s * off * rPx * 0.75, by + s * k * rPx * 0.5 + c * off * rPx * 0.75,
+                  bx + c * k * rPx * 0.5 - s * off * rPx * 1.6, by + s * k * rPx * 0.5 + c * off * rPx * 1.6,
+                  Math.max(0.8, 1.5 * S), edgeC, 0.85);
+            for (const off of [-1, 1])                    // 2 antennae
+              line(ctx, bx + c * rPx * 1.0, by + s * rPx * 1.0,
+                bx + c * rPx * 1.8 - s * off * rPx * 0.55, by + s * rPx * 1.8 + c * off * rPx * 0.55,
+                Math.max(0.6, 1.0 * S), edgeC, 0.8);
+            corePx(ctx, bx + c * rPx * 0.7, by + s * rPx * 0.7, rPx * 0.18, mixHex(bodyC, '#000000', 0.55)); // the eye (dark)
+          }
         } else if (pshp.segShape === 'sigma') {          // THE SIGMA — a gold chalk Σ, rotated to face
           // b44 FE fold #4: bigger (×1.25) and a true CHALK stroke — a wide
           // gold under-line (the outline) with a bright white-chalk core on
@@ -3926,27 +3962,35 @@ export class Renderer {
             line(ctx, ax, ay, px2, py2, Math.max(1.0, 2.4 * S), '#f4fff4', 0.95);
           }
           if (i === 0) corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // b45: accent
-        } else if (pshp.segShape === 'lizard') {         // THE LIZARD — a gold reptile: capsule body, legs, a whippy tail
+        } else if (pshp.segShape === 'lizard') {         // THE LIZARD — a bold gold reptile: capsule body, THICK dark legs, a snout + eye, a whippy tail, a dark dorsal ridge
+          // b49 pass 2 (still read "a gold seed" — gold-on-gold sand): the dark
+          // accents are what break the silhouette. Darker edge (0.52), THICKER
+          // legs, a bolder ridge, a bigger dark eye.
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
-          const edgeC2 = mixHex(bodyC, '#000000', 0.4);
+          const edgeC2 = mixHex(bodyC, '#000000', 0.52);
           for (const off of [-1, 1])
-            for (const k of [0.45, -0.45]) {
-              const legPh = Math.sin(t * 6 + i + (off > 0 ? 0 : Math.PI)) * 0.25;
-              line(ctx, bx + c * k * rPx - s * off * rPx * 0.5, by + s * k * rPx + c * off * rPx * 0.5,
-                bx + c * (k + legPh) * rPx - s * off * rPx * 1.05, by + s * (k + legPh) * rPx + c * off * rPx * 1.05,
-                Math.max(0.6, 1 * S), edgeC2, 0.85);
+            for (const k of [0.5, -0.5]) {
+              const legPh = Math.sin(t * 6 + i + (off > 0 ? 0 : Math.PI)) * 0.2;
+              line(ctx, bx + c * k * rPx - s * off * rPx * 0.55, by + s * k * rPx + c * off * rPx * 0.55,
+                bx + c * (k + legPh) * rPx - s * off * rPx * 1.25, by + s * (k + legPh) * rPx + c * off * rPx * 1.25,
+                Math.max(1.3, 2.4 * S), edgeC2, 0.95);
             }
-          const sway = Math.sin(t * 8 + i) * rPx * 0.25;
+          const sway = Math.sin(t * 8 + i) * rPx * 0.3;
           const tail = triPts([bx - c * rPx * 0.9, by - s * rPx * 0.9],
-            [bx - c * rPx * 2.3 - s * (rPx * 0.5 + sway), by - s * rPx * 2.3 + c * (rPx * 0.5 + sway)],
-            [bx - c * rPx * 2.3 + s * (rPx * 0.5 + sway), by - s * rPx * 2.3 - c * (rPx * 0.5 + sway)]);
-          fillPoly(ctx, tail, bodyC, 0.9); strokePoly(ctx, tail, Math.max(0.6, 1 * S), edgeC2, 0.85);
-          const body = roundedRectPts(bx, by, rPx * 2.1, rPx * 1.15, rPx * 0.55, a);
-          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edgeC2, 0.9);
+            [bx - c * rPx * 2.5 - s * (rPx * 0.62 + sway), by - s * rPx * 2.5 + c * (rPx * 0.62 + sway)],
+            [bx - c * rPx * 2.5 + s * (rPx * 0.62 + sway), by - s * rPx * 2.5 - c * (rPx * 0.62 + sway)]);
+          fillPoly(ctx, tail, bodyC, 0.9); strokePoly(ctx, tail, Math.max(0.8, 1.3 * S), edgeC2, 0.9);
+          const body = roundedRectPts(bx, by, rPx * 2.4, rPx * 1.35, rPx * 0.62, a);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.9, 1.4 * S), edgeC2, 0.95);
+          line(ctx, bx - c * rPx * 0.9, by - s * rPx * 0.9, bx + c * rPx * 0.6, by + s * rPx * 0.6, Math.max(1.1, 2.1 * S), edgeC2, 0.8); // the dorsal ridge
           if (i === 0) {
-            const head = discPts(bx + c * rPx * 1.05, by + s * rPx * 1.05, rPx * 0.62);
-            fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(0.75, 1.1 * S), edgeC2, 0.9);
-            corePx(ctx, bx + c * rPx * 1.3, by + s * rPx * 1.3, rPx * 0.2, '#ffffff'); // b45: accent
+            const head = discPts(bx + c * rPx * 1.15, by + s * rPx * 1.15, rPx * 0.75);
+            fillPoly(ctx, head, bodyC); strokePoly(ctx, head, Math.max(0.8, 1.3 * S), edgeC2, 0.95);
+            const snout = triPts([bx + c * rPx * 1.95, by + s * rPx * 1.95],
+              [bx + c * rPx * 1.15 - s * rPx * 0.45, by + s * rPx * 1.15 + c * rPx * 0.45],
+              [bx + c * rPx * 1.15 + s * rPx * 0.45, by + s * rPx * 1.15 - c * rPx * 0.45]);
+            fillPoly(ctx, snout, bodyC, 0.95); strokePoly(ctx, snout, Math.max(0.8, 1.2 * S), edgeC2, 0.9);
+            corePx(ctx, bx + c * rPx * 1.35, by + s * rPx * 1.35, rPx * 0.2, mixHex(bodyC, '#000000', 0.65)); // the eye (dark)
           } else corePx(ctx, bx - rPx * 0.3, by - rPx * 0.3, rPx * 0.2, segC, 0.85);
         } else if (pshp.segShape === 'ciliate') {        // THE CILLIATE — an oval body, a fringe of wiggling cilia, a dark nucleus
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
@@ -3974,18 +4018,32 @@ export class Renderer {
           for (const [ox, oy, rr] of [[-0.5, -0.4, 0.5], [0.45, 0.15, 0.38], [0.1, -0.75, 0.3]])
             corePx(ctx, bx + ox * rPx, by + oy * rPx, rPx * rr, mixHex(bodyC, '#000000', 0.45), 0.85);
           if (i === 0) corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // b45: accent
-        } else if (pshp.segShape === 'wisp') {            // THE WISP — a wind vortex: tapering arcs sweeping back from a bright head
+        } else if (pshp.segShape === 'wisp') {            // THE WISP — a bold wind vortex: thick tapering arcs + a bright gold head + a flickering spark
+          // b49 pass 2 (a pale washed smudge lost in the rain): bigger, more opaque
+          // gold, and a flickering white-gold spark at the leading edge so it holds
+          // against the pale drops.
           ctx.save(); ctx.translate(bx, by); ctx.rotate(p.facing + Math.sin(t * 3 + i) * 0.15);
-          for (const [rad, w, al] of [[1.15, 2.6, 0.85], [1.5, 1.9, 0.6], [1.85, 1.3, 0.4]]) {
+          for (const [rad, w, al] of [[1.1, 4.0, 1.0], [1.5, 3.0, 0.8], [1.9, 2.2, 0.6]]) {
             ctx.strokeStyle = withAlpha(bodyC, al);
-            ctx.lineWidth = Math.max(0.8, w * S);
-            ctx.beginPath(); ctx.arc(0, 0, rPx * rad, Math.PI * 0.62, Math.PI * 1.38); ctx.stroke();
+            ctx.lineWidth = Math.max(1.2, w * S);
+            ctx.beginPath(); ctx.arc(0, 0, rPx * rad, Math.PI * 0.6, Math.PI * 1.4); ctx.stroke();
           }
-          const hd = discPts(rPx * 0.35, 0, rPx * 0.75);
-          fillPoly(ctx, hd, segC);
+          const hd = discPts(rPx * 0.4, 0, rPx * 1.05);
+          fillPoly(ctx, hd, bodyC);
           strokePoly(ctx, hd, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.3), 0.9);
+          if (i === 0) { // a flickering spark at the leading edge
+            const sp = 0.5 + 0.5 * Math.sin(t * 12);
+            ctx.strokeStyle = withAlpha('#fff6d0', 0.5 + 0.5 * sp);
+            ctx.lineWidth = Math.max(1.0, 1.8 * S);
+            ctx.beginPath();
+            ctx.moveTo(rPx * 0.7, -rPx * 0.5);
+            ctx.lineTo(rPx * 1.15, -rPx * 0.05);
+            ctx.lineTo(rPx * 0.9, rPx * 0.15);
+            ctx.lineTo(rPx * 1.35, rPx * 0.55);
+            ctx.stroke();
+          }
           ctx.restore();
-          if (i === 0) corePx(ctx, bx + fx * rPx * 0.55, by + fy * rPx * 0.55, rPx * 0.22, '#ffffff'); // b45: accent
+          if (i === 0) corePx(ctx, bx + fx * rPx * 0.55, by + fy * rPx * 0.55, rPx * 0.3, '#ffffff');
         } else if (pshp.segShape === 'firefly') {         // THE FIREFLY — a dark beetle: capsule body, wing stubs, a gold tail lantern
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
           for (const off of [-1, 1]) { // flickering wing stubs
@@ -3994,25 +4052,29 @@ export class Renderer {
               bx - s * off * rPx * (0.85 + flap), by + c * off * rPx * (0.85 + flap),
               Math.max(0.6, 1.1 * S), mixHex(bodyC, '#ffffff', 0.35), 0.8);
           }
-          const body = roundedRectPts(bx, by, rPx * 1.7, rPx * 1.0, rPx * 0.5, a);
+          const body = roundedRectPts(bx, by, rPx * 1.9, rPx * 1.15, rPx * 0.55, a); // b49: bigger; the body colour is lifted in the skin so it no longer vanishes on the bog
           fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
-          if (i === 0) { // head: a small dark cap + a white eye
-            const hd = discPts(bx + c * rPx * 0.9, by + s * rPx * 0.9, rPx * 0.5);
+          if (i === 0) { // head: a small cap + a white eye + elbowed antennae (b49: the beetle silhouette)
+            const hd = discPts(bx + c * rPx * 0.9, by + s * rPx * 0.9, rPx * 0.55);
             fillPoly(ctx, hd, bodyC); strokePoly(ctx, hd, Math.max(0.75, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+            for (const off of [-1, 1]) // two elbowed antennae
+              line(ctx, bx + c * rPx * 1.2, by + s * rPx * 1.2,
+                bx + c * rPx * 1.75 - s * off * rPx * 0.45, by + s * rPx * 1.75 + c * off * rPx * 0.45,
+                Math.max(0.6, 1.0 * S), mixHex(bodyC, '#ffffff', 0.3), 0.8);
             corePx(ctx, bx + c * rPx * 1.1, by + s * rPx * 1.1, rPx * 0.16, '#ffffff');
-          } else if (i === 2) { // the TAIL wears the lantern — the firefly's signature: a glow on a dark body
+          } else if (i === 2) { // the TAIL wears the lantern — the firefly's signature: a glow on a solid body
             // R46 FE gate: the lantern was a 0.38r dot — on the bog it had
             // to POP. Now an additive warm-gold halo + a bigger white-hot
             // core, pulsing on the same breath.
             const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
-            const lx = bx - c * rPx * 0.75, ly = by - s * rPx * 0.75;
-            const lr = rPx * (0.5 + 0.12 * lp);
-            const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 2.8);
+            const lx = bx - c * rPx * 0.8, ly = by - s * rPx * 0.8;
+            const lr = rPx * (0.62 + 0.14 * lp); // b49: the lantern pops to anchor the lifted beetle
+            const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 3.0);
             lg.addColorStop(0, 'rgba(255, 214, 80, 0.9)');
             lg.addColorStop(0.45, 'rgba(255, 186, 50, 0.38)');
             lg.addColorStop(1, 'rgba(255, 160, 30, 0)');
             ctx.save(); ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr * 2.8, 0, TAU); ctx.fill();
+            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr * 3.0, 0, TAU); ctx.fill();
             ctx.restore();
             corePx(ctx, lx, ly, lr, '#ffdf70', 1);
             corePx(ctx, lx, ly, lr * 0.5, '#fff8e0', 1);
@@ -4059,6 +4121,59 @@ export class Renderer {
           const blink = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.7); // the eye blinks
           corePx(ctx, bx + fx * rPx * 0.75, by + fy * rPx * 0.75, rPx * 0.24,
             i === 0 ? segC : mixHex(segC, '#000000', 0.3), 0.5 + 0.5 * blink);
+        } else if (pshp.segShape === 'angler') {          // THE ANGLER — a deep-sea drifter; the light is the LURE on a stalk
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const edgeC = mixHex(bodyC, '#000000', 0.38);
+          if (i === 0) {
+            // b49 pass 2 (faint at scale): the full creature lives on the head only —
+            // a bolder body, a bigger tail fin, and the lure; the trail is a simple rear.
+            const tx = bx - c * rPx * 1.0, ty = by - s * rPx * 1.0;
+            const fin = triPts([tx, ty],
+              [tx - c * rPx * 0.6 - s * rPx * 0.6, ty - s * rPx * 0.6 + c * rPx * 0.6],
+              [tx - c * rPx * 0.6 + s * rPx * 0.6, ty - s * rPx * 0.6 - c * rPx * 0.6]);
+            fillPoly(ctx, fin, bodyC, 0.9); strokePoly(ctx, fin, Math.max(0.8, 1.2 * S), edgeC, 0.9);
+            const body = roundedRectPts(bx, by, rPx * 2.1, rPx * 1.45, rPx * 0.65, a);
+            fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.8, 1.3 * S), edgeC, 0.95);
+            corePx(ctx, bx + c * rPx * 0.65, by + s * rPx * 0.65, rPx * 0.22, '#ffffff'); // the eye
+            // the lure — a stalk arcing up-forward from the head, ending in the light
+            ctx.strokeStyle = mixHex(bodyC, '#ffffff', 0.3);
+            ctx.lineWidth = Math.max(1.0, 1.6 * S);
+            ctx.beginPath();
+            ctx.moveTo(bx + c * rPx * 0.2, by + s * rPx * 0.2 - rPx * 0.6);
+            ctx.quadraticCurveTo(bx + c * rPx * 0.85, by + s * rPx * 0.85 - rPx * 1.4,
+              bx + c * rPx * 1.2, by + s * rPx * 1.2 - rPx * 1.05);
+            ctx.stroke();
+            const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
+            const lx = bx + c * rPx * 1.2, ly = by + s * rPx * 1.2 - rPx * 1.05;
+            const lr = rPx * (0.45 + 0.12 * lp);
+            const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 2.8);
+            lg.addColorStop(0, 'rgba(255, 246, 208, 0.95)');
+            lg.addColorStop(0.4, 'rgba(255, 214, 80, 0.5)');
+            lg.addColorStop(1, 'rgba(255, 200, 60, 0)');
+            ctx.save(); ctx.globalCompositeOperation = 'lighter';
+            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr * 2.8, 0, TAU); ctx.fill();
+            ctx.restore();
+            corePx(ctx, lx, ly, lr, '#fff3c0', 1);
+            corePx(ctx, lx, ly, lr * 0.5, '#ffffff', 1);
+          } else {
+            // trail: a simple tapering body (the creature's rear), no fin/lure
+            const tb = roundedRectPts(bx, by, rPx * 1.5, rPx * 1.0, rPx * 0.5, a);
+            fillPoly(ctx, tb, bodyC); strokePoly(ctx, tb, Math.max(0.75, 1.1 * S), edgeC, 0.85);
+            corePx(ctx, bx - c * rPx * 0.3, by - s * rPx * 0.3, rPx * 0.16, segC, 0.8);
+          }
+        } else if (pshp.segShape === 'spark') {           // THE SPARK — a molten coal: an angular chunk, a white-hot heart, molten cracks
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
+          const rock = [[1.15, 0.1], [0.7, 0.85], [-0.55, 0.95], [-1.15, 0.35], [-1.0, -0.6], [0.35, -0.95]].map(([lx, ly]) => P(lx * rPx, ly * rPx));
+          fillPoly(ctx, rock, bodyC); strokePoly(ctx, rock, Math.max(0.75, 1.3 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
+          for (const [x0, y0, x1, y1] of [[0, 0, 0.9, -0.7], [0, 0, -0.8, 0.75], [0, 0, 0.3, 0.95]]) {
+            const [ax, ay] = P(x0 * rPx, y0 * rPx), [px2, py2] = P(x1 * rPx, y1 * rPx);
+            line(ctx, ax, ay, px2, py2, Math.max(0.8, 1.4 * S), mixHex(bodyC, '#ffffff', 0.55), 0.85);
+          }
+          const pulse = 0.85 + 0.15 * Math.sin(t * 6 + i);
+          corePx(ctx, bx, by, rPx * 0.5 * pulse, '#fff3c0', 0.98);
+          corePx(ctx, bx, by, rPx * 0.26 * pulse, '#ffffff', 1);
+          if (i === 2) corePx(ctx, bx - c * rPx * 1.5, by - s * rPx * 1.5, rPx * 0.18, '#ffd166', 0.8); // a trailing ember
         } else {                                          // a gold square, crisp
           // R42 fold (FE closing: "make the circuit player actually gold"):
           // the body wears the GOLD body colour like the gummy — the head
@@ -4824,6 +4939,19 @@ export class Renderer {
         fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge, 0.9);
         corePx(ctx, x - r * 0.3, y - r * 0.35, r * 0.28, light, 0.8);
         break; }
+      case 'hail': { // a HAILSTONE (b49): a chunky FACETED ice chunk — the husk is no longer a 3rd rain-drop
+        const rot = e.angle + Math.sin(t * 1.2 + r) * 0.15;
+        const pts = [0, 1, 2, 3, 4, 5].map(k => {
+          const rr = r * (0.9 + 0.28 * Math.sin(k * 2.4 + r));
+          return [x + Math.cos(rot + k * TAU / 6) * rr, y + Math.sin(rot + k * TAU / 6) * rr];
+        });
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.3 * S), edge, 0.9);
+        fillPoly(ctx, [[x + Math.cos(rot) * r * 0.8, y + Math.sin(rot) * r * 0.8],
+          [x + Math.cos(rot + 1.0) * r * 0.7, y + Math.sin(rot + 1.0) * r * 0.7],
+          [x + Math.cos(rot + 2.0) * r * 0.7, y + Math.sin(rot + 2.0) * r * 0.7]],
+          mixHex(color, '#ffffff', 0.4), 0.85);
+        corePx(ctx, x - r * 0.25, y - r * 0.3, r * 0.2, light, 0.8);
+        break; }
       case 'cloudSpit': { // a small puffy cumulus with a down-spout + bright mouth
         for (const [ox, oy, rr] of [[-0.5, -0.2, 0.55], [0.15, -0.45, 0.6], [0.6, -0.15, 0.5], [0, 0.05, 0.62]])
           fillPoly(ctx, discPts(x + ox * r, y + oy * r, r * rr), color);
@@ -4833,38 +4961,41 @@ export class Renderer {
         corePx(ctx, x, y + r * 0.35, r * 0.2 * (0.7 + ready * 0.6), light, 0.95); // the mouth (brightens as it charges)
         break; }
       // SWAMP — midges: solid dark insects, warm amber-brown
-      case 'midge': { // a tiny dark fly, wings as two flickering half-arcs
+      case 'midge': { // a tiny dark fly, wings as two flickering half-arcs (b49: bolder body + a head glint)
         const flap = 0.3 * Math.sin(t * 24 + r * 3);
         for (const off of [-1, 1]) {
-          ctx.strokeStyle = withAlpha(light, 0.7);
-          ctx.lineWidth = Math.max(0.6, 1 * S);
+          ctx.strokeStyle = withAlpha(light, 0.75);
+          ctx.lineWidth = Math.max(0.7, 1.1 * S);
           ctx.beginPath();
-          ctx.arc(x, y - r * 0.1, r * (0.8 + flap * 0.4), off > 0 ? -0.4 - flap : Math.PI + 0.4 + flap, off > 0 ? 1.1 - flap : Math.PI + 1.1 + flap);
+          ctx.arc(x, y - r * 0.1, r * (0.95 + flap * 0.4), off > 0 ? -0.4 - flap : Math.PI + 0.4 + flap, off > 0 ? 1.1 - flap : Math.PI + 1.1 + flap);
           ctx.stroke();
         }
-        fillPoly(ctx, discPts(x, y, r * 0.55), color);
+        fillPoly(ctx, discPts(x, y, r * 0.72), color);
+        corePx(ctx, x + r * 0.3, y - r * 0.2, r * 0.16, light, 0.8); // the head glint
         break; }
-      case 'mosquito': { // a slim body + a thin proboscis, dart-fast
+      case 'mosquito': { // a slim body + a thin proboscis, dart-fast (b49: bolder body + a head)
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        line(ctx, x + c * r * 0.8, y + s * r * 0.8, x + c * r * 1.9, y + s * r * 1.9, Math.max(0.6, 1 * S), color, 0.9);
-        line(ctx, x - c * r * 1.1, y - s * r * 1.1, x + c * r * 0.8, y + s * r * 0.8, Math.max(0.9, 1.8 * S), color, 0.95);
+        line(ctx, x + c * r * 0.8, y + s * r * 0.8, x + c * r * 2.0, y + s * r * 2.0, Math.max(0.8, 1.3 * S), color, 0.9); // the proboscis
+        line(ctx, x - c * r * 1.2, y - s * r * 1.2, x + c * r * 0.8, y + s * r * 0.8, Math.max(1.2, 2.4 * S), color, 0.95); // the body (thicker)
         for (const off of [-1, 1])
-          line(ctx, x, y, x - s * off * r * 1.2, y + c * off * r * 1.2 - c * r * 0.3, Math.max(0.5, 0.9 * S), light, 0.7);
+          line(ctx, x, y, x - s * off * r * 1.3, y + c * off * r * 1.3 - c * r * 0.3, Math.max(0.6, 1.0 * S), light, 0.75);
+        corePx(ctx, x + c * r * 1.0, y + s * r * 1.0, r * 0.2, light, 0.85); // the head
         break; }
-      case 'gnat': { // a fat round gnat
-        const body = discPts(x, y, r * 1.05);
-        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge, 0.9);
-        corePx(ctx, x + r * 0.3, y - r * 0.2, r * 0.18, light, 0.7);
+      case 'gnat': { // a fat round gnat (b49: bolder + a dark head)
+        const body = discPts(x, y, r * 1.25);
+        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge, 0.9);
+        corePx(ctx, x + r * 0.55, y - r * 0.35, r * 0.3, mixHex(color, '#000000', 0.4), 0.9); // the dark head
+        corePx(ctx, x - r * 0.3, y - r * 0.3, r * 0.18, light, 0.7);
         break; }
-      case 'sporeMoth': { // a small moth: two wing lobes + a bright spore dot
-        const flap = 0.8 + 0.2 * Math.sin(t * 9 + r);
+      case 'sporeMoth': { // a small moth: two wing lobes + a bright spore dot (b49: bolder wings)
+        const flap = 0.85 + 0.2 * Math.sin(t * 9 + r);
         for (const off of [-1, 1]) {
           ctx.save(); ctx.translate(x, y); ctx.rotate(e.angle + off * (1.0 - flap * 0.25));
-          fillPoly(ctx, discPts(r * 0.7, 0, r * 0.62 * flap), color, 0.95);
+          fillPoly(ctx, discPts(r * 0.85, 0, r * 0.72 * flap), color, 0.95);
           ctx.restore();
         }
-        fillPoly(ctx, discPts(x, y, r * 0.4), mixHex(color, '#000000', 0.2), 0.95);
-        corePx(ctx, x, y, r * 0.22 * (0.7 + ready * 0.5), light, 0.95); // the spore dust
+        fillPoly(ctx, discPts(x, y, r * 0.5), mixHex(color, '#000000', 0.2), 0.95);
+        corePx(ctx, x, y, r * 0.26 * (0.7 + ready * 0.5), light, 0.95); // the spore dust
         break; }
       // CRYSTAL — prism motes: faceted polygons, angular, zero blobs
       case 'prism': { // a small triangle crystal with one bright facet
