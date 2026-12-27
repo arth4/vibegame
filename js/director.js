@@ -200,6 +200,15 @@ function siegeKind(game) {
   return pickKind(game);
 }
 
+// R59.19 (QA backfill): the phase plan as a pure function — depth → how
+// many HP bands this Warden has, and the threshold fractions to enter
+// each band. Exported so smoke can test the REAL derivation (the depth→pc
+// boundary table and the ths formula) instead of a re-implemented copy.
+export function wardenPhasePlan(depth) {
+  const pc = (CFG.warden.phases.count.find(([d]) => depth <= d) || [0, 1])[1];
+  return { count: pc, ths: Array.from({ length: pc - 1 }, (_, i) => (pc - 1 - i) / pc) };
+}
+
 function spawnWarden(game) {
   const c = CFG.creatures.warden;
   const a = rand(0, TAU);
@@ -217,10 +226,10 @@ function spawnWarden(game) {
   // is frac ≤ (N−p)/N — for N=4 that's 3/4, 2/4, 1/4, the existing beat
   // marks), and the BASE stats the tiers rescale from. baseDmg/baseSpeed are
   // captured AFTER applyWorldTune so the world's scale survives the shifts.
-  const pc = (CFG.warden.phases.count.find(([d]) => game.depth <= d) || [0, 1])[1];
-  e.phaseCount = pc;
+  const plan = wardenPhasePlan(game.depth);
+  e.phaseCount = plan.count;
   e.phase = 0;
-  e.phaseThs = Array.from({ length: pc - 1 }, (_, i) => (pc - 1 - i) / pc);
+  e.phaseThs = plan.ths;
   e.baseDmg = e.dmg;
   e.baseSpeed = e.speed;
   e.restT = 0;

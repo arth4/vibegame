@@ -14,6 +14,7 @@
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote, makeProjectile, makeEProj } from '../js/entities.js';
+import { wardenPhasePlan } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
@@ -386,6 +387,32 @@ function checkState(g) {
     g.enemies.push(w3);
     g.damageEnemy(w3, 900); // → 100, 10%
     assert(w3.phase === 0, `E: a 1-phase Warden never shifts (${w3.phase})`);
+    // R59.19 (QA backfill): the REAL phase plan from director.js — not a
+    // re-implemented copy. The depth → phase-count boundary table:
+    for (const [d, pc] of [[3, 1], [4, 2], [6, 2], [7, 3], [9, 3], [10, 4]]) {
+      const plan = wardenPhasePlan(d);
+      assert(plan.count === pc, `E: depth ${d} → ${pc} HP phase(s) (got ${plan.count})`);
+    }
+    // …and the threshold formula at pc=2/3 (pc=4's [0.75, 0.5, 0.25] is the
+    // hand-set ths exercised above; pc=1's [] is w3).
+    const p2 = wardenPhasePlan(4).ths;
+    assert(p2.length === 1 && Math.abs(p2[0] - 0.5) < 1e-9, `E: the 2-phase Warden shifts at 50% (${p2})`);
+    const p3 = wardenPhasePlan(7).ths;
+    assert(p3.length === 2 && Math.abs(p3[0] - 2 / 3) < 1e-9 && Math.abs(p3[1] - 1 / 3) < 1e-9, `E: the 3-phase Warden shifts at 2/3 and 1/3 (${p3})`);
+    // One hit crossing TWO thresholds: a single shift to the right tier,
+    // stats off the BASE (no compounding on a shifted stat).
+    const w4 = makeEnemy('warden', p.x + 120, p.y, 1);
+    w4.maxHp = 1000; w4.hp = 1000;
+    w4.phase = 0; w4.phaseThs = [0.75, 0.5, 0.25];
+    w4.baseDmg = w4.dmg; w4.baseSpeed = w4.speed; w4.restT = 0;
+    g.enemies.push(w4);
+    g.damageEnemy(w4, 501); // 1000 → 499: crosses 0.75 AND 0.5 in one hit
+    assert(w4.phase === 2, `E: a double-cross hit lands in phase 2, not 3 (${w4.phase})`);
+    assert(Math.abs(w4.dmg - w4.baseDmg * tiers[2].dmg) < 1e-9, 'E: the double-cross steps off the BASE, no compounding');
+    // The breath actually ENDS — a resting Warden that never unstuck would
+    // read as a frozen boss. w2's last shift armed the phase-3 rest (0.6s).
+    for (let i = 0; i < 90; i++) g.update(1 / 60); // 1.5s > 0.6s
+    assert(w2.restT <= 0, 'E: the shift breath expires (restT back to 0)');
   }
   checkState(g);
   console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, survived the boss, expired`);
