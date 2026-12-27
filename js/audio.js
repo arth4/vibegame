@@ -179,17 +179,23 @@ export function buildBar(worldKey, tier, barNo = 0, variant = 0) {
   };
   const A = makeMotif(stepsA.length, 0); // the answer: lands on the root
   const B = makeMotif(stepsB.length, degNear(th.scale, 7)); // the question: lands on the fifth
+  // R59.13 (device): "the music lacks structure — each 8 bars should be
+  // generated independently, but within each there should be some repeated
+  // structures, like the AB stuff." The 8-bar section (new A + new B every
+  // 8 bars, above) was ALREADY the independent generation — but the old
+  // per-bar "answer/lift" transposed A and B up a scale degree on bars
+  // 1/3/5, so the form played A, A+1, B, B+1, A, A+1, B, A: near-repeats
+  // the ear can never lock onto. Structure is EXACT repetition: the form
+  // A A B B A A B A, A (answer, lands on the root) and B (question, lands
+  // on the fifth) each repeating note-for-note.
   const m = (barNo >>> 0) % 8;
   const isB = m === 2 || m === 3 || m === 6;
-  const lift = m === 1 || m === 3 || m === 5; // the answer bars
   const steps = isB ? stepsB : stepsA;
   const motif = isB ? B : A;
   const pluck = new Array(16).fill(null);
   const dur = new Array(16).fill(null);
   for (let i = 0; i < steps.length; i++) {
-    let d = motif.deg[i];
-    if (lift && i < steps.length - 1) d = (d + 1) % nDeg; // the answer; the landing holds
-    pluck[steps[i]] = d;
+    pluck[steps[i]] = motif.deg[i];
     dur[steps[i]] = motif.dur[i];
   }
   const pulse = new Array(16).fill(false);
@@ -942,12 +948,17 @@ export class GameAudio {
         // 0.069, echo 0.035 → 0.024, same ratios). The pluck is a
         // MID-BAND TRANSIENT — the one sound class a phone speaker pushes
         // hardest — so it needs more cutting than the numbers suggest.
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.069 : 0.103, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
+        // R59.13 (device): "I'd rather the quieter short pluck stayed at
+        // that volume level and the louder one was brought down to the
+        // same level" — the staccato (Warden drive) IS the accepted level;
+        // the long pluck comes down to meet it: 0.103 → 0.069 (both plucks
+        // one level now), echo scales with its source (0.024 → 0.016).
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: 0.069, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
         // the cavern echo: per-world probability (th.echo) — circuit and
         // mecha are dry rooms, crystal and space ring far.
         const echoP = th.echo != null ? th.echo : 0.5;
         if (!stacc && Math.random() < echoP)
-          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.024, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (scales with the pluck: R59.9 ×0.7, R59.11 ×0.7)
+          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.016, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (scales with the pluck: R59.9 ×0.7, R59.11 ×0.7, R59.13 ×0.67)
       }
     } catch (e) {}
     this._stepIdx = (idx + 1) % 16;
