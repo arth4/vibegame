@@ -926,12 +926,17 @@ export class GameAudio {
         // R59.9 (device): "the pluck is too loud — make it 0.7 of current"
         // — 0.21 → 0.147 (staccato 0.14 → 0.098, same ratio), and the
         // cavern echo scales with its source (0.05 → 0.035).
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.098 : 0.147, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
+        // R59.11 (device, testing b59.10): "the plucks are still too loud"
+        // — one more clean 0.7× step: 0.147 → 0.103 (staccato 0.098 →
+        // 0.069, echo 0.035 → 0.024, same ratios). The pluck is a
+        // MID-BAND TRANSIENT — the one sound class a phone speaker pushes
+        // hardest — so it needs more cutting than the numbers suggest.
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.069 : 0.103, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
         // the cavern echo: per-world probability (th.echo) — circuit and
         // mecha are dry rooms, crystal and space ring far.
         const echoP = th.echo != null ? th.echo : 0.5;
         if (!stacc && Math.random() < echoP)
-          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.035, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (R59.9: scales with the pluck, ×0.7)
+          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.024, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (scales with the pluck: R59.9 ×0.7, R59.11 ×0.7)
       }
     } catch (e) {}
     this._stepIdx = (idx + 1) % 16;
