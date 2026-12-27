@@ -764,9 +764,14 @@ export class GameAudio {
       // R59 (device): "the chords are still too loud — reduce to two
       // thirds, pluck a little more": triad ×2/3, pluck 0.16 → 0.19.
       // R59.2: × triMul — per-key perceived-level normalization (above).
-      [r * 4, 'sine', 0.13 * triMul],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.09 * triMul],
-      [r * 6, 'sine', 0.07 * triMul],          // the fifth, up two octaves
+      // R59.4 (device): "in general the chords are still far too loud" —
+      // another clean half: the triad is CONTINUOUS sound in the phone's
+      // most-efficient band, and continuous tones need to sit well below
+      // transient ones at the same gain to feel "background". Plucks
+      // (0.24) are the foreground; the chord is the room, not the voice.
+      [r * 4, 'sine', 0.065 * triMul],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.045 * triMul],
+      [r * 6, 'sine', 0.035 * triMul],         // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
