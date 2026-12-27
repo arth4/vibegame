@@ -714,6 +714,17 @@ export class GameAudio {
 
     const r = th.root;
     const third = th.third === 'M' ? 4 : th.third === 'm' ? 3 : 7;
+    // R59.2 (device): "the chords seem very loud in undergrowth — did you
+    // not reduce their volume globally?" — the gain IS global; the triad's
+    // PITCH is not. The triad sits at 4x/6x the theme's root, so F2 worlds
+    // (garden/crystal: 349/466/524Hz) render at the peak of a phone
+    // speaker's efficiency while D1/E1 worlds (mecha/abyss: 147-247Hz)
+    // render far quieter at the SAME gain — the mix is flat, the phone is
+    // not. Normalize the triad by the theme's root (sqrt ratio vs the
+    // campaign's median key, clamped): the chord sits at the same
+    // PERCEIVED level in every key — hot keys down, inaudible-low keys up.
+    const TRI_REF = 65.41; // F2-1: the campaign's median root
+    const triMul = Math.min(1.15, Math.max(0.6, Math.sqrt(TRI_REF / th.root)));
     const notes = [
       [r, th.pad, 0.5],                        // the world's root
       [r * 1.0045, th.pad, 0.4],               // detuned copy: slow beating, warm thickness
@@ -736,9 +747,10 @@ export class GameAudio {
       // notch (still well above the inaudible b58.2 level).
       // R59 (device): "the chords are still too loud — reduce to two
       // thirds, pluck a little more": triad ×2/3, pluck 0.16 → 0.19.
-      [r * 4, 'sine', 0.13],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.09],
-      [r * 6, 'sine', 0.07],                   // the fifth, up two octaves
+      // R59.2: × triMul — per-key perceived-level normalization (above).
+      [r * 4, 'sine', 0.13 * triMul],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.09 * triMul],
+      [r * 6, 'sine', 0.07 * triMul],          // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
