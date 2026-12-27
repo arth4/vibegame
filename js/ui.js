@@ -14,7 +14,7 @@ export function createUI(root, game) {
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
       <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
-      <div class="brightgtag hidden">BRIGHT — lantern lit · +20% damage</div>
+      <div class="brightgtag hidden">BRIGHT — +20% damage</div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
       <div class="beacon hidden">BEACON <span class="beacon-m"></span></div>
     </div>
@@ -73,7 +73,7 @@ export function createUI(root, game) {
        voice from EVOLVE — the cave's gift, not your growth. -->
   <div id="deepchoice" class="overlay hidden">
     <h2>THE DEEP OFFERS</h2>
-    <p class="lsub">take one — or keep your light <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
+    <p class="lsub">take one — or pass <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
     <div class="cards deepcards"></div>
   </div>
 
@@ -332,7 +332,7 @@ export function createUI(root, game) {
   // THE DEEP OFFERS (R37): three strategy cards + a decline slot.
   function showDeepChoice() {
     el.deepcards.innerHTML = '';
-    const all = [...DEEP_CARDS, { id: 'decline', name: 'Keep Your Light', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];
+    const all = [...DEEP_CARDS, { id: 'decline', name: 'Decline', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];
     all.forEach((c, i) => {
       const card = document.createElement('button');
       card.className = 'card' + (c.id === 'decline' ? ' decline' : '');

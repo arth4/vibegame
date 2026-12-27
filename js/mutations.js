@@ -7,7 +7,7 @@ import { CFG } from './config.js';
 export const MUTATIONS = [
   {
     id: 'beam', name: 'Focal Beam', icon: '✷', max: 8, tint: '#fafbb6', hue: 92,
-    desc: 'Your light deals +30% damage.',
+    desc: 'Your shots deal +30% damage.',
     apply: (g) => { g.player.stats.damage *= 1.3; },
   },
   {
@@ -16,18 +16,18 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.fireRate *= 1.2; },
   },
   {
-    id: 'split', name: 'Split Light', icon: '⋈', max: 5, tint: '#effbb6', hue: 124,
-    desc: '+1 light beam, fanned out.',
+    id: 'split', name: 'Split Shot', icon: '⋈', max: 5, tint: '#effbb6', hue: 124,
+    desc: '+1 shot, fanned out.',
     apply: (g) => { g.player.stats.projCount += 1; },
   },
   {
-    id: 'pierce', name: 'Piercing Glow', icon: '→', max: 5, tint: '#e9fbb6', hue: 142,
-    desc: 'Beams pass through +1 creature.',
+    id: 'pierce', name: 'Piercing Shot', icon: '→', max: 5, tint: '#e9fbb6', hue: 142,
+    desc: 'Shots pass through +1 creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
   },
   {
-    id: 'oversize', name: 'Overbright', icon: '◉', max: 5, tint: '#effbb6', hue: 124,
-    desc: 'Beams are 35% bigger and hit harder.',
+    id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 5, tint: '#effbb6', hue: 124,
+    desc: 'Shots are 35% bigger and hit harder.',
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
   },
   {
@@ -71,7 +71,7 @@ export const MUTATIONS = [
     // rides the BRIGHT bonus — while BRIGHT (60+ glow) the dash IS the
     // weapon: 40% wider reach, 1.5x cut. A combat-mode card, same as before,
     // but a power state instead of a deficit state.
-    id: 'hollow', name: 'Blinding Pass', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
+    id: 'hollow', name: 'Wide Cut', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
     desc: 'While BRIGHT: your dash cuts wider and hits harder.',
     apply: (g) => { g.player.stats.brightVeil = 1; },
   },
@@ -85,7 +85,7 @@ export const MUTATIONS = [
     // Slow Light — the kill is the beat: every mob kill holds the world
     // (hitstop), and chained kills hold less, so a kill spree settles back to
     // base. The Warden's 0.35s kill-stay stays the loudest beat in the game.
-    id: 'slowlight', name: 'Slow Light', icon: '✱', max: 2, tint: '#d6fbb6', hue: 196,
+    id: 'slowlight', name: 'Slow Time', icon: '✱', max: 2, tint: '#d6fbb6', hue: 196,
     desc: 'Every kill holds the world for a beat; chained kills hold less.',
     apply: (g) => { g.player.stats.slowLight += 1; },
   },
@@ -93,7 +93,7 @@ export const MUTATIONS = [
     // R48 First Light (the re-light is gone): crossing INTO BRIGHT fires the
     // flare burst — flash, ring, knockback, 12 dmg. The threshold is a
     // payoff moment: back above 60 glow, and the room feels it.
-    id: 'firstlight', name: 'First Light', icon: '☀', max: 1, tint: '#e2fbb6', hue: 160,
+    id: 'firstlight', name: 'Breakthrough', icon: '☀', max: 1, tint: '#e2fbb6', hue: 160,
     desc: 'Crossing into BRIGHT (60+ glow) fires a flare that scatters nearby creatures.',
     apply: (g) => { g.player.stats.firstLight = 1; },
   },
@@ -103,20 +103,20 @@ export const MUTATIONS = [
     // card in a bright-is-power economy. Now it is the sustain card: while
     // BRIGHT, every kill refunds 3 extra glow — the state that feeds the state.
     id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 1, tint: '#b6fbc5', hue: 330,
-    desc: 'While BRIGHT, every kill refunds 3 extra glow — the feast keeps the light burning.',
+    desc: 'While BRIGHT, every kill refunds 3 extra glow — the feast feeds the state.',
     apply: (g) => { g.player.stats.blackFeast = 1; },
   },
   {
-    id: 'lastlight', name: 'Last Light', icon: '❂', max: 1, tint: '#c3fbb6', hue: 250,
-    desc: 'Once: dying at 50+ glow burns it all, re-lighting you.',
+    id: 'lastlight', name: 'Second Wind', icon: '❂', max: 1, tint: '#c3fbb6', hue: 250,
+    desc: 'Once: dying at 50+ glow burns it all and brings you back.',
     apply: (g) => { g.player.stats.lastLight = 1; },
   },
   {
     // R41: backfills Dark Drink's slot (cut — it paid for BEING dim). The
     // inverse card: rewards BRIGHTNESS. Banked glow becomes a visible ring
     // of pushed-back cave — the light economy made spatial (FE spec).
-    id: 'lantern', name: 'Lantern', icon: '◍', max: 3, tint: '#ffe9b6', hue: 50,
-    desc: 'Above 60 glow: your light pushes the swarm back.',
+    id: 'lantern', name: 'Repulsor', icon: '◍', max: 3, tint: '#ffe9b6', hue: 50,
+    desc: 'While BRIGHT: your presence pushes the swarm back.',
     apply: (g) => { g.player.stats.lantern += 1; },
   },
   {
@@ -134,8 +134,8 @@ export const MUTATIONS = [
 // (beacon floor band 316-344°). They never enter the level-up pool.
 export const DEEP_CARDS = [
   {
-    id: 'crown', name: 'Crown of Light', icon: '❋', hue: 322, tint: '#b6fbc9',
-    desc: 'Your light pulses out of you, striking everything near.',
+    id: 'crown', name: 'Nova Crown', icon: '❋', hue: 322, tint: '#b6fbc9',
+    desc: 'Your pulse blasts out of you, striking everything near.',
     apply: (g) => { g.player.stats.nova = 1; g.novaT = 0; },
   },
   {
@@ -144,15 +144,15 @@ export const DEEP_CARDS = [
     apply: (g) => { g.player.stats.remembered = 1; g.player.shattersLeft = CFG.deep.shatters; },
   },
   {
-    id: 'hardlight', name: 'Hard Light', icon: '◈', hue: 318, tint: '#aefbbc',
-    desc: 'The light never fades: kills feed it +2. Spend it freely.',
+    id: 'hardlight', name: 'Undying Glow', icon: '◈', hue: 318, tint: '#aefbbc',
+    desc: 'Your glow never fades: kills feed it +2. Spend it freely.',
     apply: (g) => { g.player.stats.hardlight = 1; },
   },
 ];
 
 // Always-available fallback so a run can never dead-end.
 const RAD = {
-  id: 'radiance', name: 'Radiance', icon: '✺', max: Infinity,
+  id: 'radiance', name: 'Vigor', icon: '✺', max: Infinity,
   desc: 'Flare up: heal 50 vitality.',
   apply: (g) => { g.player.hp = Math.min(g.player.maxHp, g.player.hp + 50); },
 };
