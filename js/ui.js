@@ -192,8 +192,12 @@ export function createUI(root, game) {
       el.beacon.classList.remove('hidden');
       el.beaconM.textContent = '×' + (1 + sm * CFG.combo.maxDamageBonus).toFixed(1);
       el.beacon.classList.toggle('hot', sm >= 0.99);
+      // b53: the build-identity tint the streak ring carried now tints the
+      // label — your dominant card's hue; no build = the CSS gold.
+      el.beacon.style.color = game.beaconTint() || '';
     } else {
       el.beacon.classList.add('hidden');
+      el.beacon.style.color = '';
     }
 
     // Pinned Warden bar (small screens: the floating canvas bar is unreadable).

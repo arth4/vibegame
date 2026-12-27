@@ -2784,7 +2784,9 @@ export class Renderer {
       this.drawPortal(g, sx, sy, W, H);
     }
 
-    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.beaconTint());
+    // b53: the streak readout moved to the HUD (BEACON ×N label) — the ring
+    // shared the Warden's hazard-ring shape (FE b50 first-class finding).
+    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max);
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -3813,10 +3815,10 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, ringC = null) {
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1) {
     if (p.absentT > 0) return; // Remembered: the shattered worm doesn't exist
     const ctx = this.ctx;
-    const S = this.ss; // world->screen scale (declared first: the beacon ring below uses it)
+    const S = this.ss; // world->screen scale
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
     const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
@@ -3860,19 +3862,15 @@ export class Renderer {
     // as blinking solid, never as a permanent washed glow.
     const bodyA = inv ? (objSeg ? 0.1 : 0.4) : 1;
 
-    // beacon aura — a slow-pulsing ring that blooms with the streak.
-    // Suppressed while the glow is failing: two stacked rings read as one system.
-    if (streakMult > 0.05 && glowFrac > 0.4) {
-      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 220);
-      const rr = (p.radius * (2.4 + beacon) + pulse * 8 * streakMult) * S;
-      ctx.globalCompositeOperation = 'lighter';
-      // Build identity (1.1): the ring is tinted toward the dominant mutation
-      // stack (pre-mixed hex from the card table); no build = classic gold.
-      ctx.strokeStyle = withAlpha(ringC || '#ffe9a8', (0.22 + 0.5 * streakMult) * (0.6 + 0.4 * pulse));
-      ctx.lineWidth = Math.max(1, (2 + 3 * streakMult) * S);
-      ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    }
+    // b53 (FE b50 first-class finding): the streak ring is GONE. It was the
+    // game's hazard shape — the Warden's charge telegraphs are rings, the
+    // mid-cycle hazard code is a ring of dots — now also the reward signal on
+    // top of the protagonist (“the threat vocabulary colliding with the
+    // reward vocabulary… a trust leak in the opening world”). The streak
+    // readout folds into the HUD's BEACON ×N label (which also inherits the
+    // build-identity tint the ring carried); the player's own halo still
+    // swells with the streak (beacon × gl below) — the reward stays readable,
+    // off the hazard vocabulary.
 
     const fx = Math.cos(p.facing), fy = Math.sin(p.facing);
     const seg = [[0, 1.0], [9 * S, 0.72], [17 * S, 0.5]]; // head + two trailing segments
