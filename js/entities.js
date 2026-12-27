@@ -117,10 +117,20 @@ function moveToward(e, p, speed, dt, aOverride) {
 function updateWarden(e, game, dt, ang) {
   e.stateT -= dt;
   const p = game.player;
+  // R59.19: the PHASE SPINE — the current phase's tempo multiplies every
+  // "back to chase" interval (phase 0 = 1.0 = the pre-b59.19 values), and
+  // restT (the post-shift breath, set by game.damageEnemy on a phase
+  // crossing) halves its movement for the beat — the fight exhales, then
+  // hunts harder.
+  if (e.restT > 0) e.restT -= dt;
+  const tiers = CFG.warden.phases.tiers;
+  const tier = tiers[Math.min(e.phase || 0, tiers.length - 1)];
+  const tempo = tier ? tier.tempo : 1;
+  const rest = e.restT > 0 ? 0.5 : 1;
 
   if (e.state === 'enter') {
-    moveToward(e, p, e.speed, dt);
-    if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = rand(1.5, 2.5); }
+    moveToward(e, p, e.speed * rest, dt);
+    if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = rand(1.5, 2.5) * tempo; }
     return;
   }
 
@@ -133,7 +143,7 @@ function updateWarden(e, game, dt, ang) {
     // out-sprints (2.8x) but drops to 1x the moment the gap re-enters aimRange,
     // so a bright kiter stalls it in a ~900-1100px band rather than being caught.
     // Kiting is still self-defeating (R48): no kills -> no glow -> no BRIGHT.
-    moveToward(e, p, e.speed * (far ? 2.8 : 1), dt);
+    moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest, dt);
     if (e.stateT <= 0) {
       // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave; A3
       // adds phase. R58.8 (FE variety pass: "the moveset is world-invariant
@@ -182,7 +192,7 @@ function updateWarden(e, game, dt, ang) {
     e.x += Math.cos(e.charge) * CFG.warden.chargeSpeed * dt;
     e.y += Math.sin(e.charge) * CFG.warden.chargeSpeed * dt;
     if (chance(dt * 40)) spawnParticle(game, e.x, e.y, e.color, 2, 40, 0.5);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4); }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo; }
     return;
   }
 
@@ -196,7 +206,7 @@ function updateWarden(e, game, dt, ang) {
     game.audio.play('boss');
     game.addShake(8);
     e.state = 'chase';
-    e.stateT = rand(1.8, 2.8);
+    e.stateT = rand(1.8, 2.8) * tempo;
     return;
   }
 
@@ -227,7 +237,7 @@ function updateWarden(e, game, dt, ang) {
     }
     game.audio.play('boss');
     e.state = 'chase';
-    e.stateT = rand(2, 3);
+    e.stateT = rand(2, 3) * tempo;
     return;
   }
 
@@ -240,7 +250,7 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';
-      e.stateT = rand(1.6, 2.6);
+      e.stateT = rand(1.6, 2.6) * tempo;
     }
     return;
   }
@@ -249,13 +259,13 @@ function updateWarden(e, game, dt, ang) {
     // A3: untargetable for a moment (see game.js projectile/aim skips). It
     // drifts at 0.4x toward the player rather than freezing — a frozen
     // untargetable boss reads as a bug, a drifting one reads as evading.
-    moveToward(e, p, e.speed * 0.4, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4); }
+    moveToward(e, p, e.speed * 0.4 * rest, dt);
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo; }
     return;
   }
 
   e.state = 'chase';
-  e.stateT = 1.5;
+  e.stateT = 1.5 * tempo;
 }
 
 // ---------------------------------------------------------------------------

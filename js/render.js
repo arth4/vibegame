@@ -4842,6 +4842,17 @@ export class Renderer {
       if (e.state === 'phase') ph = 0.25 + 0.15 * Math.sin(this.bgTime * 20);
     }
     if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
+    // R59.19 (FE ruling): the PHASE HEAT — as the fight climbs phases the
+    // Warden's hazard colour runs hotter toward white-hot, so "how hot" the
+    // fight is reads at a glance and the shift breath reads as an inhale
+    // before the colour spike (FE: "the phase-3 desperate tier visible as
+    // a state, not just a stat"). Phase 0-1 keep their own colour (the read
+    // is unchanged), phase 2 runs hot, phase 3 is white-hot. It rides the
+    // hazard `color`, so only the Warden's red code heats — the skin's body
+    // art (skW-derived) keeps its identity: the ghost eel stays pale, the
+    // thunderbird's slate wings stay slate, their RED parts burn.
+    const heat = e.kind === 'warden' && e.phase >= 2 ? (e.phase >= 3 ? 0.8 : 0.32) : 0; // 0.8: FE re-check — 0.65 read as "pink bird", the desperate tier must be the hottest thing in the run
+    if (heat > 0) color = mixHex(color, '#ffffff', heat);
 
     // B42: solid-object worlds — the object IS the read (no halo). Swarm
     // mobs are fully owned by the object branch; the Warden only swaps its

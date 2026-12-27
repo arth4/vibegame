@@ -810,6 +810,31 @@ export const CFG = {
     // same three moves with a new HP bar" (FE variety directive). Same red silhouette.
     shockwave: { radius: 300, speed: 460, telegraph: 0.7, dmg: 16 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire
     phase: { duration: 1.2 }, // A3 only: untargetable drift — evasion, not a freeze (a frozen ghost reads as a bug)
+    // R59.19 (player directive: "wardens should feel different at different
+    // themes and depth levels (getting harder); different phases depending on
+    // health left; late wardens have more phases to pick from and are more
+    // powerful"): the PHASE SPINE. Each Warden's fight is split into HP
+    // bands — the deeper you go, the MORE bands (more patterns to read) — and
+    // dropping into a band steps the fight up: the tempo tightens (tempo
+    // multiplies the between-verb intervals), the stats rise off the BASE
+    // (never off a shifted stat), and it takes a breath (restT — the
+    // pressure/release hinge). Phase 0's row is 1.0 everywhere, so a
+    // 1-phase Warden (d1-3, the learnable first gate — FE b59.15) plays
+    // byte-identical to pre-b59.19. For a 4-phase Warden the band
+    // thresholds are 3/4, 2/4, 1/4 — EXACTLY the existing 75/50/25 beat
+    // marks, so the cosmetic beat and the shift land together.
+    phases: {
+      count: [[3, 1], [6, 2], [9, 3], [1e9, 4]], // depth → number of HP phases
+      // rest = the shift breath (FE b59.19: tapered — a full 0.9s free
+      // window right before the desperate phase would undercut "no mercy
+      // left"; the exhale stays, the finale lands hot).
+      tiers: [
+        { tempo: 1.00, dmg: 1.00, speed: 1.00, rest: 0.0 },  // phase 0 — full-HP baseline
+        { tempo: 0.85, dmg: 1.12, speed: 1.05, rest: 0.9 },  // phase 1 — it commits
+        { tempo: 0.72, dmg: 1.25, speed: 1.08, rest: 0.75 }, // phase 2 — it hunts
+        { tempo: 0.58, dmg: 1.40, speed: 1.12, rest: 0.6 },  // phase 3 — it is desperate
+      ],
+    },
     warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
                       // suddenly appeared" — the last 4s before the 90s mark carry a
                       // building rumble + red edge pulse + tremor, so the arrival is

@@ -360,6 +360,33 @@ function checkState(g) {
   assert(g.shockwave === null, `E: the ring expires after r > max (${frames} frames)`);
   // depthScale.dmg creeps up with time, so compare with a small tolerance
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
+  // R59.19: the PHASE SPINE — a 4-phase Warden (d10+) shifts at 3/4, 2/4,
+  // 1/4: each crossing steps tempo + stats off the BASE and gives a breath.
+  {
+    const w2 = makeEnemy('warden', p.x + 120, p.y, 1);
+    w2.maxHp = 1000; w2.hp = 1000;
+    w2.phase = 0; w2.phaseThs = [0.75, 0.5, 0.25];
+    w2.baseDmg = w2.dmg; w2.baseSpeed = w2.speed; w2.restT = 0;
+    g.enemies.push(w2);
+    g.damageEnemy(w2, 251); // 1000 → 749, crosses 0.75
+    assert(w2.phase === 1, `E: crossing 75% drops the Warden into phase 1 (${w2.phase})`);
+    const tiers = CFG.warden.phases.tiers;
+    assert(Math.abs(w2.dmg - w2.baseDmg * tiers[1].dmg) < 1e-9, 'E: phase 1 steps dmg off the BASE');
+    assert(w2.restT > 0, 'E: the shift gives it a breath (restT armed)');
+    g.damageEnemy(w2, 250); // 749 → 499, crosses 0.5
+    assert(w2.phase === 2, `E: crossing 50% → phase 2 (${w2.phase})`);
+    g.damageEnemy(w2, 250); // 499 → 249, crosses 0.25
+    assert(w2.phase === 3, `E: crossing 25% → phase 3, the desperate one (${w2.phase})`);
+    assert(Math.abs(w2.speed - w2.baseSpeed * tiers[3].speed) < 1e-9, 'E: phase 3 steps speed off the BASE');
+    // a 1-phase Warden (d1-3, the learnable first gate) never shifts
+    const w3 = makeEnemy('warden', p.x + 120, p.y, 1);
+    w3.maxHp = 1000; w3.hp = 1000;
+    w3.phase = 0; w3.phaseThs = [];
+    w3.baseDmg = w3.dmg; w3.baseSpeed = w3.speed; w3.restT = 0;
+    g.enemies.push(w3);
+    g.damageEnemy(w3, 900); // → 100, 10%
+    assert(w3.phase === 0, `E: a 1-phase Warden never shifts (${w3.phase})`);
+  }
   checkState(g);
   console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, survived the boss, expired`);
 }

@@ -86,6 +86,22 @@ skill still matters (kiting, saving the dash, baiting packs).
   so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
   the one mid-depth siege, the Warden finale at 90 s).
+- **Warden phase spine** (R59.19, player directive — "wardens should feel
+  different at different depth levels (getting harder), with different
+  phases depending on health left; late wardens have more phases to pick
+  from and are more powerful"): the fight is split into HP bands — the
+  deeper you go, the MORE bands (d1-3: one, the learnable first gate;
+  d4-6: two; d7-9: three; d10+: four). Each band threshold the Warden
+  crosses (for a 4-phase Warden: 75/50/25 — the existing beat marks)
+  drops it into a hotter phase: the between-verb tempo tightens
+  (×0.85 / ×0.72 / ×0.58), its damage and speed step up off the fight's
+  BASE — never off a shifted stat (+12 / +25 / +40% damage, +5 / +8 /
+  +12% speed) — and it takes a visible breath (~0.9 s at half speed):
+  the pressure/release hinge of the fight. Phase 0 is byte-identical to
+  the pre-R59.19 Warden, so early gates stay learnable; a late Warden is
+  longer (more thresholds to read) and more powerful (its final phase
+  hits +40% and hunts 42% faster). Theme verb accents (`tune.verbs`) are
+  orthogonal and stack on top.
 - **The brightness doctrine** (R41 dim-deficit, superseded by the R48
   player directive — light is pure power): there is no dim, so there is no
   deficit to game. Every glow-keyed card rewards being BRIGHT (60+):

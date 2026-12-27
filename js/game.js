@@ -969,6 +969,28 @@ export class Game {
         if (last > th && frac <= th) { this.hitstop = Math.max(this.hitstop, 0.06); this.addShake(9); this.flash(0.18, e.color); break; }
       }
       e.phaseFrac = frac;
+      // R59.19: the PHASE SHIFT — crossing one of THIS Warden's band
+      // thresholds (e.phaseThs from spawn) drops it into a hotter phase:
+      // the verb tempo tightens, its stats step up off the BASE (not off a
+      // shifted stat), and it takes a breath (restT) — the
+      // pressure/release hinge of the fight. (The cosmetic beat above stays
+      // on the fixed 75/50/25 marks for every Warden; for a 4-phase Warden
+      // the two systems land on the same fractions.)
+      if (e.phaseThs) {
+        const want = e.phaseThs.filter((th) => frac <= th).length;
+        if (want > e.phase) {
+          e.phase = want;
+          const tiers = CFG.warden.phases.tiers;
+          const tier = tiers[Math.min(want, tiers.length - 1)];
+          e.dmg = e.baseDmg * tier.dmg;
+          e.speed = e.baseSpeed * tier.speed;
+          e.restT = tier.rest; // FE b59.19: tapered per tier (0.9 / 0.75 / 0.6)
+          this.hitstop = Math.max(this.hitstop, 0.1);
+          this.addShake(12);
+          this.flash(0.25, e.color);
+          this.audio.play('phase');
+        }
+      }
     }
     if (e.hp <= 0) this.killEnemy(e, allowAoe);
   }

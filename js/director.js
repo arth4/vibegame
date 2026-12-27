@@ -212,6 +212,18 @@ function spawnWarden(game) {
   e.speed = c.speed * game.depthScale.speed;
   e.dmg = c.dmg * game.depthScale.dmg;
   applyWorldTune(e, game); // the ocean's Warden is THE GREAT WHITE — bigger + slower
+  // R59.19: the PHASE SPINE. How many HP bands this Warden has (deeper =
+  // more bands = a longer read), the threshold fractions (entering phase p
+  // is frac ≤ (N−p)/N — for N=4 that's 3/4, 2/4, 1/4, the existing beat
+  // marks), and the BASE stats the tiers rescale from. baseDmg/baseSpeed are
+  // captured AFTER applyWorldTune so the world's scale survives the shifts.
+  const pc = (CFG.warden.phases.count.find(([d]) => game.depth <= d) || [0, 1])[1];
+  e.phaseCount = pc;
+  e.phase = 0;
+  e.phaseThs = Array.from({ length: pc - 1 }, (_, i) => (pc - 1 - i) / pc);
+  e.baseDmg = e.dmg;
+  e.baseSpeed = e.speed;
+  e.restT = 0;
   game.enemies.push(e);
   // R59.15 (device): "it died very quickly. I think there were too many
   // enemies" — the Warden OWNS the arena: everything left over from the
