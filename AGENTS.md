@@ -94,7 +94,7 @@ design a slice → build a PLAYABLE slice →
 The FE judges *fun*, QA judges *correctness*; the Art Critic is the third
 independent verdict: *beauty and visual identity*.
 
-- Its three questions: (1) **On its own** — is this a beautiful frame:
+- Its four questions: (1) **On its own** — is this a beautiful frame:
   composition, colour, silhouette, material, light? (2) **Against the
   others** — could you tell this world apart from any other in the campaign
   at a glance, or does it blur into the batch? (3) **Representation** —
@@ -105,7 +105,17 @@ independent verdict: *beauty and visual identity*.
   follow-up: a world that is beautiful and distinct but whose things
   don't read as their referents is still a failure of the form
   directive — the R42 axis applied to individual objects, not just the
-  palette.)
+  palette.) (4) **Discernibility** — is *every* actor easy to SEE and
+  DISCERN against the ground and background it moves over? The player,
+  every enemy kind, the Warden, pickups, and hazards must each hold their
+  own value/edge against the world's palette — no actor may be the same
+  brown as the brown bog it flies over, the same grey as the grey
+  slab, or a soft glow that dissolves into a glow field. A beautiful,
+  distinct world whose Warden (or its prey) is hard to pick out of the
+  background fails on its own. (Player directive, R59.21: the swamp's
+  stork Warden was "hard to see against the brown bog because it is also
+  brownish" — the AC must catch any actor that loses its silhouette to
+  the ground it stands on, at phone scale, in the roster frame.)
 - Its input is one **roster frame** per world (harness scene `roster`:
   player + the enemy kinds + the Warden, staged legibly on the world's
   ground, real Renderer at phone scale — never a mockup). It judges each
