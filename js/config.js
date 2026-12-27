@@ -231,7 +231,7 @@ export const CFG = {
         // Ground layers: the tile bake (render.js makeTiles) owns the color —
         // it is baked into the canvas pixels; the table carries layout only.
         ground: [
-          { tile: 'emberField', alpha: 0.05, s: 440, z: 1.0, drift: [4, 2.6], add: true },
+          { tile: 'emberField', alpha: 0.05, s: 440, z: 1.0, drift: [0, 0], add: true },
           { tile: 'emberCrack', alpha: 0.12, s: 640, z: 1.0, drift: [0, 0], add: true },
         ],
         dust: { color: '#ffb47a', alpha: 0.065 },
@@ -254,7 +254,7 @@ export const CFG = {
           // all three layers are `add: true` (additive on the dark base), so
           // their alphas SUM: 0.09+0.20+0.105 = 0.395, vs the abyss at
           // 0.125. Cut the field to the abyss-class budget:
-          { tile: 'geode', alpha: 0.05, s: 900, z: 1.0, drift: [2, 1.5], add: true, noflip: true },  // soft blob field: noflip (mirror-patch class, like farLights)
+          { tile: 'geode', alpha: 0.05, s: 900, z: 1.0, drift: [0, 0], add: true, noflip: true },  // soft blob field: noflip (mirror-patch class, like farLights)
           // b44 follow-up: the Julia damask was the lockable wallpaper grid
           // (FE + Art Critic) — now aperiodic fern SPRIGS, 900px diverse
           // field (bigger tile so a frame shows at most 1 copy).
@@ -263,7 +263,7 @@ export const CFG = {
           // (also the first data for FE b59.22 directive 2, low-contrast
           // floors at 1:1). 0.12/0.08 → 0.16/0.10: the additive field sums
           // to 0.31, still under R59.10's 0.395 "lights too bright" ceiling.
-          { tile: 'frostFern', alpha: 0.16, s: 900, z: 1.0, drift: [4, 3], add: true },
+          { tile: 'frostFern', alpha: 0.16, s: 900, z: 1.0, drift: [0, 0], add: true },
           { tile: 'iceLattice', alpha: 0.10, s: 560, z: 1.0, drift: [0, 0], add: true },
         ],
         dust: { color: '#cfe8ff', alpha: 0.065 },
@@ -290,7 +290,7 @@ export const CFG = {
           // re-shoot catch: like duneRipples, the flip mirrored the soft
           // blob field between cells (faint but visible density patch) —
           // soft blob fields are the noflip class.
-          { tile: 'farLights', alpha: 0.045, s: 900, z: 1.0, drift: [3, 2], add: true, noflip: true },
+          { tile: 'farLights', alpha: 0.045, s: 900, z: 1.0, drift: [0, 0], add: true, noflip: true },
           { tile: 'strata', alpha: 0.08, s: 400, z: 1.0, drift: [0, 0], add: true },
         ],
         dust: { color: '#6fd8c8', alpha: 0.06 },
@@ -347,13 +347,13 @@ export const CFG = {
           // class — and OVERSIZED (1700 > 1440 roster, > 720 phone): no
           // cell boundary exists in any frame, the 7-dome aperiodic field
           // is the whole ground.
-          { tile: 'gumdrops', alpha: 0.62, s: 1700, z: 1.0, drift: [2, 1.5], add: false, noflip: true }, // source-over mounds (non-repeating anchor)
+          { tile: 'gumdrops', alpha: 0.62, s: 1700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // source-over mounds (non-repeating anchor)
           // R42 fold (solid, not a glow pool): the fudge braise is a FLAT
           // source-over mottle — chocolate texture, not a braise of light.
           // R44 re-shoot fold: noflip — the flip mirrored the smooth mottle
           // into a visible fold line on each cell seam; mottle layers draw
           // unflipped (the flip only earns its keep on object fields).
-          { tile: 'candyFudge', alpha: 0.08, s: 440, z: 1.0, drift: [3, 2], add: false, noflip: true }, // flat fudge mottle
+          { tile: 'candyFudge', alpha: 0.08, s: 440, z: 1.0, drift: [0, 0], add: false, noflip: true }, // flat fudge mottle
           { tile: 'sprinkles', alpha: 0.58, s: 420, z: 1.0, drift: [0, 0], add: false }, // solid jimmies (the fingerprint) — R56 device: 0.90 was distracting + flooded the pickup channel; quieter
         ],
         dust: { color: '#ffc8e0', alpha: 0.06 },
@@ -374,11 +374,11 @@ export const CFG = {
           // R42 fold (solid, not a glow pool): the nebula anchor is a FLAT
           // milky-way band (source-over), visible enough to see (FE cut was
           // "invisible or cut"; richer option kept).
-          { tile: 'nebula', alpha: 0.12, s: 900, z: 1.0, drift: [2, 1.4], add: false }, // flat milky-way band (anchor)
+          { tile: 'nebula', alpha: 0.12, s: 900, z: 1.0, drift: [0, 0], add: false }, // flat milky-way band (anchor)
           { tile: 'starField', alpha: 0.75, s: 360, z: 1.0, drift: [0, 0], add: true }, // crisp flat stars (the fingerprint)
           // s 700 → 1150 (R42 fold): at 700 the vertical repeat tiled inside
           // the 800px view and the same polygon visibly repeated — FE.
-          { tile: 'constellations', alpha: 0.16, s: 1150, z: 1.0, drift: [1, 0.6], add: true }, // thin lines + nodes
+          { tile: 'constellations', alpha: 0.16, s: 1150, z: 1.0, drift: [0, 0], add: true }, // thin lines + nodes
         ],
         dust: { color: '#c8d4ff', alpha: 0.055 },
         wall: {   // the horizon — deep-indigo band, soft aurora far-light ring
@@ -397,7 +397,7 @@ export const CFG = {
         ground: [
           // R42 fold (solid, not a glow pool): flat die-substrate patches —
           // solder-mask regions, not pools of glow.
-          { tile: 'chipGlow', alpha: 0.08, s: 900, z: 1.0, drift: [2, 1.5], add: false }, // flat die substrate (anchor)
+          { tile: 'chipGlow', alpha: 0.08, s: 900, z: 1.0, drift: [0, 0], add: false }, // flat die substrate (anchor)
           // R42 fold (FE: "circuit has no big thing — one anchor object
           // fixes the wallpaper"): 2-3 BIG flat components per 900px tile —
           // a chip package, a resistor strip, silkscreen marks.
@@ -421,7 +421,7 @@ export const CFG = {
         ground: [
           // 0.16 → 0.20 (R43 FE fold #5): ocean-plain was the murkiest empty
           // world — the shafts carry "open water," so a touch more contrast.
-          { tile: 'godRays', alpha: 0.20, s: 900, z: 1.0, drift: [1.2, 0.5], add: true },   // light shafts (anchor)
+          { tile: 'godRays', alpha: 0.20, s: 900, z: 1.0, drift: [0, 0], add: true },   // light shafts (anchor)
           { tile: 'seaFloor', alpha: 0.34, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // sand mottle (source-over)
           // 0.8 → 0.55 (b43 self-review): the v1 coral cross-grid outshouted
           // the sardine swarm; the heads are set-dressing, not confetti.
@@ -447,7 +447,7 @@ export const CFG = {
         // tier: bigger + tougher + slower, balanced by construction.
         tune: { spawn: 1.15, scale: 1.4 },   // R56 FE fold: more quick bugs; R59.2 device: bigger; R59.21 (N.2 perceived floor): 1.2 → 1.4 — the aphids grow real bodies (the ladybug trims a touch to pay for it)
         ground: [
-          { tile: 'meadow', alpha: 0.30, s: 800, z: 1.0, drift: [1.5, 1], add: false, noflip: true }, // grass mottle (anchor)
+          { tile: 'meadow', alpha: 0.30, s: 800, z: 1.0, drift: [0, 0], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 1.0, drift: [0, 0], add: false },    // dirt mottle (source-over)
           // 0.70 → 0.48 (R43 FE fold #3): the flowers and the aphid swarm sat
           // at the same size/weight, so "what hunts me" competed with "what's a
@@ -471,7 +471,7 @@ export const CFG = {
           // b43 self-review hierarchy: the MARBLE is the floor (v1 buried it
           // under bright column bars + gold dashed rails); the key is a faint
           // antique hint; the columns are ghosts in the stone.
-          { tile: 'marble', alpha: 0.55, s: 800, z: 1.0, drift: [1, 0.6], add: false },   // marble slab floor (anchor)
+          { tile: 'marble', alpha: 0.55, s: 800, z: 1.0, drift: [0, 0], add: false },   // marble slab floor (anchor)
           { tile: 'greekeye', alpha: 0.14, s: 700, z: 1.0, drift: [0, 0], add: false },   // Greek-key meander (faint)
           { tile: 'columns', alpha: 0.38, s: 900, z: 1.0, drift: [0, 0], add: false },    // marble columns (ghosts)
         ],
@@ -493,7 +493,7 @@ export const CFG = {
           // grid read as a giant chessboard); crumbs rise to the mid layer;
           // the plates + real fork/knife are the fingerprint, softened.
           { tile: 'tablecloth', alpha: 0.13, s: 700, z: 1.0, drift: [0, 0], add: false }, // checkered cloth (surface)
-          { tile: 'crumbs', alpha: 0.45, s: 500, z: 1.0, drift: [2, 1.5], add: false, noflip: true }, // crumb mottle (source-over)
+          { tile: 'crumbs', alpha: 0.45, s: 500, z: 1.0, drift: [0, 0], add: false, noflip: true }, // crumb mottle (source-over)
           // FE flag: plate clusters + cutlery sat on a lockable 2x3 lattice
           // — the per-cell offset breaks it.
           { tile: 'utensils', alpha: 0.5, s: 800, z: 1.0, drift: [0, 0], add: false, jit: 25 },    // plates + fork/knife (fingerprint)
@@ -523,7 +523,7 @@ export const CFG = {
           // copies tall: the frame showed the board + a mirrored copy,
           // same rows visible twice). One continuous board; the 2x chalk
           // upscale is the point (chalk from arm's length is soft).
-          { tile: 'chalkDust', alpha: 0.30, s: 2880, z: 1.0, drift: [0.6, 0.4], add: false, noflip: true },  // dust grain + eraser scrubs (anchor)
+          { tile: 'chalkDust', alpha: 0.30, s: 2880, z: 1.0, drift: [0, 0], add: false, noflip: true },  // dust grain + eraser scrubs (anchor)
           { tile: 'equations', alpha: 0.34, s: 2880, z: 1.0, drift: [0, 0], add: false, jit: 15, vflip: true }, // written equation rows (fingerprint; vflip: AC b45 — the hash once paired two rows on the same flip, locking the content period)
           // b50 player fold (the flat-board finding): the MID band — the
           // campaign's first midground ground layer (z 0.16, faster than
@@ -531,7 +531,7 @@ export const CFG = {
           // reference the board was missing. Broad formless eraser sweeps,
           // aperiodic + torus-exact; s 2000 = oversized (no in-frame
           // repeat at phone or desktop width).
-          { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 1.0, drift: [0.5, 0.25], add: false, noflip: true }, // b59.22: the solid floor is 1:1 (was the numbers' deepest layer at 0.14)
+          { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 1.0, drift: [0, 0], add: false, noflip: true }, // b59.22: the solid floor is 1:1 (was the numbers' deepest layer at 0.14)
         ],
         dust: { color: '#cfe8d8', alpha: 0.04 },
         wall: {   // the board's wooden frame — dark band, chalk-dust rim, chalk pulse
@@ -558,7 +558,7 @@ export const CFG = {
           // in the roster, sub-threshold to the luminance probe). Pre-flip
           // b43 passed with these exact tiles; noflip restores that state
           // (soft pattern layers are the noflip class).
-          { tile: 'duneRipples', alpha: 0.38, s: 800, z: 1.0, drift: [1, 0.4], add: false, noflip: true },  // broad dune arcs (anchor)
+          { tile: 'duneRipples', alpha: 0.38, s: 800, z: 1.0, drift: [0, 0], add: false, noflip: true },  // broad dune arcs (anchor)
           { tile: 'sandCracks', alpha: 0.35, s: 600, z: 1.0, drift: [0, 0], add: false },     // dry-mud cracks (source-over)
           // FE flag: the cactus PAIR mirrored onto the same pair — a mirror
           // can't break a 2-object lattice; the per-cell offset can.
@@ -580,7 +580,7 @@ export const CFG = {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
         tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
         ground: [
-          { tile: 'agarBase', alpha: 0.30, s: 700, z: 1.0, drift: [0.4, 0.3], add: false, noflip: true }, // agar gel mottle (anchor)
+          { tile: 'agarBase', alpha: 0.30, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // agar gel mottle (anchor)
           { tile: 'agarRings', alpha: 0.12, s: 900, z: 1.0, drift: [0, 0], add: false },      // growth rings (faint)
           { tile: 'colonies', alpha: 0.55, s: 800, z: 1.0, drift: [0, 0], add: false },       // colony dot clusters (fingerprint)
         ],
@@ -602,8 +602,8 @@ export const CFG = {
         bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
         tune: { spawn: 0.8, scale: 1.3, verbs: { phase: 1.3 }, acts: { 2: { verb: 'well' } } },   // R44: roomier belt; R58.8: adrift — the giant DRIFTS (A3 phase accent); b59.25 (FE act): THE STAR FALLS from phase 2 — an invisible force is the hardest read in the batch, so it's earned
         ground: [
-          { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 1.0, drift: [0.8, 0.3], add: true },   // stars + dust (anchor, additive)
-          { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 1.0, drift: [0.3, 0.1], add: true }, // milky haze (additive)
+          { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 1.0, drift: [0, 0], add: true },   // stars + dust (anchor, additive)
+          { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 1.0, drift: [0, 0], add: true }, // milky haze (additive)
           { tile: 'farPlanet', alpha: 0.4, s: 1440, z: 1.0, drift: [0, 0], add: false },     // one quiet gas giant (fingerprint; tile > phone viewport width)
         ],
         dust: { color: '#8898c8', alpha: 0.05 },
@@ -625,11 +625,11 @@ export const CFG = {
         ground: [
           // continuous mottle = the noflip class (the flip would fold a
           // smooth field into seam lines); torus-safe pnoise, no period.
-          { tile: 'stormMottle', alpha: 0.22, s: 700, z: 1.0, drift: [2.5, 1.5], add: true, noflip: true }, // bruised sky mottle (anchor)
+          { tile: 'stormMottle', alpha: 0.22, s: 700, z: 1.0, drift: [0, 0], add: true, noflip: true }, // bruised sky mottle (anchor)
           // 4-5 DIVERSE cumulus per 900px tile, 170px margin, per-cell
           // flip + jitter (the coral recipe): a pair can't mirror onto
           // itself, the offset breaks the strand lattice.
-          { tile: 'cumulus', alpha: 0.55, s: 900, z: 1.0, drift: [1.6, 0.8], add: false, jit: 25 }, // big cumulus (fingerprint)
+          { tile: 'cumulus', alpha: 0.55, s: 900, z: 1.0, drift: [0, 0], add: false, jit: 25 }, // big cumulus (fingerprint)
           { tile: 'puddles', alpha: 0.4, s: 480, z: 1.0, drift: [0, 0], add: false, jit: 15 }, // rain puddles, bright rim (detail)
         ],
         dust: { color: '#c8d8f0', alpha: 0.04 },
@@ -649,14 +649,14 @@ export const CFG = {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
         tune: { spawn: 0.85, scale: 1.35, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction); R59.21 (N.2 perceived floor): 1.25 → 1.35 — the spore-moth wings fatten (the firefly's body is a full beetle, the floor rises with it)
         ground: [
-          { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 1.0, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
+          { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
           // 150px margin, per-cell flip + jitter (coral recipe).
           // b59.24 (AC standing directive): the grid's other softest floor —
           // a plain olive gradient. The lily-ring bump (0.65 → 0.75) puts
           // the pad rims back on the floor as the texture the gradient was
           // swallowing.
-          { tile: 'lilyPads', alpha: 0.75, s: 4200, z: 1.0, drift: [0.5, 0.3], add: false, jit: 40 }, // lily pads (fingerprint, dominant; R54: oversize — one cell per frame, the flip-snap fix)
+          { tile: 'lilyPads', alpha: 0.75, s: 4200, z: 1.0, drift: [0, 0], add: false, jit: 40 }, // lily pads (fingerprint, dominant; R54: oversize — one cell per frame, the flip-snap fix)
           // the pools whisper, the firefly beat speaks: 2 dark pools with
           // a bright green rim ring, additive glow accent.
           { tile: 'glowPool', alpha: 0.5, s: 900, z: 1.0, drift: [0, 0], add: true, jit: 20 }, // glow pools (detail)
@@ -683,7 +683,7 @@ export const CFG = {
           // continuous-mottle class (a mirrored facet band folds at seams).
           { tile: 'facetMottle', alpha: 0.5, s: 900, z: 1.0, drift: [0, 0], add: false, noflip: true }, // flat facets (anchor)
           // 4 jagged bright veins per 900 tile, 150px margin, rng layout.
-          { tile: 'crystalVeins', alpha: 0.7, s: 900, z: 1.0, drift: [0.6, 0.3], add: true, jit: 20 }, // veins (fingerprint)
+          { tile: 'crystalVeins', alpha: 0.7, s: 900, z: 1.0, drift: [0, 0], add: true, jit: 20 }, // veins (fingerprint)
           { tile: 'geodeDots', alpha: 0.8, s: 480, z: 1.0, drift: [0, 0], add: false, jit: 15 }, // small geodes (detail)
         ],
         dust: { color: '#d0a8f0', alpha: 0.04 },
@@ -734,7 +734,7 @@ export const CFG = {
         // 560 is a 1.09x upscale of its 512 bake (sub-10%, invisible); fracB
         // stays a downscale of 1024. (Baking fracA at 1024 was considered and
         // rejected: 4x the first-draw cost on the world every run starts in.)
-        { tile: 'fracA', alpha: 0.11, s: 560, z: 1.0, drift: [0.8, 0.5], add: true },   // b59.27 (player: "the close fractal looks like the parallax is sped up"): the [5, 3.2] drift was a z=0.06 far-haze leftover — b59.22 moved the layer to floor speed but kept the drift, so the close pattern slid ~6px/s over the fixed floor, faking a closer layer. Floor-drift class now: the cave still breathes, it doesn't slide.
+        { tile: 'fracA', alpha: 0.11, s: 560, z: 1.0, drift: [0, 0], add: true },   // b59.27 (player: "the close fractal looks like the parallax is sped up"): the [5, 3.2] drift was a z=0.06 far-haze leftover — b59.22 moved the layer to floor speed but kept the drift, so the close pattern slid ~6px/s over the fixed floor, faking a closer layer. Floor-drift class now: the cave still breathes, it doesn't slide.
         { tile: 'fracB', alpha: 0.30, s: 950, z: 1.0, drift: [0, 0], add: true },
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
