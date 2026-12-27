@@ -64,9 +64,11 @@ for (let i = 0; i < 46; i++) {
 // NEAR dust (R47, player's own fix): the CLOSE reference. Every far layer
 // moves at z < 1 (0.05-0.5× the camera), so on the phone the ONLY motion
 // reference was a background crawling at ~30 px/s — the player read the game
-// as slow. This layer is drawn on top of the world as the close reference.
-// Same screen-space wrap as BG_MOTES, world dust colour, no cores, no bob,
-// never pickup-shaped.
+// as slow. R59.8 (player): it is now a BACKGROUND layer — the closest
+// background band, drawn in drawBackground in front of the far dust. A
+// layer slower than the world (R59.7 ceiling) only reads correctly from
+// behind it. Same screen-space wrap as BG_MOTES, world dust colour, no
+// bob, never pickup-shaped.
 const NEAR_DUST = [];
 for (let i = 0; i < 26; i++) {
   // R54 player directive: "there should always be a close parallax layer to
@@ -2972,40 +2974,6 @@ export class Renderer {
     this.drawOffscreenThreats(g, W, H, sx, sy);
     this.drawForeground(g, W, H, sx, sy);
 
-    // Near dust (R47 close reference): drawn on top of the world, the eye's
-    // close reference against the far parallax crawling at ~10% speed.
-    // R59.7 (player directive): z is now 0.85-0.98 — the closest band, but
-    // a hair SLOWER than the world. Parallax slows layers, never speeds
-    // them up (Case T gates z <= 1.0 on every parallax family). Screen
-    // space with the same wrap as BG_MOTES; the world's own dust colour.
-    const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
-    const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };
-    // R54: the CLOSE parallax reference (the fly-past speed cue) reads at the
-    // world's own near.alpha — the per-world visibility the Case O gate
-    // asserts (floor 0.12). The old dust.alpha*2.4 was 0.096 at the dark
-    // worlds: invisible, and the player had no motion reference at all.
-    const na = (ndEnv && ndEnv.near && ndEnv.near.alpha) || 0.14;
-    for (const m of NEAR_DUST) {
-      const px = ((m.x * W - camX * m.z) % W + W) % W;
-      const py = ((m.y * H - camY * m.z) % H + H) % H;
-      // b57 (device): the twinkle used to dip to 0 (mote vanishes for a beat —
-      // at 0.12 alpha it read as "nothing there"). Floor it at 0.2: it still
-      // breathes, but the reference layer never disappears.
-      const twk = 0.6 + 0.4 * Math.sin(this.bgTime * 1.4 + m.tw);
-      const na2 = na * twk;
-      // R59.4 (device): the parallax focus rule — the NEAR layer (the
-      // closest band) reads IN FOCUS: a sharp core + a tight halo. The old
-      // single r*4.2 soft glow made the near layer the blurriest, the
-      // exact opposite of how depth reads (far = faded and soft, near =
-      // sharp). The FAR dust (BG_MOTES) keeps its soft glow — being out
-      // of focus is its job.
-      this.glow(px, py, Math.max(m.r * 2.2, 2), nd.color, na2 * 0.8); // tight halo
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = withAlpha(nd.color, na2);
-      ctx.beginPath(); ctx.arc(px, py, Math.max(m.r * 0.7, 0.9), 0, TAU); ctx.fill(); // the sharp core
-      ctx.restore();
-    }
-
     // (b57 device call: the Warden pre-warning's red EDGE bands are gone —
     // the player read them as an attack telegraph and didn't like them.
     // The herald keeps its sub-rumble + tremor (director/audio), and the
@@ -3823,6 +3791,35 @@ export class Renderer {
       const py = ((m.y * H - camY * m.z) % H + H) % H;
       const twk = 0.4 + 0.6 * Math.abs(Math.sin(this.bgTime * 0.8 + m.tw));
       this.glow(px, py, Math.max(m.r * 4 * bs, 2.8), env.dust.color, env.dust.alpha * twk * m.z * 2 * vis);
+    }
+    // Near dust (R47 close reference) — R59.8 (player): "make it background."
+    // R59.7 made it a hair SLOWER than the world (z 0.85-0.98, parallax
+    // never speeds a layer up — Case T gates z <= 1.0), and a layer slower
+    // than the world only reads correctly from BEHIND it: it is now drawn
+    // here in the background, right in front of the far dust. It is the
+    // CLOSEST background band — biggest, sharpest (R59.4 focus rule: sharp
+    // core + tight halo; the far dust stays soft), brightest — the eye's
+    // near reference against the far parallax crawling at ~10% speed.
+    // Screen space with the same wrap as BG_MOTES; the world's own dust
+    // colour, the per-world env.near.alpha (Case O floor 0.28).
+    {
+      const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
+      const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };
+      const na = (ndEnv && ndEnv.near && ndEnv.near.alpha) || 0.14;
+      for (const m of NEAR_DUST) {
+        const px = ((m.x * W - camX * m.z) % W + W) % W;
+        const py = ((m.y * H - camY * m.z) % H + H) % H;
+        // b57 (device): the twinkle used to dip to 0 (mote vanishes for a
+        // beat — at low alpha it read as "nothing there"). Floor it at 0.2:
+        // the reference layer breathes but never disappears.
+        const twk = 0.6 + 0.4 * Math.sin(this.bgTime * 1.4 + m.tw);
+        const na2 = na * twk;
+        this.glow(px, py, Math.max(m.r * 2.2 * bs, 2), nd.color, na2 * 0.8 * vis); // tight halo
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = withAlpha(nd.color, na2 * vis);
+        ctx.beginPath(); ctx.arc(px, py, Math.max(m.r * 0.7 * bs, 0.9), 0, TAU); ctx.fill(); // the sharp core
+        ctx.restore();
+      }
     }
     ctx.globalCompositeOperation = 'source-over';
 
