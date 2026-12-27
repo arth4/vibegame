@@ -1196,6 +1196,10 @@ function checkState(g) {
     const calm = buildBar(w, 'calm', 0), boss = buildBar(w, 'boss', 0);
     assert(boss.bpm > calm.bpm, `P: ${w} boss tempo > calm tempo (the player's "higher tempo" call)`);
     assert(boss.pluck[14] != null, `P: ${w} boss bar has the tension-crunch note (step 14)`);
+    // R59.3 (device): "didn't feel any tempo shift at the warden" — the
+    // shift must be FELT: the boss pulse doubles to eighths (intense stays
+    // on quarters), so the same bar carries twice the hits.
+    assert(boss.pulse[2] && boss.pulse[6] && boss.pulse[10], `P: ${w} boss drive runs the eighth-note pulse (the felt tempo change)`);
   }
   // headless safety: the class must no-op cleanly in Node (no AudioContext)
   const g = new GameAudio();

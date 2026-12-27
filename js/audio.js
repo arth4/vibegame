@@ -76,7 +76,13 @@ const TIERS = {
   // the warden and none-warden states" — the old 1.3 sat only 12% above
   // intense's 1.16, and the bed was DIMMED 25% at the same moment. Now the
   // drive is a real gear change: 1.5 (≈34% above intense) at full level.
-  boss:    { plucks: 6, pulse: [0, 4, 8, 12], bpmMul: 1.5, staccato: true }, // the Warden drive
+  // R59.3 (device, still): "didn't feel any tempo shift at the warden" —
+  // the tempo WAS jumping (×1.5) but the boss pulse was the SAME quarter
+  // grid as intense, and the filter was darkened 300Hz at the moment of the
+  // jump, so the ear heard "darker and a little faster", not a gear change.
+  // The pulse doubles to EIGHTHS here (the felt tempo change: twice as many
+  // hits in the same bar) and _filterTarget brightens instead of darkening.
+  boss:    { plucks: 6, pulse: [0, 2, 4, 6, 8, 10, 12, 14], bpmMul: 1.5, staccato: true }, // the Warden drive
 };
 
 // Deterministic seeding: FNV-1a string hash + mulberry32 PRNG.
@@ -826,7 +832,12 @@ export class GameAudio {
   _filterTarget() {
     const b = (MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon).bright;
     if (this._dimmed) return 140;
-    if (this._boss) return Math.min(b, 300);
+    // R59.3 (device): the boss darkening (min(b, 300)) is gone — it was
+    // swallowing the tempo jump at the exact moment it happened. The fight
+    // now OPENS up: the drive should read as brighter-faster-louder, and
+    // the hats/bass (see _stepTick) live in the upper band the old 300Hz
+    // cap was deleting.
+    if (this._boss) return Math.min(2400, b * 1.5);
     return b + b * 1.6 * this._intensity;
   }
 
@@ -854,26 +865,47 @@ export class GameAudio {
       if (bar.pulse[idx]) {
         const strong = idx % 4 === 0;
         this._tone({ t, type: 'sine', f0: th.root * 0.5, f1: th.root * 0.32, dur: 0.3, gain: strong ? 0.38 : 0.18, attack: 0.004 }, this._musicGain);
-        if (this._boss)
-          this._tone({ t, type: 'sine', f0: th.root * 0.25, f1: th.root * 0.17, dur: 0.24, gain: 0.16, attack: 0.003 }, this._musicGain); // the sub under the drive
+        if (this._boss && strong)
+          this._tone({ t, type: 'sine', f0: th.root * 0.25, f1: th.root * 0.17, dur: 0.24, gain: 0.16, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy)
+      }
+      if (this._boss) {
+        // R59.3 (device): "make the warden music more exciting — a bass
+        // pluck instrument and a percussive element". The bass pluck is a
+        // REAL instrument, not a thump: it plays the pad's I–V–IV–V chord
+        // cycle (this._chordIdx) an octave below the melody, in triangle —
+        // a plucky low line that MOVES with the harmony under the fight.
+        const ch = this._chordIdx != null ? th.scale[this._chordIdx % th.scale.length] : 0;
+        const bf = th.root * 2 * Math.pow(2, ch / 12);
+        this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.22, attack: 0.003 }, this._musicGain);
+        if (idx % 4 === 2) // the HAT on the offbeat ("and"): the percussive element — 7kHz, dry, tight
+          this._noiseHit({ t, dur: 0.045, gain: 0.06, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain);
       }
       const deg = bar.pluck[idx];
       if (deg != null && deg < th.scale.length) {
-        const base = th.root * (th.root < 61 ? 4 : 3);
+        // R59.3 (device): the melody's register is per-world (th.oct) —
+        // abyss/ocean/swamp crawl two octaves under the default,
+        // microbe/crystal/starlight/candy/pantry float above.
+        const base = th.root * (th.oct || (th.root < 61 ? 4 : 3));
         const f = base * Math.pow(2, th.scale[deg] / 12);
         const stacc = this._boss;
         // b57 (device): dur 0.7 → 0.9 — at calm tempo a step is ~210ms, so
         // the note's release overlaps its neighbour and the phrase connects.
         // R58.5: the per-note length from the tune (opener long, landing
         // longest — the cadence rings); the boss's staccato stays short.
+        // R59.3: the note's base length is per-world (th.pluckDur) — inkwell
+        // drips 0.5, swamp sludges 1.5, space drifts 1.4.
         const dMul = (bar.dur && bar.dur[idx] != null) ? bar.dur[idx] : 1;
         // R58.7: pluck 0.12 → 0.16 — the melody in front of the chord bed.
         // R59: 0.16 → 0.19 with the triad at ×2/3 — the melody leads now.
-        // The filter is coloured by the world's own `bright` (dark worlds
-        // muddy low, bright worlds ring high) — identity axis #3.
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9 * dMul, gain: stacc ? 0.14 : 0.19, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
-        if (!stacc && Math.random() < 0.5)
-          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
+        // R59.3 (device): "still a bit ... quiet" — 0.19 → 0.24: the pluck
+        // is the foreground and it has to sit on top of the triad, not next
+        // to it. The filter stays coloured by the world's own `bright`.
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.16 : 0.24, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
+        // the cavern echo: per-world probability (th.echo) — circuit and
+        // mecha are dry rooms, crystal and space ring far.
+        const echoP = th.echo != null ? th.echo : 0.5;
+        if (!stacc && Math.random() < echoP)
+          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.05, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
       }
     } catch (e) {}
     this._stepIdx = (idx + 1) % 16;
