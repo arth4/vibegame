@@ -4096,8 +4096,13 @@ export class Renderer {
     const pr = Math.max(p.radius, 9 / ((objSeg ? 1.35 : 1) * S));
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, pr * (objSeg ? 1.4 : 3) * beacon * gl * tailMul * odPulse, od ? odC : (pBloom || bodyC),
-        Math.max(0, t.life / 0.35) * (objSeg ? 0.3 : 0.5) * ga);
+      // R59.10 (device): "the light on player dash should be less intense
+      // in general" — the dash trail is the dash's light (125 points/sec,
+      // each a glow): the alpha drops ~35% (0.5 → 0.32 / 0.3 → 0.18) and
+      // the radius 10% (3 → 2.7). The streak stays readable as motion, but
+      // stops blinding the field around you.
+      this.glow(x, y, pr * (objSeg ? 1.26 : 2.7) * beacon * gl * tailMul * odPulse, od ? odC : (pBloom || bodyC),
+        Math.max(0, t.life / 0.35) * (objSeg ? 0.18 : 0.32) * ga);
     }
     const x = sx(p.x), y = sy(p.y);
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
