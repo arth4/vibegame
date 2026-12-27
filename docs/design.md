@@ -235,7 +235,7 @@ skill still matters (kiting, saving the dash, baiting packs).
    picnic / crumb swarm / THE SPOON). b44: **numbers** (typographic — Σ /
    drifting digits / THE OROBOROS ∞), **desert** (solid-arid — THE LIZARD /
    peppergrass beetles / THE SCORPION), **microbe** (solid-petri — THE
-   CILLIATE / bacteria rods / THE VIRUS), **space** (celestial-glow — THE
+   CILLIATE / bacteria rods / THE PHAGE), **space** (celestial-glow — THE
    MOON / the asteroid belt / THE RED GIANT; distinct from starlight's
    constellations — this is a solar system, not a night sky). R44 ruling: the
    roster originally said THE COMET, but starlight already wears the comet —

@@ -608,7 +608,10 @@ const SKINS = {
     player: { body: '#ffd04d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf4' },
     // pink/cream bacteria break the green agar (cool-pink on green).
     enemy: { mote: '#e8a8b0', dart: '#f0c0c8', husk: '#d090a0', spitter: '#e8c0c8' },
-    warden: { spore: '#e8b0b8', ring: '#200c10', void: '#120608' },
+    // b59.24 (AC's Garden↔Microbe rhyme): the Warden leaves RED for a
+    // violet phage — the dish's real apex predator. The red hazard code
+    // (alarm halo / telegraph / shockwave) is universal and untouched.
+    warden: { spore: '#8f5cf5', ring: '#1a0d2e', void: '#0e0619' },
     // b51 FE fold: the pale cream spore blended into the agar's pastel-dot
     // confetti (and flirted with the cream bacteria). Now the ciliate's own
     // saturated gold — the player's channel, with the player's own form
@@ -619,7 +622,7 @@ const SKINS = {
     shape: {
       mote: { object: 'bacillus' },    dart: { object: 'rodDart', mass: 0.7 }, // R59.21 (N.2 perceived floor): the ink capsule IS the dart's measured body; 0.5 → 0.7 so a rod has girth (still within Case N's [0.45, 1] ink floor)
       husk: { object: 'coccus' },      spitter: { object: 'vibrio' },
-      warden: { object: 'virus' },
+      warden: { object: 'phage' }, // b59.24: the spiked virus → a violet T4 phage (the red-on-green rhyme with garden)
       player: { segShape: 'ciliate', tailStretch: 1.0 },
       proj: { stretchMul: 1.1, wideMul: 1.1, form: 'cellShot' },
       pickup: { object: 'nutrientDrop' },
@@ -6464,24 +6467,73 @@ export class Renderer {
       }
       corePx(ctx, 0, r * 0.1, r * 0.2, light, 0.95); // the glacial heart
       ctx.restore();
-    } else if (obj === 'virus') { // THE VIRUS — a spiked sphere (corona), slow spin
-      // Distinct from the Gorgon: SHORT, THICK, symmetric spikes with round
-      // tips, no face, no hair — a pathogen, not a creature.
-      // b44 FE fold #2: Warden scale ×1.28 (reach 1.61r → 2.05r).
-      const spin = t * 0.15;
-      for (let i = 0; i < 12; i++) {
-        const a = spin + i * TAU / 12;
-        const x0 = x + Math.cos(a) * r * 1.0, y0 = y + Math.sin(a) * r * 1.0;
-        const x1 = x + Math.cos(a) * r * 1.85, y1 = y + Math.sin(a) * r * 1.85;
-        line(ctx, x0, y0, x1, y1, Math.max(1.5, 3 * S), edgeC, 0.9, false);
-        corePx(ctx, x1, y1, r * 0.2, bodyC, 0.95);
-        corePx(ctx, x1, y1, r * 0.1, light, 0.9);
+    } else if (obj === 'phage') { // THE PHAGE — the dish's apex predator
+      // (b59.24, the AC's Garden↔Microbe rhyme: the grid's only surviving
+      // first-glance pair was "a red round Warden over a green field of pale
+      // dots, twice". The body leaves the hazard red for a VIOLET PHAGE —
+      // the R59.16 ghost-eel precedent: the world's own material on the
+      // body, the red stays where it belongs (alarm halo, telegraph,
+      // shockwave).) A T4, drawn as the classic referent: an icosahedral
+      // head leading (facing the player), a telescoping tail sheath, and
+      // six gripping leg fibres fanning from the base. No face — a
+      // pathogen, not a creature (the virus's rule, kept).
+      // Size: head 1.4r + tail to -2.85r keeps the d ≥ 1.5× player floor
+      // with the campaign's normal margin (Case N.2; 3.06× measured).
+      // b59.24 (FE directive): the IDLE — the tail telegraphs with a slow
+      // contraction plus an occasional FLICK (a narrow pow-window × a fast
+      // sine — a twitch, not a wobble), and the six legs GRIP in a traveling
+      // flex. An apex organism on the watch, not a crystal on a stand; the
+      // tail contraction is the telegraph seed for a future injection verb.
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      const sp = (skW && skW.spore) || '#8f5cf5';
+      const headC = mixHex(sp, '#ffffff', 0.18);
+      const sheathC = mixHex(sp, '#000000', 0.12);
+      // the tail group: a slow telescoping contraction, flicked about the
+      // collar joint (the pivot) — the collar and head stay put
+      const tx0 = -r * (1.9 + 0.05 * Math.sin(t * 0.9 - 1.2));
+      const flick = Math.pow(Math.max(0, Math.sin(t * 0.55)), 12) * 0.05 * Math.sin(t * 9.5);
+      ctx.save(); ctx.translate(-r * 0.85, 0); ctx.rotate(flick); ctx.translate(r * 0.85, 0);
+      // leg fibres first (they sit under the body): 6, fanning back from
+      // the base plate (3 per side, 26°/60°/94° off -x), each GRIPPING in a
+      // traveling flex — the tips inch, out of phase, like a hold
+      for (let i = 0; i < 6; i++) {
+        const k = i % 3;
+        const a = Math.PI + (k === 0 ? 0.45 : k === 1 ? 1.05 : 1.64) * (i < 3 ? -1 : 1)
+          + Math.sin(t * 0.8 + i * 1.7) * 0.05;
+        const len = r * (1 + 0.08 * Math.sin(t * 1.3 + i * 1.05));
+        const bx = tx0 - r * 0.12;
+        const tx = bx + Math.cos(a) * len, ty = Math.sin(a) * len;
+        line(ctx, bx, 0, tx, ty, Math.max(1, 1.4 * S), sp, 0.9);
+        corePx(ctx, tx, ty, r * 0.07, mixHex(sp, '#ffffff', 0.4), 0.9);
       }
-      const body = discPts(x, y, r * 1.05);
-      fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
-      corePx(ctx, x - r * 0.36, y - r * 0.24, r * 0.2, edgeC, 0.7);
-      corePx(ctx, x + r * 0.3, y + r * 0.36, r * 0.15, edgeC, 0.7);
-      corePx(ctx, x + r * 0.42, y - r * 0.42, r * 0.12, '#ffffff');
+      // the telescoping tail: sheath (two band ticks riding the tube) +
+      // base flange — the tube's end follows the contraction
+      const shc = (-r * 0.85 + tx0) / 2, shw = r * 0.85 - tx0;
+      fillPoly(ctx, roundedRectPts(shc, 0, shw, r * 0.72, r * 0.08), sheathC);
+      strokePoly(ctx, roundedRectPts(shc, 0, shw, r * 0.72, r * 0.08), Math.max(1, 1.6 * S), edgeC);
+      for (const f of [0.3, 0.65]) {
+        const bx = -r * 0.85 + (tx0 + r * 0.85) * f;
+        line(ctx, bx, -r * 0.36, bx, r * 0.36, Math.max(0.75, 1 * S), edgeC, 0.7, false);
+      }
+      fillPoly(ctx, roundedRectPts(tx0 - r * 0.125, 0, r * 0.25, r * 0.96, r * 0.06), sheathC);
+      strokePoly(ctx, roundedRectPts(tx0 - r * 0.125, 0, r * 0.25, r * 0.96, r * 0.06), Math.max(1, 1.4 * S), edgeC);
+      ctx.restore(); // the flick pivot
+      fillPoly(ctx, roundedRectPts(-r * 0.7, 0, r * 0.3, r * 0.56, r * 0.08), headC);
+      // the icosahedral head (a vertex leads toward the player) + facets
+      // + the DARK NUCLEUS (the world's own language: bright body, dark
+      // membrane, dark nucleus — the ciliate's, at boss scale)
+      const hx = r * 0.55, hr = r * 1.4;
+      const head = [];
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6;
+        head.push([hx + Math.cos(a) * hr, Math.sin(a) * hr]);
+      }
+      fillPoly(ctx, head, headC); strokePoly(ctx, head, Math.max(1, 2.2 * S), edgeC);
+      for (const fa of [0, 2 * Math.PI / 3, 4 * Math.PI / 3]) {
+        line(ctx, hx, 0, hx + Math.cos(fa) * hr * 0.92, Math.sin(fa) * hr * 0.92, Math.max(0.6, 1 * S), mixHex(sp, '#ffffff', 0.5), 0.45, false);
+      }
+      corePx(ctx, hx, 0, r * 0.32, edgeC, 0.85);
+      ctx.restore();
     } else if (obj === 'redGiant') { // THE RED GIANT — a limb-darkened red-orange star
       // The belt's boss: a huge star. b44 FE fold #6: the corona is warm
       // EMBER/ORANGE-GOLD, not red (the shockwave telegraph owns "red").

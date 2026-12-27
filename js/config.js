@@ -258,8 +258,13 @@ export const CFG = {
           // b44 follow-up: the Julia damask was the lockable wallpaper grid
           // (FE + Art Critic) — now aperiodic fern SPRIGS, 900px diverse
           // field (bigger tile so a frame shows at most 1 copy).
-          { tile: 'frostFern', alpha: 0.12, s: 900, z: 1.0, drift: [4, 3], add: true },
-          { tile: 'iceLattice', alpha: 0.08, s: 560, z: 1.0, drift: [0, 0], add: true },
+          // b59.24 (AC standing directive): the grid's softest floor — a
+          // branch-mark contrast bump so the floor carries its own texture
+          // (also the first data for FE b59.22 directive 2, low-contrast
+          // floors at 1:1). 0.12/0.08 → 0.16/0.10: the additive field sums
+          // to 0.31, still under R59.10's 0.395 "lights too bright" ceiling.
+          { tile: 'frostFern', alpha: 0.16, s: 900, z: 1.0, drift: [4, 3], add: true },
+          { tile: 'iceLattice', alpha: 0.10, s: 560, z: 1.0, drift: [0, 0], add: true },
         ],
         dust: { color: '#cfe8ff', alpha: 0.065 },
         wall: {
@@ -569,7 +574,8 @@ export const CFG = {
       },
       // MICROBE (R44): a petri dish from above — the arena circle IS the
       // dish. Agar gel under colony dots + growth rings. Pink bacteria on
-      // green agar; the Warden is a spiked virus.
+      // green agar; the Warden is a violet T4 phage (b59.24: off red, to
+      // kill the Garden↔Microbe "red-on-green" first-glance rhyme).
       microbe: {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
         tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
@@ -646,7 +652,11 @@ export const CFG = {
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 1.0, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
           // 150px margin, per-cell flip + jitter (coral recipe).
-          { tile: 'lilyPads', alpha: 0.65, s: 4200, z: 1.0, drift: [0.5, 0.3], add: false, jit: 40 }, // lily pads (fingerprint, dominant; R54: oversize — one cell per frame, the flip-snap fix)
+          // b59.24 (AC standing directive): the grid's other softest floor —
+          // a plain olive gradient. The lily-ring bump (0.65 → 0.75) puts
+          // the pad rims back on the floor as the texture the gradient was
+          // swallowing.
+          { tile: 'lilyPads', alpha: 0.75, s: 4200, z: 1.0, drift: [0.5, 0.3], add: false, jit: 40 }, // lily pads (fingerprint, dominant; R54: oversize — one cell per frame, the flip-snap fix)
           // the pools whisper, the firefly beat speaks: 2 dark pools with
           // a bright green rim ring, additive glow accent.
           { tile: 'glowPool', alpha: 0.5, s: 900, z: 1.0, drift: [0, 0], add: true, jit: 20 }, // glow pools (detail)

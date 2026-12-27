@@ -21,6 +21,7 @@ import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
 import { measureAll } from './size-probe.mjs';
+import { readFileSync } from 'fs';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -1066,13 +1067,32 @@ function checkState(g) {
     'inkDrop', 'inkFling', 'inkPuddle', 'nibSpit']);
   const WARDEN_OBJ = new Set(['candyStriped', 'pulsar', 'cpu', 'shark', 'hornet', 'gorgon', 'spoon',
     // R44
-    'infinity', 'scorpion', 'virus', 'redGiant',
+    'infinity', 'scorpion', 'phage', 'redGiant', // b59.24: virus → phage (the violet T4, Garden↔Microbe rhyme)
     // b44 rep pass (object Wardens in glow worlds)
     'leviathan', 'glacier',
     // b45 (the 20-world goal)
     'thunderbird', 'heron', 'gemCore', 'pillarMachine',
     // b46 (inkwell v2 nib + neon's ring — the two Warden sun-skins retired)
     'nib', 'neonRing']);
+  // b59.24 (QA N2): the set above is a promise, not a proof. A name added to
+  // both the config AND this set but never given a draw case would pass the
+  // membership check and render NOTHING (the R40 silent-orphan class). So the
+  // gate parses the LIVE draw cases out of drawObjectWarden in render.js and
+  // asserts the set matches them EXACTLY, both directions: a set name with no
+  // case is a silent orphan; a live case missing from the set is a renamed
+  // case the membership gate would reject.
+  {
+    const rs = readFileSync(new URL('../js/render.js', import.meta.url), 'utf8');
+    const rl = rs.split('\n');
+    const start = rl.findIndex((l) => l.includes('drawObjectWarden(x, y, S, r, color, skW'));
+    let end = -1;
+    for (let i = start + 1; i < rl.length; i++) { if (rl[i] === '  }') { end = i; break; } } // method close (bodies are 4-space+)
+    assert(start >= 0 && end > start, 'N: drawObjectWarden body located in render.js');
+    const live = new Set([...rl.slice(start, end).join('\n').matchAll(/obj === '([^']+)'/g)].map((m) => m[1]));
+    assert(live.size >= 19, `N: found ${live.size} live Warden draw cases (expected >= 19 — the extraction broke)`);
+    for (const n of WARDEN_OBJ) assert(live.has(n), `N: WARDEN_OBJ "${n}" has no live draw case (a config using it would render nothing)`);
+    for (const n of live) assert(WARDEN_OBJ.has(n), `N: live draw case "${n}" is missing from WARDEN_OBJ (stale set — a config using it would fail the membership gate)`);
+  }
   const PICKUP_OBJ = new Set(['wrapCandy', 'starPick', 'padPick', 'pearl', 'berry', 'coin', 'sugarCube',
     // R44
     'chalkStick', 'cactusFruit', 'nutrientDrop', 'cometShard',

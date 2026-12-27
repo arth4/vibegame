@@ -27,7 +27,7 @@ export const WARDEN_NOUN = {
   neon: 'eye', ember: 'sun', frost: 'glacier', abyss: 'leviathan', inkwell: 'nib',
   candy: 'peppermint', starlight: 'pulsar', circuit: 'chip', ocean: 'shark',
   garden: 'hornet', myth: 'gorgon', pantry: 'spoon', numbers: 'lemniscate',
-  desert: 'scorpion', microbe: 'virus', space: 'red giant', storm: 'thunderbird',
+  desert: 'scorpion', microbe: 'phage', space: 'red giant', storm: 'thunderbird',
   swamp: 'heron', crystal: 'gem', mecha: 'machine',
 };
 
