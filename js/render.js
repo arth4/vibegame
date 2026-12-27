@@ -302,12 +302,12 @@ const NEON_SKIN = {
     dart: { zig: true },
     husk: { ringGap: 0.5, spin: 0.3, noCore: true, cracked: true },
     spitter: { sides: 5, spikeLen: 0.5, mouthGlow: 1.3 },
-    // R59.16 (device, 2nd call — R59.4's radius bump wasn't enough): the
-    // reference world was the ONLY glow world with no halo boost (fallback
-    // 1.0 → the smallest "want" dot in the campaign: 2px core + 18px faint
-    // halo). 1.5 brings the dot to ~the solid worlds' glow size; the relight
-    // moment (2.2) stays clearly the special one.
-    pickup: { haloMul: 1.5 },
+    // R59.17 (device, 3rd call — the clarification): "I didn't want a bigger
+    // halo or light, I wanted the actual mote bigger." The mote is the SOLID
+    // core, not the halo. So neon gets a big coreFrac (the dot is a large
+    // fraction of the mote's real radius) and NO halo boost — the light stays
+    // at baseline. R59.16's haloMul 1.5 is reverted.
+    pickup: { coreFrac: 1.1 },
   },
 };
 const SKINS = {
@@ -2879,11 +2879,16 @@ export class Renderer {
           }
         } else {
           this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
-          // R59.16 (device): the core tracks the halo, so haloMul scales the
-          // whole dot — halo alone grew the faint bloom but the bright point
-          // stayed 2px. Worlds without a pickup key fall back to 1.0 →
-          // byte-identical; ember/frost/abyss cores now match their halos.
-          this.core(x, y, 2 * pickHalo, moteC);
+          // R59.17 (device, the clarification): "I didn't want a bigger halo
+          // or light, I wanted the actual mote bigger." The mote IS the solid
+          // core. The core now tracks the mote's REAL radius (m.radius) as a
+          // fraction — the dot scales with the mote instead of sitting at a
+          // constant 2px (exactly why R59.4's sim-radius bump 4→6 grew the
+          // halo but never the dot). Default 0.35 keeps the other glow worlds
+          // ~unchanged (6×0.35 = 2.1px); neon sets a big coreFrac so the dot
+          // reads as a MOTE, not a spark. The halo stays at pickHalo baseline
+          // — light is not the fix.
+          this.core(x, y, m.radius * (pk.coreFrac ?? 0.35), moteC);
         }
       }
     }
