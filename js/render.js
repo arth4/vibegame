@@ -61,11 +61,10 @@ for (let i = 0; i < 46; i++) {
   BG_MOTES.push({ x: rand(0, 1), y: rand(0, 1), z: rand(0.15, 0.5), r: rand(0.6, 2.0), tw: rand(0, TAU) });
 }
 
-// NEAR dust (R47, player's own fix): the speed cue. Every far layer moves at
-// z < 1 (0.05-0.5× the camera), so on the phone the ONLY motion reference was
-// a background crawling at ~30 px/s — the player read the game as slow. This
-// layer moves a touch FASTER than the camera and is drawn on top of the world:
-// it drifts past, which is the motion reference the eye was missing.
+// NEAR dust (R47, player's own fix): the CLOSE reference. Every far layer
+// moves at z < 1 (0.05-0.5× the camera), so on the phone the ONLY motion
+// reference was a background crawling at ~30 px/s — the player read the game
+// as slow. This layer is drawn on top of the world as the close reference.
 // Same screen-space wrap as BG_MOTES, world dust colour, no cores, no bob,
 // never pickup-shaped.
 const NEAR_DUST = [];
@@ -74,12 +73,15 @@ for (let i = 0; i < 26; i++) {
   // give the players movement a reference" — this IS that layer, it just
   // wasn't visible: 18 faint 1.4-3.4 px motes at 0.04 world dust-alpha read
   // as nothing. 26 bigger motes, and the per-world env.near.alpha (Case O
-  // floor 0.12) carries the visibility. R58 PLAYER CALL (device): the old
+  // floor 0.28) carries the visibility. R58 PLAYER CALL (device): the old
   // z 1.12-1.55 band read as the dust "living faster than the player" —
-  // it outran the world, not just the background. 1.04-1.18: still the only
-  // layer ahead of the camera (the reference survives), but a drift, not a
-  // race.
-  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.04 + rand(0, 0.14), r: rand(2.2, 4.6), tw: rand(0, TAU) });
+  // it outran the world, not just the background. R59.7 PLAYER DIRECTIVE
+  // (device): "no parallax may move faster than the player relative to
+  // enemies — parallax should only SLOW layers, never increase." The
+  // fly-past cue is retired: the band is now 0.85-0.98 — the closest
+  // layer (well above the far-dust 0.15-0.5 band) but a hair BEHIND world
+  // speed: a near mist drifting, never a layer ahead of the world.
+  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 0.85 + rand(0, 0.13), r: rand(2.2, 4.6), tw: rand(0, TAU) });
 }
 
 // Signature beats (R40; alphas re-derived R41): one ambient motion per
@@ -2970,9 +2972,11 @@ export class Renderer {
     this.drawOffscreenThreats(g, W, H, sx, sy);
     this.drawForeground(g, W, H, sx, sy);
 
-    // Near dust (R47 speed cue): the ONLY layer faster than the camera. Drawn
-    // on top of the world — it flies past, so the eye gets a true motion
-    // reference instead of the far parallax crawling at ~10% speed. Screen
+    // Near dust (R47 close reference): drawn on top of the world, the eye's
+    // close reference against the far parallax crawling at ~10% speed.
+    // R59.7 (player directive): z is now 0.85-0.98 — the closest band, but
+    // a hair SLOWER than the world. Parallax slows layers, never speeds
+    // them up (Case T gates z <= 1.0 on every parallax family). Screen
     // space with the same wrap as BG_MOTES; the world's own dust colour.
     const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
     const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };
@@ -2989,12 +2993,12 @@ export class Renderer {
       // breathes, but the reference layer never disappears.
       const twk = 0.6 + 0.4 * Math.sin(this.bgTime * 1.4 + m.tw);
       const na2 = na * twk;
-      // R59.4 (device): the parallax focus rule — the NEAR layer (the only
-      // one faster than the camera) must read IN FOCUS: a sharp core + a
-      // tight halo. The old single r*4.2 soft glow made the fastest layer
-      // the blurriest, the exact opposite of how depth reads (far = faded
-      // and soft, near = sharp). The FAR dust (BG_MOTES) keeps its soft
-      // glow — being out of focus is its job.
+      // R59.4 (device): the parallax focus rule — the NEAR layer (the
+      // closest band) reads IN FOCUS: a sharp core + a tight halo. The old
+      // single r*4.2 soft glow made the near layer the blurriest, the
+      // exact opposite of how depth reads (far = faded and soft, near =
+      // sharp). The FAR dust (BG_MOTES) keeps its soft glow — being out
+      // of focus is its job.
       this.glow(px, py, Math.max(m.r * 2.2, 2), nd.color, na2 * 0.8); // tight halo
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = withAlpha(nd.color, na2);
@@ -6471,4 +6475,4 @@ export class Renderer {
 
 // Exported for the headless completeness gate (smoke Case N): the art
 // tables must be importable in Node (no browser globals at import time).
-export { SKINS, NEON_SKIN, BEATS, makeTiles, NEAR_DUST };
+export { SKINS, NEON_SKIN, BEATS, makeTiles, NEAR_DUST, BG_MOTES };

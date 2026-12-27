@@ -17,7 +17,7 @@ import { makeEnemy, makeMote, makeProjectile, makeEProj } from '../js/entities.j
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
-import { SKINS, NEON_SKIN, BEATS, NEAR_DUST } from '../js/render.js';
+import { SKINS, NEON_SKIN, BEATS, NEAR_DUST, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
 
 let failures = 0;
@@ -1160,18 +1160,23 @@ function checkState(g) {
 // frame, this has become a recurring error… there should always be a close
 // parallax layer to give the players movement a reference to compare to" +
 // "add a check for it and test all current and future themes."
-// The close reference is NEAR_DUST — the only layer FASTER than the camera
-// (z > 1, it flies past you; R47 speed cue). It must be VISIBLE per world:
-// env.near.alpha, floor 0.12 (below that it is sub-perception on the dark
-// worlds — the old dust.alpha*2.4 was 0.096 on the 0.04 worlds: the player
-// literally had no motion reference). And a FAR band (ground z ≤ 0.12) must
-// exist to compare against: near only means something when far is there.
+// The close reference is NEAR_DUST — the CLOSEST band (z 0.85-0.98: above
+// the far-dust 0.15-0.5 band, below world speed). R59.7 player directive
+// (device): "no parallax may move faster than the player relative to
+// enemies — parallax should only slow layers, never increase." The R47
+// fly-past cue (z > 1) is retired; the close reference now works by
+// PROXIMITY (biggest, sharpest, brightest band), not by outrunning the
+// world. It must be VISIBLE per world: env.near.alpha, floor 0.28
+// (below that it is sub-perception on the dark worlds). And a FAR band
+// (ground z ≤ 0.12) must exist to compare against: near only means
+// something when far is there.
 {
   assert(Array.isArray(NEAR_DUST) && NEAR_DUST.length >= 20, 'O: NEAR_DUST — the close parallax layer exists');
-  // QA nit (R58): the bare `z > 1.0` floor stays green at z 1.01, where the
-  // "flies past" property is already dead — the floor sits where the cue
-  // stops reading, not where the math crosses.
-  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z >= 1.02, 'O: NEAR_DUST motes fly past (z >= 1.02, faster than the camera)');
+  // R59.7: the band must stay the CLOSEST layer (above the far-dust band,
+  // z > 0.5) and a hair BEHIND world speed (z <= 1.0): a slow close
+  // reference, never a layer outrunning the world.
+  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z > 0.5 && m.z <= 1.0,
+    `O: NEAR_DUST mote z ${m.z} in (0.5, 1.0] — the closest band, but parallax never speeds a layer up`);
   for (const w of CFG.themes.active) {
     const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
     // b57 (device): the 0.12-0.18 band proved sub-perception on a real phone
@@ -1189,15 +1194,22 @@ function checkState(g) {
 // Generally with parallax you would expect the slow moving further away
 // things to be more faded or blurry and the nearby fast moving things to be
 // more in focus. This design rule should be tested in all cases."
-// The contract per world — three ordered layers:
-//   ground tiles (z < 0.15, the deep floor) < far dust (z 0.15-0.5) < near dust (z >= 1.02)
-// and two monotone properties along that order:
+// The contract per world — three ordered layers, ALL at or below world speed:
+//   ground tiles (z < 0.15, the deep floor) < far dust (z 0.15-0.5) < near dust (z 0.85-0.98)
+// and four monotone properties along that order:
 //   fade:    a faster layer must never be MORE faded than a slower one (near.alpha >= dust.alpha)
 //   budget:  the far dust stays in its fade budget (<= 0.10) — its job is depth, not decoration
 //   sight:   the near layer stays visible (>= 0.28, Case O's floor)
+//   CEILING: R59.7 (device): "no parallax may move faster than the player
+//            relative to enemies — parallax should only SLOW layers, never
+//            increase." z=1.0 is world speed (what the player experiences
+//            relative to the enemies). NO parallax family may exceed it:
+//            ground, BG_MOTES and NEAR_DUST all gated z <= 1.0. (R47's
+//            fly-past cue, z > 1, is retired by this directive; the close
+//            reference now works by proximity — size/sharpness/alpha.)
 // The FOCUS half (near sharp / far soft) is enforced in render.js: NEAR_DUST
 // draws a sharp core + tight halo (in focus), BG_MOTES keeps its soft glow
-// (out of focus). Before R59.4 it was the opposite — the fastest layer was a
+// (out of focus). Before R59.4 it was the opposite — the near layer was a
 // single r*4.2 soft glow, i.e. the blurriest thing on screen.
 {
   for (const w of CFG.themes.active) {
@@ -1212,7 +1224,14 @@ function checkState(g) {
     for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z < 0.15,
       `T: ${w} — ground layer '${L.tile}' (z ${L.z}) stays deeper than the far-dust band (z 0.15-0.5): speed order is the depth order`);
   }
-  console.log(`T parallax rule | ${CFG.themes.active.length} worlds × depth contract (far = faded+soft, near = sharp+visible) — all asserted`);
+  // R59.7 (device): the global speed ceiling — parallax SLOWS layers, never
+  // speeds them up. z=1.0 is the speed the player moves relative to the
+  // enemies (world speed); no parallax family may exceed it.
+  for (const m of BG_MOTES) assert(Number.isFinite(m.z) && m.z <= 1.0,
+    `T: BG_MOTE z ${m.z} <= 1.0 — parallax never moves a layer faster than the world`);
+  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z <= 1.0,
+    `T: NEAR_DUST z ${m.z} <= 1.0 — parallax never moves a layer faster than the world`);
+  console.log(`T parallax rule | ${CFG.themes.active.length} worlds × depth contract (far = faded+soft, near = sharp+visible, nothing faster than the world) — all asserted`);
 }
 
 // Case P — the music bed (b55, R55 PLAYER FEEDBACK: "literally one single
