@@ -89,36 +89,68 @@ const RHYTHMS = {
   boss:    [[0, 4, 6, 8, 12, 14]],
 };
 
-export function buildBar(worldKey, tier, barNo = 0) {
+// The scale degree nearest `semi` (semitones) — the "fifth-ish" /
+// "fourth-ish" landing for scales that lack a literal one (whole-tone,
+// the flat-6th worlds).
+function degNear(scale, semi) {
+  let best = 0, bd = 99;
+  for (let i = 0; i < scale.length; i++) {
+    const d = Math.abs(scale[i] - semi) % 12;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+export function buildBar(worldKey, tier, barNo = 0, variant = 0) {
   const th = MUSIC_THEMES[worldKey] || MUSIC_THEMES.neon;
   const T = TIERS[tier] || TIERS.calm;
-  // R58.4 player call (device): "a run of 3 quick notes, a sparse gap, then
-  // 3-4 more random notes" — the old builder re-rolled a FRESH random
-  // cluster every bar, so the ear never had a tune to lock onto. Now a
-  // world's TUNE is composed once per (world, tier): a hand-placed rhythm
-  // grid + a small-step melodic contour that lands on the root — and every
-  // bar plays that SAME phrase. barNo only varies it: bars 0-2 the phrase,
-  // bar 3 the answer (a step up, cadence held) — variation the ear reads
-  // as music, not randomness. Determinism is preserved (pure in the seed).
-  const rng = mulberry32(hashSeed(worldKey + ':' + tier)); // the tune: no barNo
+  // R58.5 player call (device): "one fixed run of notes over and over,
+  // very boring, not very procedural" — the b58.4 single repeating
+  // phrase was the other end of the pendulum. Now a world's tune has
+  // FORM, like music: TWO sections (A lands on the root — the answer;
+  // B lands on the fifth — the question), each on its OWN rhythm grid,
+  // and an 8-bar cycle of A A' B B' A A' B A (the ' = the answer, a
+  // step up, cadence held). variant (picked per descent by the host)
+  // draws one of the world's tune family, so each visit can bring a
+  // new phrase. Determinism preserved: pure in (world, tier, bar, var).
+  const rng = mulberry32(hashSeed(worldKey + ':' + tier + ':v' + (variant >>> 0)));
   const nDeg = th.scale.length;
   const grids = RHYTHMS[tier] || RHYTHMS.calm;
-  const steps = grids[rng() * grids.length | 0];
-  const n = steps.length;
+  const iA = (rng() * grids.length) | 0;
+  const iB = (iA + 1 + ((rng() * (grids.length - 1)) | 0)) % grids.length; // B gets a DIFFERENT grid
+  const stepsA = grids[iA], stepsB = grids[iB];
   const STEP = [-2, -1, -1, 1, 1, 2]; // small steps: in-key by construction
-  let deg = (rng() * nDeg) | 0;
-  const motif = new Array(n);
-  for (let i = 0; i < n; i++) {
-    if (i === n - 1) deg = 0; // the phrase lands on the root (the cadence)
-    else deg = ((deg + STEP[(rng() * STEP.length) | 0]) % nDeg + nDeg) % nDeg;
-    motif[i] = deg;
-  }
-  const answer = (barNo >>> 0) % 4 === 3;
+  // R58.5 player call: "modulate the rhythm a bit — different note
+  // lengths". makeMotif now returns degrees AND a duration multiplier per
+  // note: the section opener is long (it anchors), the middle walks at
+  // ~0.85-1.15x (small seeded swing), the landing is the longest of all
+  // (the cadence RINGS into the next section). dur[step] rides the bar
+  // out to the sequencer; the boss's staccato crunch ignores it.
+  const makeMotif = (n, endDeg) => {
+    let deg = (rng() * nDeg) | 0;
+    const m = new Array(n), d = new Array(n);
+    for (let i = 0; i < n; i++) {
+      if (i === n - 1) deg = endDeg; // the section's landing
+      else deg = ((deg + STEP[(rng() * STEP.length) | 0]) % nDeg + nDeg) % nDeg;
+      m[i] = deg;
+      d[i] = i === 0 ? 1.3 : i === n - 1 ? 1.7 : 0.85 + rng() * 0.3;
+    }
+    return { deg: m, dur: d };
+  };
+  const A = makeMotif(stepsA.length, 0); // the answer: lands on the root
+  const B = makeMotif(stepsB.length, degNear(th.scale, 7)); // the question: lands on the fifth
+  const m = (barNo >>> 0) % 8;
+  const isB = m === 2 || m === 3 || m === 6;
+  const lift = m === 1 || m === 3 || m === 5; // the answer bars
+  const steps = isB ? stepsB : stepsA;
+  const motif = isB ? B : A;
   const pluck = new Array(16).fill(null);
-  for (let i = 0; i < n; i++) {
-    let d = motif[i];
-    if (answer && i < n - 1) d = (d + 1) % nDeg; // the answer, a step up…
-    pluck[steps[i]] = d; // …cadence holds the root
+  const dur = new Array(16).fill(null);
+  for (let i = 0; i < steps.length; i++) {
+    let d = motif.deg[i];
+    if (lift && i < steps.length - 1) d = (d + 1) % nDeg; // the answer; the landing holds
+    pluck[steps[i]] = d;
+    dur[steps[i]] = motif.dur[i];
   }
   const pulse = new Array(16).fill(false);
   for (const s of T.pulse) pulse[s] = true;
@@ -133,7 +165,7 @@ export function buildBar(worldKey, tier, barNo = 0) {
     pluck[14] = best;
     pulse[14] = true;
   }
-  return { pluck, pulse, bpm: th.bpm * T.bpmMul };
+  return { pluck, dur, pulse, bpm: th.bpm * T.bpmMul };
 }
 
 export class GameAudio {
@@ -527,6 +559,14 @@ export class GameAudio {
         r * 4, r * 4 * Math.pow(2, third / 12), r * 6]; // + the air TRIAD (b57; R58.3)
       const waves = [th.pad, th.pad, th.pad, 'triangle', 'sine', 'sine', 'sine', 'sine'];
       this._pad.oscs.forEach((o, i) => { o.type = waves[i]; o.frequency.setTargetAtTime(freqs[i], t, 0.5); });
+      // R58.5: the descent is a musical restart — back to the new world's
+      // tonic, bar 0 of the form, and a fresh tune variant: each visit to a
+      // world can bring a different phrase from its tune family.
+      this._thirdInt = third;
+      this._chordIdx = 0;
+      this._barNo = 0;
+      this._tuneVar = Math.floor(Math.random() * 3);
+      this._prog = [0, degNear(th.scale, 7), degNear(th.scale, 5), degNear(th.scale, 7)];
       this._restartSeq();
     } catch (e) {}
   }
@@ -689,7 +729,32 @@ export class GameAudio {
     padFilter.connect(this._musicGain);
     this._pad = { oscs, lfo, lfo2, padGain, padFilter };
 
+    // R58.5: the pad's harmonic state. The chord CYCLES (see _setChord) —
+    // "one chord held forever with no change" was the b58.4 complaint.
+    // _prog = tonic, fifth, fourth, fifth (scale-degree indices) — the
+    // I–V–IV–V cycle, in-key for every world by construction.
+    this._thirdInt = third;
+    this._chordIdx = 0;
+    this._prog = [0, degNear(th.scale, 7), degNear(th.scale, 5), degNear(th.scale, 7)];
+    if (this._tuneVar == null) this._tuneVar = 0;
+
     this._restartSeq();
+  }
+
+  // R58.5: move the whole pad (all 8 voices) to chord k of the world's
+  // scale — the same glide setTheme uses for descents, so the change is
+  // audible as the cave shifting under you, not a cut.
+  _setChord(k) {
+    if (!this._ok || !this._ctx || !this._pad) return;
+    const th = MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon;
+    const r = th.root, kse = th.scale[k % th.scale.length];
+    const roles = [0, 0, 7, 12, this._thirdInt, 24, 24 + this._thirdInt, 31];
+    const t = this._ctx.currentTime;
+    this._pad.oscs.forEach((o, i) => {
+      let f = r * Math.pow(2, (roles[i] + kse) / 12);
+      if (i === 1) f *= 1.0045; // the detuned copy keeps its slow beating
+      o.frequency.setTargetAtTime(f, t, 0.35);
+    });
   }
 
   // R58 (device): 0.3+0.25i → 0.5+0.3i — the bus lift that puts the bed in
@@ -716,13 +781,15 @@ export class GameAudio {
   _restartSeq() {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     clearInterval(this._seqTimer);
-    this._pattern = buildBar(this._themeKey, this._tier(), this._barNo);
+    this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0);
     this._stepIdx = 0;
     this._seqTimer = setInterval(() => this._stepTick(), Math.max(90, 60000 / (this._pattern.bpm * 4)));
   }
 
-  // One step of the bar. Schedules from the audio clock (no interval drift);
-  // the melodic walk re-seeds every 4 bars — variation without randomness.
+  // One step of the bar. Schedules from the audio clock (no interval drift).
+  // R58.5: every bar boundary rebuilds the pattern (the 8-bar A/B form
+  // needs each bar) and advances the pad's I–V–IV–V chord cycle every 2
+  // bars — the music MOVES within a world, not just at descents.
   _stepTick() {
     if (!this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
@@ -744,7 +811,10 @@ export class GameAudio {
         const stacc = this._boss;
         // b57 (device): dur 0.7 → 0.9 — at calm tempo a step is ~210ms, so
         // the note's release overlaps its neighbour and the phrase connects.
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9, gain: stacc ? 0.14 : 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
+        // R58.5: the per-note length from the tune (opener long, landing
+        // longest — the cadence rings); the boss's staccato stays short.
+        const dMul = (bar.dur && bar.dur[idx] != null) ? bar.dur[idx] : 1;
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9 * dMul, gain: stacc ? 0.14 : 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
         if (!stacc && Math.random() < 0.5)
           this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
       }
@@ -752,7 +822,9 @@ export class GameAudio {
     this._stepIdx = (idx + 1) % 16;
     if (this._stepIdx === 0) {
       this._barNo++;
-      if (this._barNo % 4 === 0) this._pattern = buildBar(this._themeKey, this._tier(), this._barNo);
+      this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0);
+      const want = this._prog[Math.floor(this._barNo / 2) % this._prog.length];
+      if (want !== this._chordIdx) { this._chordIdx = want; this._setChord(want); }
     }
   }
 }
