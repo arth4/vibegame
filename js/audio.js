@@ -407,6 +407,16 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.5, gain: 0.2, type: 'highpass', f0: 2500, q: 0.8 });
           this._tone({ t, type: 'sine', f0: 2400, f1: 420, dur: 0.7, gain: 0.08, attack: 0.004 });
           break;
+        case 'parry':
+          // b59.23 (FE directive #2): the ring-break's payoff — ONE clean
+          // metallic ring per dash, the moment the Warden's ring breaks.
+          // Struck-chime identity a band BELOW 'shatter's' glass (2.5-5kHz)
+          // so the two never share a frame muddy: a G6 ping decaying with
+          // its own overtone + a short bandpass strike transient.
+          this._tone({ t, type: 'sine', f0: 1975, f1: 1760, dur: 0.4, gain: 0.11, attack: 0.002 });
+          this._tone({ t, type: 'triangle', f0: 3950, dur: 0.12, gain: 0.04, attack: 0.002 });
+          this._noiseHit({ t, dur: 0.09, gain: 0.06, type: 'bandpass', f0: 1975, q: 2 });
+          break;
         // (R48: the blind Warden's 'search'/'searchNear' cues are gone with
         // the dim — the Warden sees in every state now.)
         case 'upgrade':

@@ -192,8 +192,9 @@ function pickKind(game) {
 }
 
 // The siege is a wall, not a mixed wave: one tanky kind for the whole batch.
-// Husk (85hp, the actual tank) once unlocked, spitter next; early runs
-// (depth 1) fall back to the regular pool, since nothing tanky exists yet.
+// Husk (85hp, the actual tank) once unlocked, spitter next (b59.23: a wall
+// of lunging mouths, not a wall of bullets); early runs (depth 1) fall back
+// to the regular pool, since nothing tanky exists yet.
 function siegeKind(game) {
   const t = game.time;
   for (const k of ['husk', 'spitter']) { const c = CFG.creatures[k]; if (!c.unlock || t >= c.unlock) return k; }

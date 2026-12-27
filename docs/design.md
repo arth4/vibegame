@@ -73,7 +73,7 @@ skill still matters (kiting, saving the dash, baiting packs).
   "BRIGHT — lantern lit · +20% damage" tag. Crossing into BRIGHT plays a
   soft two-note tick (First Light's card turns the crossing into a full
   flare burst instead).
-- **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
+- **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (keeps its range and attacks across it — a telegraphed overshoot LUNGE; b59.23: basic enemies are contact-only, projectiles are reserved for the player and the Warden),
   Warden (boss, each act — hunts you, in every state of your light).
 - **Portal act**: the Warden's death is the curtain call. The **arena**
   closes around the fight when the Warden arrives (R41: a hard rim,

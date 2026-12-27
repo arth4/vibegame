@@ -28,7 +28,7 @@ export function makeEnemy(kind, x, y, scale = 1) {
     t: rand(0, 6),  // personal clock for wobble/animation
     angle: 0,       // facing, for rendering
     seed: rand(0, TAU),
-    // ranged / boss
+    // windup clock (the spitter's lunge tell) / boss
     fireCd: rand(0.5, 1.5),
     state: c.boss ? 'enter' : 'chase',
     stateT: c.boss ? rand(2, 3) : 0, // let the Warden's entrance telegraph play
@@ -83,15 +83,41 @@ export function updateEnemy(e, game, dt) {
     case 'spitter': {
       const d = dist(e.x, e.y, p.x, p.y);
       const want = 250;
-      let a = ang;
-      if (d < want - 30) a = ang + Math.PI;      // too close, back off
-      else if (d > want + 40) a = ang;            // far, approach
-      else a = ang + Math.PI / 2 * Math.sign(Math.sin(e.t * 2 + e.seed)); // strafe
-      moveToward(e, p, e.speed * speedMul, dt, a);
-      e.fireCd -= dt;
-      if (e.fireCd <= 0 && d < 520) {
-        e.fireCd = 1.8;
-        spawnEProj(game, e.x, e.y, ang, { speed: 190, dmg: e.dmg, radius: 6, life: 3, color: e.color });
+      if (e.state === 'lunge') {
+        // b59.23 (FE): basic enemies are contact-only — projectiles are
+        // reserved for the player and the Warden. The windup (fireCd + the
+        // mouth-glow tell, unchanged) ends in a LUNGE instead of a shot:
+        // locked direction at the pounce, a burst PAST the player's spot
+        // (overshoot), then a dead stop. The Warden charge tutorial at
+        // swarm scale — dodge the line, the mouth that glowed is coming
+        // through where you were.
+        e.x += Math.cos(e.charge) * e.lungeSpd * dt;
+        e.y += Math.sin(e.charge) * e.lungeSpd * dt;
+        e.lungeTravel += e.lungeSpd * dt;
+        if (e.lungeTravel >= e.lungeDist) {
+          e.state = 'stall'; e.stateT = 0.35;
+          e.fireCd = 1.8; // the mouth dims; the cycle restarts
+        }
+      } else if (e.state === 'stall') {
+        e.stateT -= dt;
+        if (e.stateT <= 0) e.state = 'chase'; // resume spacing
+      } else {
+        let a = ang;
+        if (d < want - 30) a = ang + Math.PI;      // too close, back off
+        else if (d > want + 40) a = ang;            // far, approach
+        else a = ang + Math.PI / 2 * Math.sign(Math.sin(e.t * 2 + e.seed)); // strafe
+        moveToward(e, p, e.speed * speedMul, dt, a);
+        e.fireCd -= dt;
+        if (e.fireCd <= 0 && d < 520) {
+          e.state = 'lunge'; e.stateT = 0;
+          e.charge = ang;                     // aim locked at the pounce
+          e.lungeDist = Math.min(d + 120, 640); // overshoot the player's spot
+          e.lungeTravel = 0;
+          // 3.2× the spitter's own speed (~280 px/s base) — a clear burst,
+          // well under the Warden's 520 charge: the boss stays the fastest
+          // thing in the room.
+          e.lungeSpd = e.speed * 3.2;
+        }
       }
       break;
     }

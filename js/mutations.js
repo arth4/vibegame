@@ -173,12 +173,12 @@ export const MUTATIONS = [
   // swarm. (b57 late cut: Phantom + Hunt Mark are retired — the player
   // wanted the dash kept to three effects: itself, the fuse, the parry.)
   {
-    // Parry (b57, skill; R59.11 device rework): dashing into the rain. The
-    // 3 nearest enemy shots in reach are DEFLECTED at a random enemy within
-    // reach (level 2: 6 — the deflection number scales with the card); the
-    // rest in reach shatter. Each parry pays drive back.
+    // Parry (b57 skill; b59.23 "only the Warden throws"): dashing into the
+    // boss's ring. Every WARDEN shot in a radius shatters — the ring grows
+    // each level, and each shattered shot pays drive back. The ring-breaker:
+    // the parry is a boss tool, not a swarm tool.
     id: 'parry', name: 'Parry', icon: '⊘', max: 2, tint: '#c8f4fb', hue: 190,
-    desc: 'Your dash deflects the 3 nearest enemy shots at a random enemy in reach (level 2: 6) and shatters the rest in reach; each parry pays +1 drive (level 2: +2).',
+    desc: 'Your dash shatters every Warden shot in a radius — a wider ring each level; each shattered shot pays +1 drive (level 2: +2).',
     apply: (g) => { g.player.stats.parry += 1; },
   },
   {

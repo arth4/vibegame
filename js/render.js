@@ -2908,19 +2908,19 @@ export class Renderer {
       this.core(x, y, p.radius * (p.crit ? 1.15 : 0.9), '#ffffff');
     }
 
-    // Enemy projectiles — soft puffs (theirs: slow, soft). R59.11: a
-    // DEFLECTED shot (parried) is yours now — it draws in your own shot
-    // colour with a bright core instead of the dark centre (theirs).
+    // Enemy projectiles — soft puffs (theirs: slow, soft, dark centre).
+    // b59.23: the Warden's radials are the only enemy shots — the deflected
+    // "yours" colour flip (R59.11) retires with the spitter's shot.
     for (const p of g.enemyProjectiles) {
       if (!vis(p.x, p.y)) continue;
       const x = sx(p.x), y = sy(p.y);
       const r = p.radius;
-      const pc = p.turned ? (this.skin.proj || p.color) : p.color;
+      const pc = p.color;
       this.glow(x, y, r * 3.2, pc, 0.85);
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = withAlpha(pc, 0.55);
       ctx.beginPath(); ctx.arc(x, y, r * 0.9 * S, 0, TAU); ctx.fill();
-      ctx.fillStyle = p.turned ? 'rgba(255,255,255,0.9)' : 'rgba(20,0,22,0.6)';
+      ctx.fillStyle = 'rgba(20,0,22,0.6)';
       ctx.beginPath(); ctx.arc(x, y, r * 0.45 * S, 0, TAU); ctx.fill();
     }
 
@@ -4944,7 +4944,10 @@ export class Renderer {
       }
       case 'spitter': {
         const shp = shape.spitter || {};
-        const ready = Math.max(0, 1 - (e.fireCd - 0.4) / 0.6);
+        // b59.23 (QA M1): clamped at 1.67 (the fireCd = 0 value) — the lunge
+        // freezes fireCd ≤ 0 for its whole ~1.3 s run, so without the clamp
+        // the overdriven glow (~8× body reach) persists through the pounce.
+        const ready = Math.min(1.67, Math.max(0, 1 - (e.fireCd - 0.4) / 0.6));
         const n = shp.sides || 4;
         if (shp.spikeLen > 0) this.star(x, y, n, r * 1.05 * (1 + shp.spikeLen), r * 0.75, e.angle, color, 0.9);
         else { // smooth body (abyss: the deep has no hard edges)
@@ -5130,7 +5133,9 @@ export class Renderer {
     const ctx = this.ctx;
     const t = this.bgTime;
     const edge = mixHex(color, '#000000', 0.45), light = mixHex(color, '#ffffff', 0.55);
-    const ready = e.kind === 'spitter' ? Math.max(0, 1 - (e.fireCd - 0.4) / 0.6) : 0;
+    // b59.23 (QA M1): same 1.67 clamp as the glow path — the lunge holds
+    // fireCd ≤ 0, and the object skins' lead points scale with `ready`.
+    const ready = e.kind === 'spitter' ? Math.min(1.67, Math.max(0, 1 - (e.fireCd - 0.4) / 0.6)) : 0;
     const obj = ((this.skin.shape || {})[e.kind] || {}).object;
     // R59.5 (device): "just considering radius doesn't necessarily solve the
     // problem — the body is basically a few thin lines. Together they will
@@ -5401,7 +5406,10 @@ export class Renderer {
         line(ctx, x - c * r * 0.8, y - s * r * 0.8, x + c * r * 0.8, y + s * r * 0.8, Math.max(0.8, 1.2 * S), edge, 0.7); // elytra seam
         for (const off of [-1, 1])
           line(ctx, x + c * r * 0.75, y + s * r * 0.75, x + c * r * 1.1 - s * off * r * 0.3, y + s * r * 1.1 + c * off * r * 0.3, Math.max(0.7, 1.1 * S), edge, 0.9);
-        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.2, '#ffffff');
+        // b59.23 AC fold: the head core carries the LUNGE tell (it never
+        // wired `ready` — in three skins the pounce had zero pre-attack
+        // cue). Same read as the other 13: grows as the windup closes.
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.2 * (0.8 + ready * 0.6), '#ffffff');
         break; }
       // ---- MYTH (the SHADOW harpies) ----
       case 'shadow': { // R58.9 AC rework #5: the small shadow DISC read as a
@@ -5460,7 +5468,10 @@ export class Renderer {
         const hb = [x + c * r * 0.35, y + s * r * 0.35];
         const tail = [x - c * r * 1.2, y - s * r * 1.2];
         line(ctx, tail[0], tail[1], hb[0], hb[1], Math.max(1.2, 2.6 * S), color, 0.95);
-        const head = triPts(tip, [hb[0] - s * r * 0.42, hb[1] + c * r * 0.42], [hb[0] + s * r * 0.42, hb[1] - c * r * 0.42]);
+        // b59.23 AC fold: the stone HEAD swells with `ready` — the lunge
+        // tell this skin was missing (the spear head is its lead point).
+        const hw = r * 0.42 * (0.8 + ready * 0.6);
+        const head = triPts(tip, [hb[0] - s * hw, hb[1] + c * hw], [hb[0] + s * hw, hb[1] - c * hw]);
         fillPoly(ctx, head, light, 0.95);
         strokePoly(ctx, head, Math.max(0.75, 1.2 * S), edge, 0.9);
         for (const off of [-1, 1]) { // the fletch
@@ -5942,7 +5953,9 @@ export class Renderer {
         const pts = [[r * 1.05, 0], [r * 0.1, r * 0.75], [-r * 0.75, r * 0.42],
           [-r * 0.75, -r * 0.42], [r * 0.1, -r * 0.75]];
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), edge, 0.9);
-        line(ctx, r * 0.9, 0, r * 0.12, 0, Math.max(0.6, 0.9 * S), mixHex(color, '#ffffff', 0.5), 0.8); // the slit
+        // b59.23 AC fold: the slit glint WIDENS and brightens with `ready` —
+        // the lunge tell this skin was missing (the slit is its lead point).
+        line(ctx, r * 0.9, 0, r * 0.12, 0, Math.max(0.6, 0.9 * S * (0.8 + ready * 0.6)), mixHex(color, '#ffffff', 0.5 + ready * 0.3), 0.55 + ready * 0.45); // the slit
         corePx(ctx, 0, 0, r * 0.13, '#f2ecda', 0.9); // the breather (page through)
         ctx.restore();
         break; }

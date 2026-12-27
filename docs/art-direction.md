@@ -28,7 +28,7 @@ is amber it's friendly; if it's cyan/violet/magenta it wants to eat you.
 | mote (chaser) | `#5fd7ff` | 197° | soft **circle**, r 12, gently pulsing (±10% over 1.2 s) with a short 12 px wobble tail behind it |
 | dart (fast) | `#8dff9a` | 130° | **elongated teardrop/triangle** r 9, always pointing at the player — motion is its identity |
 | husk (tank) | `#b48bff` | 264° | **hexagon** r 20, rotates slowly (9°/s), cracked 5 px core |
-| spitter (ranged) | `#ff6ad5` | 320° | **diamond** r 14, with a 4 px "mouth" node on the player-facing edge that brightens 400 ms before it fires |
+| spitter (keeps its range) | `#ff6ad5` | 320° | **diamond** r 14, with a 4 px "mouth" node on the player-facing edge that brightens as it winds up — the windup ends in a LUNGE through the player's spot (b59.23: basic enemies are contact-only; the mouth that glowed is the threat) |
 | brood (splits) | `#2fe6a8` | 160° | **cluster of 3 circles**: parent r 10 + two r 6 satellites orbiting at 24 px |
 | **Warden** (boss) | `#ff5252` | 4° | **a cave-eye**: r 40 red disc, 10 px white-hot pupil, outer ring of 8 slow-rotating spikes (12 px long, 10 px gap). Roughly 4× the area of a husk — you should see it from the edge of the arena |
 
@@ -44,8 +44,8 @@ Hue spread check (min gap): 4° → 130° → 160° → 197° → 264° → 320�
 
 ### Projectiles & pickups
 - **Player shots:** `#fff0b0` (pale warm gold). Rendered as a **streak**: 5 px core stretched to 18 px along velocity + 14 px halo. Additive.
-- **Enemy spores (spitter) / Warden radial shots:** **magenta `#ff6ad5`** for the spitter (its ammo is its color), **`#ff8a8a`** for Warden radials. Rendered as **puffs**: soft 7 px circle with a 4 px darker `#7a2a66` center dot, *no streak* — a slow, soft, wobbling blob.
-- **The rule:** *yours* is warm gold, fast, sharp, streaked. *theirs* is magenta/red, slow, soft, puffy. A player should never misread a bullet.
+- **Enemy shots — the Warden's radials only** (b59.23: basic enemies are contact-only, the spitter lunges instead of spitting): **`#ff8a8a`**. Rendered as **puffs**: soft 7 px circle with a 4 px darker center dot, *no streak* — a slow, soft, wobbling blob.
+- **The rule:** *yours* is warm gold, fast, sharp, streaked. *theirs* is the Warden's red, slow, soft, puffy — and the only "theirs" that flies. A player should never misread a bullet.
 - **Light-motes (XP pickup):** `#b6ff9e` pale green, 2 px core + 12 px halo at 0.25 alpha (dim — see clash #3), gently bobbing (±2 px, 1.5 s).
 
 ### UI accent

@@ -1613,12 +1613,12 @@ function checkState(g) {
   // (b57 late cut: the Phantom and Hunt Mark sub-tests are retired with the
   // cards — the player wanted the dash kept to three effects.)
 
-  // --- Parry (skill, R59.11 device rework): a dash DEFLECTS the N nearest
-  //     enemy shots in reach at a random enemy within reach (N = 3 at L1,
-  //     6 at L2 — the deflection number scales with the card) and SHATTERS
-  //     the rest in reach. Each parry pays drive. A deflected shot now hits
-  //     the swarm with its own damage; empty field → it flies back the way
-  //     it came.
+  // --- Parry (skill; b59.23 "only the Warden throws"): a dash SHATTERS
+  //     every WARDEN shot in a radius — the ring-breaker. Level = radius +
+  //     pay: a wider ring per level, each shatter pays drive. Non-boss shots
+  //     are the reserved channel: after b59.23 no basic enemy fires, so a
+  //     hand-made non-boss shot must survive a parry untouched (the contract
+  //     guard if a world ever re-adds an enemy shooter).
   {
     const { g } = makeGame();
     g.start();
@@ -1626,50 +1626,72 @@ function checkState(g) {
     p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
     p.stats.fireRate = 0; // hermetic: no auto-fire
     g.glow = 10;
+    const R1 = CFG.parry.radius + 0 * CFG.parry.rStep + p.radius;
+    const R2 = CFG.parry.radius + 1 * CFG.parry.rStep + p.radius;
     p.stats.parry = 1;
-    // L1: five shots in reach, one enemy. The 3 NEAREST deflect toward the
-    // enemy; the 2 farthest shatter.
-    const victim = makeEnemy('mote', p.x + 50, p.y + 20, 1);
-    victim.speed = 0; victim.hp = 1e4; victim.maxHp = 1e4;
-    g.enemies.length = 0; g.enemies.push(victim);
+    // L1: five WARDEN shots inside the L1 ring — all shatter, 5 × +1 pay.
     const eps = [];
     for (let i = 0; i < 5; i++) {
-      const ep = makeEProj(p.x + 20 + i * 8, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
+      const d = R1 * (0.2 + 0.15 * i); // 0.2R .. 0.8R — inside, spread
+      const ep = makeEProj(p.x + d, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88', boss: true });
       g.enemyProjectiles.push(ep); eps.push(ep);
     }
+    // The reserved-channel guard: a non-boss shot dead centre survives.
+    const epNB = makeEProj(p.x + R1 * 0.5, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
+    g.enemyProjectiles.push(epNB);
     g.input.up = g.input.down = g.input.left = g.input.right = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(eps.slice(0, 3).every((e) => !e.dead && e.turned), 'R: parry — L1 deflects the 3 nearest (they live, turned yours)');
-    assert(eps.slice(3).every((e) => e.dead), 'R: parry — shots beyond the deflection number shatter');
-    assert(g.glow > 14.8 && g.glow < 15.2, `R: parry — 5 parries pay 5 × +1 drive (${g.glow.toFixed(2)})`);
-    // A deflected shot flies at the enemy and lands its own damage.
-    const vhp = victim.hp;
-    let guard = 0;
-    while (victim.hp === vhp && guard++ < 300) { g.enemies.length = 0; g.enemies.push(victim); g.update(dt); }
-    assert(victim.hp < vhp, `R: parry — the deflected shot hits the swarm with its own damage (-${(vhp - victim.hp).toFixed(1)})`);
-    // L2: the deflection number scales to 6 (the 7th in reach shatters),
-    // and the pay doubles.
+    assert(eps.every((e) => e.dead && e.parried), 'R: parry — L1 shatters every Warden shot in the ring');
+    assert(!epNB.dead && !epNB.parried, 'R: parry — non-boss shots are the reserved channel: untouched by the ring');
+    assert(g.glow > 14.8 && g.glow < 15.2, `R: parry — 5 shatters pay 5 × +1 drive (${g.glow.toFixed(2)})`);
+    // L2: the RING grew — shots between R1 and R2 (out of reach at L1)
+    // shatter now, and the pay doubles.
     p.stats.parry = 2;
     g.enemyProjectiles.length = 0;
     const eps2 = [];
-    for (let i = 0; i < 7; i++) {
-      const ep = makeEProj(p.x + 20 + i * 8, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
+    for (let i = 0; i < 4; i++) {
+      const d = R1 + 6 + i * ((R2 - 12 - (R1 + 6)) / 3); // just outside R1, inside R2
+      const ep = makeEProj(p.x + d, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88', boss: true });
       g.enemyProjectiles.push(ep); eps2.push(ep);
     }
     const g0 = g.glow;
     p.dashCd = 0; p.dashActive = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(eps2.slice(0, 6).every((e) => !e.dead && e.turned), 'R: parry — level 2 deflects 6 (the number scales)');
-    assert(eps2[6].dead, 'R: parry — the 7th shot in reach shatters at level 2');
-    assert(g.glow - g0 > 13.8 && g.glow - g0 < 14.2, `R: parry — level 2 pays 7 × +2 (${(g.glow - g0).toFixed(2)})`);
-    // Empty field: a deflection has no target — it flies back the way it came.
-    g.enemies.length = 0;
-    g.enemyProjectiles.length = 0;
-    const ep3 = makeEProj(p.x + 30, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
-    g.enemyProjectiles.push(ep3);
-    p.dashCd = 0; p.dashActive = false;
-    g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(ep3.turned && !ep3.dead && ep3.vx > 0, 'R: parry — no enemy in reach: the shot flies back the way it came');
+    assert(eps2.every((e) => e.dead && e.parried), 'R: parry — level 2 ring reaches past R1 (the ring grew)');
+    assert(g.glow - g0 > 7.8 && g.glow - g0 < 8.2, `R: parry — level 2 pays 4 × +2 (${(g.glow - g0).toFixed(2)})`);
+  }
+
+  // --- Spitter lunge (b59.23): the windup (fireCd + mouth tell) ends in a
+  //     telegraphed overshoot-lunge — locked direction, past the player's
+  //     spot, then a stall; contact-only, no projectile is ever spawned.
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    p.stats.fireRate = 0;
+    const sp = makeEnemy('spitter', p.x + 250, p.y, 1);
+    sp.fireCd = 0.01; // one tick from the pounce
+    g.enemies.length = 0; g.enemies.push(sp);
+    g.input.up = g.input.down = g.input.left = g.input.right = false;
+    let guard = 0;
+    while (sp.state !== 'lunge' && guard++ < 120) g.update(dt);
+    assert(sp.state === 'lunge', `R: spitter — the windup ends in a LUNGE (state after ${guard} ticks)`);
+    const ax = sp.x, ay = sp.y, asp = sp.lungeSpd;
+    assert(sp.lungeSpd > sp.speed * 2, `R: spitter — the lunge is a burst (${sp.lungeSpd.toFixed(0)} vs ${sp.speed} px/s)`);
+    assert(sp.lungeDist > 250 + 100, 'R: spitter — the lunge overshoots the player\'s spot (distance locked past the player)');
+    let sawLunge = false;
+    guard = 0;
+    while (sp.state !== 'stall' && guard++ < 600) { sawLunge = true; g.update(dt); }
+    assert(sawLunge && sp.state === 'stall', `R: spitter — the lunge runs to its overshoot, then STALLS (${guard} ticks)`);
+    const lx = sp.x - ax, ly = sp.y - ay;
+    const travelled = Math.hypot(lx, ly);
+    assert(travelled > sp.lungeDist - asp * dt * 2 && travelled < sp.lungeDist + asp * dt * 2,
+      `R: spitter — it travelled exactly its locked distance (${travelled.toFixed(0)} vs ${sp.lungeDist.toFixed(0)}px)`);
+    guard = 0;
+    while (sp.state !== 'chase' && guard++ < 120) g.update(dt);
+    assert(sp.state === 'chase' && sp.fireCd > 1.5, 'R: spitter — after the stall it resumes spacing on a fresh windup');
+    assert(g.enemyProjectiles.length === 0, 'R: spitter — contact-only: it never threw a projectile');
   }
 
   // --- Long Shot (skill): distance is damage — the farther the shot flew,

@@ -100,15 +100,14 @@ export const CFG = {
   // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
   // card — kills carve quiet pockets into the pressure.
   well: { radius: 80, dur: 2.5, slow: 0.35, rStep: 25, sStep: 0.1 },
-  // Parry (b57, skill): while dashing, enemy shots within reach shatter.
-  // The deflection IS the card — dashing into the rain commits you through
-  // the spore screen and comes out the other side clean. Level 2: wider.
-  // (b57 late cut: the glow payoff is gone — the player wanted the dash
-  // kept simple, and a pure defensive read is cleaner than a resource.)
-  // R59.11 (device): the parry now has a DEFLECTION QUOTA — the N nearest
-  // shots in reach are turned back on their thrower (N = deflect + (L-1)×
-  // deflectStep: 3 at L1, 6 at L2); the rest in reach shatter.
-  parry: { radius: 48, rStep: 24, deflect: 3, deflectStep: 3 },
+  // Parry (b57 skill; R59.11 device rework added the deflection quota +
+  // drive pay; b59.23 "only the Warden throws" retargets it): while
+  // dashing, WARDEN shots within a radius shatter — the ring-breaker.
+  // Level = radius + pay: a wider ring per level, each shatter pays drive.
+  // The quota (deflect/deflectStep) is retired with the spitter's shot:
+  // basic enemies are contact-only now, so the enemy rain is exclusively
+  // the Warden's — there is nothing left to deflect at the swarm.
+  parry: { radius: 48, rStep: 24 },
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.
@@ -776,7 +775,11 @@ export const CFG = {
     mote:    { hp: 16,  speed: 94,  dmg: 14, radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
     dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 12, xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 }, // R59.4: 9 → 12 — the global enemy-size floor (16px diameter at the 0.70 microbe scale) forced the smallest body up; the dart stays the smallest AND fastest
     husk:    { hp: 85,  speed: 55,  dmg: 18, radius: 20, xp: 4,  color: '#b48bff', weight: 6,  unlock: 90 },
-    spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140, ranged: true },
+    // b59.23: keeps its range and attacks ACROSS it — the windup (mouth-glow
+    // tell) ends in an overshoot LUNGE, not a shot. The contact-only rule
+    // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
+    // was dead — no consumer; the comment carries the meaning now.)
+    spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 },
     warden:  { hp: 7500, speed: 120, dmg: 22, radius: 40, xp: 40, color: '#ff5252', boss: true }, // R59.15 (device: "it died very quickly" + FE): base 5000 → 7500 — the early gate must be an event you can READ, not a footnote (only early fights lengthen)
   },
 
