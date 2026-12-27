@@ -244,6 +244,8 @@ export class GameAudio {
     this._dimmed = false; // the deep choice's theatrical dark bed (R48: the dim state is gone)
     this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
     this._well = false;   // b59.25 (FE act): THE STAR FALLS — the boss bed is red-shifted
+    this._ball = false;   // b59.26 (FE act): THE BALL CLOSES — the current drone is up
+    this._ballDrone = null;
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
     this._lastOverdrive = -1; // OVERDRIVE-crossing chime (b57 rename): 1.2s floor against threshold flapping
@@ -527,9 +529,19 @@ export class GameAudio {
   stopMusic() {
     this._musicWanted = false;
     this._well = false; // b59.25 (QA N1): the red-shift dies with the bed — a retry must not start red-shifted
+    this._ball = false; // b59.26: the current drone dies with the bed, same seam
     if (!this._ok || !this._musicOn || !this._ctx) return;
     this._musicOn = false;
     clearInterval(this._seqTimer); this._seqTimer = null;
+    if (this._ballDrone) { // the drone can't outlive the fade
+      try {
+        const t = this._ctx.currentTime;
+        this._ballDrone.g.gain.cancelScheduledValues(t);
+        this._ballDrone.g.gain.setTargetAtTime(0.0001, t, 0.15);
+        this._ballDrone.o.stop(t + 0.8);
+      } catch (e) {}
+      this._ballDrone = null;
+    }
     const t = this._ctx.currentTime;
     const pad = this._pad, mg = this._musicGain;
     try {
@@ -619,6 +631,40 @@ export class GameAudio {
       if (this._pad && this._chordIdx != null) this._setChord(this._chordIdx); // the pad glides (0.35s)
     } catch (e) {}
     this._restartSeq(); // the tempo drops the step with the pitch
+  }
+
+  // b59.26 (FE act): THE BALL CLOSES — the CURRENT DRONE: a low sine under
+  // the key (a fifth down two octaves) that swells in while the ring is
+  // closing and fades on the compression. The world-true ear tell, the
+  // well's semitone as its precedent. No-ops when unchanged, so
+  // game.update can call it every frame.
+  setBall(on) {
+    const v = !!on;
+    if (v === this._ball) return;
+    this._ball = v;
+    if (!this._ok || !this._musicOn || !this._ctx) return;
+    try {
+      if (v && !this._ballDrone) {
+        const t = this._ctx.currentTime;
+        const th = MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon;
+        const o = this._ctx.createOscillator();
+        const g = this._ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = th.root * 0.25; // the deep current, under the key
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.05, t + 0.4); // the swell in
+        o.connect(g); g.connect(this._musicGain);
+        o.start(t);
+        this._ballDrone = { o, g };
+      } else if (!v && this._ballDrone) {
+        const t = this._ctx.currentTime;
+        const { o, g } = this._ballDrone;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setTargetAtTime(0.0001, t, 0.2); // the fade on the compression
+        o.stop(t + 1.2);
+        this._ballDrone = null;
+      }
+    } catch (e) {}
   }
 
   // R55: key the bed to a world. Safe before the bed starts (just remembers),

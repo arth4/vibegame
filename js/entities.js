@@ -67,6 +67,29 @@ export function updateEnemy(e, game, dt) {
   // R48: the lost-sight drift is gone with the dim — every enemy, in every
   // state of the light, chases what it can see, which is you.
 
+  // b59.26 (FE): THE BALL CLOSES — this fish is in the ring: it swims out
+  // to the ring from wherever the shoal turn caught it, then RIDES it in,
+  // orbiting the locked centre. The school holds its formation (knockback
+  // aside, the current owns the fish) — a bait ball is a cohesive thing.
+  // The fish stays a NORMAL damageable enemy: shooting the wall is a
+  // visible wrong answer, and a shot fish simply thins the ring. If the
+  // ring's source is gone (the Warden died mid-ball), the flag is cleared
+  // right here — the fish rejoin the school and the cull resumes.
+  if (e.ball) {
+    const w = game.ballSource;
+    if (!w || w.state === 'ballLoop') { if (e.ball.rs) e.radius = e.ball.rs; e.ball = null; } // the ring is gone: back to the school, back to its own size
+    else {
+      e.ball.a += dt * 0.7 * (e.ball.w || 1); // the slow orbit (fish in a school don't spin) — at its own pace
+      if (e.ball.r == null) e.ball.r = Math.hypot(e.x - w.ballX, e.y - w.ballY); // join from where the fish is
+      const ringR = w.ballR * (0.94 + 0.06 * Math.sin(e.t * 2 + e.seed)); // the organic wobble (a band, not a line)
+      e.ball.r = damp(e.ball.r, ringR, 5, dt); // the swim to the ring, then the ride in as it closes
+      e.x = w.ballX + Math.cos(e.ball.a) * e.ball.r;
+      e.y = w.ballY + Math.sin(e.ball.a) * e.ball.r;
+      e.angle = e.ball.a + Math.PI / 2; // face along the school
+      return;
+    }
+  }
+
   switch (e.kind) {
     case 'mote':
     case 'husk':
@@ -253,6 +276,20 @@ function updateWarden(e, game, dt, ang) {
           e.stateT = CFG.warden.acts.well.swell;
           e.wellAmt = 0;
         }
+        else if (k === 'ball') {
+          // b59.26 (FE act): THE BALL CLOSES — a closing boundary made of
+          // bodies. The centre locks ONCE, at the tell, on where the
+          // player WAS — it never re-centers (a ring that follows is a
+          // gotcha). The tell IS the Warden: the shark's loop, no marker.
+          const b = CFG.warden.acts.ball;
+          e.state = 'ballLoop';
+          e.stateT = b.loop;
+          e.ballX = p.x; e.ballY = p.y; // the locked centre (the player's spot at the tell)
+          e.loopAng0 = Math.atan2(e.y - p.y, e.x - p.x); // the shark's angle about the centre
+          e.loopT = 0;
+          e.loopR0 = Math.max(60, Math.hypot(e.x - p.x, e.y - p.y)); // ease from where the shark IS
+          e.ballR = b.r0;
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -427,6 +464,97 @@ function updateWarden(e, game, dt, ang) {
       e.wellAmt = 0;
       e.state = 'chase';
       e.stateT = rand(1.6, 2.6) * tempo;
+    }
+    return;
+  }
+
+  if (e.state === 'ballLoop') {
+    // b59.26 (FE): the tell IS the Warden — the shark accelerates and
+    // makes a tight loop around the locked centre (no marker, no drawn
+    // circle: the shark IS the announcement, the way a real one stirs a
+    // school before the ball forms).
+    const b = CFG.warden.acts.ball;
+    e.loopT += dt / b.loop;
+    const u = Math.min(1, e.loopT);
+    const lr = e.loopR0 + (b.loopR - e.loopR0) * Math.min(1, e.loopT / 0.17); // ease onto the loop (no snap)
+    const a = e.loopAng0 + u * Math.PI * 1.9; // ~a full lap
+    e.x = e.ballX + Math.cos(a) * lr;
+    e.y = e.ballY + Math.sin(a) * lr;
+    e.angle = a + Math.PI / 2; // face along the loop
+    if (e.stateT <= 0) {
+      // the shoal turns: the field's OWN sardines join the ring (recycled
+      // live enemies — still damageable, still counted; the wall you can
+      // shoot is a visible wrong answer, not a mechanic). b59.26 AC fold
+      // (the ring reads SCHOOL, not symbol): sardines (the pointed-head
+      // form) first, dart-sparkles only as fill; a real school is ragged —
+      // varied sizes, varied pace, uneven spacing.
+      e.state = 'ballClose';
+      e.stateT = b.close;
+      e.ballR = b.r0;
+      let n = 0;
+      for (const pass of ['mote', 'dart']) {
+        for (const m of game.enemies) {
+          if (n >= b.fish) break;
+          if (m.boss || m.dead || m === e) continue;
+          if (m.kind !== pass) continue;
+          // QA MAJOR (b59.26): the angle is the fish's ACTUAL bearing about
+          // the centre, not a roll — with a random angle the join frame
+          // re-placed every fish at (its radius, a random angle): a
+          // one-frame teleport up to 2d px. Actual bearing + the radius
+          // ease = the swim, from wherever the shoal turn caught it.
+          m.ball = { a: Math.atan2(m.y - e.ballY, m.x - e.ballX), w: rand(0.8, 1.2) }; // varied pace: the spacing breathes
+          m.ball.rs = m.radius;                            // the school is ragged: size variance
+          m.radius = m.radius * rand(0.85, 1.2);
+          n++;
+        }
+      }
+    }
+    return;
+  }
+
+  if (e.state === 'ballClose') {
+    // b59.26 (FE): the ring swims inward — the fish's inward motion IS
+    // the clock. The centre never moves; the shark drifts in slow and
+    // throws nothing — the ring is the verb, one thing at a time.
+    const b = CFG.warden.acts.ball;
+    const u = 1 - e.stateT / b.close;
+    e.ballR = b.r0 + (b.r1 - b.r0) * u;
+    moveToward(e, { x: e.ballX, y: e.ballY }, e.speed * 0.15 * rest, dt);
+    if (e.stateT <= 0) {
+      // the compression: ONE hit, statues' budget (1.2×), to anyone inside
+      // the packed ball — applied by the act, never per-fish stacking.
+      e.state = 'ballPack';
+      e.stateT = b.pack;
+      const d = Math.hypot(p.x - e.ballX, p.y - e.ballY);
+      if (d < b.r1 + p.radius && p.invuln <= 0 && !p.dashActive) {
+        game.damagePlayer(e.dmg * b.hitMul, null, true, 'ball');
+      }
+      game.audio.play('shockwave'); // the muffled underwater thump — not a hit sound
+      game.addShake(5);
+    }
+    return;
+  }
+
+  if (e.state === 'ballPack') {
+    // b59.26 (FE): the pack — the school compresses into a dense ball
+    // (the spectacle beat, the ocean's postcard image), then DISPERSES
+    // back into the normal pool. The ball is a moment, not a relic.
+    const b = CFG.warden.acts.ball;
+    const u = 1 - e.stateT / b.pack;
+    e.ballR = b.r1 * (1 - 0.5 * u); // packing tight
+    moveToward(e, { x: e.ballX, y: e.ballY }, e.speed * 0.15 * rest, dt);
+    if (e.stateT <= 0) {
+      for (const m of game.enemies) {
+        if (!m.ball || m.dead) continue;
+        const a = Math.atan2(m.y - e.ballY, m.x - e.ballX);
+        m.kbx = Math.cos(a) * rand(120, 220); // the disperse: scatter outward
+        m.kby = Math.sin(a) * rand(120, 220);
+        m.radius = m.ball.rs || m.radius; // back to its own size
+        m.ball = null;
+      }
+      e.ballR = 0;
+      e.state = 'chase';
+      e.stateT = rand(1.8, 2.8) * tempo;
     }
     return;
   }

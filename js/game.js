@@ -13,7 +13,7 @@ import {
 import { makeDirector, directorUpdate, depthScale } from './director.js';
 import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
-const NOOP = { play() {}, setIntensity() {}, setDim() {}, setWell() {}, startMusic() {}, stopMusic() {}, muted: false };
+const NOOP = { play() {}, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
 
 // beaconTint reads every held card for build identity — the deep's three are
 // rule-inversions too and must telegraph like the pool's (looked up once, not
@@ -345,6 +345,16 @@ export class Game {
     const ws = this.enemies.find((e) => e.boss && (e.state === 'wellSwell' || e.state === 'wellHold' || e.state === 'wellCollapse')) || null;
     this.wellSource = ws;
     this.audio.setWell(!!ws && ws.state !== 'wellCollapse');
+    // b59.26 (FE act): THE BALL CLOSES — this frame's ring source (the
+    // fish in the ring read it in updateEnemy; one frame of lag is
+    // invisible on a smooth closure). The current DRONE sounds only while
+    // the ring is closing — the world-true ear tell, the well's semitone
+    // as its precedent (setBall no-ops when unchanged, per-frame is free).
+    // A Warden killed mid-ball stops matching: the drone ends and the
+    // fish's ball flag is cleared in updateEnemy (back to the school).
+    const bs = this.enemies.find((e) => e.boss && (e.state === 'ballLoop' || e.state === 'ballClose' || e.state === 'ballPack')) || null;
+    this.ballSource = bs;
+    this.audio.setBall(!!bs && bs.state === 'ballClose');
     // Scorch (b57): the burn ticks in sim time — it freezes with the world,
     // like everything. Kills credit normally (the burn IS your damage).
     if (this.player.stats.scorch) {
@@ -427,7 +437,7 @@ export class Game {
 
     // Cleanup
     // Bosses are exempt from the distance cull so a player can't out-run a Warden to make it vanish.
-    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || dist(e.x, e.y, this.player.x, this.player.y) < this.cullR));
+    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || e.ball || dist(e.x, e.y, this.player.x, this.player.y) < this.cullR)); // b59.26: ring fish are exempt — the ring's own radius is their leash
     this.projectiles = this.projectiles.filter((p) => !p.dead && p.life > 0);
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => !p.dead && p.life > 0);
     // Locked (mid-pull) motes are cull-exempt like bosses: sustained movement
@@ -1165,7 +1175,10 @@ export class Game {
     // b57 (device): this line was a hardcoded "the Warden's spores" — a shark
     // world told you you died to "spores." Each world's Warden now names itself.
     const noun = (this.theme && WARDEN_NOUN[this.theme]) || 'Warden';
-    if (bossHit) return src ? 'the ' + noun : (cause === 'shockwave' ? "the " + noun + "'s shockwave" : "the " + noun + "'s attack");
+    if (bossHit) return src ? 'the ' + noun
+      : (cause === 'shockwave' ? "the " + noun + "'s shockwave"
+        : cause === 'ball' ? 'the closing shoal' // b59.26 (QA N): the compression is the FISH, not the shark — name the verb that killed
+        : "the " + noun + "'s attack");
     if (src) return 'swarmed by the ' + src.kind + 's'; // "by the darts" reads as a swarm, not a board game (FE)
     return 'the swarm';
   }

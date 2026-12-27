@@ -597,7 +597,7 @@ function checkState(g) {
   p.dashCd = 0; p.dashActive = false; p.dashT = 0;
   const shots = { n: 0 };
   const oldAudio = g.audio;
-  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, setIntensity() {}, setDim() {}, setWell() {}, startMusic() {}, stopMusic() {}, muted: false };
+  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
   const ft = makeEnemy('mote', p.x + 300, p.y, 1);
   ft.hp = 1e9; ft.maxHp = 1e9;
   g.enemies.push(ft);
@@ -1876,6 +1876,10 @@ function checkState(g) {
   assert(!gate('ocean', 3, 'well') && !gate('candy', 3, 'well'), 'S: acts are world-owned — no other world gets the well');
   assert(CFG.warden.acts.well.force < CFG.player.speed, `S: the fairness invariant — the near-side drift (${CFG.warden.acts.well.force}) is under the player's own speed (${CFG.player.speed})`);
   {
+    // the earlier blocks' furniture (Wardens, sentinels, strays) doesn't
+    // hunt into this test — the no-damage assert below is exact, so the
+    // field must be deterministic (strafe phases made it flaky, R59.26)
+    for (const e of g.enemies) e.dead = true;
     const w = makeEnemy('warden', p.x + 380, p.y, 1);
     w.maxHp = 1e9; w.hp = 1e9; w.phase = 2;
     w.state = 'wellSwell'; w.stateT = CFG.warden.acts.well.swell;
@@ -1921,8 +1925,111 @@ function checkState(g) {
     while (w.state !== 'chase' && guard++ < 250) g.update(1 / 60);
     assert(w.state === 'chase' && w.wellAmt === 0, `S: the collapse snaps the star back and returns to the hunt (${w.state}, wellAmt ${w.wellAmt})`);
   }
+  // b59.26: the Great White's THE BALL CLOSES — the new verb `ball`
+  // (phase 1+). A closing boundary made of BODIES: the centre locks once
+  // (where the player was) and never re-centers; the field's own sardines
+  // form the ring (normal damageable enemies — shooting the wall is a
+  // visible wrong answer); ONE 1.2× compression hit (statues' budget) to
+  // anyone inside at the pack; the ball is escapable — that's the test.
+  g.theme = 'ocean';
+  assert(!gate('ocean', 0, 'ball'), 'S: the ball is never in the phase-0 read');
+  assert(gate('ocean', 1, 'ball') && gate('ocean', 2, 'ball'), 'S: the Great White owns the ball from phase 1');
+  assert(!gate('space', 3, 'ball') && !gate('myth', 3, 'ball'), 'S: acts are world-owned — no other world gets the ball');
+  {
+    const b = CFG.warden.acts.ball;
+    const closeV = (b.r0 - b.r1) / b.close; // the ring's inward speed
+    assert(CFG.player.speed > closeV, `S: the fairness invariant — the player (${CFG.player.speed}) outswims the ring's closure (${closeV.toFixed(0)} px/s): swim out from the first frame of the tell and clear with margin`);
+    // the earlier blocks' furniture (Wardens, the myth's sentinels, every
+    // stray mob) doesn't chase into this test — the asserts are exact
+    for (const e of g.enemies) e.dead = true;
+    // a school of sardines in the field (the furniture the ring recycles)
+    for (let i = 0; i < 10; i++) {
+      g.enemies.push(makeEnemy('mote', p.x + 300 + Math.cos(i * 0.7) * 100, p.y + Math.sin(i * 0.7) * 100, 1));
+    }
+    const w = makeEnemy('warden', p.x + 400, p.y, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    w.state = 'ballLoop'; w.stateT = b.loop; // what the roll would set
+    w.loopT = 0; w.loopAng0 = Math.atan2(w.y - p.y, w.x - p.x);
+    w.loopR0 = Math.hypot(w.x - p.x, w.y - p.y);
+    w.ballX = p.x; w.ballY = p.y; // the centre locks on the player's spot
+    w.ballR = b.r0;
+    g.enemies.push(w);
+    p.invuln = 0; p.hurtChain = 0;
+    const hp0 = p.hp; // the player STAYS at the centre (inside the ball)
+    g.update(1 / 60);
+    assert(w.state === 'ballLoop', `S: the loop is the tell — no marker, the shark IS the announcement (${w.state})`);
+    let guard = 0;
+    while (w.state === 'ballLoop' && guard++ < 70) g.update(1 / 60);
+    assert(w.state === 'ballClose', `S: the loop resolves into the closing ring (${w.state})`);
+    const inRing = g.enemies.filter((e) => e.ball && !e.dead).length;
+    assert(inRing >= 8, `S: the shoal turns — the field's own sardines join the ring (${inRing} of 10)`);
+    // QA MAJOR regression: the join frame is a SWIM, not a teleport. The
+    // fish flagged last frame are re-placed this frame — with the actual
+    // bearing about the centre the jump is ~0; a rolled angle would put a
+    // fish up to 2d away (measured 641px on the buggy build).
+    {
+      const pre = g.enemies.filter((e) => e.ball && !e.boss && !e.dead).map((e) => [e, e.x, e.y]);
+      g.update(1 / 60);
+      for (const [e, x0, y0] of pre) {
+        if (e.dead) continue;
+        const jump = Math.hypot(e.x - x0, e.y - y0);
+        assert(jump < 30, `S: the shoal turn is a swim, not a teleport (join-frame jump ${jump.toFixed(0)}px)`);
+      }
+    }
+    const r0 = w.ballR;
+    g.update(1 / 60);
+    assert(w.ballR < r0, `S: the ring swims inward — the fish's motion is the clock (${r0.toFixed(0)} → ${w.ballR.toFixed(0)})`);
+    guard = 0;
+    while (w.state !== 'chase' && guard++ < 200) g.update(1 / 60);
+    assert(w.state === 'chase' && w.ballR === 0, `S: the pack disperses and the verb pool resumes (${w.state}, ballR ${w.ballR})`);
+    assert(g.enemies.every((e) => !e.ball), 'S: the sardines return to the normal pool (no stale ring flags)');
+    const dmg = hp0 - p.hp;
+    assert(Math.abs(dmg - w.dmg * b.hitMul) < 1, `S: the compression lands ONCE at 1.2× for the player inside (${dmg.toFixed(1)} vs ${w.dmg * b.hitMul})`);
+    // the escape: outside the ring at the pack, the compression passes over
+    for (const e of g.enemies) e.dead = true; // the previous block's school + furniture doesn't swim into this one
+    for (let i = 0; i < 10; i++) {
+      g.enemies.push(makeEnemy('mote', p.x + 300 + Math.cos(i * 0.7) * 100, p.y + Math.sin(i * 0.7) * 100, 1));
+    }
+    const w2 = makeEnemy('warden', p.x + 400, p.y, 1);
+    w2.maxHp = 1e9; w2.hp = 1e9; w2.phase = 1;
+    w2.state = 'ballLoop'; w2.stateT = b.loop;
+    w2.loopT = 0; w2.loopAng0 = Math.atan2(w2.y - p.y, w2.x - p.x);
+    w2.loopR0 = Math.hypot(w2.x - p.x, w2.y - p.y);
+    w2.ballX = p.x; w2.ballY = p.y;
+    w2.ballR = b.r0;
+    g.enemies.push(w2);
+    p.invuln = 0; p.hurtChain = 0;
+    const hp1 = p.hp;
+    let esc = 0;
+    while (w2.state !== 'chase' && esc++ < 250) {
+      // the counter: swim out, past the band's outer edge (above the ring —
+      // the shark drifts in along +x). The fish lag ~37px OUTSIDE the ring
+      // line (damp 5 chasing a 185 px/s closure), so a brisk escape sits
+      // well clear of the band; a sardine graze mid-crossing is normal fish
+      // contact, not the compression — and that's what this assert excludes.
+      if (w2.state === 'ballClose') { p.x = w2.ballX; p.y = w2.ballY - w2.ballR - 80; }
+      g.update(1 / 60);
+    }
+    assert(w2.state === 'chase', `S: the machine completes with a player outside (${w2.state})`);
+    assert(p.hp === hp1, 'S: the escape — outside the ring at the pack, the compression passes over');
+    // a Warden killed mid-ball: the drone ends, the fish rejoin the school
+    const w3 = makeEnemy('warden', p.x + 400, p.y, 1);
+    w3.maxHp = 1e9; w3.hp = 1e9; w3.phase = 1;
+    w3.state = 'ballLoop'; w3.stateT = 0.01; // 0.05 would need 3 frames (stateT -= dt first)
+    w3.loopT = 1; w3.loopAng0 = 0; w3.loopR0 = b.loopR;
+    w3.ballX = p.x + 300; w3.ballY = p.y;
+    w3.ballR = b.r0 * 0.5;
+    g.enemies.push(w3);
+    g.update(1 / 60); // the loop resolves: sardines flagged, the ring is live
+    const flagged = g.enemies.filter((e) => e.ball && !e.dead).length;
+    assert(flagged >= 8, `S: mid-ball, the ring is live (${flagged} flagged)`);
+    w3.hp = 0;
+    g.damageEnemy(w3, 1); // the kill
+    g.update(1 / 60);
+    assert(g.enemies.every((e) => !e.ball || e.dead), 'S: a Warden killed mid-ball — the fish rejoin the school (no stale ring flags)');
+  }
   checkState(g);
-  console.log('S theme acts  | strike / statues / scoop / well — phase-gated, world-owned, all asserted');
+  console.log('S theme acts  | strike / statues / scoop / well / ball — phase-gated, world-owned, all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
