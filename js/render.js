@@ -4,6 +4,7 @@
 
 import { TAU, rand } from './util.js';
 import { CFG } from './config.js';
+import { placeName } from './flavor.js';
 
 // --- color helpers ---------------------------------------------------------
 function hexToRgb(hex) {
@@ -63,18 +64,22 @@ for (let i = 0; i < 46; i++) {
 // NEAR dust (R47, player's own fix): the speed cue. Every far layer moves at
 // z < 1 (0.05-0.5× the camera), so on the phone the ONLY motion reference was
 // a background crawling at ~30 px/s — the player read the game as slow. This
-// layer moves FASTER than the camera (z 1.12-1.55) and is drawn on top of the
-// world: it flies past, which is the motion reference the eye was missing.
+// layer moves a touch FASTER than the camera and is drawn on top of the world:
+// it drifts past, which is the motion reference the eye was missing.
 // Same screen-space wrap as BG_MOTES, world dust colour, no cores, no bob,
 // never pickup-shaped.
 const NEAR_DUST = [];
 for (let i = 0; i < 26; i++) {
   // R54 player directive: "there should always be a close parallax layer to
-  // give the players movement a reference" — this IS that layer (the only
-  // thing faster than the camera), it just wasn't visible: 18 faint 1.4-3.4
-  // px motes at 0.04 world dust-alpha read as nothing. 26 bigger motes, and
-  // the per-world env.near.alpha (Case O floor 0.12) carries the visibility.
-  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.12 + rand(0, 0.43), r: rand(2.2, 4.6), tw: rand(0, TAU) });
+  // give the players movement a reference" — this IS that layer, it just
+  // wasn't visible: 18 faint 1.4-3.4 px motes at 0.04 world dust-alpha read
+  // as nothing. 26 bigger motes, and the per-world env.near.alpha (Case O
+  // floor 0.12) carries the visibility. R58 PLAYER CALL (device): the old
+  // z 1.12-1.55 band read as the dust "living faster than the player" —
+  // it outran the world, not just the background. 1.04-1.18: still the only
+  // layer ahead of the camera (the reference survives), but a drift, not a
+  // race.
+  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.04 + rand(0, 0.14), r: rand(2.2, 4.6), tw: rand(0, TAU) });
 }
 
 // Signature beats (R40; alphas re-derived R41): one ambient motion per
@@ -2891,13 +2896,15 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    // THE DESCENT (R41): the fourth universal legibility cue. Opened on a
-    // Warden's death — a gate, not a pickup. Theme-neutral cool white in
-    // every world: the descent belongs to every world, not to one of them.
-    // Off-screen: a cool-white edge chevron — the exact twin of the red
-    // threat chevron. "Red = don't go, white = go."
-    if (g.portal) {
-      this.drawPortal(g, sx, sy, W, H);
+    // THE DESCENT (R41; R57 forked): the fourth universal legibility cue.
+    // Opened on a Warden's death — a gate, not a pickup. Theme-neutral cool
+    // white in every world: the descent belongs to every world, not to one
+    // of them. Now up to TWO gates, each wearing the name of the world it
+    // opens onto — the descent is a choice. Off-screen: a cool-white edge
+    // chevron — the exact twin of the red threat chevron. "Red = don't go,
+    // white = go."
+    for (const pt of g.portals) {
+      this.drawPortal(g, sx, sy, W, H, pt);
     }
 
     // b53: the streak readout moved to the HUD (BEACON ×N label) — the ring
@@ -2997,11 +3004,10 @@ export class Renderer {
   //   4. tick ring — "a walkable opening, not a dot"
   //   5. open flash — once, when the grow-in completes
   // 0.6 s grow-in with a back-overshoot: the gate POPS open.
-  drawPortal(g, sx, sy, W, H) {
+  drawPortal(g, sx, sy, W, H, p) {
     const ctx = this.ctx;
     const S = this.ss;
     const V = CFG.portal.visual;
-    const p = g.portal;
     const px = sx(p.x), py = sy(p.y);
     const gr = Math.min(1, p.t / V.grow);
     const R = CFG.portal.r * S * (0.4 + 0.6 * easeOutBack(gr));
@@ -3058,10 +3064,28 @@ export class Renderer {
         ctx.beginPath(); ctx.arc(px, py, R * (1.05 + openT * 2), 0, TAU); ctx.stroke();
       } else this.glow(px, py, CFG.portal.r * V.openFlash.r * (1 + openT * 2), col, V.openFlash.a * k);
     }
+    const m = V.edge.m;
+    // The world's name (R57 player call): the forked descent is a CHOICE —
+    // each gate is labelled with the place it opens onto, so the player can
+    // read the map and pick their next world. On-screen only (the chevron
+    // below is the off-screen substitute). Dark stroke for legibility on
+    // bright worlds (the Study) like the dark on cool white everywhere.
+    if (px > -m && px <= W + m && py > -m && py <= H + m) {
+      const name = placeName(p.theme);
+      const fs = Math.max(11, 16 * S);
+      ctx.font = `600 ${fs}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      const ly = py - R * 1.5;
+      ctx.lineWidth = Math.max(2, 3 * S);
+      ctx.strokeStyle = 'rgba(4,5,14,0.7)';
+      ctx.strokeText(name, px, ly);
+      ctx.fillStyle = withAlpha(col, 0.95 * gr);
+      ctx.fillText(name, px, ly);
+    }
     // Off-screen: the cool-white twin of the threat chevron. The gate
     // spawned 260px away — you walk toward it; if you turn around it must
     // stay findable. (drawOffscreenThreats is the red twin: don't go.)
-    const m = V.edge.m;
     if (px <= -m || px > W + m || py <= -m || py > H + m) {
       const cx = Math.max(m, Math.min(W - m, px));
       const cy = Math.max(m, Math.min(H - m, py));
@@ -3077,6 +3101,26 @@ export class Renderer {
       ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.36, sz * 0.42); ctx.lineTo(-sz * 0.36, -sz * 0.42);
       ctx.closePath(); ctx.fill();
       ctx.restore();
+      // FE fold (R57): at phone width the two gates start OFF-screen — the
+      // player picks a direction before the on-screen label arrives. The
+      // chevron already says "go"; now it also says WHERE. The name sits
+      // just inside the edge, beside the chevron.
+      {
+        const name = placeName(p.theme);
+        const fs = Math.max(10, 13 * S);
+        const ix = W / 2 - cx, iy = H / 2 - cy;
+        const id = Math.hypot(ix, iy) || 1;
+        const tx = cx + (ix / id) * sz * 1.7;
+        const ty = cy + (iy / id) * sz * 1.7;
+        ctx.font = `600 ${fs}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(2, 3 * S);
+        ctx.strokeStyle = 'rgba(4,5,14,0.7)';
+        ctx.strokeText(name, tx, ty);
+        ctx.fillStyle = withAlpha(col, 0.95 * gr * (0.6 + 0.4 * al));
+        ctx.fillText(name, tx, ty);
+      }
     }
   }
 
@@ -3470,8 +3514,18 @@ export class Renderer {
     ctx.lineWidth = Math.max(1, wall.rimW);
     ctx.beginPath(); ctx.arc(ax, ay, rimRadius, 0, TAU); ctx.stroke();
     // travelling pulse
-    const waiting = !!g.portal; // the Warden is dead: the waiting room
-    const portalAngle = waiting ? Math.atan2(g.portal.y - arena.y, g.portal.x - arena.x) : null;
+    const waiting = g.portals.length > 0; // the Warden is dead: the waiting room
+    let portalAngle = null;
+    if (waiting) {
+      // R57 forked: the pulse eases onto the NEAREST gate (the one the
+      // player is walking to), not an average of two directions.
+      let best = null, bd = Infinity;
+      for (const pt of g.portals) {
+        const d = (pt.x - g.player.x) ** 2 + (pt.y - g.player.y) ** 2;
+        if (d < bd) { bd = d; best = pt; }
+      }
+      portalAngle = Math.atan2(best.y - arena.y, best.x - arena.x);
+    }
     let pulseA;
     let br = 1;
     if (waiting && portalAngle != null) {

@@ -264,6 +264,15 @@ body.touch .hint-keys { display: none; }
 .fs-btn.on { color: var(--ink); border-color: rgba(95,215,255,0.8); }
 @media (pointer: fine) { .fs-btn { display: none; } }
 
+/* Build tag (R58 device return): a whisper mark on the title. b57's
+   cleanup removed it and the device silently ran a stale build — the tag
+   is how on-device play verifies against the push. */
+.build-tag {
+  margin-top: calc(8px * var(--us, 1));
+  font-size: max(8px, calc(10px * var(--us, 1))); letter-spacing: 0.24em;
+  color: rgba(138,146,184,0.55);
+}
+
 /* b57 (device): the title spreads to two thirds. The .overlay auto-margin
    rule (first-child top, last-child bottom) splits the free space BETWEEN
    the groups: lockup+best in the upper third, controls+descend in the

@@ -119,7 +119,7 @@ export class Game {
     this.time = 0;
     this.depth = 1;
     this.depthTimer = 0;
-    this.portal = null;   // portal acts (R39): open on a Warden's death — walk in to descend
+    this.portals = [];    // the forked descent (R57): 1-2 gates on a Warden's death, each labelled with the world it opens onto
     this.arena = null;    // R41: the rim around the Warden fight + waiting room (a room, not a plane)
     this.theme = 'neon';  // the world you're in (depth 1 = the original cave)
     this.prevTheme = null; // the world from two descents back (run texture: no A-B-A)
@@ -305,17 +305,21 @@ export class Game {
     this.updatePlayer(dt);
     this.dashHit();
 
-    // Portal acts (R39): the waiting room. The world still ticks (you can
-    // reposition, motes drift, glow runs), but the director stands down —
-    // no spawns, frozen 90s clock. Stepping into the ring descends.
-    if (this.portal) {
-      this.portal.t += dt;
+    // Portal acts (R39; R57 forked): the waiting room. The world still
+    // ticks (you can reposition, motes drift, glow runs), but the director
+    // stands down — no spawns, frozen 90s clock. Stepping into a gate
+    // descends to the world that gate names.
+    if (this.portals.length) {
       const p = this.player;
-      // The descent is a beat you TAKE (R39 QA N1): an absent (shattered)
-      // player can't take it — the check resumes on the first frame back.
-      // Without this, shattering inside the trigger descended the corpse.
-      if (p.absentT <= 0 && Math.hypot(p.x - this.portal.x, p.y - this.portal.y) < CFG.portal.r + p.radius) {
-        this.descendPortal();
+      for (const pt of this.portals) {
+        pt.t += dt;
+        // The descent is a beat you TAKE (R39 QA N1): an absent (shattered)
+        // player can't take it — the check resumes on the first frame back.
+        // Without this, shattering inside the trigger descended the corpse.
+        if (p.absentT <= 0 && Math.hypot(p.x - pt.x, p.y - pt.y) < CFG.portal.r + p.radius) {
+          this.descendPortal(pt);
+          break;
+        }
       }
     }
 
@@ -626,19 +630,20 @@ export class Game {
     this.flash(0.26, CFG.palette.mote);
   }
 
-  // Portal acts (R39): the descent. Unclaimed light follows you — motes
-  // convert to XP, nothing is left behind. New depth, new world (never the
-  // same world twice in a row), and the 90s heartbeat restarts: the next
-  // Warden arrives at the 90s mark of the new depth.
-  descendPortal() {
+  // Portal acts (R39; R57 forked): the descent. Unclaimed light follows you
+  // — motes convert to XP, nothing is left behind. The gate you walked into
+  // CHOSE the world (it was offered only if not yet visited — pickTheme is
+  // the all-worlds-seen fallback, not the norm), and the 90s heartbeat
+  // restarts: the next Warden arrives at the 90s mark of the new depth.
+  descendPortal(pt) {
     const from = this.theme;
     for (const m of this.motes) if (!m.dead) this.gainXp(m.value);
     this.motes = [];
     this.depth++;
-    this.theme = this.pickTheme(from);
+    this.theme = pt.theme;
     this.prevTheme = from;
     this.worldPath.push(this.theme); // the descent adds a place to the route
-    this.portal = null;
+    this.portals = [];
     this.arena = null; // the room ends when you walk through the door (R41)
     this.depthTimer = 0;
     this.recomputeScale();
@@ -977,37 +982,71 @@ export class Game {
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.clearField(); // the release: the whole field becomes light, then the arena breathes
-      // Portal acts (R39): the descent is a place you walk into. R41: it
-      // used to open on the Warden's corpse — but you kill the Warden at
-      // point-blank range, so the gate opened under your feet and the
-      // descent was a stumble, not a choice (player report). It now opens a
-      // fixed walk away from the player, in a random direction: the cleared
-      // field + the gate become a gathering run, and the descent is a
-      // deliberate step. While it stands, the director stands down (frozen
-      // clock, no spawns); stepping in calls descendPortal().
+      // The FORKED DESCENT (R57 player call): the Warden's death opens up
+      // to TWO gates, one each side of the player, each labelled with the
+      // world it opens onto — the descent is a choice you make on foot.
+      // (R39: a place you walk into; R41: a fixed walk away, not on the
+      // corpse, so the descent stays a deliberate step.) Both offered
+      // worlds are drawn from the not-yet-visited list; when only one
+      // world is left unseen, a single gate opens for it. While the gates
+      // stand, the director stands down (frozen clock, no spawns);
+      // stepping in calls descendPortal(pt).
       {
-        // R41 walls: the gate must open INSIDE the arena rim — the player
-        // is clamped to the rim, so a gate beyond it would be unreachable.
-        // Random direction first (variety), with a guaranteed fallback:
-        // 260px toward the arena's center is always inside the rim.
         const p0 = this.player;
         const inArena = (x, y) => !this.arena ||
           Math.hypot(x - this.arena.x, y - this.arena.y) <= this.arena.r - 40;
-        let a = rand(0, TAU);
-        let x = p0.x + Math.cos(a) * CFG.portal.spawnDist;
-        let y = p0.y + Math.sin(a) * CFG.portal.spawnDist;
-        for (let i = 0; i < 16 && !inArena(x, y); i++) {
-          a = rand(0, TAU);
-          x = p0.x + Math.cos(a) * CFG.portal.spawnDist;
-          y = p0.y + Math.sin(a) * CFG.portal.spawnDist;
+        const unseen = CFG.themes.active.filter((t) => !this.worldPath.includes(t));
+        let picks;
+        if (unseen.length === 1) picks = [unseen[0]]; // the last unseen world: one gate
+        else if (unseen.length >= 2) {
+          const pool = unseen.slice();
+          picks = [
+            pool.splice(Math.floor(rand(0, pool.length)), 1)[0],
+            pool.splice(Math.floor(rand(0, pool.length)), 1)[0],
+          ];
+        } else picks = [this.pickTheme(this.theme)]; // every world seen: the old gate
+        // One each side of the player (right / left). R41 walls: a gate
+        // beyond the arena rim is unreachable (the player is clamped), so a
+        // side that falls outside pivots toward the room's center — always
+        // inside the rim.
+        const place = (a) => {
+          let x = p0.x + Math.cos(a) * CFG.portal.spawnDist;
+          let y = p0.y + Math.sin(a) * CFG.portal.spawnDist;
+          if (!inArena(x, y) && this.arena) {
+            const cx = this.arena.x - p0.x, cy = this.arena.y - p0.y;
+            const cd = Math.hypot(cx, cy) || 1;
+            x = p0.x + (cx / cd) * CFG.portal.spawnDist;
+            y = p0.y + (cy / cd) * CFG.portal.spawnDist;
+          }
+          return { x, y };
+        };
+        // FE fold (R57): with two gates, left/right. With the single finale
+        // gate (the last unseen world), don't make the player walk around
+        // the room for the campaign's best beat — the door opens the way
+        // they are already facing.
+        const sides = picks.length === 2 ? [0, Math.PI] : [p0.facing];
+        this.portals = picks.map((theme, i) => {
+          const q = place(sides[i]);
+          return { x: q.x, y: q.y, t: 0, theme };
+        });
+        // two gates must never stand inside each other (a rim fallback can
+        // rotate one gate onto the other's line) — push them apart on the
+        // perpendicular. QA note (R58): the d=0 case (both gates on the
+        // same line) relies on Math.atan2(0, 0) === 0 splitting them along
+        // the fixed world-vertical axis — proven rim-safe (worst case
+        // 148px inside the rim); keep the proof in mind if this formula
+        // or `min` ever changes.
+        if (this.portals.length === 2) {
+          const [a, b] = this.portals;
+          const d = Math.hypot(a.x - b.x, a.y - b.y);
+          const min = CFG.portal.r * 2 + 60;
+          if (d < min) {
+            const m = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;
+            const push = (min - d) / 2 + 1;
+            a.x -= Math.cos(m) * push; a.y -= Math.sin(m) * push;
+            b.x += Math.cos(m) * push; b.y += Math.sin(m) * push;
+          }
         }
-        if (!inArena(x, y)) {
-          const cx = this.arena.x - p0.x, cy = this.arena.y - p0.y;
-          const cd = Math.hypot(cx, cy) || 1;
-          x = p0.x + (cx / cd) * CFG.portal.spawnDist;
-          y = p0.y + (cy / cd) * CFG.portal.spawnDist;
-        }
-        this.portal = { x, y, t: 0 };
       }
       // The deep's moment (R37): the 5th Warden KILL — count kills, not
       // spawns, so any future bossEvery change keeps the trigger honest.

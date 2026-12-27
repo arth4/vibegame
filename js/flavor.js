@@ -609,32 +609,35 @@ export function cardFlavor(theme, id) {
 }
 
 // PLACE-NOUN names (R41 FE condition, verbatim): "the Frost" is weather,
-// not a place → "the Frost Hollow". The game-over world-path line names the
-// route you fell through; the last entry is where you died ("You died in
-// the Study"). Content only — the sim tracks theme ids, never these.
+// not a place → "Frost Hollow". The game-over world-path line names the
+// route you fell through; the gate labels (R57) wear the same names.
+// R58 player call (device): the "the " prefix is cut — as gate signs and
+// route entries the names read as PROPER places ("Open Water", "the Open
+// Water" read as a description). Content only — the sim tracks theme ids,
+// never these.
 export const PLACE_NAMES = {
-  neon: 'the Neon Cave',
-  ember: 'the Ember Deep',
-  frost: 'the Frost Hollow',
-  abyss: 'the Hadal',
-  inkwell: 'the Study',
-  candy: 'the Candyland',
-  starlight: 'the Starlight',
-  circuit: 'the Circuit',
-  ocean: 'the Open Water',
-  garden: 'the Undergrowth',
-  myth: 'the Marble Temple',
-  pantry: 'the Picnic',
-  numbers: 'the Blackboard',
-  desert: 'the Dune Sea',
-  microbe: 'the Petri Dish',
-  space: 'the Asteroid Belt',
-  storm: 'the Tempest',
-  swamp: 'the Bog',
-  crystal: 'the Geode',
-  mecha: 'the Foundry',
+  neon: 'Neon Cave',
+  ember: 'Ember Deep',
+  frost: 'Frost Hollow',
+  abyss: 'Hadal',
+  inkwell: 'Study',
+  candy: 'Candyland',
+  starlight: 'Starlight',
+  circuit: 'Circuit',
+  ocean: 'Open Water',
+  garden: 'Undergrowth',
+  myth: 'Marble Temple',
+  pantry: 'Picnic',
+  numbers: 'Blackboard',
+  desert: 'Dune Sea',
+  microbe: 'Petri Dish',
+  space: 'Asteroid Belt',
+  storm: 'Tempest',
+  swamp: 'Bog',
+  crystal: 'Geode',
+  mecha: 'Foundry',
 };
 
 export function placeName(theme) {
-  return PLACE_NAMES[theme] || ('the ' + theme);
+  return PLACE_NAMES[theme] || theme;
 }

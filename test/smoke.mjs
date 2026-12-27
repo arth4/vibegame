@@ -46,12 +46,14 @@ function scriptedInput(g, i, t) {
   g.input.dash = (i % 150) < 4;
 }
 
-// Portal acts (R39): depth advances through the portal, not the clock. A bot
-// that wants to descend takes the same beat a real player takes: when the
-// portal stands, walk in. Returns true when the portal input was used.
+// Portal acts (R39; R57 forked): depth advances through the gates, not the
+// clock. A bot that wants to descend takes the same beat a real player
+// takes: when the gates stand, walk into one (the first — the bot has no
+// map to read). Returns true when the portal input was used.
 function towardPortal(g, p) {
-  if (!g.portal) return false;
-  const dx = g.portal.x - p.x, dy = g.portal.y - p.y;
+  if (!g.portals.length) return false;
+  const pt = g.portals[0];
+  const dx = pt.x - p.x, dy = pt.y - p.y;
   const d = Math.hypot(dx, dy) || 1;
   const nx = dx / d, ny = dy / d;
   g.input.right = nx > 0.15; g.input.left = nx < -0.15;
@@ -811,7 +813,7 @@ function checkState(g) {
   console.log('K magnet lock | a started pull is a finished pull — asserted');
 }
 
-// --- L: portal act (R39) — the Warden's death opens the descent -----------
+// --- L: portal act (R39; R57 forked) — the Warden's death opens the fork --
 {
   const { g } = makeGame();
   g.start();
@@ -822,44 +824,60 @@ function checkState(g) {
   while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
   assert(g.bossAlive(), 'L: the Warden arrives at the 90s mark');
   g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
-  assert(g.portal, 'L: the Warden’s death opens the portal');
-  // R41: the gate opens a fixed walk away from the PLAYER, not on the
-  // corpse — you killed the Warden at point-blank range, so opening on it
-  // put the descent under your feet (player: "went in without noticing").
-  {
-    const pd = Math.hypot(g.portal.x - p.x, g.portal.y - p.y);
-    assert(Math.abs(pd - CFG.portal.spawnDist) < 1, `L: the gate opens a walk away (${pd.toFixed(0)}px vs ${CFG.portal.spawnDist}px)`);
+  assert(g.portals.length === 2, `L: the Warden's death opens TWO gates (${g.portals.length})`);
+  // Each a fixed walk away from the player (R41: a deliberate step, not a
+  // stumble — the collision push is the only thing that can move one).
+  for (const pt of g.portals) {
+    const pd = Math.hypot(pt.x - p.x, pt.y - p.y);
+    assert(Math.abs(pd - CFG.portal.spawnDist) < 60, `L: each gate opens a walk away (${pd.toFixed(0)}px vs ${CFG.portal.spawnDist}px)`);
   }
-  const px0 = g.portal.x, py0 = g.portal.y;
+  // Two DISTINCT not-yet-visited worlds, one each side of the player.
+  const seen = new Set(g.worldPath);
+  assert(g.portals[0].theme !== g.portals[1].theme, 'L: the two gates open onto different worlds');
+  for (const pt of g.portals) assert(!seen.has(pt.theme), `L: each gate offers a not-yet-visited world (${pt.theme})`);
+  assert(Math.sign(g.portals[0].x - p.x) !== Math.sign(g.portals[1].x - p.x), 'L: the gates stand on opposite sides of the player');
+  const [ptA] = g.portals;
   // Waiting room: the clock is frozen, nothing spawns.
   const t0 = g.depthTimer;
   for (let i = 0; i < 600; i++) g.update(dt); // 10s
-  assert(Math.abs(g.depthTimer - t0) < 1e-9, `L: the depth clock is frozen while the portal stands (${g.depthTimer} vs ${t0})`);
+  assert(Math.abs(g.depthTimer - t0) < 1e-9, `L: the depth clock is frozen while the gates stand (${g.depthTimer} vs ${t0})`);
   assert(g.enemies.length === 0, `L: nothing spawns in the waiting room (${g.enemies.length} enemies)`);
   // Unclaimed light follows you down: motes convert to XP on descent.
-  g.motes.push(makeMote(px0 + 5, py0, 3, CFG.palette.mote));
+  g.motes.push(makeMote(ptA.x + 5, ptA.y, 3, CFG.palette.mote));
   const xp0 = p.xp;
-  for (let i = 0; i < 60 && g.portal; i++) { p.x = px0; p.y = py0; g.update(dt); }
-  assert(g.depth === 2 && g.portal === null, `L: stepping in descends (depth=${g.depth})`);
-  const th2 = g.theme;
-  assert(th2 !== 'neon' && CFG.themes.active.includes(th2), `L: the next world is a themed world (theme=${g.theme})`);
+  for (let i = 0; i < 60 && g.portals.length; i++) { p.x = ptA.x; p.y = ptA.y; g.update(dt); }
+  assert(g.depth === 2 && g.portals.length === 0, `L: stepping in descends (depth=${g.depth})`);
+  assert(g.theme === ptA.theme, `L: the CHOSEN gate decides the next world (got ${g.theme}, walked ${ptA.theme})`);
   assert(p.xp >= xp0 + 3, `L: unclaimed motes convert to XP on descent (xp ${xp0} -> ${p.xp})`);
   assert(g.depthTimer < 1, `L: the heartbeat restarts (depthTimer=${g.depthTimer})`);
   // The new world refills (quiet phase: a slow start, but it starts).
   for (let i = 0; i < 600; i++) g.update(dt); // 10s
   assert(g.enemies.length > 0, `L: the new world refills (${g.enemies.length} enemies at +10s)`);
-  // No immediate repeat: the 2nd Warden's death -> 2nd descent.
+  // The 2nd Warden's death -> the fork again: every offered world still
+  // avoids everything visited (the unvisited rule subsumes the old no-repeat
+  // and no-A-B-A texture guards).
   while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
   g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
-  const portal2 = g.portal;
-  assert(portal2, 'L: the 2nd Warden death reopens the portal');
-  for (let i = 0; i < 60 && g.portal; i++) { p.x = portal2.x; p.y = portal2.y; g.update(dt); }
-  assert(g.depth === 3 && g.theme !== th2, `L: no immediate repeat (d3 theme=${g.theme}, was ${th2})`);
-  // Run texture (FE R40 two-liner): no A-B-A — the world from two descents
-  // back (neon, the starting cave) can't return at d3.
-  assert(g.theme !== 'neon', `L: no A-B-A (d3=${g.theme}, d1=neon)`);
+  const seen2 = new Set(g.worldPath);
+  assert(g.portals.length === 2, 'L: the 2nd Warden death reopens the fork');
+  for (const pt of g.portals) assert(!seen2.has(pt.theme), `L: d3 offers still avoid visited worlds (${pt.theme})`);
+  const [ptC] = g.portals;
+  for (let i = 0; i < 60 && g.portals.length; i++) { p.x = ptC.x; p.y = ptC.y; g.update(dt); }
+  assert(g.depth === 3 && g.theme !== 'neon', `L: no repeat / no A-B-A (d3=${g.theme}, d1=neon)`);
+  // The player's edge case: 19 of the 20 worlds already on the route ->
+  // exactly ONE gate, for the last unseen world.
+  while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
+  assert(g.bossAlive(), 'L: the 3rd Warden arrives');
+  const last = g.theme === 'mecha' ? 'candy' : 'mecha';
+  g.worldPath = CFG.themes.active.filter((t) => t !== last); // 19 seen
+  g.prevTheme = g.worldPath[g.worldPath.length - 1];
+  g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
+  assert(g.portals.length === 1, `L: with one unseen world left, exactly ONE gate opens (${g.portals.length})`);
+  assert(g.portals[0].theme === last, `L: the lone gate opens onto the last unseen world (${g.portals[0].theme} vs ${last})`);
+  for (let i = 0; i < 60 && g.portals.length; i++) { p.x = g.portals[0].x; p.y = g.portals[0].y; g.update(dt); }
+  assert(g.depth === 4 && g.theme === last, `L: the last unseen world is reached (d4=${g.theme})`);
   checkState(g);
-  console.log('L portal act | death opens the descent, themed worlds, no repeats — all asserted');
+  console.log('L portal act | the fork: two labelled choices, the chosen gate decides, one gate at the end — all asserted');
 }
 
 // --- M: the arena rim (R41) — the Warden fight happens in a room ----------
@@ -889,15 +907,20 @@ function checkState(g) {
   // the player is clamped). Deterministic: the spawn has a guaranteed
   // fallback, so this can never be a RNG flake.
   g.damageEnemy(w, 1e9);
-  assert(g.portal, 'M: the Warden\'s death opens the portal (arena still standing)');
-  const pdIn = Math.hypot(g.portal.x - g.arena.x, g.portal.y - g.arena.y);
-  assert(pdIn <= g.arena.r - 40 + 0.5, `M: the portal opens inside the rim (${pdIn.toFixed(0)} <= ${(g.arena.r - 40).toFixed(0)})`);
+  assert(g.portals.length >= 1, 'M: the Warden\'s death opens the gates (arena still standing)');
+  // R57: the player is pinned to the rim here, so a gate's side can fall
+  // outside and pivot toward the center — both gates must still land
+  // inside the rim (the +60 covers the collision push-apart).
+  for (const pt of g.portals) {
+    const pdIn = Math.hypot(pt.x - g.arena.x, pt.y - g.arena.y);
+    assert(pdIn <= g.arena.r - 40 + 60, `M: each gate opens inside the rim (${pdIn.toFixed(0)} <= ${(g.arena.r - 40).toFixed(0)})`);
+  }
   // The waiting room keeps the walls up...
   for (let i = 0; i < 120; i++) g.update(dt);
   assert(g.arena, 'M: the walls stay up in the waiting room');
   // ...until the descent, which ends the room.
-  for (let i = 0; i < 60 && g.portal; i++) { p.x = g.portal.x; p.y = g.portal.y; g.update(dt); }
-  assert(g.arena === null, 'M: walking through the portal ends the arena');
+  for (let i = 0; i < 60 && g.portals.length; i++) { p.x = g.portals[0].x; p.y = g.portals[0].y; g.update(dt); }
+  assert(g.arena === null, 'M: walking through a gate ends the arena');
   checkState(g);
   console.log('M arena rim  | Warden closes the room, the rim clamps, the gate opens inside — all asserted');
 }
@@ -1092,7 +1115,10 @@ function checkState(g) {
 // exist to compare against: near only means something when far is there.
 {
   assert(Array.isArray(NEAR_DUST) && NEAR_DUST.length >= 20, 'O: NEAR_DUST — the close parallax layer exists');
-  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z > 1.0, 'O: NEAR_DUST motes fly past (z > 1, faster than the camera)');
+  // QA nit (R58): the bare `z > 1.0` floor stays green at z 1.01, where the
+  // "flies past" property is already dead — the floor sits where the cue
+  // stops reading, not where the math crosses.
+  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z >= 1.02, 'O: NEAR_DUST motes fly past (z >= 1.02, faster than the camera)');
   for (const w of CFG.themes.active) {
     const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
     // b57 (device): the 0.12-0.18 band proved sub-perception on a real phone

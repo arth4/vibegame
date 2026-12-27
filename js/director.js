@@ -58,7 +58,7 @@ export function directorUpdate(d, game, dt) {
   // arena — the 90s clock is frozen and nothing spawns (no normal, no
   // siege, no Warden). The descent (game.descendPortal) restarts the clock
   // and re-keys the rhythm window.
-  if (game.portal) return;
+  if (game.portals.length) return; // the forked descent (R57): one or two gates
 
   // Warden cadence. Portal acts: the tick no longer advances the depth —
   // that happens through the portal. The tick is now purely the heartbeat:

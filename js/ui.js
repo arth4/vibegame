@@ -54,6 +54,10 @@ export function createUI(root, game) {
       <p class="hint hint-keys">WASD move &middot; SPACE dash</p>
       <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
       <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
+      <!-- R58 (device): the build tag came back. b57's cleanup removed it,
+           which hid the stale-build problem — the device ran the old music
+           engine and nobody could tell. The tag is the verification. -->
+      <div class="build-tag">b58</div>
     </div>
   </div>
 
