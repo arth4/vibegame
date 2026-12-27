@@ -16,7 +16,8 @@ import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote } from '../js/entities.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
-import { SKINS, NEON_SKIN, BEATS } from '../js/render.js';
+import { SKINS, NEON_SKIN, BEATS, NEAR_DUST } from '../js/render.js';
+import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
 
 let failures = 0;
 const assert = (cond, msg) => { if (!cond) { failures++; console.error('  FAIL: ' + msg); } };
@@ -1067,6 +1068,77 @@ function checkState(g) {
   // added to `active` without a name lands here, not on a player's tombstone.
   for (const w of CFG.themes.active) assert(typeof PLACE_NAMES[w] === 'string' && PLACE_NAMES[w].length > 0, `N: ${w} has a place-noun name`);
   console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params — all asserted`);
+}
+
+// Case O — the parallax reference (R54 PLAYER DIRECTIVE, device): "again
+// there is only one distant parallax background so there is no reference
+// frame, this has become a recurring error… there should always be a close
+// parallax layer to give the players movement a reference to compare to" +
+// "add a check for it and test all current and future themes."
+// The close reference is NEAR_DUST — the only layer FASTER than the camera
+// (z > 1, it flies past you; R47 speed cue). It must be VISIBLE per world:
+// env.near.alpha, floor 0.12 (below that it is sub-perception on the dark
+// worlds — the old dust.alpha*2.4 was 0.096 on the 0.04 worlds: the player
+// literally had no motion reference). And a FAR band (ground z ≤ 0.12) must
+// exist to compare against: near only means something when far is there.
+{
+  assert(Array.isArray(NEAR_DUST) && NEAR_DUST.length >= 20, 'O: NEAR_DUST — the close parallax layer exists');
+  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z > 1.0, 'O: NEAR_DUST motes fly past (z > 1, faster than the camera)');
+  for (const w of CFG.themes.active) {
+    const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
+    assert(tw && tw.near && Number.isFinite(tw.near.alpha) && tw.near.alpha >= 0.12,
+      `O: ${w} declares a VISIBLE close reference (env.near.alpha >= 0.12 — the floor the old 0.04 worlds missed)`);
+    assert(Array.isArray(tw.ground) && tw.ground.some((L) => Number.isFinite(L.z) && L.z <= 0.12),
+      `O: ${w} has a far band (ground layer z <= 0.12) — near only reads against far`);
+  }
+  console.log(`O parallax ref | ${CFG.themes.active.length} worlds × visible close reference + far band — all asserted`);
+}
+
+// Case P — the music bed (b55, R55 PLAYER FEEDBACK: "literally one single
+// note every 10 seconds, too spread out and random sounding"). The fix is
+// structural, so assert the structure: every world has a musical identity,
+// and the bar builder is DETERMINISTIC (same inputs, same bar — the anti-
+// "random" gate) and BOUNDED (sane density, in-scale degrees, tempo in a
+// playable range). The player listens organically.
+{
+  for (const w of CFG.themes.active) {
+    const m = MUSIC_THEMES[w];
+    assert(m, `P: ${w} has a musical identity (MUSIC_THEMES entry)`);
+    assert(Number.isFinite(m.root) && m.root >= 30 && m.root <= 220, `P: ${w} root in [30, 220] Hz`);
+    assert(Array.isArray(m.scale) && m.scale.length >= 3 && m.scale.every((s) => Number.isInteger(s) && s >= 0 && s <= 11), `P: ${w} scale is 3+ integer semitones`);
+    assert((m.pad === 'sine' || m.pad === 'triangle') && (m.pluck === 'sine' || m.pluck === 'triangle'), `P: ${w} pad/pluck are real oscillator waves`);
+    assert(Number.isFinite(m.bpm) && m.bpm >= 55 && m.bpm <= 100, `P: ${w} base bpm in [55, 100]`);
+    assert(Number.isFinite(m.bright) && m.bright >= 200 && m.bright <= 900, `P: ${w} filter brightness in [200, 900]`);
+  }
+  // determinism: the same (world, tier, bar) must give the same bar
+  for (const w of ['swamp', 'mecha', 'candy', 'abyss']) {
+    const a = buildBar(w, 'calm', 0), b = buildBar(w, 'calm', 0);
+    assert(JSON.stringify(a) === JSON.stringify(b), `P: ${w} bars are deterministic (no coin flips)`);
+  }
+  // structure + bounds on every world × tier
+  for (const w of CFG.themes.active) {
+    for (const tier of ['calm', 'active', 'intense', 'boss']) {
+      const bar = buildBar(w, tier, 0);
+      assert(bar.pluck.length === 16 && bar.pulse.length === 16, `P: ${w}/${tier} bar is 16 steps`);
+      const nPluck = bar.pluck.filter((d) => d != null).length;
+      assert(nPluck >= 3 && nPluck <= 9, `P: ${w}/${tier} pluck density in [3, 9] (tight, not a wall of notes)`);
+      for (const d of bar.pluck) if (d != null) assert(d >= 0 && d < MUSIC_THEMES[w].scale.length, `P: ${w}/${tier} pluck degrees are in-scale`);
+      const nPulse = bar.pulse.filter(Boolean).length;
+      assert(nPulse >= 2 && nPulse <= 5, `P: ${w}/${tier} pulse count in [2, 5]`);
+      assert(bar.bpm >= 50 && bar.bpm <= 140, `P: ${w}/${tier} tempo in [50, 140] (boss drive stays playable)`);
+    }
+  }
+  // the Warden drive is actually different: faster + the tension crunch at step 14
+  for (const w of CFG.themes.active) {
+    const calm = buildBar(w, 'calm', 0), boss = buildBar(w, 'boss', 0);
+    assert(boss.bpm > calm.bpm, `P: ${w} boss tempo > calm tempo (the player's "higher tempo" call)`);
+    assert(boss.pluck[14] != null, `P: ${w} boss bar has the tension-crunch note (step 14)`);
+  }
+  // headless safety: the class must no-op cleanly in Node (no AudioContext)
+  const g = new GameAudio();
+  g.setTheme('swamp'); g.setIntensity(0.5); g.setBoss(true); g.setBoss(false); g.setTheme('mecha');
+  assert(true, 'P: GameAudio no-ops headless (setTheme/setIntensity/setBoss safe without a context)');
+  console.log(`P music bed | ${CFG.themes.active.length} worlds × musical identity + deterministic bounded bars + boss drive — all asserted`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

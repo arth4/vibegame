@@ -1,5 +1,114 @@
-// audio.js — DEEP DIMENSIONS procedural audio (GLOWWORM through R45). Web Audio API only: zero assets, zero deps.
+// audio.js — DEEP DIMENSIONS procedural audio (GLOWWORM through R55). Web Audio API only: zero assets, zero deps.
 // Safe to import in Node (headless tests): no AudioContext => every method no-ops.
+//
+// R55 PLAYER FEEDBACK: the old bed was "literally one single note every 10
+// seconds, too spread out and random sounding." The fix, in the player's own
+// terms — keep the minimalist ambient, tighten the density, remove the
+// randomness, modulate by theme, Warden on = more dramatic/higher tempo:
+//   1. Every world has a musical identity (MUSIC_THEMES): root, mode, pad
+//      timbre, tempo, brightness. The pad chord is BUILT from the theme, and
+//      setTheme() glides it to the new world's key on descent.
+//   2. No coin flips: a 16-step sequencer plays SEEDED patterns (buildBar is
+//      a pure function of world+tier+bar — deterministic per world, re-seeded
+//      every 4 bars so it varies without ever sounding random).
+//   3. Density has tiers (calm/active/intense): more pulse steps, more
+//      pluck steps, faster tempo as the run deepens.
+//   4. Warden on = the DRIVE: tempo ×1.3, pulse on every 4 steps, staccato
+//      plucks with a tension-crunch note before the downbeat, a sub layer.
+
+// ---------------------------------------------------------------------------
+// Pure music data + pattern builders (headless-testable; Case P asserts them)
+// ---------------------------------------------------------------------------
+
+// World → musical identity. root in Hz (low: it leaves the mid band to SFX);
+// scale = semitone offsets; third = the pad's colour note (m/M/none→7th);
+// bright = the pad filter's base opening (dark worlds stay dark).
+export const MUSIC_THEMES = {
+  neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 72, bright: 420 },
+  ember:     { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380 }, // warm cave, the home key
+  frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620 }, // D2 dorian: cold, wide
+  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300 }, // E1 phrygian: the low drone
+  inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360 },
+  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 92, bright: 700 }, // E2 major penta: bouncy
+  starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640 }, // G2 lydian: the floating 4th
+  circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'triangle', bpm: 88, bright: 760 }, // A2 + flat6: wired
+  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520 }, // B1 dorian: slow swell
+  garden:    { root: 87.31,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'triangle', bpm: 80, bright: 560 }, // F2 major: open
+  myth:      { root: 55,     scale: [0, 2, 3, 5, 7, 8, 11],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340 }, // A1 harmonic: the raised 7th
+  pantry:    { root: 73.42,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 84, bright: 580 },
+  numbers:   { root: 73.42,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 78, bright: 460 },
+  desert:    { root: 55,     scale: [0, 1, 4, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 480 }, // phrygian dominant
+  microbe:   { root: 130.81, scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sine',     bpm: 86, bright: 680 }, // C3: small + fast
+  space:     { root: 41.2,   scale: [0, 2, 4, 6, 8, 10],         third: null, pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 380 }, // E1 whole-tone: adrift
+  storm:     { root: 55,     scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 96, bright: 600 }, // driving
+  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3 }, // Bb1 dorian, lazy
+  crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720 }, // F2 lydian: high shimmer
+  mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 82, bright: 420 }, // D1: the foundry's iron
+};
+
+// Intensity tiers: how the 16-step bar is filled. calm ≈ 1 pluck/bar
+// (the old bed averaged 1 per ~6s); intense ≈ 2/bar + full pulse grid.
+const TIERS = {
+  calm:    { plucks: 4, pulse: [0, 8],        bpmMul: 1.0 },
+  active:  { plucks: 6, pulse: [0, 6, 8, 14], bpmMul: 1.08 },
+  intense: { plucks: 8, pulse: [0, 4, 8, 12], bpmMul: 1.16 },
+  boss:    { plucks: 6, pulse: [0, 4, 8, 12], bpmMul: 1.3, staccato: true }, // the Warden drive
+};
+
+// Deterministic seeding: FNV-1a string hash + mulberry32 PRNG.
+export function hashSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// One 16-step bar for (world, tier, barNo). PURE — the same inputs give the
+// same bar, so a world's music is a fixed composition with 4-bar variation,
+// never a coin flip. pluck[step] = scale-degree or null (rest).
+export function buildBar(worldKey, tier, barNo = 0) {
+  const th = MUSIC_THEMES[worldKey] || MUSIC_THEMES.neon;
+  const T = TIERS[tier] || TIERS.calm;
+  const rng = mulberry32(hashSeed(worldKey + ':' + tier + ':' + (barNo >>> 0)));
+  const pluck = new Array(16).fill(null);
+  const used = new Set();
+  let guard = 0;
+  while (used.size < T.plucks && guard++ < 200) {
+    const s = rng() < 0.7 ? 1 + 2 * ((rng() * 8) | 0) : (rng() * 16) | 0; // off-beat bias
+    if (!used.has(s)) used.add(s);
+  }
+  const nDeg = th.scale.length;
+  let deg = (rng() * nDeg) | 0;
+  for (const s of [...used].sort((a, b) => a - b)) {
+    const jump = (1 + ((rng() * 2) | 0)) * (rng() < 0.5 ? 1 : -1); // walk the scale
+    deg = ((deg + jump) % nDeg + nDeg) % nDeg;
+    if (rng() < 0.15) deg = (rng() * nDeg) | 0; // an occasional leap
+    pluck[s] = deg;
+  }
+  const pulse = new Array(16).fill(false);
+  for (const s of T.pulse) pulse[s] = true;
+  if (T.staccato) {
+    // the tension-crunch: a note a semitone above the root, one step before
+    // the downbeat — the Warden's pulse, musically.
+    let best = 0, bd = 99;
+    for (let i = 0; i < th.scale.length; i++) {
+      const d = Math.abs(th.scale[i] - 1) % 12;
+      if (d < bd) { bd = d; best = i; }
+    }
+    pluck[14] = best;
+    pulse[14] = true;
+  }
+  return { pluck, pulse, bpm: th.bpm * T.bpmMul };
+}
 
 export class GameAudio {
   constructor() {
@@ -17,8 +126,11 @@ export class GameAudio {
     this._musicWanted = false;
     this._pad = null;
     this._musicGain = null;
-    this._pulseTimer = 0;
-    this._pluckTimer = 0;
+    this._seqTimer = null;   // R55: the step sequencer (replaces the old pulse+pluck timers)
+    this._themeKey = 'neon'; // R55: the world the music is keyed to
+    this._stepIdx = 0;       // 0-15, the step within the 16-step bar
+    this._barNo = 0;         // the melodic walk re-seeds every 4 bars
+    this._pattern = null;    // buildBar() result: { pluck, pulse, bpm }
     this._lastShoot = -1; // throttle: 'shoot' fires many times/sec, must not buzz
     this._shootLive = 0; // cap concurrent shoot voices
     this._lastPick = -1;  // throttle: a burst of motes mustn't stack into a buzz
@@ -262,8 +374,7 @@ export class GameAudio {
     this._musicWanted = false;
     if (!this._ok || !this._musicOn || !this._ctx) return;
     this._musicOn = false;
-    clearInterval(this._pulseTimer);
-    clearInterval(this._pluckTimer);
+    clearInterval(this._seqTimer); this._seqTimer = null;
     const t = this._ctx.currentTime;
     const pad = this._pad, mg = this._musicGain;
     try {
@@ -283,9 +394,12 @@ export class GameAudio {
     }, 1500);
   }
 
-  // x in [0,1]: faster pulse, brighter timbre, off-beat layer + denser plucks as it climbs.
+  // x in [0,1]: deeper in the run = denser tier, faster tempo, brighter pad.
+  // R55: the tier (calm/active/intense) drives which 16-step pattern plays —
+  // restarting the sequencer only when the tier actually changes.
   setIntensity(x) {
     const v = Math.max(0, Math.min(1, Number(x) || 0));
+    const prevTier = this._tier();
     this._intensity = v;
     if (!this._ok || !this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
@@ -294,16 +408,10 @@ export class GameAudio {
       // a Warden lives (boss), the bed stays darkened — 'boss' and 'descend'
       // can fire on the same frame, so this must not undo what
       // setBoss/setDim just scheduled (proven clobber, R7).
-      const target = this._dimmed ? 140 : this._boss ? 300 : 400 + 900 * v;
-      const level = this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1);
-      this._pad.padFilter.frequency.setTargetAtTime(target, t, 1.2);
-      this._musicGain.gain.setTargetAtTime(level, t, 1.0);
+      this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, 1.2);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, 1.0);
     } catch (e) {}
-    clearInterval(this._pulseTimer); // restart the clocks at the new tempo
-    this._pulseTimer = setInterval(() => this._beat(), this._pulseMs());
-    clearInterval(this._pluckTimer);
-    if (!this._boss)
-      this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
+    if (this._tier() !== prevTier) this._restartSeq();
   }
 
   // The deep choice's theatrical bed (R48: the dim state is gone, this is its
@@ -317,28 +425,44 @@ export class GameAudio {
     try {
       // Respect the boss cap: a mid-boss re-light swells to the boss's darkened
       // bed, not to full brightness.
-      const bright = this._boss ? 300 : 400 + 900 * this._intensity;
-      this._pad.padFilter.frequency.setTargetAtTime(on ? 140 : bright, t, on ? 0.35 : 1.2);
+      this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, on ? 0.35 : 1.2);
       this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, on ? 0.4 : 1.2);
     } catch (e) {}
   }
 
-  // Boss phase: a slow 73 BPM heartbeat, plucks held, pad darkened — the room
-  // holds its breath while the Warden lives. Gives late runs (which are Warden
-  // fight after Warden fight) a musical phase of their own.
+  // Boss phase — R55 PLAYER FEEDBACK: "Warden on = more dramatic / higher
+  // tempo" (the old bed SLOWED to a 73 BPM heartbeat while the Warden lived,
+  // which read as a lull, not a threat). Now it's the DRIVE: tempo ×1.3,
+  // pulse on every 4th step, staccato plucks with a tension-crunch before
+  // the downbeat, and a sub layer under the pulse. Gives late runs (Warden
+  // fight after Warden fight) a musical phase that FEELS like a boss fight.
   setBoss(on) {
     this._boss = !!on;
     if (!this._ok || !this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
     try {
-      const bright = this._dimmed ? 140 : 400 + 900 * this._intensity;
-      this._pad.padFilter.frequency.setTargetAtTime(on ? Math.min(bright, 300) : bright, t, 0.8);
-      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (on ? 0.75 : 1), t, 0.8);
+      this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, 0.8);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, 0.8);
     } catch (e) {}
-    clearInterval(this._pluckTimer);
-    if (!on) this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
-    clearInterval(this._pulseTimer);
-    this._pulseTimer = setInterval(() => this._beat(), this._pulseMs());
+    this._restartSeq(); // the drive in, the release back — always a tier change
+  }
+
+  // R55: key the bed to a world. Safe before the bed starts (just remembers),
+  // mid-run it GLIDES the pad chord to the new world's key over 0.5s — the
+  // descent is audible as the cave changing under you.
+  setTheme(world) {
+    if (!world || !MUSIC_THEMES[world]) return; // unknown world: keep the current key
+    const changed = world !== this._themeKey;
+    this._themeKey = world;
+    if (!this._ok || !this._musicOn || !this._ctx || !changed) return;
+    try {
+      const t = this._ctx.currentTime, th = MUSIC_THEMES[world], r = th.root;
+      const third = th.third === 'M' ? 4 : th.third === 'm' ? 3 : 7;
+      const freqs = [r, r * 1.0045, r * 1.5, r * 2, r * 2 * Math.pow(2, third / 12)];
+      const waves = [th.pad, th.pad, th.pad, 'triangle', 'sine'];
+      this._pad.oscs.forEach((o, i) => { o.type = waves[i]; o.frequency.setTargetAtTime(freqs[i], t, 0.5); });
+      this._restartSeq();
+    } catch (e) {}
   }
 
   toggleMute() {
@@ -419,12 +543,15 @@ export class GameAudio {
     src.stop(t + o.dur + 0.05);
   }
 
-  // Dark bed: detuned A1-A2 chord, lowpassed with slow shimmer/breathing LFOs,
-  // a gentle low pulse, sparse pentatonic plucks.
+  // R55: the bed, built from the world's musical identity (MUSIC_THEMES):
+  // a low chord (root / detuned copy / fifth / octave / colour note),
+  // lowpassed with slow shimmer+breathing LFOs, and a 16-step sequencer
+  // (the pulse + the seeded melodic walk).
   _startBed() {
     if (this._musicOn || !this._ctx || this._ctx.state !== 'running') return;
     const ctx = this._ctx, t = ctx.currentTime;
     this._musicOn = true;
+    const th = MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon;
 
     this._musicGain = ctx.createGain();
     this._musicGain.gain.setValueAtTime(0.0001, t);
@@ -434,14 +561,16 @@ export class GameAudio {
     const padGain = ctx.createGain(); padGain.gain.value = 0.14;
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass'; padFilter.Q.value = 0.6;
-    padFilter.frequency.value = 400 + 900 * this._intensity;
+    padFilter.frequency.value = th.bright;
 
+    const r = th.root;
+    const third = th.third === 'M' ? 4 : th.third === 'm' ? 3 : 7;
     const notes = [
-      [55, 'sine', 0.5],
-      [55 * 1.0045, 'sine', 0.4],  // detuned copy: slow beating, warm thickness
-      [65.41, 'sine', 0.34],       // C2
-      [82.41, 'triangle', 0.26],   // E2
-      [110, 'sine', 0.16],         // A2, air up top
+      [r, th.pad, 0.5],                        // the world's root
+      [r * 1.0045, th.pad, 0.4],               // detuned copy: slow beating, warm thickness
+      [r * 1.5, th.pad, 0.3],                  // the fifth
+      [r * 2, 'triangle', 0.26],               // the octave
+      [r * 2 * Math.pow(2, third / 12), 'sine', 0.16], // the mode's colour note
     ];
     const oscs = notes.map(([f, ty, gv]) => {
       const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f;
@@ -461,37 +590,66 @@ export class GameAudio {
     padFilter.connect(this._musicGain);
     this._pad = { oscs, lfo, lfo2, padGain, padFilter };
 
-    this._pulseTimer = setInterval(() => this._beat(), this._pulseMs());
-    this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
+    this._restartSeq();
   }
 
   _musicLevel() { return 0.3 + 0.25 * this._intensity; }
-  _pulseMs() { return this._boss ? 820 : Math.round(1400 - 950 * this._intensity); } // ~43 -> ~133 BPM; 73 BPM while the Warden lives
-  _pluckMs() { return Math.round(900 - 450 * this._intensity); }
-  _pluckP() { return 0.15 + 0.4 * this._intensity; }
 
-  // Gentle low heartbeat; past ~0.55 intensity an off-beat layer joins.
-  _beat() {
-    if (!this._musicOn || !this._ctx) return;
-    const t = this._ctx.currentTime;
-    try {
-      this._tone({ t, type: 'sine', f0: 58, f1: 36, dur: 0.32, gain: 0.4, attack: 0.004 }, this._musicGain);
-      if (this._intensity > 0.55)
-        this._tone({ t: t + this._pulseMs() / 2000, type: 'sine', f0: 50, f1: 34, dur: 0.22, gain: 0.2, attack: 0.004 }, this._musicGain);
-    } catch (e) {}
+  // calm (<0.35) / active (0.35-0.7) / intense (0.7+) — the Warden forces boss.
+  _tier() {
+    if (this._boss) return 'boss';
+    if (this._intensity >= 0.7) return 'intense';
+    if (this._intensity >= 0.35) return 'active';
+    return 'calm';
   }
 
-  // Sparse A-minor-pentatonic plucks; half are echoed for cavern space.
-  _pluck() {
+  _filterTarget() {
+    const b = (MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon).bright;
+    if (this._dimmed) return 140;
+    if (this._boss) return Math.min(b, 300);
+    return b + b * 1.6 * this._intensity;
+  }
+
+  // (Re)start the 16-step sequencer at the current tier's tempo.
+  _restartSeq() {
+    if (!this._ok || !this._musicOn || !this._ctx) return;
+    clearInterval(this._seqTimer);
+    this._pattern = buildBar(this._themeKey, this._tier(), this._barNo);
+    this._stepIdx = 0;
+    this._seqTimer = setInterval(() => this._stepTick(), Math.max(90, 60000 / (this._pattern.bpm * 4)));
+  }
+
+  // One step of the bar. Schedules from the audio clock (no interval drift);
+  // the melodic walk re-seeds every 4 bars — variation without randomness.
+  _stepTick() {
     if (!this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
-    const SCALE = [220, 261.63, 293.66, 329.63, 392, 440, 523.25];
+    const th = MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon;
+    const bar = this._pattern || buildBar(this._themeKey, this._tier(), this._barNo);
+    const idx = this._stepIdx;
+    const swing = (th.swing && idx % 2 === 1) ? th.swing * 0.12 : 0;
     try {
-      const f = SCALE[(Math.random() * SCALE.length) | 0];
-      this._tone({ t, type: 'triangle', f0: f, dur: 0.7, gain: 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
-      if (Math.random() < 0.5)
-        this._tone({ t: t + 0.3, type: 'triangle', f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain);
+      if (bar.pulse[idx]) {
+        const strong = idx % 4 === 0;
+        this._tone({ t, type: 'sine', f0: th.root * 0.5, f1: th.root * 0.32, dur: 0.3, gain: strong ? 0.38 : 0.18, attack: 0.004 }, this._musicGain);
+        if (this._boss)
+          this._tone({ t, type: 'sine', f0: th.root * 0.25, f1: th.root * 0.17, dur: 0.24, gain: 0.16, attack: 0.003 }, this._musicGain); // the sub under the drive
+      }
+      const deg = bar.pluck[idx];
+      if (deg != null && deg < th.scale.length) {
+        const base = th.root * (th.root < 61 ? 4 : 3);
+        const f = base * Math.pow(2, th.scale[deg] / 12);
+        const stacc = this._boss;
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.7, gain: stacc ? 0.14 : 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
+        if (!stacc && Math.random() < 0.5)
+          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
+      }
     } catch (e) {}
+    this._stepIdx = (idx + 1) % 16;
+    if (this._stepIdx === 0) {
+      this._barNo++;
+      if (this._barNo % 4 === 0) this._pattern = buildBar(this._themeKey, this._tier(), this._barNo);
+    }
   }
 }
 

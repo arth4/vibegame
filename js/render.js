@@ -68,8 +68,13 @@ for (let i = 0; i < 46; i++) {
 // Same screen-space wrap as BG_MOTES, world dust colour, no cores, no bob,
 // never pickup-shaped.
 const NEAR_DUST = [];
-for (let i = 0; i < 18; i++) {
-  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.12 + rand(0, 0.43), r: rand(1.4, 3.4), tw: rand(0, TAU) });
+for (let i = 0; i < 26; i++) {
+  // R54 player directive: "there should always be a close parallax layer to
+  // give the players movement a reference" — this IS that layer (the only
+  // thing faster than the camera), it just wasn't visible: 18 faint 1.4-3.4
+  // px motes at 0.04 world dust-alpha read as nothing. 26 bigger motes, and
+  // the per-world env.near.alpha (Case O floor 0.12) carries the visibility.
+  NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.12 + rand(0, 0.43), r: rand(2.2, 4.6), tw: rand(0, TAU) });
 }
 
 // Signature beats (R40; alphas re-derived R41): one ambient motion per
@@ -669,11 +674,17 @@ const SKINS = {
     // the muddy bog (it vanished) — lifted ~1 step; the lantern now pops
     // (see the tail-segment draw).
     // b49: the body was one step too dark — it vanished on the muddy bog
-    // (the "anonymous cast"). Lifted ~2 steps to a visible warm brown; the
-    // gold lantern still pops against it.
-    player: { body: '#6b4f22', core: '#ffd84d', heart: '#fff4d8', head: '#7a5e2e' },
-    // warm amber midges — warm danger on the cold dark (desert logic inverted)
-    enemy: { mote: '#8a6a38', dart: '#9a7840', husk: '#7a5c30', spitter: '#b08848' },
+    // (the "anonymous cast"). Lifted ~2 steps to a visible warm brown.
+    // R54: the lantern now casts a LIGHT POOL on the mud (the sanctioned
+    // point-light exception), so the ground under the beetle is lit — the
+    // body can read as a DARK beetle against its own light (one step down
+    // from b49: the pool, not the body colour, is what makes it visible).
+    player: { body: '#5c4517', core: '#ffd84d', heart: '#fff4d8', head: '#6e5426' },
+    // R54 device pass: "couldn't see my projectile / what things were" — the
+    // old tan midges (hue ~40, low sat) sat ON the mud-green (hue ~110) at
+    // near-equal value: invisible. Now BRIGHT RUST-AMBER (hue ~30, pushed
+    // value) — a ~80° hue break off the field, the desert warm-danger logic.
+    enemy: { mote: '#b86f2e', dart: '#cf8536', husk: '#9c5f26', spitter: '#e89b3f' },
     warden: { spore: '#4a5a54', ring: '#141c18', void: '#0c100e' },
     proj: '#d8e8a0',
     mote: '#e8f4b0',
@@ -721,14 +732,23 @@ const SKINS = {
     // THE GEARBOT — a small gold gear: disc + 10 teeth on a ring, a hub
     // with one bright eye dot on the facing side. The eye blinks.
     player: { body: '#d8a840', core: '#ffe8a8', heart: '#fff6e0', head: '#fffef0' },
-    // R46 AC fold: cool steel-blue was off-palette in the warm foundry and
-    // the cast collapsed to "nuts ×3" at roster scale. Warm brass, in
-    // palette, +1 value step, and the draw cases gain eye dots + a real
-    // gear silhouette so the four kinds separate by shape.
-    enemy: { mote: '#c9a24e', dart: '#d8b25e', husk: '#b8903e', spitter: '#e0bc66' },
+    // R46 AC fold: the four kinds separate by shape (eye dots + gear
+    // silhouettes). R54 PLAYER CALL (device): "all the enemies, projectiles
+    // and background elements are the same colour — hard to know what to
+    // avoid, what to pick up, what is background" — the brass cast sat in
+    // the PLAYER's own gold family (gearbot #d8a840, shot #ffcf70, weld
+    // sparks #ffcf70): one warm blob. The foundry's own grammar splits the
+    // channels: THREAT = hot metal (furnace red-orange — a hot nut is
+    // something to fear; spores inherit e.color so they follow), SHOT =
+    // bright steel (a fired rivet is steel — clearly yours, off both the
+    // gold body and the warm sparks), PICKUP = cool teal (the foundry's
+    // safety colour — cold = safe = take), background stays neutral dark
+    // steel. No "enemies must be red" rule — just three separable channels
+    // in the world's own materials.
+    enemy: { mote: '#d8543c', dart: '#e86844', husk: '#b84028', spitter: '#f07848' },
     warden: { spore: '#b89860', ring: '#1c1814', void: '#100e0c' },
-    proj: '#ffcf70',
-    mote: '#fff0d0',
+    proj: '#e8e4dc',
+    mote: '#a8e8e0',
     relight: { color: '#fff8e8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
       mote: { object: 'boltNut' },      dart: { object: 'screw' },
@@ -2175,16 +2195,24 @@ function makeTiles() {
       return 0.3 + 0.5 * (0.6 * pnoise(u * 5, v * 5, 5, 101) + 0.4 * pnoise(u * 11, v * 9, 11, 113, 9));
     }),
     // SWAMP — lily pads (the fingerprint, the DOMINANT ground object per
-    // the AC directive): 7-9 pads per 900 tile, varied size, flat dark
-    // disc + wedge notch (a form the batch hasn't had), 150px margin
-    // (jit 20). Aperiodic scatter + per-cell flip.
+    // the AC directive): flat dark disc + wedge notch (a form the batch
+    // hasn't had). R54 PLAYER CALL (device): "as I moved around the lillypad
+    // background suddenly snaps into different positions… the flip is what
+    // was happening, very visually jarring" — with 450-660px cells the frame
+    // showed 4-5 different pad arrangements at once, and crossing a cell
+    // boundary swapped a visible patch to its mirror image. The documented
+    // fix (b44/vflip comments) is the OVERSIZED layer: one 2000px bake drawn
+    // at s:4200 (≈3070 device px at phone bs) — taller than the 3008px frame
+    // — so the screen holds ONE world cell: no in-frame arrangement swap, no
+    // mirror re-roll within a frame, no vertical seam at all (the cell is
+    // wider than the 1404px viewport too). Pads scaled to the bake.
     lilyPads: () => {
-      const S = 900, rng = mulberry32(151);
+      const S = 2000, rng = mulberry32(151);
       const pads = [];
-      const n = 7 + ((rng() * 3) | 0);
+      const n = 9 + ((rng() * 4) | 0);
       for (let i = 0; i < n; i++) {
-        const r = 35 + rng() * 55;
-        pads.push({ x: 150 + rng() * (S - 300), y: 150 + rng() * (S - 300), r,
+        const r = 55 + rng() * 90;
+        pads.push({ x: 250 + rng() * (S - 500), y: 250 + rng() * (S - 500), r,
           notch: rng() * TAU, notchW: 0.45 + rng() * 0.3, rot: rng() * TAU, m: r + 4 });
       }
       return objTile(S, (u, v, x, y) => {
@@ -2804,11 +2832,16 @@ export class Renderer {
     // space with the same wrap as BG_MOTES; the world's own dust colour.
     const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
     const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };
+    // R54: the CLOSE parallax reference (the fly-past speed cue) reads at the
+    // world's own near.alpha — the per-world visibility the Case O gate
+    // asserts (floor 0.12). The old dust.alpha*2.4 was 0.096 at the dark
+    // worlds: invisible, and the player had no motion reference at all.
+    const na = (ndEnv && ndEnv.near && ndEnv.near.alpha) || 0.14;
     for (const m of NEAR_DUST) {
       const px = ((m.x * W - camX * m.z) % W + W) % W;
       const py = ((m.y * H - camY * m.z) % H + H) % H;
       const twk = 0.5 + 0.5 * Math.sin(this.bgTime * 1.4 + m.tw);
-      this.glow(px, py, Math.max(m.r * 3.2, 3), nd.color, nd.alpha * 2.4 * twk);
+      this.glow(px, py, Math.max(m.r * 4.2, 3), nd.color, na * twk);
     }
 
     // Warden pre-warning (R47 player call: "a warden suddenly appeared"): the
@@ -3862,6 +3895,29 @@ export class Renderer {
     // as blinking solid, never as a permanent washed glow.
     const bodyA = inv ? (objSeg ? 0.1 : 0.4) : 1;
 
+    // R54 PLAYER CALL (device): "if I'm a firefly then the point light we
+    // ruled out earlier would actually make sense in this one instance" —
+    // the b45 ruling stood AGAINST the light as a DEFAULT (every theme =
+    // glowing blobs); this is the sanctioned per-theme exception, and the
+    // player added: other themes may use it too, only when it makes thematic
+    // sense. The firefly IS light: its lantern casts a pool on the mud. The
+    // pool is on the GROUND (under the beetle, additive) — never on the body,
+    // so the silhouette stays a beetle, not a ball of light. It breathes on
+    // the lantern's phase and scales with the fuel (BRIGHT = wider pool —
+    // the glow mechanic made visible in this one world).
+    if (this.game.theme === 'swamp') {
+      const lp = 0.6 + 0.4 * Math.sin(this.bgTime * 5 + 1);
+      const pr = p.radius * (38 + 20 * glowFrac) * S * (0.92 + 0.08 * lp);
+      const pa = (0.75 + 0.25 * lp);
+      const pg = ctx.createRadialGradient(x, y, 0, x, y, pr);
+      pg.addColorStop(0, `rgba(255, 216, 92, ${(0.17 + 0.09 * glowFrac) * pa})`);
+      pg.addColorStop(0.55, `rgba(255, 190, 58, ${(0.08 + 0.05 * glowFrac) * pa})`);
+      pg.addColorStop(1, 'rgba(255, 170, 40, 0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, pr, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+
     // b53 (FE b50 first-class finding): the streak ring is GONE. It was the
     // game's hazard shape — the Warden's charge telegraphs are rings, the
     // mid-cycle hazard code is a ring of dots — now also the reward signal on
@@ -4104,13 +4160,26 @@ export class Renderer {
           }
           ctx.restore();
           if (i === 0) corePx(ctx, bx + fx * rPx * 0.55, by + fy * rPx * 0.55, rPx * 0.3, '#ffffff');
-        } else if (pshp.segShape === 'firefly') {         // THE FIREFLY — a dark beetle: capsule body, wing stubs, a gold tail lantern
+        } else if (pshp.segShape === 'firefly') {         // THE FIREFLY — a dark beetle: capsule body, translucent oval wings, a gold tail lantern
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
-          for (const off of [-1, 1]) { // flickering wing stubs
-            const flap = 0.3 + 0.35 * Math.abs(Math.sin(t * 14 + i * 1.3));
-            line(ctx, bx - s * off * rPx * 0.35, by + c * off * rPx * 0.35,
-              bx - s * off * rPx * (0.85 + flap), by + c * off * rPx * (0.85 + flap),
-              Math.max(0.6, 1.1 * S), mixHex(bodyC, '#ffffff', 0.35), 0.8);
+          for (const off of [-1, 1]) {
+            // R54 PLAYER CALL (device): "the wings should be a semi transparent
+            // oval with a faint white outline, should look like a firefly."
+            // Replaces the old flickering line-stubs: a real oval wing,
+            // translucent white fill + faint white outline, flapping on the
+            // same beat (scale-y). Drawn UNDER the body (this comes first).
+            const flap = 0.7 + 0.3 * Math.abs(Math.sin(t * 14 + i * 1.3));
+            ctx.save();
+            ctx.translate(bx - s * off * rPx * 0.95 - c * rPx * 0.1, by + c * off * rPx * 0.95 - s * rPx * 0.1);
+            ctx.rotate(a);
+            ctx.scale(1, flap);
+            ctx.fillStyle = 'rgba(255,255,255,0.13)';
+            ctx.strokeStyle = 'rgba(255,255,255,0.40)';
+            ctx.lineWidth = Math.max(0.6, 0.9 * S);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rPx * 1.3, rPx * 0.62, 0, 0, TAU);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
           }
           const body = roundedRectPts(bx, by, rPx * 1.9, rPx * 1.15, rPx * 0.55, a); // b49: bigger; the body colour is lifted in the skin so it no longer vanishes on the bog
           fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
@@ -4129,15 +4198,19 @@ export class Renderer {
             const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
             const lx = bx - c * rPx * 0.8, ly = by - s * rPx * 0.8;
             const lr = rPx * (0.62 + 0.14 * lp); // b49: the lantern pops to anchor the lifted beetle
-            const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 3.0);
-            lg.addColorStop(0, 'rgba(255, 214, 80, 0.9)');
-            lg.addColorStop(0.45, 'rgba(255, 186, 50, 0.38)');
+            // R54 device pass: the 3.0×r / 0.9-alpha halo blew the beetle out
+            // into "a glowing orange ball" (the player couldn't see what the
+            // character was). The LIGHT now lives in the ground pool above —
+            // the lantern is a contained lamp: tight halo, bright but small.
+            const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 2.1);
+            lg.addColorStop(0, `rgba(255, 214, 80, ${0.42 + 0.2 * lp})`);
+            lg.addColorStop(0.45, 'rgba(255, 186, 50, 0.16)');
             lg.addColorStop(1, 'rgba(255, 160, 30, 0)');
             ctx.save(); ctx.globalCompositeOperation = 'lighter';
-            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr * 3.0, 0, TAU); ctx.fill();
+            ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(lx, ly, lr * 2.1, 0, TAU); ctx.fill();
             ctx.restore();
-            corePx(ctx, lx, ly, lr, '#ffdf70', 1);
-            corePx(ctx, lx, ly, lr * 0.5, '#fff8e0', 1);
+            corePx(ctx, lx, ly, lr * 0.85, '#ffdf70', 1);
+            corePx(ctx, lx, ly, lr * 0.42, '#fff8e0', 1);
           } else corePx(ctx, bx - c * rPx * 0.4, by - s * rPx * 0.4, rPx * 0.16, segC, 0.8);
         } else if (pshp.segShape === 'shard') {           // THE SHARD — an elongated gold crystal, pointy leading face + bright facet
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
@@ -5357,11 +5430,18 @@ export class Renderer {
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.6, f * 0.12), edge, 0.85);
         break; }
       // ---- swamp: the firefly spark ----
-      case 'sparkShot': { // a lit bead + wing arcs + a glow tail
-        strokeArc(ctx, -f * 0.1, -f * 0.3, f * 0.55, -2.6, -0.7, Math.max(0.7, f * 0.14), light, 0.8);
-        strokeArc(ctx, -f * 0.1, f * 0.3, f * 0.55, 0.7, 2.6, Math.max(0.7, f * 0.14), light, 0.8);
-        corePx(ctx, f * 0.25, 0, f * 0.55, color);
-        corePx(ctx, f * 0.55, 0, f * 0.2, light, 1); // the head glow
+      case 'sparkShot': {
+        // R54 device pass: "it looked like I was shooting white dandelion
+        // seeds" — a symmetric soft bead + wing arcs reads as drift, not
+        // motion. Now a DART of light: bright leading bead + a tapered
+        // fading tail along the direction of travel (+x), and one faint wing
+        // flick so it still reads as firefly-light, not a bullet.
+        corePx(ctx, -f * 1.05, 0, f * 0.18, color, 0.30);           // tail tip
+        corePx(ctx, -f * 0.55, 0, f * 0.30, color, 0.5);            // tail mid
+        corePx(ctx, -f * 0.05, 0, f * 0.42, color, 0.85);           // body
+        corePx(ctx, f * 0.55, 0, f * 0.44, light, 1);               // leading head
+        corePx(ctx, f * 0.62, 0, f * 0.2, '#ffffff', 0.95);         // white-hot tip
+        strokeArc(ctx, -f * 0.1, -f * 0.28, f * 0.42, -2.6, -0.9, Math.max(0.6, f * 0.10), light, 0.45);
         break; }
       // ---- crystal: the sliver ----
       case 'sliverShot': { // a cut crystal: TWO tones — a bright facet plane at the lead
@@ -5966,4 +6046,4 @@ export class Renderer {
 
 // Exported for the headless completeness gate (smoke Case N): the art
 // tables must be importable in Node (no browser globals at import time).
-export { SKINS, NEON_SKIN, BEATS, makeTiles };
+export { SKINS, NEON_SKIN, BEATS, makeTiles, NEAR_DUST };

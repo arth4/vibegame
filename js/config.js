@@ -201,6 +201,7 @@ export const CFG = {
           { tile: 'emberCrack', alpha: 0.12, s: 640, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#ffb47a', alpha: 0.065 },
+        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [18, 7, 3], bandW: 13, // obsidian with dim magma cracks
           rim: '#4a8a94', rimA: 0.25, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -224,6 +225,7 @@ export const CFG = {
           { tile: 'iceLattice', alpha: 0.105, s: 560, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#cfe8ff', alpha: 0.065 },
+        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [12, 22, 40], bandW: 12, // a ring of ice pillars
           rim: '#cfe8ff', rimA: 0.12, rimW: 2.2, rimSide: 'inner', rimAdd: true,
@@ -250,6 +252,7 @@ export const CFG = {
           { tile: 'strata', alpha: 0.08, s: 400, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#6fd8c8', alpha: 0.06 },
+        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [1, 6, 7], bandW: 15, // pressure-dark; light bends around it
           rim: '#4fd2c0', rimA: 0.15, rimW: 2, rimSide: 'outer', rimAdd: true,
@@ -279,6 +282,7 @@ export const CFG = {
           { tile: 'inkBlots', alpha: 1.0, s: 1600, z: 0.10, drift: [0, 0], add: false, jit: 24, vflip: true },
         ],
         dust: { color: '#6a5a3a', alpha: 0.10 }, // dust on the page
+        near: { alpha: 0.12 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [30, 22, 12], bandW: 12, // the study's dark frame
           rim: '#2e2a6e', rimA: 0.75, rimW: 1.8, rimSide: 'inner', rimAdd: false,
@@ -311,6 +315,7 @@ export const CFG = {
           { tile: 'sprinkles', alpha: 0.90, s: 420, z: 0.12, drift: [0, 0], add: false }, // solid jimmies (the fingerprint)
         ],
         dust: { color: '#ffc8e0', alpha: 0.06 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the wrapper crimp — deep-berry band, crimped seam ticks, soft pink pulse
           band: [58, 16, 42], bandW: 12,
           rim: '#ff8ac0', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -334,6 +339,7 @@ export const CFG = {
           { tile: 'constellations', alpha: 0.16, s: 1150, z: 0.08, drift: [1, 0.6], add: true }, // thin lines + nodes
         ],
         dust: { color: '#c8d4ff', alpha: 0.055 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the horizon — deep-indigo band, soft aurora far-light ring
           band: [10, 12, 30], bandW: 14,
           rim: '#8fa8e0', rimA: 0.14, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -357,6 +363,7 @@ export const CFG = {
           { tile: 'traces', alpha: 0.85, s: 480, z: 0.12, drift: [0, 0], add: false }, // solid copper (the fingerprint)
         ],
         dust: { color: '#a8e8d8', alpha: 0.06 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the chip socket — dark solder-mask band, ring of gold pins, cyan clock pulse
           band: [8, 20, 16], bandW: 13,
           rim: '#d8b45a', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -382,6 +389,7 @@ export const CFG = {
           { tile: 'coral', alpha: 0.5, s: 900, z: 0.12, drift: [0, 0], add: false, jit: 20 },        // coral + kelp (fingerprint, tile > view width)
         ],
         dust: { color: '#8fd8e8', alpha: 0.05 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the waterline — deep band, bubble rim, light-shaft pulse
           band: [3, 14, 20], bandW: 14,
           rim: '#4ad0e0', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -403,6 +411,7 @@ export const CFG = {
           { tile: 'flowers', alpha: 0.48, s: 460, z: 0.12, drift: [0, 0], add: false },     // flowers + blades (fingerprint)
         ],
         dust: { color: '#b8e890', alpha: 0.055 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the garden edge — dark band, leaf rim, growth pulse
           band: [14, 26, 10], bandW: 13,
           rim: '#7ad848', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -423,6 +432,7 @@ export const CFG = {
           { tile: 'columns', alpha: 0.38, s: 900, z: 0.10, drift: [0, 0], add: false },    // marble columns (ghosts)
         ],
         dust: { color: '#e8d8a8', alpha: 0.05 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the temple ring — marble band, gold meander rim, gold pulse
           band: [40, 30, 18], bandW: 14,
           rim: '#e8c868', rimA: 0.20, rimW: 2.5, rimSide: 'inner', rimAdd: true,
@@ -445,6 +455,7 @@ export const CFG = {
           { tile: 'utensils', alpha: 0.5, s: 800, z: 0.11, drift: [0, 0], add: false, jit: 25 },    // plates + fork/knife (fingerprint)
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the table edge — wood band, warm rim, warm pulse
           band: [46, 28, 12], bandW: 14,
           rim: '#d89850', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -479,6 +490,7 @@ export const CFG = {
           { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 0.16, drift: [0.5, 0.25], add: false, noflip: true },
         ],
         dust: { color: '#cfe8d8', alpha: 0.04 },
+        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the board's wooden frame — dark band, chalk-dust rim, chalk pulse
           band: [8, 18, 14], bandW: 13,
           rim: '#cfe8d8', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -509,6 +521,7 @@ export const CFG = {
           { tile: 'cacti', alpha: 0.55, s: 900, z: 0.11, drift: [0, 0], add: false, jit: 25 }, // saguaros (fingerprint)
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
+        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the dune ridge — sand band, warm rim, heat pulse
           band: [56, 36, 16], bandW: 14,
           rim: '#e8b060', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -527,6 +540,7 @@ export const CFG = {
           { tile: 'colonies', alpha: 0.55, s: 800, z: 0.11, drift: [0, 0], add: false },       // colony dot clusters (fingerprint)
         ],
         dust: { color: '#a8d890', alpha: 0.05 },
+        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the dish rim — b44 FE fold #7: rust-brown → glassy
           // pale blue-white (a petri dish's edge is glass, not dirt)
           band: [24, 32, 30], bandW: 13,
@@ -549,6 +563,7 @@ export const CFG = {
           { tile: 'farPlanet', alpha: 0.4, s: 1440, z: 0.08, drift: [0, 0], add: false },     // one quiet gas giant (fingerprint; tile > phone viewport width)
         ],
         dust: { color: '#8898c8', alpha: 0.05 },
+        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the belt's edge — deep-space band, starlight far-light rim
           band: [8, 10, 26], bandW: 13,
           rim: '#98a8e8', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -575,6 +590,7 @@ export const CFG = {
           { tile: 'puddles', alpha: 0.4, s: 480, z: 0.12, drift: [0, 0], add: false, jit: 15 }, // rain puddles, bright rim (detail)
         ],
         dust: { color: '#c8d8f0', alpha: 0.04 },
+        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the storm's edge — dark cloud band, rain far-light rim, lightning pulse
           band: [10, 13, 19], bandW: 14,
           rim: '#8fa8c8', rimA: 0.14, rimW: 2, rimSide: 'outer', rimAdd: true,
@@ -593,12 +609,13 @@ export const CFG = {
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 0.05, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
           // 150px margin, per-cell flip + jitter (coral recipe).
-          { tile: 'lilyPads', alpha: 0.65, s: 900, z: 0.08, drift: [0.5, 0.3], add: false, jit: 20 }, // lily pads (fingerprint, dominant)
+          { tile: 'lilyPads', alpha: 0.65, s: 4200, z: 0.08, drift: [0.5, 0.3], add: false, jit: 40 }, // lily pads (fingerprint, dominant; R54: oversize — one cell per frame, the flip-snap fix)
           // the pools whisper, the firefly beat speaks: 2 dark pools with
           // a bright green rim ring, additive glow accent.
           { tile: 'glowPool', alpha: 0.5, s: 900, z: 0.10, drift: [0, 0], add: true, jit: 20 }, // glow pools (detail)
         ],
         dust: { color: '#b8d890', alpha: 0.04 },
+        near: { alpha: 0.18 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the bank — dark mud band, moss rim, glow pulse
           band: [12, 16, 8], bandW: 14,
           rim: '#90b870', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -623,6 +640,7 @@ export const CFG = {
           { tile: 'geodeDots', alpha: 0.8, s: 480, z: 0.12, drift: [0, 0], add: false, jit: 15 }, // small geodes (detail)
         ],
         dust: { color: '#d0a8f0', alpha: 0.04 },
+        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the geode rim — dark violet band, amethyst rim, prismatic pulse
           band: [14, 8, 24], bandW: 14,
           rim: '#c090f0', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -650,6 +668,7 @@ export const CFG = {
           { tile: 'oilStains', alpha: 0.45, s: 640, z: 0.12, drift: [0, 0], add: false, noflip: true }, // oil + rust (detail)
         ],
         dust: { color: '#e8c890', alpha: 0.04 },
+        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the foundry wall — dark steel band, rivet seams, amber warning pulse
           band: [18, 15, 12], bandW: 16,
           rim: '#8a7050', rimA: 0.20, rimW: 2.4, rimSide: 'inner', rimAdd: false,
@@ -673,6 +692,7 @@ export const CFG = {
         { tile: 'fracB', alpha: 0.30, s: 950, z: 0.12, drift: [0, 0], add: true },
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
+      near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
       wall: {
         band: [6, 9, 26], bandW: 12, // obsidian ring, cool seam
         rim: '#6f8fff', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
