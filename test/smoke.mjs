@@ -1130,6 +1130,28 @@ function checkState(g) {
         `N: ${w} × ${k} — no enemy smaller than ${SIZE_FLOOR}px radius (got ${(c.radius * sc).toFixed(1)} = ${c.radius}r × ${sc} scale)`);
     }
   }
+  // R59.5 (device): "just considering radius doesn't necessarily solve the
+  // problem — the reason the small flying enemy is hard to see in bog is
+  // because its body is basically a few thin lines. Together they will have
+  // a decent radius but still effectively take up very few pixels." The
+  // INK FLOOR: a bounding-box floor can't catch a body of 2px strokes. Every
+  // OBJECT-material dart (the smallest, fastest enemy class) must declare
+  // `mass` — the half-width of the guaranteed FILLED body capsule
+  // drawObjectSwarm draws under its signature detail — and the capsule's
+  // body width, in pixels at that world's scale, must be at least HALF THE
+  // PLAYER'S RADIUS: the dart's ink, not just its box, has to be a real
+  // body. (Glow-material darts are filled discs by construction: exempt.)
+  for (const w of CFG.themes.active) {
+    const skin = (w === 'neon') ? NEON_SKIN : SKINS[w];
+    const dshape = (skin && skin.shape && skin.shape.dart) || {};
+    if (!dshape.object) continue;
+    assert(Number.isFinite(dshape.mass), `N: ${w} dart ('${dshape.object}') declares a body mass (the ink floor)`);
+    assert(dshape.mass >= 0.45 && dshape.mass <= 1, `N: ${w} dart mass in [0.45, 1] (a line is not a body)`);
+    const sc = (CFG.themes.worlds[w] && CFG.themes.worlds[w].tune && CFG.themes.worlds[w].tune.scale) || 1;
+    const bodyW = 2 * dshape.mass * CFG.creatures.dart.radius * sc;
+    assert(bodyW >= CFG.player.radius / 2,
+      `N: ${w} dart body width ${bodyW.toFixed(1)}px >= half the player radius (${CFG.player.radius / 2}px) — ink, not just a bounding box`);
+  }
   console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params, enemy-size floor — all asserted`);
 }
 

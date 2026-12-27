@@ -396,7 +396,7 @@ const SKINS = {
     mote: '#ffdf80',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'inkDrop' },      dart: { object: 'inkFling' },
+      mote: { object: 'inkDrop' },      dart: { object: 'inkFling', mass: 0.5 },
       husk: { object: 'inkPuddle' },    spitter: { object: 'nibSpit' },
       warden: { object: 'nib' },
       player: { segShape: 'inkworm', tailWide: 1.4, tailStretch: 0.9 },
@@ -430,7 +430,7 @@ const SKINS = {
     mote: '#fff3c4',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'gummy' },      dart: { object: 'candyArrow' },
+      mote: { object: 'gummy' },      dart: { object: 'candyArrow', mass: 0.5 },
       husk: { object: 'lollipop' },   spitter: { object: 'wrap' },
       warden: { object: 'candyStriped' },
       player: { segShape: 'gummy', tailStretch: 1.1, tailWide: 1.1, bold: 1.3 },
@@ -448,7 +448,7 @@ const SKINS = {
     mote: '#ffe6a3',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'star5' },      dart: { object: 'starDart' },
+      mote: { object: 'star5' },      dart: { object: 'starDart', mass: 0.5 },
       husk: { object: 'moon' },       spitter: { object: 'cometSpit' },
       warden: { object: 'pulsar' },
       player: { segShape: 'star', tailStretch: 1.5 }, // the longest tail of the campaign
@@ -466,7 +466,7 @@ const SKINS = {
     mote: '#ffe9a8',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'chipS' },      dart: { object: 'via' },
+      mote: { object: 'chipS' },      dart: { object: 'via', mass: 0.5 },
       husk: { object: 'chip' },       spitter: { object: 'cap' },
       warden: { object: 'cpu' },
       player: { segShape: 'square', tailWide: 1.15 },
@@ -492,7 +492,7 @@ const SKINS = {
     mote: '#fff3c4',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'sardine' },    dart: { object: 'sardineDart' },
+      mote: { object: 'sardine' },    dart: { object: 'sardineDart', mass: 0.5 },
       husk: { object: 'jelly' },      spitter: { object: 'puffer' },
       warden: { object: 'shark' },
       player: { segShape: 'fish', tailStretch: 1.3 },
@@ -514,7 +514,7 @@ const SKINS = {
     mote: '#ffe6a3',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'aphid' },      dart: { object: 'mite' },
+      mote: { object: 'aphid' },      dart: { object: 'mite', mass: 0.5 },
       husk: { object: 'worm' },       spitter: { object: 'beetle' },
       warden: { object: 'hornet' },
       player: { segShape: 'ladybug', tailStretch: 1.0, bold: 1.3 },
@@ -533,7 +533,7 @@ const SKINS = {
     mote: '#ffe6a3',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'shadow' },     dart: { object: 'harpy' },
+      mote: { object: 'shadow' },     dart: { object: 'harpy', mass: 0.5 },
       husk: { object: 'golem' },      spitter: { object: 'trident' },
       warden: { object: 'gorgon' },
       player: { segShape: 'hero', tailStretch: 1.1 },
@@ -554,7 +554,7 @@ const SKINS = {
     mote: '#fff0c0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'crumb' },      dart: { object: 'sugar' },
+      mote: { object: 'crumb' },      dart: { object: 'sugar', mass: 0.5 },
       husk: { object: 'cookie' },     spitter: { object: 'pepper' },
       warden: { object: 'spoon' },
       player: { segShape: 'ant', tailStretch: 1.0, bold: 1.35 },
@@ -580,7 +580,7 @@ const SKINS = {
     mote: '#ffe9a0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'digit' },      dart: { object: 'digitDart' },
+      mote: { object: 'digit' },      dart: { object: 'digitDart', mass: 0.5 },
       husk: { object: 'piSym' },      spitter: { object: 'percentSym' },
       warden: { object: 'infinity' },
       player: { segShape: 'sigma', tailStretch: 1.1 },
@@ -607,7 +607,7 @@ const SKINS = {
     mote: '#fff0c0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'pepperBeetle' }, dart: { object: 'desertAnt' },
+      mote: { object: 'pepperBeetle' }, dart: { object: 'desertAnt', mass: 0.5 },
       husk: { object: 'tickBug' },      spitter: { object: 'thornBug' },
       warden: { object: 'scorpion' },
       player: { segShape: 'lizard', tailStretch: 1.2 },
@@ -632,7 +632,7 @@ const SKINS = {
     mote: '#fff0c0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'bacillus' },    dart: { object: 'rodDart' },
+      mote: { object: 'bacillus' },    dart: { object: 'rodDart', mass: 0.5 },
       husk: { object: 'coccus' },      spitter: { object: 'vibrio' },
       warden: { object: 'virus' },
       player: { segShape: 'ciliate', tailStretch: 1.0 },
@@ -657,7 +657,7 @@ const SKINS = {
     mote: '#fff0c0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'asteroid' },    dart: { object: 'asteroidDart' },
+      mote: { object: 'asteroid' },    dart: { object: 'asteroidDart', mass: 0.5 },
       husk: { object: 'boulder' },     spitter: { object: 'meteor' },
       warden: { object: 'redGiant' },
       player: { segShape: 'moon', tailStretch: 1.3 },
@@ -683,7 +683,7 @@ const SKINS = {
     mote: '#e8f4f8',
     relight: { color: '#f4feff', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'raindrop' },     dart: { object: 'rainStreak' },
+      mote: { object: 'raindrop' },     dart: { object: 'rainStreak', mass: 0.5 },
       husk: { object: 'hail' },          spitter: { object: 'cloudSpit' }, // b49: the 3rd rain-drop → a faceted HAILSTONE
       warden: { object: 'thunderbird' },
       player: { segShape: 'wisp', tailStretch: 1.2 },
@@ -725,7 +725,7 @@ const SKINS = {
     mote: '#e8f4b0',
     relight: { color: '#f8ffe8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'midge' },        dart: { object: 'mosquito' },
+      mote: { object: 'midge' },        dart: { object: 'mosquito', mass: 0.5 },
       husk: { object: 'gnat' },          spitter: { object: 'sporeMoth' },
       warden: { object: 'heron' },
       player: { segShape: 'firefly', tailStretch: 0.9, bold: 1.3 },
@@ -750,7 +750,7 @@ const SKINS = {
     mote: '#f8ecff',
     relight: { color: '#fff4ff', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'prism' },        dart: { object: 'shardDart' },
+      mote: { object: 'prism' },        dart: { object: 'shardDart', mass: 0.5 },
       husk: { object: 'geodeChunk' },    spitter: { object: 'crystalSpit' },
       warden: { object: 'gemCore' },
       player: { segShape: 'shard', tailStretch: 1.1, bold: 1.3 },
@@ -786,7 +786,7 @@ const SKINS = {
     mote: '#a8e8e0',
     relight: { color: '#fff8e8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'boltNut' },      dart: { object: 'screw' },
+      mote: { object: 'boltNut' },      dart: { object: 'screw', mass: 0.5 },
       husk: { object: 'gearChunk' },     spitter: { object: 'weldSpit' },
       warden: { object: 'pillarMachine' },
       player: { segShape: 'gearbot', tailStretch: 0.9 },
@@ -4937,6 +4937,28 @@ export class Renderer {
     const edge = mixHex(color, '#000000', 0.45), light = mixHex(color, '#ffffff', 0.55);
     const ready = e.kind === 'spitter' ? Math.max(0, 1 - (e.fireCd - 0.4) / 0.6) : 0;
     const obj = ((this.skin.shape || {})[e.kind] || {}).object;
+    // R59.5 (device): "just considering radius doesn't necessarily solve the
+    // problem — the body is basically a few thin lines. Together they will
+    // have a decent radius but still effectively take up very few pixels."
+    // The INK FLOOR. The dart is the smallest, fastest enemy class — the one
+    // you must SEE coming. Every object-dart gets a guaranteed FILLED body
+    // capsule along its heading (length 2r + end caps, width 2·r·mass; mass
+    // is declared per world in the skin table and Case N gates it). For
+    // darts that already draw a solid body the capsule sits under it
+    // (invisible); for line-only darts (the bog's mosquito, the storm's
+    // rainStreak) it IS the body — the signature detail is drawn on top.
+    if (e.kind === 'dart') {
+      const dshape = ((this.skin.shape || {}).dart) || {};
+      const dm = dshape.mass != null ? dshape.mass : 0.5;
+      const hw = Math.max(1.2 * S, r * dm);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(e.angle);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(-r * 1.0, 0, hw, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(r * 1.0, 0, hw, -Math.PI * 0.5, Math.PI * 0.5);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
     switch (obj) {
       // ---- CANDY (the CANDY swarm) ----
       case 'gummy': { // soft gummy wobble + ear bumps
@@ -5464,13 +5486,16 @@ export class Renderer {
         fillPoly(ctx, discPts(x, y, r * 0.72), color);
         corePx(ctx, x + r * 0.3, y - r * 0.2, r * 0.16, light, 0.8); // the head glint
         break; }
-      case 'mosquito': { // a slim body + a thin proboscis, dart-fast (b49: bolder body + a head)
+      case 'mosquito': { // R59.5: the dart ink floor (above) now supplies the
+        // FILLED body capsule; the mosquito keeps its signature on top: the
+        // long proboscis off the nose, the flickering wing lines, the head
+        // dot. (Before: three ~1-2px strokes + a 0.2r dot — a decent radius,
+        // effectively very few pixels: the bog's "couldn't see the flier".)
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        line(ctx, x + c * r * 0.8, y + s * r * 0.8, x + c * r * 2.0, y + s * r * 2.0, Math.max(0.8, 1.3 * S), color, 0.9); // the proboscis
-        line(ctx, x - c * r * 1.2, y - s * r * 1.2, x + c * r * 0.8, y + s * r * 0.8, Math.max(1.2, 2.4 * S), color, 0.95); // the body (thicker)
+        line(ctx, x + c * r * 1.5, y + s * r * 1.5, x + c * r * 2.6, y + s * r * 2.6, Math.max(0.8, 1.3 * S), color, 0.9); // the proboscis
         for (const off of [-1, 1])
           line(ctx, x, y, x - s * off * r * 1.3, y + c * off * r * 1.3 - c * r * 0.3, Math.max(0.6, 1.0 * S), light, 0.75);
-        corePx(ctx, x + c * r * 1.0, y + s * r * 1.0, r * 0.2, light, 0.85); // the head
+        corePx(ctx, x + c * r * 1.3, y + s * r * 1.3, r * 0.22, light, 0.85); // the head
         break; }
       case 'gnat': { // a fat round gnat (b49: bolder + a dark head)
         const body = discPts(x, y, r * 1.25);
