@@ -930,14 +930,30 @@ function makeTiles() {
     const step = view.scale / (Q - 1);
     for (let py = 0; py < Q; py++) {
       const im = view.cy + (py - (Q - 1) / 2) * step;
+      // R59.16 (AC): the MEANDER — a raised-cosine horizontal wobble in
+      // complex space, zero slope at py=0 and py=Q so the ping-pong mirror
+      // stays C1-smooth at the tile seam AND the quadrant fold. A Julia set
+      // is self-similar, so its strand motifs repeat at a sub-tile period
+      // (the b44 frost-damask failure); the meander staggers the motifs
+      // horizontally along each strand so no vertical interval repeats.
+      // opt-in (view.wob, in bake px) — emberCrack's bake stays byte-identical.
+      const wob = view.wob ? step * view.wob * (1 - Math.cos((2 * Math.PI * py) / Q)) * 0.5 : 0;
       for (let px = 0; px < Q; px++) {
-        const re = view.cx + (px - (Q - 1) / 2) * step;
+        const re = view.cx + (px - (Q - 1) / 2) * step + wob;
         q[py * Q + px] = view.julia
           ? smooth(re, im, view.cx2, view.cy2, view.it) // Julia: z0=point, c fixed
           : smooth(0, 0, re, im, view.it);              // Mandelbrot: z0=0, c=point
       }
     }
-    return canvasTile(S, rgb, (x, y) => alphaOf(q[Math.min(y, S - 1 - y) * Q + Math.min(x, S - 1 - x)], fill, amp, vstar, sigma));
+    // R59.16 (AC): the STRAND FADE — a slow luminance modulation down the
+    // strand (8 integer periods across the tile = torus-exact in luminance,
+    // no seam jump) so the lace varies size/alpha instead of marching.
+    const fade = view.fade || 0, fSeed = view.fSeed || 19;
+    return canvasTile(S, rgb, (x, y) => {
+      let a = alphaOf(q[Math.min(y, S - 1 - y) * Q + Math.min(x, S - 1 - x)], fill, amp, vstar, sigma);
+      if (fade) a *= 1 + fade * (pnoise(0, y / (S / 8), 8, fSeed, 8) - 0.5);
+      return a;
+    });
   };
   // Torus-wrapped value noise (seamless in the tile).
   const hash2 = (x, y, seed) => {
@@ -978,9 +994,14 @@ function makeTiles() {
     // band doesn't wash the coast back out. The first pass doubled the width
     // and it LOCKED the tile lattice (the mirrored eye repeat became a visible
     // period — tiling guardrail); wide-but-soft is the readable middle.
-    fracA: () => fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true },
+    // R59.16 (AC): the columnar rhythm fold — the motifs still stacked in
+    // strands at near-even vertical intervals ("a staring player can lock
+    // the down-the-strand repeat"). The meander (wob) staggers each
+    // strand's motifs horizontally; the fade varies the lace down the
+    // strand. Both torus-exact (see fractalTile).
+    fracA: () => fractalTile({ cx: 0, cy: 0, scale: 2.0, cx2: -0.8, cy2: 0.156, it: 100, julia: true, wob: 6, fade: 0.25, fSeed: 19 },
       [143, 180, 255], 0.05, 0.42, 45, 7.5, 512),  // 512px bake, drawn at 440 (downscale)
-    fracB: () => fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160 },
+    fracB: () => fractalTile({ cx: -0.745, cy: 0.16, scale: 0.20, it: 160, wob: 5, fade: 0.25, fSeed: 29 },
       [150, 168, 240], 0.06, 0.66, 55, 8.5, 1024), // 1024px bake, drawn at 760 (downscale)
     // EMBER: soft 2-octave magma braise (0.35+0.5n — the 0.25+0.75n variant
     // plate-rejected as a cloud pattern) under a web of FINE hairline cracks
