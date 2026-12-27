@@ -17,6 +17,12 @@ export function makeDirector() {
   };
 }
 
+// b59.27 (player, device): wave size vs the arrival rate — 1→2→3→4.
+// Exported pure so the smoke pins the step shape the player called for.
+export function spawnBatch(rate) {
+  return 1 + (rate > 2 ? 1 : 0) + (rate > 3 ? 1 : 0) + (rate > 4.5 ? 1 : 0);
+}
+
 // Difficulty multipliers for the current depth + elapsed time.
 export function depthScale(depth, time) {
   const t = time / 60; // minutes
@@ -24,7 +30,11 @@ export function depthScale(depth, time) {
     hp: 1 + (depth - 1) * 0.55 + t * 0.45,
     speed: 1 + (depth - 1) * 0.06 + t * 0.04,
     dmg: 1 + (depth - 1) * 0.3 + t * 0.22,
-    rate: 1 + (depth - 1) * 0.45 + t * 0.5,
+    // b59.27 (player, device): the 1→2 descent felt like a cliff. The
+    // per-level rate step was +0.45 — halved to +0.35 here, and the batch
+    // step below goes 1→2→3→4 instead of 1→3→4, so the descent lands as
+    // a 2× batch step at most, not a 3× one.
+    rate: 1 + (depth - 1) * 0.35 + t * 0.5,
   };
 }
 
@@ -120,7 +130,10 @@ export function directorUpdate(d, game, dt) {
     d.timer = interval * rand(0.7, 1.2);
     // One difficulty dial (ds.rate) drives both tempo and wave size; the old
     // depth>3 term double-counted depth and left minutes 1-3 at batch 1.
-    const batch = 1 + (ds.rate > 2 ? 2 : 0) + (ds.rate > 4 ? 1 : 0);
+    // b59.27 (player, device): stepped 1→2→3→4 — the old 1→3 jump fired
+    // at the exact moment the 1→2 descent shortened the interval, which
+    // is why level 2 read as "a wall of enemies" (a ~4× arrival cliff).
+    const batch = spawnBatch(ds.rate);
     for (let i = 0; i < batch && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d);
   }
 
