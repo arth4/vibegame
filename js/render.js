@@ -3462,7 +3462,12 @@ export class Renderer {
     } else if (pk.object === 'gemSliver') { // a small faceted sliver, bright
       const pts = starPts(x, y, 4, r * 1.15, r * 0.45, t * 0.5 + 0.4);
       fillPoly(ctx, pts, col); strokePoly(ctx, pts, Math.max(0.75, S), edge);
-      fillPoly(ctx, triPts([x, y - r * 0.95], [x + r * 0.45, y], [x, r * 0.2]), mixHex(col, '#ffffff', 0.5), 0.8); // the bright facet
+      // R59.12 (device bug): the third facet vertex was [x, r*0.2] — an ABSOLUTE
+      // screen y (≈2px), not y + r*0.2. The "bright facet" triangle was a needle
+      // from the top of the screen to the star: every Geode mote hung on a full-
+      // height vertical line. (Player: "the motes have a huge vertical coming
+      // off them — they disappear when I collect them.")
+      fillPoly(ctx, triPts([x, y - r * 0.95], [x + r * 0.45, y], [x, y + r * 0.2]), mixHex(col, '#ffffff', 0.5), 0.8); // the bright facet
       corePx(ctx, x - r * 0.15, y - r * 0.2, r * 0.22, '#ffffff');
     } else if (pk.object === 'oilDrop') { // a glossy amber drop — the foundry's lifeblood
       fillPoly(ctx, triPts([x, y - r * 0.9], [x - r * 0.5, y + r * 0.15], [x + r * 0.5, y + r * 0.15]), col);
