@@ -825,17 +825,24 @@ function checkState(g) {
   assert(g.bossAlive(), 'L: the Warden arrives at the 90s mark');
   g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
   assert(g.portals.length === 2, `L: the Warden's death opens TWO gates (${g.portals.length})`);
-  // Each a fixed walk away from the player (R41: a deliberate step, not a
-  // stumble — the collision push is the only thing that can move one).
+  // R59 (device): the gates flank the ARENA CENTER — the old player±260
+  // placement pivoted both gates toward the room center when the player
+  // stood near the rim, so they converged. Now: each in the room's middle
+  // area, symmetric about the center, and a real walk away from the player.
   for (const pt of g.portals) {
+    if (g.arena) {
+      const cd = Math.hypot(pt.x - g.arena.x, pt.y - g.arena.y);
+      assert(cd <= g.arena.r * 0.6, `L: each gate stands in the room's middle area (${cd.toFixed(0)}px from center vs r ${g.arena.r.toFixed(0)})`);
+    }
     const pd = Math.hypot(pt.x - p.x, pt.y - p.y);
-    assert(Math.abs(pd - CFG.portal.spawnDist) < 60, `L: each gate opens a walk away (${pd.toFixed(0)}px vs ${CFG.portal.spawnDist}px)`);
+    assert(pd >= 140, `L: each gate is a walk away from the player (${pd.toFixed(0)}px)`);
   }
-  // Two DISTINCT not-yet-visited worlds, one each side of the player.
+  // Two DISTINCT not-yet-visited worlds, flanking the room.
   const seen = new Set(g.worldPath);
   assert(g.portals[0].theme !== g.portals[1].theme, 'L: the two gates open onto different worlds');
   for (const pt of g.portals) assert(!seen.has(pt.theme), `L: each gate offers a not-yet-visited world (${pt.theme})`);
-  assert(Math.sign(g.portals[0].x - p.x) !== Math.sign(g.portals[1].x - p.x), 'L: the gates stand on opposite sides of the player');
+  const gap = Math.hypot(g.portals[0].x - g.portals[1].x, g.portals[0].y - g.portals[1].y);
+  assert(gap >= CFG.portal.r * 2 + 60, `L: the two gates stand well apart (${gap.toFixed(0)}px)`);
   const [ptA] = g.portals;
   // Waiting room: the clock is frozen, nothing spawns.
   const t0 = g.depthTimer;

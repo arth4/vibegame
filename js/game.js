@@ -1005,10 +1005,11 @@ export class Game {
             pool.splice(Math.floor(rand(0, pool.length)), 1)[0],
           ];
         } else picks = [this.pickTheme(this.theme)]; // every world seen: the old gate
-        // One each side of the player (right / left). R41 walls: a gate
-        // beyond the arena rim is unreachable (the player is clamped), so a
-        // side that falls outside pivots toward the room's center — always
-        // inside the rim.
+        // FE fold (R57): the single finale gate (the last unseen world)
+        // opens the way the player is already facing — no walk around the
+        // room for the campaign's best beat. R41 walls: a gate beyond the
+        // rim is unreachable, so a side that falls outside pivots toward
+        // the room's center.
         const place = (a) => {
           let x = p0.x + Math.cos(a) * CFG.portal.spawnDist;
           let y = p0.y + Math.sin(a) * CFG.portal.spawnDist;
@@ -1020,15 +1021,34 @@ export class Game {
           }
           return { x, y };
         };
-        // FE fold (R57): with two gates, left/right. With the single finale
-        // gate (the last unseen world), don't make the player walk around
-        // the room for the campaign's best beat — the door opens the way
-        // they are already facing.
-        const sides = picks.length === 2 ? [0, Math.PI] : [p0.facing];
-        this.portals = picks.map((theme, i) => {
-          const q = place(sides[i]);
-          return { x: q.x, y: q.y, t: 0, theme };
-        });
+        let placed;
+        if (picks.length === 2) {
+          // R59 (device): "the two portals spawn a bit too close together —
+          // spawn them roughly in the center of the walled area (but make
+          // sure not too close to the current player position)". The old
+          // player±260 placement pivoted BOTH gates toward the room center
+          // when the player stood near the rim, so they converged. Now the
+          // gates flank the ARENA CENTER along one axis — each in the room's
+          // middle area, symmetric, and the axis is picked so both gates
+          // stay a real walk away from the player.
+          const C = this.arena || { x: p0.x, y: p0.y };
+          const off = this.arena ? Math.min(CFG.portal.spawnDist, this.arena.r * 0.55) : CFG.portal.spawnDist;
+          const minP = Math.max(140, off * 0.85); // not too close to the player
+          const toP = Math.atan2(p0.y - C.y, p0.x - C.x);
+          const cands = [toP + Math.PI / 2, p0.facing, toP + Math.PI / 2 + 1.1, toP + Math.PI / 2 - 1.1];
+          let ax = cands[0];
+          for (const c of cands) {
+            const dx = Math.cos(c) * off, dy = Math.sin(c) * off;
+            if (inArena(C.x + dx, C.y + dy) && inArena(C.x - dx, C.y - dy) &&
+              Math.hypot(C.x + dx - p0.x, C.y + dy - p0.y) >= minP &&
+              Math.hypot(C.x - dx - p0.x, C.y - dy - p0.y) >= minP) { ax = c; break; }
+          }
+          const dx = Math.cos(ax) * off, dy = Math.sin(ax) * off;
+          placed = [{ x: C.x + dx, y: C.y + dy }, { x: C.x - dx, y: C.y - dy }];
+        } else {
+          placed = [place(p0.facing)];
+        }
+        this.portals = picks.map((theme, i) => ({ x: placed[i].x, y: placed[i].y, t: 0, theme }));
         // two gates must never stand inside each other (a rim fallback can
         // rotate one gate onto the other's line) — push them apart on the
         // perpendicular. QA note (R58): the d=0 case (both gates on the
