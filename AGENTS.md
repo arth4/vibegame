@@ -151,17 +151,24 @@ independent verdict: *beauty and visual identity*.
   variety. A batch of worlds that are all "the same glow in a new colour" is
   a failure even if each one passes its individual legibility floor.
 - **Point light: per-world exception only, never the default** — player
-  policy, R54 (refining the b45 ruling). The b45 ruling banned point lights
-  as a DEFAULT because a light on the player made every theme read as "a ball
+  policy, R54 (refined R56). The b45 ruling banned point lights as a
+  DEFAULT because a light on the player made every theme read as "a ball
   of light wearing a shape" and the themes blurred into each other. The
   player has since sanctioned point light **for a single world where the
-  character literally IS light** (first instance: the swamp firefly — its
-  lantern casts a pool on the mud). The constraints carry over: the light
-  must be **off the body** (cast on the ground/world, never a halo on the
-  silhouette), it needs a **visible source and a visible surface it lands
-  on**, and it should tie to a mechanic (the firefly pool scales with glow
-  fuel). Any future world adopting it must pass that same test on its own
-  merit; the FE's named candidates (R54) are the abyss angler lure and the
+  character literally IS light** (first instance: the swamp firefly). The
+  constraints, as refined by the device passes:
+  - **It must be a real light with a source and a reach** — the firefly
+    lantern casts a visible pool on the mud (a whisper is a failure: the
+    exception has to be seen to justify itself) and the light AFFECTS THE
+    BODY — warm on the segments nearest the lantern, fading toward the
+    head (R56 player call: "we want the light to affect the body, not
+    just silhouette").
+  - **The silhouette must stay solid** — the b45 constraint holds where
+    it mattered: a beetle lit by its own light, never a ball of light.
+  - **It should tie to a mechanic** — the firefly pool scales with glow
+    fuel (BRIGHT = wider pool), the breath matches the lantern phase.
+  Any future world adopting it must pass that same test on its own merit;
+  the FE's named candidates (R54) are the abyss angler lure and the
   inkwell's last-warm-light — both subtle, both world-true.
 - **No lockable tile period** — player directive, R44. A ground layer
   fails the moment the eye can say "it repeats every X px": no even

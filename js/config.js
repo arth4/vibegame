@@ -45,7 +45,9 @@ export const CFG = {
   xp: {
     basePerLevel: 6,
     growth: 1.22,        // softened so evolves keep arriving (was 1.32)
-    magnetBase: 120,       // light-mote pull radius (playtest: 78 felt small on a phone)
+    magnetBase: 90,        // light-mote pull radius (R56: 120→90 — the R38 lock
+                           // guarantees a started pull always collects, so the
+                           // old "safe" radius no longer earns its reach)
     magnetPull: 1100,
     // A caught mote's homing speed (R38): the pull that started can't be
     // dropped. Faster than any creature's drift so the commit reads as
@@ -194,6 +196,7 @@ export const CFG = {
     worlds: {
       ember: {
         bg0: '#3a1a08', bg1: '#7a3610', hue: 20, vign: '#120400',
+        tune: { spawn: 1.10, scale: 0.88 },   // R56 FE fold: hot embers: more, smaller, faster — a frantic opening pace
         // Ground layers: the tile bake (render.js makeTiles) owns the color —
         // it is baked into the canvas pixels; the table carries layout only.
         ground: [
@@ -211,6 +214,7 @@ export const CFG = {
       },
       frost: {
         bg0: '#16233c', bg1: '#3a5c8c', hue: 215, vign: '#050a12',
+        tune: { spawn: 0.70, scale: 1.15 },   // R56 FE fold: cold and sparse: fewer, bigger, slower — a deliberate freeze
         ground: [
           // R41 FE: the geode pockets are the farthest, biggest layer — the
           // non-repeating anchors that break the lattice's wallpaper grid.
@@ -244,6 +248,7 @@ export const CFG = {
       },
       abyss: {
         bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
+        tune: { spawn: 0.80, scale: 1.25 },   // R56 FE fold: the deep: fewer, bigger, slower deep-dwellers
         ground: [
           // re-shoot catch: like duneRipples, the flip mirrored the soft
           // blob field between cells (faint but visible density patch) —
@@ -268,6 +273,7 @@ export const CFG = {
       // contrast: dark things on a light ground, legible at a glance.
       inkwell: {
         bg0: '#cfc3a6', bg1: '#e8dfc8', hue: 42, vign: '#544628',
+        tune: { spawn: 0.85, scale: 1.15 },   // R56 FE fold: ink: fewer, heavier, slower blots on the page
         ground: [
           // oversized like the blots (clears the 1440 roster width): a
           // 700px mottle lattice on BRIGHT paper would be the next
@@ -297,6 +303,7 @@ export const CFG = {
       // white-hot charging body + striped FORM do the rest).
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
+        tune: { spawn: 1.25, scale: 0.80 },   // R56 FE fold: sweets: more, smaller, faster — a bouncy pace
         ground: [
           // R46 re-shoot: the per-cell FLIP on a tile whose cells are
           // dome-dominated left a lockable tone step at the cell boundary
@@ -312,7 +319,7 @@ export const CFG = {
           // into a visible fold line on each cell seam; mottle layers draw
           // unflipped (the flip only earns its keep on object fields).
           { tile: 'candyFudge', alpha: 0.08, s: 440, z: 0.06, drift: [3, 2], add: false, noflip: true }, // flat fudge mottle
-          { tile: 'sprinkles', alpha: 0.90, s: 420, z: 0.12, drift: [0, 0], add: false }, // solid jimmies (the fingerprint)
+          { tile: 'sprinkles', alpha: 0.58, s: 420, z: 0.12, drift: [0, 0], add: false }, // solid jimmies (the fingerprint) — R56 device: 0.90 was distracting + flooded the pickup channel; quieter
         ],
         dust: { color: '#ffc8e0', alpha: 0.06 },
         near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
@@ -328,6 +335,7 @@ export const CFG = {
       // A VISIBLE night (L* 29.2 — dimmer than frost, brighter than abyss).
       starlight: {
         bg0: '#100e2a', bg1: '#3e3a78', hue: 250, vign: '#050412',
+        tune: { spawn: 1.00, scale: 0.85 },   // R56 FE fold: comets: small, fast streaks across the sky
         ground: [
           // R42 fold (solid, not a glow pool): the nebula anchor is a FLAT
           // milky-way band (source-over), visible enough to see (FE cut was
@@ -352,6 +360,7 @@ export const CFG = {
       // green-teal (hue 152: clearly green against abyss's 190, neon's 200).
       circuit: {
         bg0: '#0c211a', bg1: '#2a5a44', hue: 152, vign: '#020806',
+        tune: { spawn: 1.15, scale: 0.85 },   // R56 FE fold: data: more, smaller, faster chips on the trace
         ground: [
           // R42 fold (solid, not a glow pool): flat die-substrate patches —
           // solder-mask regions, not pools of glow.
@@ -402,6 +411,7 @@ export const CFG = {
       // could walk through.
       garden: {
         bg0: '#08240e', bg1: '#245a1e', hue: 122, vign: '#020a04',
+        tune: { spawn: 1.15, scale: 0.95 },   // R56 FE fold: undergrowth: more small, quick bugs in the grass
         ground: [
           { tile: 'meadow', alpha: 0.30, s: 800, z: 0.05, drift: [1.5, 1], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 0.06, drift: [0, 0], add: false },    // dirt mottle (source-over)
@@ -423,6 +433,7 @@ export const CFG = {
       // meander with column anchors. Warm stone + gold: classical, sculpted.
       myth: {
         bg0: '#1c1510', bg1: '#4a3a28', hue: 36, vign: '#0a0604',
+        tune: { spawn: 0.65, scale: 1.40 },   // R56 FE fold: statuary: few, very big, slow marble sentinels
         ground: [
           // b43 self-review hierarchy: the MARBLE is the floor (v1 buried it
           // under bright column bars + gold dashed rails); the key is a faint
@@ -444,6 +455,7 @@ export const CFG = {
       // with plate/utensil anchors. Warm wood: domestic, every-day objects.
       pantry: {
         bg0: '#241408', bg1: '#5e3a1a', hue: 28, vign: '#0c0502',
+        tune: { spawn: 0.90, scale: 1.10 },   // R56 FE fold: the larder: fewer, chunkier, slower
         ground: [
           // b43 self-review: the cloth is the SURFACE (v1's 8-cell 0.16/0.5
           // grid read as a giant chessboard); crumbs rise to the mid layer;
@@ -473,6 +485,7 @@ export const CFG = {
         // itself disappeared. Now dark slate (abyss-adjacent, the dark end
         // of the band) with the chalk layer pushed to real contrast.
         bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
+        tune: { spawn: 1.05, scale: 0.90 },   // R56 FE fold: chalk: a quick, steady scrawl
         ground: [
           // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
           // the phone viewport in BOTH directions (1440 was still 2.2
@@ -508,6 +521,7 @@ export const CFG = {
         // base sand was one notch too dark for the "brightest ground in the
         // campaign" promise; true sun-bleached now (the dune arcs carry it).
         bg0: '#5f3d1c', bg1: '#b08a48', hue: 38, vign: '#1a0e04',
+        tune: { spawn: 0.60, scale: 0.85 },   // R56 FE fold: the open waste: sparse, small, skittish-fast
         ground: [
           // re-shoot catch: the global per-cell FLIP mirrored the broad arcs
           // between cells — a soft-brightness cell patch (visible rectangle
@@ -534,6 +548,7 @@ export const CFG = {
       // green agar; the Warden is a spiked virus.
       microbe: {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
+        tune: { spawn: 1.50, scale: 0.70 },   // R56 FE fold: the petri dish: a dense swarm of the tiny
         ground: [
           { tile: 'agarBase', alpha: 0.30, s: 700, z: 0.05, drift: [0.4, 0.3], add: false, noflip: true }, // agar gel mottle (anchor)
           { tile: 'agarRings', alpha: 0.12, s: 900, z: 0.07, drift: [0, 0], add: false },      // growth rings (faint)
@@ -605,6 +620,7 @@ export const CFG = {
       // (AC directive: flat dark circles = a form the batch hasn't had).
       swamp: {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
+        tune: { spawn: 0.85, scale: 1.10 },   // R56 FE fold: the bog: fewer, slower things that drift
         ground: [
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 0.05, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
@@ -630,6 +646,7 @@ export const CFG = {
       // (crystal growth is aperiodic — the R44 trap).
       crystal: {
         bg0: '#100a1c', bg1: '#2a1844', hue: 275, vign: '#050310',
+        tune: { spawn: 0.90, scale: 1.05 },   // R56 FE fold: the geode: a measured, resonant pace
         ground: [
           // pnoise QUANTISED to 4 flat levels = angular facets; aperiodic
           // noise, no lockable period. noflip: a quantised field is the
@@ -655,6 +672,7 @@ export const CFG = {
       // oil stains. The only boxy Warden in the campaign.
       mecha: {
         bg0: '#141210', bg1: '#2e2822', hue: 35, vign: '#070505',
+        tune: { spawn: 0.75, scale: 1.30 },   // R56 FE fold: the foundry: big, slow, deliberate gear-bots
         ground: [
           // BIG plates: 2-3px seams + rivets, the seam layout mirrors per
           // cell (flip) so no two neighbours match. Full-tile opaque: no

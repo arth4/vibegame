@@ -611,11 +611,19 @@ export class Game {
   }
 
   // Pre-scatter a ring of light so the opening seconds aren't dead air.
+  // R56 PLAYER CALL (device): the old ring (70-115px) sat INSIDE the magnet
+  // pull, so the opening motes vacuumed into the player before the first
+  // input. Now an ELLIPSE matched to the visible field (360x800 viewport:
+  // 180 half-width, 400 half-height), OUTSIDE the base magnet (90 after the
+  // R56 120→90 drop): every mote is on screen at spawn, but the player has
+  // to WALK to it — the first seconds are a tiny "go collect" beat, not
+  // free XP.
   dropWarmupMotes() {
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * TAU + rand(-0.3, 0.3);
-      const r = 70 + rand(0, 45);
-      this.motes.push({ x: this.player.x + Math.cos(a) * r, y: this.player.y + Math.sin(a) * r, vx: 0, vy: 0, value: 1, radius: 4, color: CFG.palette.mote, bob: rand(0, TAU) });
+      const rx = 150 + rand(0, 15); // < 180 half-width: on screen, > magnet+20
+      const ry = 200 + rand(0, 80); // < 400 half-height: on screen
+      this.motes.push({ x: this.player.x + Math.cos(a) * rx, y: this.player.y + Math.sin(a) * ry, vx: 0, vy: 0, value: 1, radius: 4, color: CFG.palette.mote, bob: rand(0, TAU) });
     }
   }
 

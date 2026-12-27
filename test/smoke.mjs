@@ -784,7 +784,7 @@ function checkState(g) {
   const p = g.player;
   p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0;
   const dt = 1 / 60;
-  const m = makeMote(p.x + 100, p.y, 1, CFG.palette.mote); // 100px < the 120px magnet
+  const m = makeMote(p.x + CFG.xp.magnetBase - 20, p.y, 1, CFG.palette.mote); // well inside the magnet pull
   g.motes.push(m);
   for (let i = 0; i < 10; i++) g.update(dt);
   assert(m.locked === true, `K: the magnet caught the mote (locked=${m.locked})`);
@@ -1139,6 +1139,31 @@ function checkState(g) {
   g.setTheme('swamp'); g.setIntensity(0.5); g.setBoss(true); g.setBoss(false); g.setTheme('mecha');
   assert(true, 'P: GameAudio no-ops headless (setTheme/setIntensity/setBoss safe without a context)');
   console.log(`P music bed | ${CFG.themes.active.length} worlds × musical identity + deterministic bounded bars + boss drive — all asserted`);
+}
+
+// Case Q — the warmup ring (R56 PLAYER CALL, device): "the motes around the
+// player are so close they get collected immediately… increase the radius so
+// the player actually has to move." Root cause: the old ring (70-115px) sat
+// INSIDE the 120px magnet pull (CFG.xp.magnetBase), so the opening motes
+// vacuumed in before the first input. The ring must now be (1) outside the
+// magnet, (2) on screen at spawn (phone field: 360x800 viewport), (3) still
+// close enough to be a "go collect" beat, not a fetch quest.
+{
+  const g = new Game();
+  g.setCamera(360, 800); // the phone field the ring is designed for
+  g.start();
+  const p = g.player;
+  const mag = CFG.xp.magnetBase;
+  assert(g.motes.length >= 6, 'Q: the warmup ring is scattered at start');
+  let dmin = 1e9, dmax = 0;
+  for (const m of g.motes) {
+    const d = Math.hypot(m.x - p.x, m.y - p.y);
+    dmin = Math.min(dmin, d); dmax = Math.max(dmax, d);
+    assert(d > mag, `Q: warmup mote at ${d.toFixed(0)}px is OUTSIDE the magnet pull (${mag}px) — no auto-collect`);
+    assert(Math.abs(m.x - p.x) < 180 && Math.abs(m.y - p.y) < 400, 'Q: warmup motes spawn on screen (phone field 180x400 half-extent)');
+  }
+  assert(dmax < 320, `Q: the farthest warmup mote (${dmax.toFixed(0)}px) stays a "go collect" beat, not a fetch quest`);
+  console.log(`Q warmup ring | 8 motes outside the magnet, on screen, reachable — all asserted (d ${dmin.toFixed(0)}-${dmax.toFixed(0)}px vs magnet ${mag})`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

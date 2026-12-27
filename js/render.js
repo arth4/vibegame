@@ -262,6 +262,7 @@ const SKINS = {
     // hue break off the field keeps the red hazard language while the
     // Warden (hue 0, size, telegraph) stays the loudest thing in the cave.
     enemy: { mote: '#ff5a6a', dart: '#ff4457', husk: '#e03a52', spitter: '#ff7080' },
+    enemyGlow: 0.6, // R56 device fold: tighten the swarm bloom so the ANGULAR form reads (was a glowy-blob at 3.1×)
     // R40 Art fix: the R39 ring (hue 20°, L255 9.9) measured ΔL −1.3 vs the
     // Warden's own red glow — a band with no edge. Mineral-vein teal keeps
     // the dark-ring tell (ΔL −50 below the body) with a 158° hue break.
@@ -293,6 +294,7 @@ const SKINS = {
   frost: {
     player: { body: '#ffc94d', core: '#fff0b3', heart: '#fff7e0', head: '#fffdf4' },
     enemy: { mote: '#6fd2ff', dart: '#8fffe8', husk: '#96a4ff', spitter: '#c07fff' },
+    enemyGlow: 0.6, // R56 device fold: tighten the swarm bloom so the CRYSTALLINE form reads (was a glowy-blob at 3.1×)
     warden: { spore: '#9fd8ff', ring: '#31587e', void: '#101f30' },
     proj: '#ffdf8f',
     // R41: warm gold — the only warm thing in an all-cool swarm (the R40
@@ -318,6 +320,7 @@ const SKINS = {
   abyss: {
     player: { body: '#ffd36a', core: '#fff3c4', heart: '#fff6d8', head: '#ffffff' },
     enemy: { mote: '#4fd2ff', dart: '#66ffd8', husk: '#7f9dff', spitter: '#a87fe8' },
+    enemyGlow: 0.6, // R56 device fold: tighten the swarm bloom so the SMOOTH/tendril form reads (was a glowy-blob at 3.1×)
     warden: { spore: '#7fe8d0', ring: '#5a4a7e', void: '#2a2140' },
     proj: '#ffd98a',
     // R41: the LANTERN — warm gold in the deep (the R40 teal dot was another
@@ -330,7 +333,12 @@ const SKINS = {
     shape: {
       mote: { spikes: 0, pulse: 0.25, pulseSpeed: 2.5, tendril: 1 },
       dart: { dartLen: 1.2, dartWid: 1.15, tipDot: 1 },
-      husk: { sides: 8, spin: 0.08, cracked: false, tendrils: 4 },
+      // R56 device fold: the hard 8-gon read as the SAME white-core-in-a-
+      // polygon as frost's crystal husk (a cross-world collision) AND broke
+      // the abyss's own "the deep has no hard edges" language (its mote +
+      // spitter are already 0-spike/tendril). A soft broken ring + hanging
+      // tendrils is organic, and now clearly distinct from frost's sharp gem.
+      husk: { ringGap: 0.7, spin: 0.08, cracked: false, tendrils: 4 },
       spitter: { sides: 0, mouthGlow: 1.6, lure: 1 },
       // b44 rep pass (Art Critic): the stretched 6-spike orb read "a spiky
       // sun — no body, no tail, no maw". Now THE LEVIATHAN — a long
@@ -406,7 +414,7 @@ const SKINS = {
       warden: { object: 'candyStriped' },
       player: { segShape: 'gummy', tailStretch: 1.1, tailWide: 1.1 },
       proj: { stretchMul: 1.15, wideMul: 1.1, form: 'gummyShot' },
-      pickup: { object: 'wrapCandy' },
+      pickup: { object: 'wrapCandy', ring: true },  // R56 AC fold: confetti floods the pickup channel — a ring escapes it
       portal: { object: 'candyGate' },
     },
   },
@@ -424,7 +432,7 @@ const SKINS = {
       warden: { object: 'pulsar' },
       player: { segShape: 'star', tailStretch: 1.5 }, // the longest tail of the campaign
       proj: { stretchMul: 1.35, wideMul: 0.9, form: 'starShot' },
-      pickup: { object: 'starPick' },
+      pickup: { object: 'starPick', ring: true },  // R56 AC fold: the starfield floods the pickup channel — a ring escapes it
       portal: { object: 'starGate' },
     },
   },
@@ -490,7 +498,7 @@ const SKINS = {
       warden: { object: 'hornet' },
       player: { segShape: 'ladybug', tailStretch: 1.0 },
       proj: { stretchMul: 1.1, wideMul: 1.1, form: 'seedShot' },
-      pickup: { object: 'berry' },
+      pickup: { object: 'berry', ring: true },  // R56 AC fold: the pollen field floods the pickup channel (same as candy's confetti) — a ring escapes it
       portal: { object: 'flowerGate' },
     },
   },
@@ -679,7 +687,13 @@ const SKINS = {
     // point-light exception), so the ground under the beetle is lit — the
     // body can read as a DARK beetle against its own light (one step down
     // from b49: the pool, not the body colour, is what makes it visible).
-    player: { body: '#5c4517', core: '#ffd84d', heart: '#fff4d8', head: '#6e5426' },
+    // R56 AC fold (b56 re-shoot): the dark-body-against-pool read FAILED on
+    // device-scale — the firefly was a near-invisible brown smudge (the pool
+    // alone doesn't carry it). The player's R56 call ("the light affects the
+    // BODY") points the other way: lift the body to a visible warm brown so
+    // the lantern-lit beetle reads against the mud on its own. The body-light
+    // (tail warmest) + the pool stay — now they light a body you can see.
+    player: { body: '#8a6420', core: '#ffd84d', heart: '#fff4d8', head: '#7a5a20' },
     // R54 device pass: "couldn't see my projectile / what things were" — the
     // old tan midges (hue ~40, low sat) sat ON the mud-green (hue ~110) at
     // near-equal value: invisible. Now BRIGHT RUST-AMBER (hue ~30, pushed
@@ -2737,6 +2751,14 @@ export class Renderer {
           const r = Math.max(m.radius * S * 1.8, 2.2);            // CSS px (probe-verified)
           this.glow(x, y, (r * 2.2) / S, col, 0.15);             // rim light (glow scales by S internally)
           this.drawPickupObject(ctx, x, y, r, pk, col);
+          if (pk.ring) { // R56 AC fold: in candy (confetti) and starlight (starfield) the GROUND is a field of dots at pickup size and colour — the staged pickup can't escape it by hue or size. A standing ring (the background is dots/stars, never a ring) makes the "want" target legible in one breath. Same radius as the relight ring so the two read as one grammar.
+            const pulse = 0.55 + 0.45 * Math.sin(this.bgTime * 3 + m.bob);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = withAlpha(mixHex(col, '#ffffff', 0.5), 0.42 * pulse);
+            ctx.lineWidth = Math.max(1, 1.3 * S);
+            ctx.beginPath(); ctx.arc(x, y, (m.radius + 6) * S, 0, TAU); ctx.stroke();
+            ctx.globalCompositeOperation = 'source-over';
+          }
         } else {
           this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
           this.core(x, y, 2, moteC);
@@ -3907,11 +3929,16 @@ export class Renderer {
     // the glow mechanic made visible in this one world).
     if (this.game.theme === 'swamp') {
       const lp = 0.6 + 0.4 * Math.sin(this.bgTime * 5 + 1);
-      const pr = p.radius * (38 + 20 * glowFrac) * S * (0.92 + 0.08 * lp);
+      // R56 device pass: the first pool (center ~0.2 alpha) read as a whisper
+      // on the mud — the sanctioned exception had to be VISIBLE to justify
+      // itself. Doubled: a warm pool the size of the beetle's own light reach,
+      // bright at the point under the lantern. The body stays dark — a dark
+      // beetle on lit mud is exactly the contrast the pool exists to make.
+      const pr = p.radius * (52 + 30 * glowFrac) * S * (0.92 + 0.08 * lp);
       const pa = (0.75 + 0.25 * lp);
       const pg = ctx.createRadialGradient(x, y, 0, x, y, pr);
-      pg.addColorStop(0, `rgba(255, 216, 92, ${(0.17 + 0.09 * glowFrac) * pa})`);
-      pg.addColorStop(0.55, `rgba(255, 190, 58, ${(0.08 + 0.05 * glowFrac) * pa})`);
+      pg.addColorStop(0, `rgba(255, 216, 92, ${(0.38 + 0.18 * glowFrac) * pa})`);
+      pg.addColorStop(0.55, `rgba(255, 190, 58, ${(0.17 + 0.10 * glowFrac) * pa})`);
       pg.addColorStop(1, 'rgba(255, 170, 40, 0)');
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, pr, 0, TAU); ctx.fill();
@@ -4181,11 +4208,21 @@ export class Renderer {
             ctx.fill(); ctx.stroke();
             ctx.restore();
           }
+          // R56 device pass (player): "we want the light to affect the body,
+          // not just silhouette" — the lantern spills warm light across the
+          // beetle: strongest on the tail segment (the lantern's own, on its
+          // own breath phase), fading toward the head. The dark edge stroke
+          // stays, so the silhouette is still a solid beetle — a body LIT by
+          // its own light, not a ball of light (the b45 constraint holds
+          // where it mattered).
+          const lpL = 0.6 + 0.4 * Math.sin(t * 5 + 1); // same phase as the pool + halo
+          const litW = i === 2 ? (0.30 + 0.22 * lpL) : i === 1 ? 0.16 : 0.08;
+          const bodyLit = mixHex(bodyC, '#ffb340', litW);
           const body = roundedRectPts(bx, by, rPx * 1.9, rPx * 1.15, rPx * 0.55, a); // b49: bigger; the body colour is lifted in the skin so it no longer vanishes on the bog
-          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+          fillPoly(ctx, body, bodyLit); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
           if (i === 0) { // head: a small cap + a white eye + elbowed antennae (b49: the beetle silhouette)
             const hd = discPts(bx + c * rPx * 0.9, by + s * rPx * 0.9, rPx * 0.55);
-            fillPoly(ctx, hd, bodyC); strokePoly(ctx, hd, Math.max(0.75, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
+            fillPoly(ctx, hd, bodyLit); strokePoly(ctx, hd, Math.max(0.75, 1 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
             for (const off of [-1, 1]) // two elbowed antennae
               line(ctx, bx + c * rPx * 1.2, by + s * rPx * 1.2,
                 bx + c * rPx * 1.75 - s * off * rPx * 0.45, by + s * rPx * 1.75 + c * off * rPx * 0.45,
@@ -4389,7 +4426,15 @@ export class Renderer {
     // telegraph) + the red arch ring + the red telegraph line carry the
     // danger read. Glow worlds keep the halo exactly as before.
     if (!(this.skin.material === 'object')) {
-      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, 0.95 * ph);
+      // R56 device fold (user: "ember/frost/abyss enemies all look the same —
+      // that glowy-blob look"): the universal 3.1× halo was so large it
+      // swallowed the silhouette, so the three glow worlds read as the SAME
+      // glow in three colours (the R42 failure, now on the enemy channel).
+      // A per-skin `enemyGlow` (default 1.0) tightens the non-Warden bloom so
+      // the world's FORM reads — ember angular, frost crystalline, abyss
+      // smooth/tendril. The Warden keeps 3.4×: it must stay the loudest thing.
+      const eg = this.skin.enemyGlow ?? 1;
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * ph);
     }
 
     switch (e.kind) {
