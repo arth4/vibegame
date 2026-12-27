@@ -4980,7 +4980,7 @@ export class Renderer {
           // below (arch rings, telegraph line, charge, shockwave) is
           // untouched. ang = the facing (toward the player).
           const wAng = Math.atan2(this.game.player.y - e.y, this.game.player.x - e.x);
-          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng);
+          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng, e.wellAmt || 0);
         } else {
           // slow-rotating spikes — the world's cut of the boss's silhouette
           // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
@@ -6129,7 +6129,7 @@ export class Renderer {
   // rings, telegraph line, charge, shockwave) is drawn by the
   // shipped case around this call. color is the pre-lerped hazard red
   // (the probe pipeline re-lerps toward #ffd7d7 here, verbatim). r CSS px.
-  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0) {
+  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0, well = 0) {
     const ctx = this.ctx;
     const t = this.bgTime;
     // color is the caller's PRE-lerped hazard red: drawEnemy already lerps
@@ -6547,17 +6547,25 @@ export class Renderer {
       // from the limb (the corona) — their radius pulses, so they never
       // form a locked circle. No spots, no white crater, no face.
       const pulse = 1 + 0.04 * Math.sin(t * 0.9);
-      const R = r * 1.5 * pulse;
+      // b59.25 (FE act): THE STAR FALLS — while the well is live the star
+      // SWELLS a visible step and RED-SHIFTS: deeper red, everything else
+      // holding. Deliberately the OPPOSITE of the phase heat-tint (which
+      // goes white-hot as the fight heats) — the two tints pull opposite
+      // ways and can never be confused. The corona goes quiet: the
+      // energy is going IN.
+      const R = r * 1.5 * pulse * (1 + 0.16 * well);
+      const bodyW = well > 0 ? mixHex(bodyC, '#8a1020', 0.5 * well) : bodyC;
+      const flareMul = 1 - 0.45 * well;
       for (let i = 0; i < 4; i++) {
         const a = t * 0.12 + (i / 4) * TAU;
-        const fl = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.1));
+        const fl = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.1))) * flareMul;
         strokeArc(ctx, x, y, R * 1.05 + fl * R * 0.4, a - 0.8 * fl, a + 0.8 * fl, Math.max(2, 5 * S), '#ff9638', 0.5 * fl, true);
         strokeArc(ctx, x, y, R * 1.03 + fl * R * 0.24, a - 0.45 * fl, a + 0.45 * fl, Math.max(1.5, 3 * S), '#ffd27a', 0.55 * fl, true);
       }
       const body = discPts(x, y, R);
-      fillPoly(ctx, body, bodyC);                                  // dark limb
-      fillPoly(ctx, discPts(x, y, R * 0.78), mixHex(bodyC, '#ff9638', 0.45), 0.92); // warm mid
-      fillPoly(ctx, discPts(x, y, R * 0.45), mixHex(bodyC, '#ffd27a', 0.5), 0.92);  // bright heart
+      fillPoly(ctx, body, bodyW);                                  // dark limb (red-shifted)
+      fillPoly(ctx, discPts(x, y, R * 0.78), mixHex(bodyW, '#ff9638', 0.45), 0.92); // warm mid
+      fillPoly(ctx, discPts(x, y, R * 0.45), mixHex(bodyW, '#ffd27a', 0.5), 0.92);  // bright heart (holds — the contrast is the read)
       strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
       // the photosphere limb — continuous, hugging the disc (additive)
       strokeArc(ctx, x, y, R * 0.98, 0, TAU, Math.max(1.5, 2.5 * S), '#ffb060', 0.55, true);

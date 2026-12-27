@@ -243,6 +243,7 @@ export class GameAudio {
     this._killLive = 0;
     this._dimmed = false; // the deep choice's theatrical dark bed (R48: the dim state is gone)
     this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
+    this._well = false;   // b59.25 (FE act): THE STAR FALLS — the boss bed is red-shifted
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
     this._lastOverdrive = -1; // OVERDRIVE-crossing chime (b57 rename): 1.2s floor against threshold flapping
@@ -525,6 +526,7 @@ export class GameAudio {
 
   stopMusic() {
     this._musicWanted = false;
+    this._well = false; // b59.25 (QA N1): the red-shift dies with the bed — a retry must not start red-shifted
     if (!this._ok || !this._musicOn || !this._ctx) return;
     this._musicOn = false;
     clearInterval(this._seqTimer); this._seqTimer = null;
@@ -600,6 +602,23 @@ export class GameAudio {
       this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1), t, 0.8);
     } catch (e) {}
     this._restartSeq(); // the drive in, the release back — always a tier change
+  }
+
+  // b59.25 (FE act): THE STAR FALLS — the music RED-SHIFTS with the well.
+  // While the star is swelling/holding, the whole boss bed glides down a
+  // SEMITONE — pad, plucks, bass pluck, kick, and the tempo — the red
+  // giant's collapse you hear in your ears at phone-speaker volume (the
+  // tell FE asked for). It snaps back on the collapse. No-ops when the
+  // state is unchanged, so game.update can call it every frame.
+  setWell(on) {
+    const v = !!on;
+    if (v === this._well) return;
+    this._well = v;
+    if (!this._ok || !this._musicOn || !this._ctx) return;
+    try {
+      if (this._pad && this._chordIdx != null) this._setChord(this._chordIdx); // the pad glides (0.35s)
+    } catch (e) {}
+    this._restartSeq(); // the tempo drops the step with the pitch
   }
 
   // R55: key the bed to a world. Safe before the bed starts (just remembers),
@@ -851,7 +870,8 @@ export class GameAudio {
   _setChord(k) {
     if (!this._ok || !this._ctx || !this._pad) return;
     const th = MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon;
-    const r = th.root, kse = th.scale[k % th.scale.length];
+    const r = th.root * (this._well ? Math.pow(2, -1 / 12) : 1); // b59.25: the red-shift
+    const kse = th.scale[k % th.scale.length];
     const roles = [0, 0, 7, 12, this._thirdInt, 24, 24 + this._thirdInt, 31];
     const t = this._ctx.currentTime;
     this._pad.oscs.forEach((o, i) => {
@@ -891,6 +911,7 @@ export class GameAudio {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     clearInterval(this._seqTimer);
     this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0);
+    if (this._well) this._pattern.bpm *= Math.pow(2, -1 / 12); // b59.25: the drive drops the step with the pitch
     this._stepIdx = 0;
     this._seqTimer = setInterval(() => this._stepTick(), Math.max(90, 60000 / (this._pattern.bpm * 4)));
   }
@@ -906,14 +927,15 @@ export class GameAudio {
     const bar = this._pattern || buildBar(this._themeKey, this._tier(), this._barNo);
     const idx = this._stepIdx;
     const swing = (th.swing && idx % 2 === 1) ? th.swing * 0.12 : 0;
+    const wr = this._well ? Math.pow(2, -1 / 12) : 1; // b59.25: the red-shift (a semitone down)
     try {
       if (bar.pulse[idx]) {
         const strong = idx % 4 === 0;
         // R59.9 (device): "double bass and percussion volume" — the kick
         // 0.38/0.18 → 0.76/0.36.
-        this._tone({ t, type: 'sine', f0: th.root * 0.5, f1: th.root * 0.32, dur: 0.3, gain: strong ? 0.76 : 0.36, attack: 0.004 }, this._musicGain);
+        this._tone({ t, type: 'sine', f0: th.root * 0.5 * wr, f1: th.root * 0.32 * wr, dur: 0.3, gain: strong ? 0.76 : 0.36, attack: 0.004 }, this._musicGain);
         if (this._boss && strong)
-          this._tone({ t, type: 'sine', f0: th.root * 0.25, f1: th.root * 0.17, dur: 0.24, gain: 0.32, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2: 0.16 → 0.32)
+          this._tone({ t, type: 'sine', f0: th.root * 0.25 * wr, f1: th.root * 0.17 * wr, dur: 0.24, gain: 0.32, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2: 0.16 → 0.32)
       }
       if (this._boss) {
         // R59.3 (device): "make the warden music more exciting — a bass
@@ -922,7 +944,7 @@ export class GameAudio {
         // cycle (this._chordIdx) an octave below the melody, in triangle —
         // a plucky low line that MOVES with the harmony under the fight.
         const ch = this._chordIdx != null ? th.scale[this._chordIdx % th.scale.length] : 0;
-        const bf = th.root * 2 * Math.pow(2, ch / 12);
+        const bf = th.root * 2 * Math.pow(2, ch / 12) * wr;
         this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.44, attack: 0.003 }, this._musicGain); // R59.9 (device): ×2 — 0.22 → 0.44
         if (idx % 4 === 2) // the HAT on the offbeat ("and"): the percussive element — 7kHz, dry, tight
           this._noiseHit({ t, dur: 0.045, gain: 0.12, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 (device): ×2 — 0.06 → 0.12
@@ -933,7 +955,7 @@ export class GameAudio {
         // abyss/ocean/swamp crawl two octaves under the default,
         // microbe/crystal/starlight/candy/pantry float above.
         const base = th.root * (th.oct || (th.root < 61 ? 4 : 3));
-        const f = base * Math.pow(2, th.scale[deg] / 12);
+        const f = base * Math.pow(2, th.scale[deg] / 12) * wr;
         const stacc = this._boss;
         // b57 (device): dur 0.7 → 0.9 — at calm tempo a step is ~210ms, so
         // the note's release overlaps its neighbour and the phrase connects.

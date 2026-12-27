@@ -244,6 +244,15 @@ function updateWarden(e, game, dt, ang) {
           e.strikeAng = rand(0, TAU);
           game.audio.play('shockwaveTelegraph');
         }
+        else if (k === 'well') {
+          // b59.25 (FE act): THE STAR FALLS — the red giant doesn't lunge,
+          // it COLLAPSES. Swell (the tell) → hold (the room leans) →
+          // collapse (the implosion, the snap-back breath). The pull
+          // scales with e.wellAmt, so it ramps in over the tell.
+          e.state = 'wellSwell';
+          e.stateT = CFG.warden.acts.well.swell;
+          e.wellAmt = 0;
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -387,6 +396,41 @@ function updateWarden(e, game, dt, ang) {
     return;
   }
 
+  if (e.state === 'wellSwell') {
+    // b59.25 (FE): the TELL — the star swells a visible step and red-shifts
+    // (render reads e.wellAmt), while the pull ramps in with it. The room
+    // is leaning before the pull ever touches the player.
+    const w = CFG.warden.acts.well;
+    e.wellAmt = clamp(1 - e.stateT / w.swell, 0, 1);
+    if (e.stateT <= 0) { e.state = 'wellHold'; e.stateT = w.hold; }
+    return;
+  }
+
+  if (e.state === 'wellHold') {
+    // b59.25 (FE): the pull is live (game.js / updateMote / updateEProj
+    // read e.wellAmt). The star holds nearly still — a red giant doesn't
+    // chase — drifting in at 0.15×. It throws nothing: the pressure
+    // inverts from "dodge the verb" to "hold your position".
+    e.wellAmt = 1;
+    moveToward(e, p, e.speed * 0.15 * rest, dt);
+    if (e.stateT <= 0) { e.state = 'wellCollapse'; e.stateT = CFG.warden.acts.well.collapse; }
+    return;
+  }
+
+  if (e.state === 'wellCollapse') {
+    // b59.25 (FE): the implosion — the star snaps back to size (wellAmt
+    // → 0, the pull fades out with it), the music snaps back, and the
+    // fight exhales for a beat before the normal verb pool resumes.
+    const w = CFG.warden.acts.well;
+    e.wellAmt = clamp(e.stateT / w.collapse, 0, 1);
+    if (e.stateT <= 0) {
+      e.wellAmt = 0;
+      e.state = 'chase';
+      e.stateT = rand(1.6, 2.6) * tempo;
+    }
+    return;
+  }
+
   if (e.state === 'phase') {
     // A3: untargetable for a moment (see game.js projectile/aim skips). It
     // drifts at 0.4x toward the player rather than freezing — a frozen
@@ -525,6 +569,19 @@ export function updateEProj(p, game, dt) {
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.life -= dt;
+  // b59.25 (FE): THE STAR FALLS — the well bends the room's stray shots
+  // too, so the pull is WITNESSED by everything in the frame.
+  const w = game.wellSource;
+  if (w) {
+    const R = CFG.warden.acts.well.radius;
+    const dx = w.x - p.x, dy = w.y - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 1 && d < R) {
+      const f = CFG.warden.acts.well.projForce * (1 - d / R) * (w.wellAmt || 0);
+      p.vx += (dx / d) * f * dt;
+      p.vy += (dy / d) * f * dt;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -565,6 +622,21 @@ export function updateMote(m, game, dt) {
     // damping so they don't rocket
     m.vx *= Math.pow(0.9, dt * 60);
     m.vy *= Math.pow(0.9, dt * 60);
+  }
+  // b59.25 (FE): THE STAR FALLS — the room leans: un-locked motes drift
+  // toward the well (the pull WITNESSED before it touches the player;
+  // their damping caps the lean at ~0.15× the force — a drift, not a
+  // rocket).
+  const ws = game.wellSource;
+  if (!m.locked && ws) {
+    const R = CFG.warden.acts.well.radius;
+    const dx = ws.x - m.x, dy = ws.y - m.y;
+    const d = Math.hypot(dx, dy);
+    if (d > 1 && d < R) {
+      const f = CFG.warden.acts.well.moteForce * (1 - d / R) * (ws.wellAmt || 0);
+      m.vx += (dx / d) * f * dt;
+      m.vy += (dy / d) * f * dt;
+    }
   }
   m.x += m.vx * dt;
   m.y += m.vy * dt;

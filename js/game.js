@@ -13,7 +13,7 @@ import {
 import { makeDirector, directorUpdate, depthScale } from './director.js';
 import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
-const NOOP = { play() {}, setIntensity() {}, setDim() {}, startMusic() {}, stopMusic() {}, muted: false };
+const NOOP = { play() {}, setIntensity() {}, setDim() {}, setWell() {}, startMusic() {}, stopMusic() {}, muted: false };
 
 // beaconTint reads every held card for build identity — the deep's three are
 // rule-inversions too and must telegraph like the pool's (looked up once, not
@@ -334,6 +334,17 @@ export class Game {
     // Enemies
     for (const e of this.enemies) updateEnemy(e, this, dt);
     this.updateWard(dt);
+    // b59.25 (FE act): THE STAR FALLS — this frame's well source. During
+    // the swell + hold the star's pull bends the player, the motes and
+    // the stray shots; the collapse is the fade-out. This ALSO drives the
+    // music's red-shift: the whole boss bed glides down a semitone while
+    // the star is up (setWell no-ops when unchanged, so per-frame is free)
+    // and snaps back the moment the collapse starts — the tell in the
+    // ears. A Warden killed mid-well simply stops matching, so the
+    // shift always ends even if the states never run to completion.
+    const ws = this.enemies.find((e) => e.boss && (e.state === 'wellSwell' || e.state === 'wellHold' || e.state === 'wellCollapse')) || null;
+    this.wellSource = ws;
+    this.audio.setWell(!!ws && ws.state !== 'wellCollapse');
     // Scorch (b57): the burn ticks in sim time — it freezes with the world,
     // like everything. Kills credit normally (the burn IS your damage).
     if (this.player.stats.scorch) {
@@ -512,6 +523,25 @@ export class Game {
     p.vy = damp(p.vy, tvy, 22, dt);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    // b59.25 (FE act): THE STAR FALLS — the well bends YOU. A weak, slow
+    // current, strongest at the star's near side, gone at its radius; the
+    // well itself NEVER damages (the room does: drift into the star, a
+    // charge line, the swarm). INVARIANT (the fairness guarantee): the
+    // near-side drift (150 px/s) is under your own 290, so holding the
+    // stick directly away from the star always wins — you're swimming
+    // upstream, not losing your movement. DASHING puts you fully outside
+    // the current: the counter costs the dash you already pay.
+    if (this.wellSource && !p.dashActive) {
+      const w = this.wellSource;
+      const dx = w.x - p.x, dy = w.y - p.y;
+      const d = Math.hypot(dx, dy);
+      const R = CFG.warden.acts.well.radius;
+      if (d > 1 && d < R && (w.wellAmt || 0) > 0) {
+        const f = CFG.warden.acts.well.force * (1 - d / R) * w.wellAmt;
+        p.x += (dx / d) * f * dt;
+        p.y += (dy / d) * f * dt;
+      }
+    }
     // The arena rim (R41): a hard wall, no bounce — kiting ends here. A
     // dash can overshoot the rim; the clamp simply brings you back.
     if (this.arena) {

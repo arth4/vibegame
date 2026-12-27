@@ -600,7 +600,7 @@ export const CFG = {
       // cave swarm (the red giant included).
       space: {
         bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
-        tune: { spawn: 0.8, scale: 1.3, verbs: { phase: 1.3 } },   // R44: roomier belt; R58.8: adrift — the giant DRIFTS (A3 phase accent)
+        tune: { spawn: 0.8, scale: 1.3, verbs: { phase: 1.3 }, acts: { 2: { verb: 'well' } } },   // R44: roomier belt; R58.8: adrift — the giant DRIFTS (A3 phase accent); b59.25 (FE act): THE STAR FALLS from phase 2 — an invisible force is the hardest read in the batch, so it's earned
         ground: [
           { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 1.0, drift: [0.8, 0.3], add: true },   // stars + dust (anchor, additive)
           { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 1.0, drift: [0.3, 0.1], add: true }, // milky haze (additive)
@@ -841,6 +841,7 @@ export const CFG = {
       strike: { weight: 0.22, windup: 0.8, width: 46, dmgMul: 1.5 }, // storm: the Tempest CALLS THE WEATHER — a channel through your LAST position; cross it in the 0.8s or eat it (dmg rides the Warden's tier)
       statues: { n: 2, scale: 2.2, speedMul: 1 / 3, hpMul: 1.6, dmgMul: 1.2 }, // myth: the temple CONSCRIPTS ITS OWN STATUES — two GIANT slow sentinels (husk 20 → 44: a full size class above the world's own 1.4-scaled husks at 28, a step under the Warden's 56) instead of the mote ring
       scoop: { telegraph: 1.0, speedMul: 0.65, radiusMul: 1.35 }, // pantry: the Spoon SCOOPS — same lunge, longer windup, slower sweep, wider ladle
+      well: { weight: 0.30, swell: 0.9, hold: 2.5, collapse: 0.9, radius: 460, force: 150, moteForce: 160, projForce: 80 }, // space: the red giant THE STAR FALLS (b59.25, FE act) — it doesn't lunge, it COLLAPSES: swell (0.9s tell — the star grows a visible step and red-shifts) → hold (2.5s — the room leans: player drift at the near side = force px/s, half the player's 290, so holding the stick directly away ALWAYS wins) → collapse (0.9s implosion, the snap-back breath). The well never damages — the ROOM does (drift into the star, a charge line, the swarm). Motey witnesses drift at moteForce (their damping caps the terminal lean), stray shots bend at projForce. Dashing puts you outside the current — the counter.
     },
     warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
                       // suddenly appeared" — the last 4s before the 90s mark carry a

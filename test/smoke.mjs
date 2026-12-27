@@ -597,7 +597,7 @@ function checkState(g) {
   p.dashCd = 0; p.dashActive = false; p.dashT = 0;
   const shots = { n: 0 };
   const oldAudio = g.audio;
-  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, setIntensity() {}, setDim() {}, startMusic() {}, stopMusic() {}, muted: false };
+  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, setIntensity() {}, setDim() {}, setWell() {}, startMusic() {}, stopMusic() {}, muted: false };
   const ft = makeEnemy('mote', p.x + 300, p.y, 1);
   ft.hp = 1e9; ft.maxHp = 1e9;
   g.enemies.push(ft);
@@ -1865,8 +1865,64 @@ function checkState(g) {
     assert(w.state === 'charge', `S: the long windup resolves into the scoop (${w.state})`);
     assert(w.radius > w.radius0 * 1.3, `S: the ladle is WIDE (radius ${w.radius.toFixed(1)} vs ${w.radius0.toFixed(1)})`);
   }
+  // b59.25: the red giant's THE STAR FALLS — the new verb `well` (phase 2+).
+  // The well NEVER damages: the player drifts (the room leans), motes and
+  // stray shots witness it, and DASHING breaks the pull. The fairness
+  // invariant is the config numbers: the near-side drift must stay under
+  // the player's own speed (holding the stick away always wins).
+  g.theme = 'space';
+  assert(!gate('space', 0, 'well') && !gate('space', 1, 'well'), 'S: the well is never in the phase-0/1 read');
+  assert(gate('space', 2, 'well') && gate('space', 3, 'well'), 'S: the red giant owns the well from phase 2');
+  assert(!gate('ocean', 3, 'well') && !gate('candy', 3, 'well'), 'S: acts are world-owned — no other world gets the well');
+  assert(CFG.warden.acts.well.force < CFG.player.speed, `S: the fairness invariant — the near-side drift (${CFG.warden.acts.well.force}) is under the player's own speed (${CFG.player.speed})`);
+  {
+    const w = makeEnemy('warden', p.x + 380, p.y, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 2;
+    w.state = 'wellSwell'; w.stateT = CFG.warden.acts.well.swell;
+    w.wellAmt = 0;
+    g.enemies.push(w);
+    g.update(1 / 60);
+    assert(w.wellAmt > 0 && w.wellAmt < 1, `S: the swell is the tell — the pull ramps in (wellAmt ${w.wellAmt.toFixed(2)})`);
+    let guard = 0;
+    while (w.state === 'wellSwell' && guard++ < 70) g.update(1 / 60); // 0.9s = 54 frames
+    assert(w.state === 'wellHold' && w.wellAmt === 1, `S: the swell resolves into the full-pull hold (${w.state}, wellAmt ${w.wellAmt})`);
+    // the room leans: a resting player DRIFTS toward the star...
+    p.invuln = 1;
+    const px0 = p.x;
+    for (let i = 0; i < 3; i++) g.update(1 / 60);
+    assert(p.x > px0 + 0.8, `S: the well bends the player — drift toward the star (${(p.x - px0).toFixed(2)}px)`);
+    // ...and the well itself NEVER damages (the room does: contact, charge, swarm)
+    p.invuln = 0;
+    const hp0 = p.hp;
+    for (let i = 0; i < 5; i++) g.update(1 / 60);
+    assert(p.hp === hp0, 'S: the well does no damage — the room does');
+    // the counter: DASHING puts you outside the current — the drift is gone,
+    // a full dash away from the star with nothing fighting back
+    const px1 = p.x;
+    p.dashActive = true; p.dashT = 0.5; p.dashDir = { x: -1, y: 0 }; // away (the star is at +x)
+    g.update(1 / 60);
+    assert(p.x < px1 - 4, `S: dash breaks the pull — moving away at dash speed unopposed (${(p.x - px1).toFixed(1)}px)`);
+    p.dashActive = false; p.dashT = 0;
+    // the WITNESS: the room leans too — a mote past the star and a stray
+    // Warden shot flying away from it both bend toward the well
+    // (magnet parked for the block: the test is about the well, not XP)
+    const magnetSave = p.stats.magnet; p.stats.magnet = 0;
+    const m = makeMote(w.x + 130, p.y, 1);
+    m.vx = 0; m.vy = 0; m.locked = false;
+    g.motes.push(m);
+    const sp = makeEProj(w.x + 130, p.y, 0, { speed: 150, dmg: 1, radius: 7, life: 3, color: '#ff8a8a', boss: true });
+    g.enemyProjectiles.push(sp);
+    g.update(1 / 60);
+    assert(m.vx < 0, `S: the room is WITNESSED — the mote leans toward the star (vx ${m.vx.toFixed(2)})`);
+    assert(sp.vx < 150, `S: the stray shot bends into the well (vx ${sp.vx.toFixed(1)} < 150)`);
+    p.stats.magnet = magnetSave;
+    // the implosion: the hold runs out, the star snaps back, the fight exhales
+    guard = 0;
+    while (w.state !== 'chase' && guard++ < 250) g.update(1 / 60);
+    assert(w.state === 'chase' && w.wellAmt === 0, `S: the collapse snaps the star back and returns to the hunt (${w.state}, wellAmt ${w.wellAmt})`);
+  }
   checkState(g);
-  console.log('S theme acts  | strike / statues / scoop — phase-gated, world-owned, all asserted');
+  console.log('S theme acts  | strike / statues / scoop / well — phase-gated, world-owned, all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
