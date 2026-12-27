@@ -6237,6 +6237,13 @@ export class Renderer {
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
       const und = t * 2.0;
       const sp = (skW && skW.spore) || '#7fe8d0';
+      // R59.16 (AC): the grid's true collision — OCEAN↔ABYSS, "a red thing
+      // on teal water, twice." The body leaves the hazard red: a PALE GHOST
+      // EEL (a bioluminescent deep-dweller — the gorgon's gold-hair
+      // precedent: the world's material on the body, the red stays the
+      // hazard). The red code stays where it belongs: the 3.4× alarm halo,
+      // the white-hot telegraph, the violet ring, the shockwave.
+      const ghost = mixHex(sp, '#ffffff', 0.42);
       // R58.9 AC rework #2 + R59 re-shoot: the old tight wave stacked the
       // 6 discs into a jagged PILLAR in any still — "a hazard totem, not a
       // fish". Now a true arch: head runs straight (the maw leads), curve
@@ -6263,14 +6270,14 @@ export class Renderer {
         const s = i / 5;
         const bx = r * (0.7 - s * 1.9), by = curve(s);
         const seg = discPts(bx, by, r * (0.46 - s * 0.09));
-        fillPoly(ctx, seg, bodyC); strokePoly(ctx, seg, Math.max(1, 2.2 * S), edgeC);
+        fillPoly(ctx, seg, ghost); strokePoly(ctx, seg, Math.max(1, 2.2 * S), edgeC);
       }
       // the tail fin — a broad wedge past the last segment
       const tx = r * (0.7 - 1.9), ty = curve(1);
       const tail = triPts([tx, ty],
         [tx - r * 0.55, ty - r * 0.5 + Math.cos(und * 0.8 - 3.1) * r * 0.25],
         [tx - r * 0.55, ty + r * 0.5 + Math.cos(und * 0.8 - 3.1) * r * 0.25]);
-      fillPoly(ctx, tail, bodyC); strokePoly(ctx, tail, Math.max(1, 2 * S), edgeC);
+      fillPoly(ctx, tail, ghost); strokePoly(ctx, tail, Math.max(1, 2 * S), edgeC);
       // the maw (bright, forward) + the eye (white, up) + GILLS — three
       // short slashes on the neck behind the eye: the b57 gill lines
       // stayed, the silhouette now says fish first, hazard never.
