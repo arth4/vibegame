@@ -25,35 +25,41 @@
 // bright = the pad filter's base opening (dark worlds stay dark).
 // R59 (device): "the music in different themes still seems very similar" —
 // the scale color was the ONLY identity axis (same step-walk process, same
-// sine/triangle plucks, same 2400Hz filter). Now each world owns three more
+// sine/triangle plucks, same 2400Hz filter). Now each world owns five more
 // audible axes: `walk` (the character of its melodic steps — how the tune
-// moves: bouncy, crawling, twitchy, stamped), a pluck WAVEFORM where the
-// world's material says so (circuit is wired sawtooth, the foundry is iron
-// square, storm is driving sawtooth, candy is toy square), and the pluck
-// FILTER is coloured by the world's own `bright` (dark worlds muddy, bright
-// worlds ring). The composition machinery (form, cadences, determinism) is
-// untouched — only the vocabulary per world changes.
+// moves: bouncy, crawling, twitchy, stamped), a pluck WAVEFORM per world's
+// material (neon buzzes like a sign, circuit/mecha/candy/microbe bite like
+// square, storm drives on sawtooth), the pluck FILTER coloured by the
+// world's own `bright`, `oct` (the melody's REGISTER — abyss/ocean/swamp
+// crawl two octaves under everyone, microbe/crystal/starlight/candy/pantry
+// float above), and `pluckDur`+`echo` (the note's LENGTH and how cavernous
+// the world rings: ice rings long with a wide echo, inkwell drips short and
+// dry, space drifts long and far). The composition machinery (form,
+// cadences, determinism) is untouched — only the vocabulary per world changes.
+// R59.3 (device): "the music change per theme is too subtle — I want a
+// change of timbre": oct/pluckDur/echo are new this round; every world's
+// pluck now has its own voice, not just its own key.
 export const MUSIC_THEMES = {
-  neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 72, bright: 420, walk: [-2, -1, 1, 1, 2, -1] },
-  ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380, walk: [-2, 1, 1, 2, -1, 2] }, // R58.8 FE variety: G1 — its OWN key; restless heat
-  frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620, walk: [-1, -1, 1, -2] }, // D2 dorian: cold, slow crawl
-  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1] }, // E1 phrygian: the low drone, the deep crawl
-  inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360, walk: [-1, 1, -2, 1] }, // the drip
-  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2] }, // E2 major penta: bouncy, toy square
-  starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640, swing: 0.15, walk: [2, 1, 2, -1] }, // G2 lydian: floating up
-  circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'sawtooth', bpm: 88, bright: 760, walk: [1, -1, 1, 2] }, // A2 + flat6: wired, chromatic
-  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520, walk: [-1, 1, -1, 2] }, // B1 dorian: the slow swell
-  garden:    { root: 87.31,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'triangle', bpm: 80, bright: 560, walk: [1, 2, -1, 1] }, // F2 major: wandering
-  myth:      { root: 55,     scale: [0, 2, 3, 5, 7, 8, 11],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, walk: [2, -1, 1, -2] }, // A1 harmonic: stately
-  pantry:    { root: 73.42,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 84, bright: 580, walk: [1, -1, 1, 2] }, // the quick skitter
-  numbers:   { root: 73.42,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 78, bright: 460, walk: [1, 1, -1, 2] }, // systematic
-  desert:    { root: 55,     scale: [0, 1, 4, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 480, walk: [1, -2, 1, -1] }, // phrygian dominant: the lilt
-  microbe:   { root: 130.81, scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sine',     bpm: 86, bright: 680, walk: [1, -1, 2, -2] }, // C3: small, fast, twitchy
-  space:     { root: 41.2,   scale: [0, 2, 4, 6, 8, 10],         third: null, pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 380, walk: [2, 2, -1, -2] }, // E1 whole-tone: adrift
-  storm:     { root: 55,     scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sawtooth', bpm: 92, bright: 600, swing: 0.2, walk: [2, 1, 1, -1] }, // driving sawtooth (92: the boss drive ×1.5 must stay under the 140 tempo ceiling)
-  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3, walk: [-1, -1, 1, -2] }, // Bb1 dorian: lazy sludge
-  crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720, walk: [2, 1, 2, -1] }, // F2 lydian: high shimmer
-  mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 82, bright: 420, walk: [1, 2, -2, 1] }, // D1: the foundry's iron, stamped
+  neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'sawtooth', bpm: 72, bright: 420, walk: [-2, -1, 1, 1, 2, -1], pluckDur: 0.8, echo: 0.3 }, // R59.3: the neon sign BUZZES (saw), not a warm pluck
+  ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380, walk: [-2, 1, 1, 2, -1, 2], pluckDur: 1.1, echo: 0.4 }, // R58.8 FE variety: G1 — its OWN key; embers smolder on (long, warm)
+  frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620, walk: [-1, -1, 1, -2], pluckDur: 1.3, echo: 0.6 }, // D2 dorian: cold rings, wide echo
+  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1], pluckDur: 1.2, echo: 0.5, oct: 2 }, // E1 phrygian: the melody crawls two octaves DOWN
+  inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360, walk: [-1, 1, -2, 1], pluckDur: 0.5, echo: 0.3 }, // the drip — short, dry
+  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2], pluckDur: 0.8, echo: 0.4, oct: 4 }, // E2 major penta: bouncy toy square, up high
+  starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640, swing: 0.15, walk: [2, 1, 2, -1], pluckDur: 1.0, echo: 0.7, oct: 4 }, // G2 lydian: floating up, far echo
+  circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'square',   bpm: 88, bright: 760, walk: [1, -1, 1, 2], pluckDur: 0.55, echo: 0 }, // A2 + flat6: wired, chromatic, crisp — no cavern
+  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520, walk: [-1, 1, -1, 2], pluckDur: 1.3, echo: 0.6, oct: 2 }, // B1 dorian: the slow swell, down deep
+  garden:    { root: 87.31,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'triangle', bpm: 80, bright: 560, walk: [1, 2, -1, 1], pluckDur: 0.9, echo: 0.4 }, // F2 major: wandering
+  myth:      { root: 55,     scale: [0, 2, 3, 5, 7, 8, 11],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, walk: [2, -1, 1, -2], pluckDur: 1.2, echo: 0.5 }, // A1 harmonic: stately, long notes
+  pantry:    { root: 73.42,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 84, bright: 580, walk: [1, -1, 1, 2], pluckDur: 0.6, echo: 0.3, oct: 4 }, // the quick skitter, up high
+  numbers:   { root: 73.42,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 78, bright: 460, walk: [1, 1, -1, 2], pluckDur: 0.5, echo: 0.3 }, // systematic — short ticks, like chalk on slate
+  desert:    { root: 55,     scale: [0, 1, 4, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 480, walk: [1, -2, 1, -1], pluckDur: 0.8, echo: 0.4 }, // phrygian dominant: the lilt
+  microbe:   { root: 130.81, scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 86, bright: 680, walk: [1, -1, 2, -2], pluckDur: 0.5, echo: 0.2, oct: 4 }, // C3: tiny square blips up high
+  space:     { root: 41.2,   scale: [0, 2, 4, 6, 8, 10],         third: null, pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 380, walk: [2, 2, -1, -2], pluckDur: 1.4, echo: 0.7 }, // E1 whole-tone: adrift, the farthest echo
+  storm:     { root: 55,     scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sawtooth', bpm: 92, bright: 600, swing: 0.2, walk: [2, 1, 1, -1], pluckDur: 0.7, echo: 0.3 }, // driving sawtooth (92: the boss drive ×1.5 must stay under the 140 tempo ceiling)
+  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3, walk: [-1, -1, 1, -2], pluckDur: 1.5, echo: 0.6, oct: 2 }, // Bb1 dorian: lazy sludge, the lowest slowest notes
+  crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720, walk: [2, 1, 2, -1], pluckDur: 1.2, echo: 0.8, oct: 4 }, // F2 lydian: high shimmer, the longest echo
+  mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 82, bright: 420, walk: [1, 2, -2, 1], pluckDur: 0.6, echo: 0 }, // D1: the foundry's iron stamped — dry, no cavern
 };
 
 // Intensity tiers: how the 16-step bar is filled. calm ≈ 1 pluck/bar

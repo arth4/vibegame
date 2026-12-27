@@ -1157,6 +1157,13 @@ function checkState(g) {
     assert(WAVE.includes(m.pad) && WAVE.includes(m.pluck), `P: ${w} pad/pluck are real oscillator waves`);
     assert(Number.isFinite(m.bpm) && m.bpm >= 55 && m.bpm <= 100, `P: ${w} base bpm in [55, 100]`);
     assert(Number.isFinite(m.bright) && m.bright >= 200 && m.bright <= 900, `P: ${w} filter brightness in [200, 900]`);
+    // R59.3 (device): "I want a change of timbre" — the three new timbre
+    // axes must exist and stay in audible range (register can't leave the
+    // phone band, note length and echo are multipliers/probabilities).
+    const oct = m.oct || (m.root < 61 ? 4 : 3);
+    assert(oct >= 2 && oct <= 6, `P: ${w} pluck register in [2, 6] octaves above root`);
+    assert((m.pluckDur || 0.9) >= 0.3 && (m.pluckDur || 0.9) <= 2, `P: ${w} pluck length in [0.3, 2]`);
+    assert((m.echo != null ? m.echo : 0.5) >= 0 && (m.echo != null ? m.echo : 0.5) <= 1, `P: ${w} echo probability in [0, 1]`);
   }
   // determinism: the same (world, tier, bar) must give the same bar
   for (const w of ['swamp', 'mecha', 'candy', 'abyss']) {
