@@ -620,7 +620,7 @@ export class Game {
           // R41: these are the re-light field — the Warden's death lights
           // the cave (they already carry the +1 glow every mote does; the
           // flag is render-only, so the field reads HOTTER than XP motes).
-          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 5, color: CFG.palette.mote, bob: rand(0, TAU), relight: true });
+          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 7, color: CFG.palette.mote, bob: rand(0, TAU), relight: true }); // R59.4 (device): "the motes are too small" — 5 → 7
           dropped++;
         }
       }
@@ -682,7 +682,7 @@ export class Game {
       const a = (i / 8) * TAU + rand(-0.3, 0.3);
       const rx = 150 + rand(0, 15); // < 180 half-width: on screen, > magnet+20
       const ry = 200 + rand(0, 80); // < 400 half-height: on screen
-      this.motes.push({ x: this.player.x + Math.cos(a) * rx, y: this.player.y + Math.sin(a) * ry, vx: 0, vy: 0, value: 1, radius: 4, color: CFG.palette.mote, bob: rand(0, TAU) });
+      this.motes.push({ x: this.player.x + Math.cos(a) * rx, y: this.player.y + Math.sin(a) * ry, vx: 0, vy: 0, value: 1, radius: 6, color: CFG.palette.mote, bob: rand(0, TAU) }); // R59.4 (device): "the motes are too small" — 4 → 6
     }
   }
 
@@ -1188,7 +1188,7 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU);
       const r = rand(0, 14);
-      const m = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: rand(-30, 30), vy: rand(-30, 30), value: 1, radius: 4, color: CFG.palette.mote, bob: rand(0, TAU) };
+      const m = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: rand(-30, 30), vy: rand(-30, 30), value: 1, radius: 6, color: CFG.palette.mote, bob: rand(0, TAU) }; // R59.4 (device): "the motes are too small" — 4 → 6
       this.motes.push(m);
     }
   }
