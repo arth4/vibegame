@@ -2493,7 +2493,14 @@ function makeTiles() {
       const nY = 1 + ((rng() * 2) | 0);
       const ys = [];
       for (let i = 0; i < nY; i++) ys.push(S * (0.18 + 0.64 * (i / nY) + (rng() - 0.5) * 0.3 / nY));
-      ys.sort((a, b) => a - b); ys.push(0);
+      // R59.19 (QA deep pass): the 0-course goes in BEFORE the sort. The
+      // rivet loop maps band k to [ys[k], ys[(k+1) % nBands]] and the draw's
+      // j = cellIdx(y, ys) - 1 counts courses BELOW y — the two agree only
+      // when the 0-course sits at index 0. With 0 pushed after the sort it
+      // sat at the END, and every vertical-joint rivet landed on the
+      // NEIGHBOURING band's joints: orphan rivets on open plates, seams
+      // without rivets (verified against seed 191: nY=1, ys=[220.8, 0]).
+      ys.push(0); ys.sort((a, b) => a - b);
       const nBands = ys.length;
       // per-course joints: hashed spacing, half-plate stagger per course parity
       const joints = [];
