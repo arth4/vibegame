@@ -626,7 +626,7 @@ export const CFG = {
       // DENSE and FAST (the opposite knob from ocean/space's roomy).
       storm: {
         bg0: '#120f1a', bg1: '#262036', hue: 255, vign: '#06050a',
-        tune: { spawn: 1.2, scale: 1.1, verbs: { charge: 1.6 } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" — 0.9 → 1.1 (bigger + tougher + slower, balanced by construction — the bog's R59.4 precedent)
+        tune: { spawn: 1.0, scale: 1.1, verbs: { charge: 1.6 } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" - 0.9 → 1.1 (bigger + tougher + slower, balanced by construction - the bog's R59.4 precedent); R59.15 (FE after device "too many enemies in level 2"): density 1.2 → 1.0 — the tempest's identity is SPEED + lightning + weather volume, not raw count (1.0 is still among the denser worlds)
         ground: [
           // continuous mottle = the noflip class (the flip would fold a
           // smooth field into seam lines); torus-safe pnoise, no period.
@@ -792,13 +792,14 @@ export const CFG = {
     dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 12, xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 }, // R59.4: 9 → 12 — the global enemy-size floor (16px diameter at the 0.70 microbe scale) forced the smallest body up; the dart stays the smallest AND fastest
     husk:    { hp: 85,  speed: 55,  dmg: 18, radius: 20, xp: 4,  color: '#b48bff', weight: 6,  unlock: 90 },
     spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140, ranged: true },
-    warden:  { hp: 5000, speed: 120, dmg: 22, radius: 40, xp: 40, color: '#ff5252', boss: true },
+    warden:  { hp: 7500, speed: 120, dmg: 22, radius: 40, xp: 40, color: '#ff5252', boss: true }, // R59.15 (device: "it died very quickly" + FE): base 5000 → 7500 — the early gate must be an event you can READ, not a footnote (only early fights lengthen)
   },
 
   warden: {
-    hpGrowth: 1.5,       // Warden hp = base × 1.5^(depth-1): exponential, so the fight stays a
+    hpGrowth: 1.5,       // Warden hp = base(7500) × 1.5^(depth-1): exponential, so the fight stays a
                          // constant-size event against multiplicative builds (linear can't win
-                         // that race — measured). Depth 1-2 wardens get easier, late ones don't shrink.
+                         // that race — measured). R59.15 raised the base (5000 → 7500): the early
+                         // gates are events you learn, the late ones don't shrink.
     chargeSpeed: 520,
     radialShots: 18,
     summon: 6,

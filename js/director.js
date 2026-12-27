@@ -213,6 +213,15 @@ function spawnWarden(game) {
   e.dmg = c.dmg * game.depthScale.dmg;
   applyWorldTune(e, game); // the ocean's Warden is THE GREAT WHITE — bigger + slower
   game.enemies.push(e);
+  // R59.15 (device): "it died very quickly. I think there were too many
+  // enemies" — the Warden OWNS the arena: everything left over from the
+  // descent dissolves into light-motes the instant it arrives (the same
+  // release the Warden's death already gives — the same motes, dropped at
+  // the arrival instead of the kill, so the XP economy is unchanged). The
+  // heartbeat already pauses normal spawns for the fight; now the field is
+  // clean too, so the player's chain/AoE can't bounce off the swarm into
+  // the boss — the Warden takes only the hits it is aimed for.
+  game.clearField();
   game.audio.play('boss');
   game.addShake(10);
   game.flash(0.2, c.color);

@@ -6285,14 +6285,23 @@ export class Renderer {
       strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
       // the photosphere limb — continuous, hugging the disc (additive)
       strokeArc(ctx, x, y, R * 0.98, 0, TAU, Math.max(1.5, 2.5 * S), '#ffb060', 0.55, true);
-    } else if (obj === 'thunderbird') { // THE THUNDERBIRD — a wide angular storm bird
+    } else if (obj === 'thunderbird') { // THE THUNDERBIRD - a wide angular storm bird
       // b45 (AC directive 5: a real object body): the WARDEN is the
-      // lightning's maker — two long pointed wings (flat polygons, the
-      // world's cloud grey), a hazard-red diamond body, a hooked beak, and
-      // a lightning FORK at the tail (jagged bright stroke, additive).
+      // lightning's maker — two broad pointed wings, a hazard-red diamond
+      // body, a hooked beak, and a lightning FORK at the tail.
+      // R59.15 (device): "the warden in the tempest is smaller than the
+      // player! Not imposing at all." Two failures stacked: the solid
+      // hazard-red core was 0.85r tall (~37px — about the player's whole
+      // 28px body), and the wings were CLOUD GREY — the cumulus' own
+      // colour — so the only mass that read as "the boss" was that small
+      // diamond. Now the bird's mass IS the read: a much bigger red core
+      // (1.36r tall — ~60px, over twice the player), and the wings are the
+      // DARK BETWEEN the clouds (storm-dark slate) with a bright electric
+      // edge — legible against the dark sky (the edge carries it) and
+      // against the bright cumulus (the dark fill carries it).
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-      const wing = (skW && skW.spore) || '#8a92a8';
-      const wingEdge = mixHex(wing, '#000000', 0.45);
+      const wing = mixHex((skW && skW.ring) || '#1c2030', (skW && skW.spore) || '#8a92a8', 0.3); // the dark between the clouds
+      const wingEdge = mixHex((skW && skW.spore) || '#8a92a8', '#ffffff', 0.5); // the electric edge
       const flap = Math.sin(t * 2.2) * 0.18; // slow, heavy wing beat
       for (const off of [-1, 1]) {
         // R46 (AC b45: "one wing" — a real bug): the wing points multiply
@@ -6300,29 +6309,29 @@ export class Renderer {
         // squared the sign and both wings drew on the SAME side, stacked.
         const f = 1 + flap * 2;
         const pts = [
-          [r * 0.5, off * r * 0.25],
-          [r * 0.15, off * r * 1.35 * f],
-          [-r * 0.25, off * r * 2.0 * f],    // the pointed tip
-          [-r * 0.45, off * r * 1.55 * f],   // the stepped trailing edge
-          [-r * 0.6, off * r * 1.85 * f],
-          [-r * 0.75, off * r * 0.8 * f],
-          [-r * 0.45, off * r * 0.3],
+          [r * 0.55, off * r * 0.3],
+          [r * 0.15, off * r * 1.15 * f],
+          [-r * 0.3, off * r * 1.7 * f],    // the pointed tip (shorter, fatter)
+          [-r * 0.65, off * r * 1.4 * f],   // the stepped trailing edge
+          [-r * 0.95, off * r * 1.55 * f],
+          [-r * 0.85, off * r * 0.6 * f],
+          [-r * 0.5, off * r * 0.38],
         ];
         fillPoly(ctx, pts, wing, 0.95);
-        strokePoly(ctx, pts, Math.max(1, 2 * S), wingEdge, 0.9);
+        strokePoly(ctx, pts, Math.max(1, 2.5 * S), wingEdge, 0.9);
       }
-      const body = [[r * 1.0, 0], [r * 0.25, r * 0.5], [-r * 0.8, r * 0.35], [-r * 1.15, 0], [-r * 0.8, -r * 0.35], [r * 0.25, -r * 0.5]];
+      const body = [[r * 1.15, 0], [r * 0.3, r * 0.68], [-r * 0.9, r * 0.5], [-r * 1.45, 0], [-r * 0.9, -r * 0.5], [r * 0.3, -r * 0.68]];
       fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2.5 * S), edgeC);
       // the hooked beak toward +x
-      fillPoly(ctx, [[r * 1.0, r * 0.02], [r * 1.75, r * 0.22], [r * 1.6, r * 0.5], [r * 1.1, r * 0.36]], light, 0.95);
+      fillPoly(ctx, [[r * 1.15, r * 0.04], [r * 2.0, r * 0.26], [r * 1.8, r * 0.6], [r * 1.25, r * 0.42]], light, 0.95);
       // the lightning fork at the tail (jagged 3-seg, bright, additive)
       const fz = 0.55 + 0.45 * Math.abs(Math.sin(t * 5 + ang));
       ctx.globalCompositeOperation = 'lighter';
-      line(ctx, -r * 1.15, 0, -r * 1.7, r * 0.3, Math.max(1, 2 * S), '#e8f2ff', 0.7 * fz, true);
-      line(ctx, -r * 1.7, r * 0.3, -r * 2.35, r * 0.05, Math.max(1, 1.6 * S), '#e8f2ff', 0.6 * fz, true);
-      line(ctx, -r * 1.7, r * 0.3, -r * 2.25, r * 0.85, Math.max(1, 1.6 * S), '#e8f2ff', 0.6 * fz, true);
+      line(ctx, -r * 1.45, 0, -r * 2.1, r * 0.35, Math.max(1, 2.5 * S), '#e8f2ff', 0.7 * fz, true);
+      line(ctx, -r * 2.1, r * 0.35, -r * 2.85, r * 0.05, Math.max(1, 2 * S), '#e8f2ff', 0.6 * fz, true);
+      line(ctx, -r * 2.1, r * 0.35, -r * 2.75, r * 1.0, Math.max(1, 2 * S), '#e8f2ff', 0.6 * fz, true);
       ctx.globalCompositeOperation = 'source-over';
-      corePx(ctx, r * 0.45, 0, r * 0.16, '#ffffff', 0.9);
+      corePx(ctx, r * 0.55, 0, r * 0.2, '#ffffff', 0.95);
       ctx.restore();
     } else if (obj === 'heron') { // THE HERON — a museum-diorama SIDE PROFILE
       // R46 FE gate: v1's two-segment stick neck + disc body read "bird
