@@ -230,7 +230,7 @@ export class Game {
         arc: 0,            // Chain Arc (b57): stacks (max 2) — a landed shot arcs to the nearest other
         boomerang: 0,      // Boomerang (b57): stacks (max 2) — shots turn home and strike again
         well: 0,           // Gravity Well (b57): stacks (max 2) — kills open a slowing well at the corpse
-        parry: 0,          // Parry (b57, skill): stacks (max 2) — dashing shatters shots in reach (wider per level)
+        parry: 0,          // Parry (b57, skill; R59.11): stacks (max 2) — dashing deflects the 3 nearest shots in reach at a random enemy (6 at L2), shatters the rest
         range: 0,          // Long Shot (b57, skill): stacks (max 2) — the farther a shot flies, the harder it hits
       },
     };
@@ -358,22 +358,53 @@ export class Game {
       this.wells[i].t -= dt;
       if (this.wells[i].t <= 0) this.wells.splice(i, 1);
     }
-    // Parry (b57, skill): a dash shatters enemy shots in reach. Commit
-    // through the rain and come out clean — and each shatter pays drive
-    // back (level 2: double, with a wider reach).
+    // Parry (b57, skill; R59.11 device rework): a dash parries the enemy
+    // rain in reach. The N NEAREST shots are DEFLECTED — turned back on
+    // their thrower, and they now hit the swarm with their own damage
+    // (N = 3 at L1, 6 at L2 — the deflection number scales with the card).
+    // The rest in reach shatter. Commit through the rain and come out
+    // WEAPONS — and each parry pays drive back (level 2: double, wider reach).
     const pl = this.player;
     if (pl.dashActive && pl.stats.parry) {
       const n = pl.stats.parry;
       const R = CFG.parry.radius + (n - 1) * CFG.parry.rStep + pl.radius;
+      const inReach = [];
       for (const ep of this.enemyProjectiles) {
-        if (ep.dead) continue;
+        if (ep.dead || ep.parried) continue; // one parry per shot, ever
         const dx = ep.x - pl.x, dy = ep.y - pl.y;
-        if (dx * dx + dy * dy < R * R) {
+        if (dx * dx + dy * dy < R * R) inReach.push({ ep, d2: dx * dx + dy * dy });
+      }
+      inReach.sort((a, b) => a.d2 - b.d2); // the quota goes to the closest threats
+      const quota = CFG.parry.deflect + (n - 1) * CFG.parry.deflectStep;
+      inReach.forEach(({ ep }, i) => {
+        ep.parried = true;
+        this.gainGlow(n); // each parry pays drive back (L2: +2)
+        if (i < quota) {
+          // DEFLECT (R59.11 refinement, device): the shot is aimed at a
+          // RANDOM enemy in reach — the deflection picks its own target.
+          // Empty field: it flies back the way it came. Either way it is
+          // yours now.
+          const s = Math.hypot(ep.vx, ep.vy) || 190;
+          const targets = this.enemies.filter((e) => !e.dead &&
+            !(e.kind === 'warden' && e.state === 'phase') &&
+            dist(e.x, e.y, pl.x, pl.y) < R);
+          if (targets.length) {
+            const t = targets[(Math.random() * targets.length) | 0];
+            const dx = t.x - ep.x, dy = t.y - ep.y, d = Math.hypot(dx, dy) || 1;
+            ep.vx = (dx / d) * s;
+            ep.vy = (dy / d) * s;
+          } else {
+            ep.vx = -ep.vx;
+            ep.vy = -ep.vy;
+          }
+          ep.turned = true;
+          spawnParticle(this, ep.x, ep.y, '#eaffff', 3, 140, 0.25);
+        } else {
+          // SHATTER: beyond the deflection number, the shot bursts.
           ep.dead = true;
-          this.gainGlow(n); // the deflection pays +1 drive (L2: +2)
           spawnParticle(this, ep.x, ep.y, '#bfe8ff', 2, 120, 0.2);
         }
-      }
+      });
     }
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
     // Slow Light chain window ticks in sim time (the hitstop freeze pauses it).
@@ -389,6 +420,21 @@ export class Game {
     // Enemy projectiles
     for (const p of this.enemyProjectiles) {
       updateEProj(p, this, dt);
+      if (p.turned && !p.dead && p.life > 0) {
+        // R59.11: a deflected shot hunts the SWARM now — its own damage,
+        // first creature touched, then gone. (Phased Warden untargetable,
+        // same as your own shots.)
+        for (const e of this.enemies) {
+          if (e.dead || (e.kind === 'warden' && e.state === 'phase')) continue;
+          if (dist(p.x, p.y, e.x, e.y) < p.radius + e.radius) {
+            this.damageEnemy(e, p.dmg);
+            p.dead = true;
+            spawnParticle(this, p.x, p.y, p.color, 2, 90, 0.25);
+            break;
+          }
+        }
+        continue;
+      }
       const pl = this.player;
       if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
         if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null, !!p.boss, 'spore'); }

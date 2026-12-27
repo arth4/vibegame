@@ -2837,16 +2837,19 @@ export class Renderer {
       this.core(x, y, p.radius * (p.crit ? 1.15 : 0.9), '#ffffff');
     }
 
-    // Enemy projectiles — soft puffs (theirs: slow, soft)
+    // Enemy projectiles — soft puffs (theirs: slow, soft). R59.11: a
+    // DEFLECTED shot (parried) is yours now — it draws in your own shot
+    // colour with a bright core instead of the dark centre (theirs).
     for (const p of g.enemyProjectiles) {
       if (!vis(p.x, p.y)) continue;
       const x = sx(p.x), y = sy(p.y);
       const r = p.radius;
-      this.glow(x, y, r * 3.2, p.color, 0.85);
+      const pc = p.turned ? (this.skin.proj || p.color) : p.color;
+      this.glow(x, y, r * 3.2, pc, 0.85);
       ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = withAlpha(p.color, 0.55);
+      ctx.fillStyle = withAlpha(pc, 0.55);
       ctx.beginPath(); ctx.arc(x, y, r * 0.9 * S, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(20,0,22,0.6)';
+      ctx.fillStyle = p.turned ? 'rgba(255,255,255,0.9)' : 'rgba(20,0,22,0.6)';
       ctx.beginPath(); ctx.arc(x, y, r * 0.45 * S, 0, TAU); ctx.fill();
     }
 

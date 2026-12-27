@@ -1539,34 +1539,63 @@ function checkState(g) {
   // (b57 late cut: the Phantom and Hunt Mark sub-tests are retired with the
   // cards — the player wanted the dash kept to three effects.)
 
-  // --- Parry (skill): dashing shatters enemy shots in reach; each pays drive.
+  // --- Parry (skill, R59.11 device rework): a dash DEFLECTS the N nearest
+  //     enemy shots in reach at a random enemy within reach (N = 3 at L1,
+  //     6 at L2 — the deflection number scales with the card) and SHATTERS
+  //     the rest in reach. Each parry pays drive. A deflected shot now hits
+  //     the swarm with its own damage; empty field → it flies back the way
+  //     it came.
   {
     const { g } = makeGame();
     g.start();
     const p = g.player;
     p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    p.stats.fireRate = 0; // hermetic: no auto-fire
     g.glow = 10;
     p.stats.parry = 1;
-    const ep = makeEProj(p.x + 30, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
-    g.enemyProjectiles.push(ep);
+    // L1: five shots in reach, one enemy. The 3 NEAREST deflect toward the
+    // enemy; the 2 farthest shatter.
+    const victim = makeEnemy('mote', p.x + 50, p.y + 20, 1);
+    victim.speed = 0; victim.hp = 1e4; victim.maxHp = 1e4;
+    g.enemies.length = 0; g.enemies.push(victim);
+    const eps = [];
+    for (let i = 0; i < 5; i++) {
+      const ep = makeEProj(p.x + 20 + i * 8, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
+      g.enemyProjectiles.push(ep); eps.push(ep);
+    }
     g.input.up = g.input.down = g.input.left = g.input.right = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(ep.dead, 'R: parry — the dash shatters enemy shots in reach');
-    assert(g.glow > 10.8 && g.glow < 11.1, `R: parry — the shatter pays +1 drive (${g.glow.toFixed(2)})`);
-    // Level 2 pays double, from a wider reach.
+    assert(eps.slice(0, 3).every((e) => !e.dead && e.turned), 'R: parry — L1 deflects the 3 nearest (they live, turned yours)');
+    assert(eps.slice(3).every((e) => e.dead), 'R: parry — shots beyond the deflection number shatter');
+    assert(g.glow > 14.8 && g.glow < 15.2, `R: parry — 5 parries pay 5 × +1 drive (${g.glow.toFixed(2)})`);
+    // A deflected shot flies at the enemy and lands its own damage.
+    const vhp = victim.hp;
+    let guard = 0;
+    while (victim.hp === vhp && guard++ < 300) { g.enemies.length = 0; g.enemies.push(victim); g.update(dt); }
+    assert(victim.hp < vhp, `R: parry — the deflected shot hits the swarm with its own damage (-${(vhp - victim.hp).toFixed(1)})`);
+    // L2: the deflection number scales to 6 (the 7th in reach shatters),
+    // and the pay doubles.
     p.stats.parry = 2;
-    const ep2 = makeEProj(p.x + 30, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
-    g.enemyProjectiles.push(ep2);
+    g.enemyProjectiles.length = 0;
+    const eps2 = [];
+    for (let i = 0; i < 7; i++) {
+      const ep = makeEProj(p.x + 20 + i * 8, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
+      g.enemyProjectiles.push(ep); eps2.push(ep);
+    }
+    const g0 = g.glow;
     p.dashCd = 0; p.dashActive = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(ep2.dead, 'R: parry — level 2 still shatters');
-    assert(g.glow > 12.8 && g.glow < 13.1, `R: parry — level 2 pays +2 (${g.glow.toFixed(2)})`);
-    // L2's wider reach (48+24=72): a shot outside L1's 48 still shatters.
-    const ep3 = makeEProj(p.x + 60, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
+    assert(eps2.slice(0, 6).every((e) => !e.dead && e.turned), 'R: parry — level 2 deflects 6 (the number scales)');
+    assert(eps2[6].dead, 'R: parry — the 7th shot in reach shatters at level 2');
+    assert(g.glow - g0 > 13.8 && g.glow - g0 < 14.2, `R: parry — level 2 pays 7 × +2 (${(g.glow - g0).toFixed(2)})`);
+    // Empty field: a deflection has no target — it flies back the way it came.
+    g.enemies.length = 0;
+    g.enemyProjectiles.length = 0;
+    const ep3 = makeEProj(p.x + 30, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
     g.enemyProjectiles.push(ep3);
     p.dashCd = 0; p.dashActive = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(ep3.dead, 'R: parry — level 2 reaches wider');
+    assert(ep3.turned && !ep3.dead && ep3.vx > 0, 'R: parry — no enemy in reach: the shot flies back the way it came');
   }
 
   // --- Long Shot (skill): distance is damage — the farther the shot flew,

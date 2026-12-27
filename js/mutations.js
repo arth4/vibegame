@@ -173,11 +173,12 @@ export const MUTATIONS = [
   // swarm. (b57 late cut: Phantom + Hunt Mark are retired — the player
   // wanted the dash kept to three effects: itself, the fuse, the parry.)
   {
-    // Parry (b57, skill): dashing into the rain. Enemy shots within reach
-    // shatter — the deflection is the card, and it pays drive back.
-    // Level 2: a wider reach and a bigger pay.
+    // Parry (b57, skill; R59.11 device rework): dashing into the rain. The
+    // 3 nearest enemy shots in reach are DEFLECTED at a random enemy within
+    // reach (level 2: 6 — the deflection number scales with the card); the
+    // rest in reach shatter. Each parry pays drive back.
     id: 'parry', name: 'Parry', icon: '⊘', max: 2, tint: '#c8f4fb', hue: 190,
-    desc: 'Your dash shatters enemy shots in reach; each shatter pays +1 drive (level 2: +2, wider reach).',
+    desc: 'Your dash deflects the 3 nearest enemy shots at a random enemy in reach (level 2: 6) and shatters the rest in reach; each parry pays +1 drive (level 2: +2).',
     apply: (g) => { g.player.stats.parry += 1; },
   },
   {

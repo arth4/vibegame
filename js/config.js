@@ -105,7 +105,10 @@ export const CFG = {
   // the spore screen and comes out the other side clean. Level 2: wider.
   // (b57 late cut: the glow payoff is gone — the player wanted the dash
   // kept simple, and a pure defensive read is cleaner than a resource.)
-  parry: { radius: 48, rStep: 24 },
+  // R59.11 (device): the parry now has a DEFLECTION QUOTA — the N nearest
+  // shots in reach are turned back on their thrower (N = deflect + (L-1)×
+  // deflectStep: 3 at L1, 6 at L2); the rest in reach shatter.
+  parry: { radius: 48, rStep: 24, deflect: 3, deflectStep: 3 },
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.
