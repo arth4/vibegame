@@ -435,7 +435,10 @@ export const CFG = {
       // could walk through.
       garden: {
         bg0: '#08240e', bg1: '#245a1e', hue: 122, vign: '#020a04',
-        tune: { spawn: 1.15, scale: 0.95 },   // R56 FE fold: undergrowth: more small, quick bugs in the grass
+        // R59.2 (device): "the enemies in undergrowth are tiny" — 0.95
+        // read as specks of pollen at phone scale. Up to the frost/inkwell
+        // tier: bigger + tougher + slower, balanced by construction.
+        tune: { spawn: 1.15, scale: 1.2 },   // R56 FE fold: more quick bugs; R59.2 device: bigger
         ground: [
           { tile: 'meadow', alpha: 0.30, s: 800, z: 0.05, drift: [1.5, 1], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 0.06, drift: [0, 0], add: false },    // dirt mottle (source-over)
