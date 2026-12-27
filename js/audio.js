@@ -872,9 +872,11 @@ export class GameAudio {
     try {
       if (bar.pulse[idx]) {
         const strong = idx % 4 === 0;
-        this._tone({ t, type: 'sine', f0: th.root * 0.5, f1: th.root * 0.32, dur: 0.3, gain: strong ? 0.38 : 0.18, attack: 0.004 }, this._musicGain);
+        // R59.9 (device): "double bass and percussion volume" — the kick
+        // 0.38/0.18 → 0.76/0.36.
+        this._tone({ t, type: 'sine', f0: th.root * 0.5, f1: th.root * 0.32, dur: 0.3, gain: strong ? 0.76 : 0.36, attack: 0.004 }, this._musicGain);
         if (this._boss && strong)
-          this._tone({ t, type: 'sine', f0: th.root * 0.25, f1: th.root * 0.17, dur: 0.24, gain: 0.16, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy)
+          this._tone({ t, type: 'sine', f0: th.root * 0.25, f1: th.root * 0.17, dur: 0.24, gain: 0.32, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2: 0.16 → 0.32)
       }
       if (this._boss) {
         // R59.3 (device): "make the warden music more exciting — a bass
@@ -884,9 +886,9 @@ export class GameAudio {
         // a plucky low line that MOVES with the harmony under the fight.
         const ch = this._chordIdx != null ? th.scale[this._chordIdx % th.scale.length] : 0;
         const bf = th.root * 2 * Math.pow(2, ch / 12);
-        this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.22, attack: 0.003 }, this._musicGain);
+        this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.44, attack: 0.003 }, this._musicGain); // R59.9 (device): ×2 — 0.22 → 0.44
         if (idx % 4 === 2) // the HAT on the offbeat ("and"): the percussive element — 7kHz, dry, tight
-          this._noiseHit({ t, dur: 0.045, gain: 0.06, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain);
+          this._noiseHit({ t, dur: 0.045, gain: 0.12, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 (device): ×2 — 0.06 → 0.12
       }
       const deg = bar.pluck[idx];
       if (deg != null && deg < th.scale.length) {
@@ -911,12 +913,15 @@ export class GameAudio {
         // R59.6 (device): "reduce the pluck volume a bit" — 0.24 → 0.21
         // (staccato 0.16 → 0.14, same ratio): the voice stays in front, but
         // stops pressing.
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.14 : 0.21, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
+        // R59.9 (device): "the pluck is too loud — make it 0.7 of current"
+        // — 0.21 → 0.147 (staccato 0.14 → 0.098, same ratio), and the
+        // cavern echo scales with its source (0.05 → 0.035).
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.098 : 0.147, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
         // the cavern echo: per-world probability (th.echo) — circuit and
         // mecha are dry rooms, crystal and space ring far.
         const echoP = th.echo != null ? th.echo : 0.5;
         if (!stacc && Math.random() < echoP)
-          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.05, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
+          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.035, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (R59.9: scales with the pluck, ×0.7)
       }
     } catch (e) {}
     this._stepIdx = (idx + 1) % 16;
