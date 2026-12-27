@@ -350,7 +350,7 @@ export class GameAudio {
           lg.gain.linearRampToValueAtTime(0.08, t + 0.18);
           lg.gain.linearRampToValueAtTime(0.0001, t + 1.0);
           lfo.connect(lg); lg.connect(g.gain);
-          o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this._master);
+          o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(this._sfxGain); // SFX bus (0.5, R58.2)
           [o1, o2, lfo].forEach((o) => { o.start(t); o.stop(t + 1.1); });
           break;
         }
@@ -393,7 +393,7 @@ export class GameAudio {
           g.gain.setValueAtTime(0.0001, t);
           g.gain.linearRampToValueAtTime(0.15, t + 0.2);
           g.gain.setValueAtTime(0.0001, t + 0.24); // hard cut = the reversed snap
-          src.connect(f); f.connect(g); g.connect(this._master);
+          src.connect(f); f.connect(g); g.connect(this._sfxGain); // SFX bus (0.5, R58.2)
           src.start(t); src.stop(t + 0.3);
           this._tone({ t, type: 'sine', f0: 2489, dur: 0.3, gain: 0.05, attack: 0.05 });
           this._tone({ t, type: 'sine', f0: 2520, dur: 0.3, gain: 0.05, attack: 0.05 });
@@ -530,6 +530,14 @@ export class GameAudio {
     const ctx = (this._ctx = new this._AC());
     this._master = ctx.createGain();
     this._master.gain.value = this._muted ? 0 : this._volume;
+    // R58.2 player call (device): after the b58.1 music lift, "the SFX are
+    // still much louder — halve their volume". One bus for the whole SFX
+    // family (every SFX flows through _tone/_noiseHit, which default to
+    // this node) instead of touching ~20 tuned per-effect gains: the
+    // relative SFX balance is preserved, the music keeps its fader.
+    this._sfxGain = ctx.createGain();
+    this._sfxGain.gain.value = 0.5;
+    this._sfxGain.connect(this._master);
     const comp = ctx.createDynamicsCompressor(); // keeps stacked voices from clipping
     comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 4;
     comp.attack.value = 0.004; comp.release.value = 0.18;
@@ -569,7 +577,7 @@ export class GameAudio {
       head = f;
     }
     head.connect(g);
-    g.connect(dest || this._master);
+    g.connect(dest || this._sfxGain); // SFX default to the SFX bus (0.5, R58.2); music passes _musicGain explicitly
     osc.start(t);
     osc.stop(t + o.dur + 0.08);
   }
@@ -588,7 +596,7 @@ export class GameAudio {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(o.gain != null ? o.gain : 0.2, t + Math.min(0.02, o.dur * 0.3));
     g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
-    src.connect(f); f.connect(g); g.connect(dest || this._master);
+    src.connect(f); f.connect(g); g.connect(dest || this._sfxGain); // SFX bus (0.5, R58.2)
     src.start(t);
     src.stop(t + o.dur + 0.05);
   }
