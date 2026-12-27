@@ -1675,7 +1675,13 @@ function makeTiles() {
     // with a visible centre now.
     flowers: () => {
       const S = 512, rng = mulberry32(113);
-      const cols = [[0.95, 0.72, 0.82], [0.95, 0.85, 0.5], [0.7, 0.78, 0.95], [0.9, 0.55, 0.62]];
+      // R59.1 (device: "the background flowers look a bit similar to the
+      // enemies, making it hard to read"): the periwinkle petal sat in the
+      // enemies' own cool violet-blue channel (#c8a0ff/#a888ff/#8870e0) at
+      // the same dot size. The channel contract (b56): COOL = threat,
+      // WARM = the world. The fourth petal is a warm cream now (daisies) —
+      // no flower carries the enemy hue.
+      const cols = [[0.95, 0.72, 0.82], [0.95, 0.85, 0.5], [0.99, 0.92, 0.72], [0.9, 0.55, 0.62]];
       const fl = [];
       for (let i = 0; i < 10; i++) fl.push({ x: 40 + rng() * (S - 80), y: 40 + rng() * (S - 80), r: 11 + rng() * 7, col: cols[(rng() * cols.length) | 0] });
       const blades = [];
