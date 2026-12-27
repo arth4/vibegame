@@ -244,13 +244,16 @@ export const CFG = {
           // non-repeating anchors that break the lattice's wallpaper grid.
           // 0.05 was invisible on the bright base (ΔL ~+3) — 0.09 reads as
           // wide soft light pools while staying under the lattice (0.105).
-          { tile: 'geode', alpha: 0.09, s: 900, z: 0.05, drift: [2, 1.5], add: true, noflip: true },  // soft blob field: noflip (mirror-patch class, like farLights)
+          // R59.10 (device): "the lights in the frost level are too bright" —
+          // all three layers are `add: true` (additive on the dark base), so
+          // their alphas SUM: 0.09+0.20+0.105 = 0.395, vs the abyss at
+          // 0.125. Cut the field to the abyss-class budget:
+          { tile: 'geode', alpha: 0.05, s: 900, z: 0.05, drift: [2, 1.5], add: true, noflip: true },  // soft blob field: noflip (mirror-patch class, like farLights)
           // b44 follow-up: the Julia damask was the lockable wallpaper grid
           // (FE + Art Critic) — now aperiodic fern SPRIGS, 900px diverse
-          // field (bigger tile so a frame shows at most 1 copy), alpha up
-          // since thin lines need more than the old coast fill.
-          { tile: 'frostFern', alpha: 0.20, s: 900, z: 0.06, drift: [4, 3], add: true },
-          { tile: 'iceLattice', alpha: 0.105, s: 560, z: 0.12, drift: [0, 0], add: true },
+          // field (bigger tile so a frame shows at most 1 copy).
+          { tile: 'frostFern', alpha: 0.12, s: 900, z: 0.06, drift: [4, 3], add: true },
+          { tile: 'iceLattice', alpha: 0.08, s: 560, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#cfe8ff', alpha: 0.065 },
         near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
