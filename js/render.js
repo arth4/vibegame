@@ -2451,27 +2451,35 @@ function makeTiles() {
         return [R, G, B, A];
       });
     },
-    // MECHA — plate grid (the anchor): BIG plates — 1-2 seams per axis,
-    // cell-hash plate sizes/tones, 2-3px seams + bevel + torus-even rivets
-    // (marble-slab class: regularity IS the subject, the exemption holds).
-    // Full tile, no jitter; the per-cell FLIP mirrors the seam layout so no
-    // two neighbours match.
+    // MECHA — plate brick bond (the anchor). R59.16 (AC FAIL on the tiling
+    // floor): v1's even plate lattice — straight seams at regular spacing,
+    // rivets at every intersection — let the eye lock a 900px grid ("metal
+    // plate is not on the R44 exemption list"). Now a running BRICK BOND:
+    // the horizontal COURSES stay (full-width, that's a wall), but the
+    // vertical JOINTS are per course — 2-3 hashed joints each, odd courses
+    // staggered ~half a plate — so no seam runs straight down the tile and
+    // no two intersections share a column. The wrap plate (across the x
+    // tile seam) is ONE cell (index m), so the tone is torus-exact with no
+    // mask seam needed at the boundary.
     plateGrid: () => {
       const S = 900, rng = mulberry32(191);
-      const nX = 1 + ((rng() * 2) | 0), nY = 1 + ((rng() * 2) | 0);
-      const xs = [], ys = [];
-      for (let i = 0; i < nX; i++) xs.push(S * (0.18 + 0.64 * (i / nX) + (rng() - 0.5) * 0.3 / nX));
+      const nY = 1 + ((rng() * 2) | 0);
+      const ys = [];
       for (let i = 0; i < nY; i++) ys.push(S * (0.18 + 0.64 * (i / nY) + (rng() - 0.5) * 0.3 / nY));
-      xs.sort((a, b) => a - b); ys.sort((a, b) => a - b);
-      // QA fold (b45): the tile boundary is a plate junction too — without a
-      // cut at c=0, cells whose flip bits agree meet back-to-back with no
-      // weld (a soft tone step at the boundary). A virtual cut at 0 puts a
-      // seam + bevel + rivet row on every plate junction, boundary included
-      // (the torus-modded rivet stamps already cover both edges).
-      xs.push(0); ys.push(0);
-      // torus-even rivet positions per seam (even spacing across the seam),
-      // pre-stamped into a lookup (QA timing #5: 20 per-pixel torus checks ×
-      // 810k px was the mecha hitch — a 9×9 stamp per rivet is 1620 ops total)
+      ys.sort((a, b) => a - b); ys.push(0);
+      const nBands = ys.length;
+      // per-course joints: hashed spacing, half-plate stagger per course parity
+      const joints = [];
+      for (let j = 0; j < nBands; j++) {
+        const m = 2 + ((rng() * 2) | 0);
+        const off = (j % 2) * (S / (2 * m)) + (rng() - 0.5) * 0.2 * S / m;
+        const arr = [];
+        for (let i = 0; i < m; i++) arr.push(((i + 0.5) * S / m + off + (rng() - 0.5) * 0.3 * S / m) % S);
+        arr.sort((a, b) => a - b);
+        joints.push(arr);
+      }
+      // rivets (pre-stamped lookup; QA timing #5: 20 per-pixel torus checks
+      // × 810k px was the mecha hitch — a 9×9 stamp per rivet is cheap)
       const rivX = (off, n) => Array.from({ length: n }, (_, i) => (i * S / n + off) % S);
       const riv = new Float32Array(S * S); // 0 = none, 1 = dark rim, 2 = head
       const stampRiv = (rx, ry) => {
@@ -2484,17 +2492,33 @@ function makeTiles() {
       };
       for (let k = 0; k < ys.length; k++)
         for (const rx of rivX(rng() * 90, 10)) stampRiv(Math.round(rx), Math.round(ys[k]));
-      for (let k = 0; k < xs.length; k++)
-        for (const ry of rivX(rng() * 90, 10)) stampRiv(Math.round(xs[k]), Math.round(ry));
-      const spanIdx = (v, cuts) => { let i = 0; for (const c of cuts) if (v > c) i++; return i; };
+      for (let j = 0; j < nBands; j++) {
+        const y0 = ys[j];
+        let y1 = ys[(j + 1) % nBands]; if (y1 <= y0) y1 += S;
+        const len = y1 - y0;
+        for (const cx of joints[j]) {
+          const n = Math.max(2, Math.round(len / 110));
+          for (let i = 0; i < n; i++) stampRiv(Math.round(cx), Math.round((y0 + (i + 0.5) * len / n) % S));
+        }
+      }
+      // torus-consistent cell index: the wrap plate (last joint → 0 → first
+      // joint) is ONE plate, so it takes ONE index (m) on both sides of the
+      // tile seam — the tone is continuous across the boundary, no weld seam.
+      const cellIdx = (v, cuts) => {
+        const m = cuts.length;
+        let i = 0; for (const c of cuts) if (v > c) i++;
+        return m > 0 && i === 0 ? m : i;
+      };
       return objTile(S, (u, v, x, y) => {
-        const i = spanIdx(x, xs), j = spanIdx(y, ys);
-        const seed = i * 73 + j * 151;
+        // ys includes the 0 course, so cellIdx(y, ys) is 1..nBands — the
+        // joints array is 0-based, band k sits between course k and k+1.
+        const j = cellIdx(y, ys) - 1, i = cellIdx(x, joints[j]);
+        const seed = j * 73 + i * 151;
         const shade = 0.86 + 0.28 * hash2(seed, 7, 211);
         const brush = 0.94 + 0.12 * pnoise(u * 3, v * 3, 3, 223);
         let R = 0.17 * shade * brush, G = 0.16 * shade * brush, B = 0.15 * shade * brush, A = 1;
         // seams: dark gap + a bright bevel on one side
-        for (const c of xs) {
+        for (const c of joints[j]) {
           let d = Math.abs(x - c); if (d > S / 2) d = S - d;
           if (d < 2.2) { R = 0.05; G = 0.05; B = 0.06; A = 1; }
           else if (d < 3.6 && (x > c || x < c - S / 2)) { R = 0.42; G = 0.40; B = 0.36; A = 1; }
