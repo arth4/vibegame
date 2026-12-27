@@ -266,7 +266,7 @@ export class GameAudio {
     } catch (e) { /* a failed unlock must never break the game */ }
   }
 
-  play(name) {
+  play(name, opt) {
     if (!this._ok) return;
     if (!this._ctx) { this.unlock(); if (!this._ctx) return; } // auto-unlock
     if (this._ctx.state !== 'running') return; // don't queue events on a frozen clock
@@ -485,6 +485,39 @@ export class GameAudio {
           // low-band gravel crash, fast decay + a brief high-band crackle
           this._noiseHit({ t, dur: 0.28, gain: 0.26, type: 'lowpass', f0: 700, f1: 110 });
           this._noiseHit({ t, dur: 0.1, gain: 0.09, type: 'highpass', f0: 1500, q: 0.7 });
+          break;
+        }
+        case 'stompLift': {
+          // b59.27 (FE act): THE FOUNDRY SLAMS — the LIFT is the tell: a
+          // rising STRUCTURAL GROAN (heavy metal stressing, pitch climbing
+          // as the mass comes up) under a high plate rattle (the floor's
+          // own warning, phone-speaker legible). 0.9s = the windup.
+          this._tone({ t, type: 'sawtooth', f0: 34, f1: 72, dur: 0.9, gain: 0.14, attack: 0.18, filterFreq: 300 });
+          this._tone({ t: t + 0.04, type: 'sine', f0: 36, f1: 76, dur: 0.86, gain: 0.16, attack: 0.18 });
+          this._noiseHit({ t, dur: 0.9, gain: 0.05, type: 'bandpass', f0: 500, f1: 1500, q: 1.2 });
+          break;
+        }
+        case 'stompImpact': {
+          // b59.27 (FE act): the STOMP — the campaign's lowest, heaviest
+          // thump (the ball's muffled underwater thump, one register
+          // lower), with a ring of metal-on-metal clangs around it. The
+          // phone's haptic is the 24px shake, not this.
+          this._tone({ t, type: 'sine', f0: 90, f1: 21, dur: 0.7, gain: 0.75, attack: 0.002 });
+          this._noiseHit({ t, dur: 0.45, gain: 0.32, type: 'lowpass', f0: 800, f1: 80 });
+          this._tone({ t: t + 0.02, type: 'square', f0: 820, f1: 780, dur: 0.30, gain: 0.035, attack: 0.001 });
+          this._tone({ t: t + 0.03, type: 'square', f0: 1260, f1: 1210, dur: 0.24, gain: 0.028, attack: 0.001 });
+          this._tone({ t: t + 0.045, type: 'square', f0: 1890, f1: 1800, dur: 0.18, gain: 0.022, attack: 0.001 });
+          this._noiseHit({ t, dur: 0.12, gain: 0.12, type: 'highpass', f0: 2200, q: 0.7 });
+          break;
+        }
+        case 'crackHiss': {
+          // b59.27 (FE act): the molten HISS — the crack's decay clock.
+          // Low in the mix: a background clock, not an alarm; when it
+          // stops, the floor is about to be floor again. `opt` is the
+          // crack's tuned life (a killed Warden's crack hisses only its
+          // short cool) — the exponential fade IS the cooling.
+          const dur = Math.max(0.4, opt || 8);
+          this._noiseHit({ t, dur, gain: 0.055, type: 'bandpass', f0: 2600, f1: 1600, q: 0.9 });
           break;
         }
         case 'phase': {
@@ -874,9 +907,13 @@ export class GameAudio {
       // R59.6 (device, b59.5 playtest): "reduce the pluck volume a bit and
       // increase the chord volume" — the room got TOO quiet with the voice
       // still full: back to ~3/5 of the pre-b59.4 level (0.10/0.07/0.05).
-      [r * 4, 'sine', 0.10 * triMul],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.07 * triMul],
-      [r * 6, 'sine', 0.05 * triMul],         // the fifth, up two octaves
+      // b59.27 (device): "the pad chords are still too loud and droning"
+      // — a clean half of the current level (0.05/0.035/0.025). The chord
+      // is continuous sound in the phone's most-efficient band: it keeps
+      // the room, the plucks keep the voice.
+      [r * 4, 'sine', 0.05 * triMul],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.035 * triMul],
+      [r * 6, 'sine', 0.025 * triMul],        // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
