@@ -746,11 +746,22 @@ export class GameAudio {
     // pitch above neon costs a real share of gain.
     //   neon 55 → 1.00 · numbers 73.4 → 0.75 · garden 87.3 → 0.63
     //   starlight 98 → 0.56 · circuit 110 → 0.50 · microbe 130.8 → 0.45 (floor)
+    // R59.12 (device, b59.10 playtest): "Played the microbe — the chords are
+    // crazy loud." Linear undercorrects exactly where it matters: the triad
+    // sits at 4×/6× the root, so microbe's chord is 523-786Hz — the PEAK of
+    // a phone speaker's efficiency band — while the neon anchor (220-330Hz)
+    // is on its falling flank. Perceived loudness there grows FASTER than
+    // the gain ratio, so above the hot-band edge (root 98: triad 392-588Hz)
+    // the correction steepens to quadratic, continuous at 0.56:
+    //   circuit 110 → 0.44 · microbe 130.8 → 0.31 (one clean 0.7× step)
     // Low roots stay at the 1.15 ceiling exactly as before (mecha/abyss
     // were already clamped there — their chords are below the phone's band
     // and need the full boost, which the player has never complained about).
     const TRI_REF = 55; // A2: neon's root — the world where the level is right
-    const triMul = Math.min(1.15, Math.max(0.45, TRI_REF / th.root));
+    const TRI_HOT = 98; // G2: above this the triad is IN the phone's hot band
+    const triMul = th.root <= TRI_HOT
+      ? Math.min(1.15, Math.max(0.45, TRI_REF / th.root))
+      : (TRI_REF / TRI_HOT) * Math.pow(TRI_HOT / th.root, 2);
     const notes = [
       [r, th.pad, 0.5],                        // the world's root
       [r * 1.0045, th.pad, 0.4],               // detuned copy: slow beating, warm thickness
