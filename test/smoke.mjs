@@ -1106,7 +1106,31 @@ function checkState(g) {
   // ("the Frost Hollow", not "the Frost" — FE R40 condition c). A world
   // added to `active` without a name lands here, not on a player's tombstone.
   for (const w of CFG.themes.active) assert(typeof PLACE_NAMES[w] === 'string' && PLACE_NAMES[w].length > 0, `N: ${w} has a place-noun name`);
-  console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params — all asserted`);
+  // R59.4 (device): "the enemies in undergrowth/bog are too small — you need
+  // a global design-rule test to make sure enemies aren't too small, should
+  // take into account their scale factor but also the actual size of the
+  // enemy components." Refinement, same session: "in general the smallest
+  // enemies should be no smaller than HALF THE PLAYER SIZE." So the floor is
+  // RELATIONAL, not a constant: CFG.player.radius / 2 — if the player body
+  // ever grows (the R47-style call), the enemy floor rises with it.
+  // The gate: every non-boss creature's logical radius × the world's tune
+  // scale (applyWorldTune multiplies radius by scale) must be >= the floor.
+  // The logical radius is the core of every enemy's drawn components: parts
+  // (wings, spikes, antennae, halos) only ever extend OUTWARD from it, so the
+  // core floor floors the whole body. (This gate is what caught the dart
+  // (r9) at the 0.70 microbe scale: 9 × 0.70 = 6.3px < 7 — pollen, not an
+  // enemy. The dart's base moved 9 → 12: 12 × 0.70 = 8.4 >= 7.)
+  const SIZE_FLOOR = CFG.player.radius / 2;
+  for (const w of CFG.themes.active) {
+    const tw = CFG.themes.worlds[w]; // the director reads tune from worlds[theme] (neon has none → scale 1)
+    const sc = (tw && tw.tune && tw.tune.scale) || 1;
+    for (const [k, c] of Object.entries(CFG.creatures)) {
+      if (c.boss) continue; // the Warden is its own body class (r40 × depth growth)
+      assert(c.radius * sc >= SIZE_FLOOR,
+        `N: ${w} × ${k} — no enemy smaller than ${SIZE_FLOOR}px radius (got ${(c.radius * sc).toFixed(1)} = ${c.radius}r × ${sc} scale)`);
+    }
+  }
+  console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params, enemy-size floor — all asserted`);
 }
 
 // Case O — the parallax reference (R54 PLAYER DIRECTIVE, device): "again

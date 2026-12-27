@@ -647,7 +647,7 @@ export const CFG = {
       // (AC directive: flat dark circles = a form the batch hasn't had).
       swamp: {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
-        tune: { spawn: 0.85, scale: 1.10, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS (mosquito summon accent)
+        tune: { spawn: 0.85, scale: 1.25, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction)
         ground: [
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 0.05, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
@@ -783,7 +783,7 @@ export const CFG = {
 
   creatures: {
     mote:    { hp: 16,  speed: 94,  dmg: 14, radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
-    dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 9,  xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 },
+    dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 12, xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 }, // R59.4: 9 → 12 — the global enemy-size floor (16px diameter at the 0.70 microbe scale) forced the smallest body up; the dart stays the smallest AND fastest
     husk:    { hp: 85,  speed: 55,  dmg: 18, radius: 20, xp: 4,  color: '#b48bff', weight: 6,  unlock: 90 },
     spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140, ranged: true },
     warden:  { hp: 5000, speed: 120, dmg: 22, radius: 40, xp: 40, color: '#ff5252', boss: true },
