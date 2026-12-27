@@ -508,8 +508,8 @@ export class GameAudio {
       const t = this._ctx.currentTime, th = MUSIC_THEMES[world], r = th.root;
       const third = th.third === 'M' ? 4 : th.third === 'm' ? 3 : 7;
       const freqs = [r, r * 1.0045, r * 1.5, r * 2, r * 2 * Math.pow(2, third / 12),
-        r * 4, r * 4 * Math.pow(2, third / 12)]; // + the air (b57)
-      const waves = [th.pad, th.pad, th.pad, 'triangle', 'sine', 'sine', 'sine'];
+        r * 4, r * 4 * Math.pow(2, third / 12), r * 6]; // + the air TRIAD (b57; R58.3)
+      const waves = [th.pad, th.pad, th.pad, 'triangle', 'sine', 'sine', 'sine', 'sine'];
       this._pad.oscs.forEach((o, i) => { o.type = waves[i]; o.frequency.setTargetAtTime(freqs[i], t, 0.5); });
       this._restartSeq();
     } catch (e) {}
@@ -634,18 +634,24 @@ export class GameAudio {
       [r * 1.5, th.pad, 0.3],                  // the fifth
       [r * 2, 'triangle', 0.26],               // the octave
       [r * 2 * Math.pow(2, third / 12), 'sine', 0.16], // the mode's colour note
-      // b57 (device): the AIR — the same chord up two octaves, in the
-      // ~150-650Hz band a phone speaker can actually render. The low chord
-      // is a sub the phone swallows (that's why the device heard "sparse
-      // disconnected notes" — only the plucks came through); the air is the
-      // continuous bed the plucks now lean on. Quiet: glue, not a voice.
-      [r * 4, 'sine', 0.10],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.08],
+      // b57 (device): the AIR — the chord up two octaves, in the band a
+      // phone speaker can render. R58.3 player call (device): "if there are
+      // multiple parts to the music I can't hear them, only the single
+      // notes" — the low chord (37-260Hz) is below a phone's range, and the
+      // pad lowpass (bright 300-760, LFO ±180) choked even the old two-note
+      // air. The air is now a TRIAD (root / third / fifth, 147-786Hz — the
+      // chord you actually hear on a phone) on its own UNFILTERED path to
+      // the music bus: sines are pure, the lowpass would only darken them.
+      [r * 4, 'sine', 0.16],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.12],
+      [r * 6, 'sine', 0.10],                   // the fifth, up two octaves
     ];
-    const oscs = notes.map(([f, ty, gv]) => {
+    const airGain = ctx.createGain(); airGain.gain.value = 1.0;
+    airGain.connect(this._musicGain); // unfiltered air path (R58.3)
+    const oscs = notes.map(([f, ty, gv], i) => {
       const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f;
       const g = ctx.createGain(); g.gain.value = gv;
-      o.connect(g); g.connect(padGain); o.start(t);
+      o.connect(g); g.connect(i >= 5 ? airGain : padGain); o.start(t);
       return o;
     });
 
