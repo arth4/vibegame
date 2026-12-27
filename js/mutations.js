@@ -126,7 +126,10 @@ export const MUTATIONS = [
     // tempo lane): +15% pulse rate per level while the meter holds.
     // Stacks with the base OVERDRIVE +20% damage.
     id: 'fever', name: 'Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
-    desc: 'While OVERDRIVE: pulse 15% faster per level.',
+    // R59.10 (device): the player couldn't tell what "pulse" meant (it meant
+    // the shot's firing rate — the code comment said "fire rate" all along).
+    // The card text now says the thing plainly.
+    desc: 'While OVERDRIVE: your shots fire 15% faster per level.',
     apply: (g) => { g.player.stats.overdrivePulse += 1; },
   },
   {
