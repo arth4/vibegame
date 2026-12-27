@@ -142,14 +142,16 @@ export class Game {
     this.comboScore = 0; // extra score earned while the beacon is up
     this.glow = CFG.glow.start; // light fuel (0..max)
     this.held = false;   // the world waits for the first touch (zone tutorial, touch only)
-    this.dim = false;    // glow failed: heal + hide, at a cost
-    this.dimT = 0;       // visual dim blend 0..1 (~300 ms): the ghost state is seen, not just flagged
+    // R48: the dim state is GONE. Brightness is a computed bonus, not a
+    // tracked state — one comparison per frame, no hysteresis, no heal.
+    this.bright = this.glow >= CFG.glow.brightAt;
     this.flareRing = -1; // seconds since the flare ring; <0 = inactive
+    this.flareCd = 0;   // First Light: crossing-burst cooldown (QA b48 anti-flap floor)
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
     this.slowChain = 0;   // Slow Light: kills already landed in the current chain
     this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
-    this.firstLightArmed = 0; // First Light: armed at the re-light, consumed by the next kill
-    this.feverT = 0;      // Re-light Fever: seconds left of 2x damage + fire rate
+    // (R48: firstLightArmed/feverT removed with the re-light — First Light
+    // now fires ON the bright crossing, Fever is a while-bright bonus.)
     this.mutCount = {};
     this.lastMut = null; // most recently picked card (tie-break for beaconTint)
     this.enemies = [];
@@ -197,17 +199,17 @@ export class Game {
         aoeRadius: 0,
         aoeDmg: 0,
         thorns: 0,
-        dimVeil: 0,   // Hollow Light: 1 = while dim you can't fire; the dash IS the weapon (wider, harder)
-        dashFlare: 0, // Flare Dash: 1 = 40+ glow dashes burn 30 for a wide hit
-        slowLight: 0, // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
-        lantern: 0,   // Lantern: stacks (max 3) — above 60 glow, banked light pushes the swarm back
-        firstLight: 0,// First Light: 1 = first kill after each re-light hits 2x + flares
-        nova: 0,      // Crown of Light (deep card): 1 = the worm IS the weapon
-        remembered: 0,// Remembered (deep card): 1 = shatter, not die (glow is the life bank)
-        hardlight: 0, // Hard Light (deep card): 1 = no decay, kills feed +2
-        blackFeast: 0,// Black Feast: 1 = kills cost glow, missing glow = damage
-        lastLight: 0, // Last Light: 1 = once, dying at 50+ glow revives you
-        feverMax: 0,  // Re-light Fever: seconds of 2x after each re-light
+        brightVeil: 0, // R48 Hollow rework: 1 = while BRIGHT the dash IS the weapon (wider, harder)
+        dashFlare: 0,  // Flare Dash: 1 = 40+ glow dashes burn 20 for a wide hit
+        slowLight: 0,  // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
+        lantern: 0,    // Lantern: stacks (max 3) — above 60 glow, banked light pushes the swarm back
+        firstLight: 0, // R48 First Light rework: 1 = crossing INTO bright fires a flare burst
+        nova: 0,       // Crown of Light (deep card): 1 = the worm IS the weapon
+        remembered: 0, // Remembered (deep card): 1 = shatter, not die (glow is the life bank)
+        hardlight: 0,  // Hard Light (deep card): 1 = no decay, kills feed +2
+        blackFeast: 0, // Gilded Feast: 1 = while BRIGHT, kills refund 3 extra glow
+        lastLight: 0,  // Last Light: 1 = once, dying at 50+ glow burns it all and revives you
+        brightPulse: 0,// R48 Fever rework: stacks — while BRIGHT, fire rate +15% per level
       },
     };
   }
@@ -313,8 +315,6 @@ export class Game {
       this.slowChainT -= dt;
       if (this.slowChainT <= 0) this.slowChain = 0;
     }
-    this.feverT = Math.max(0, this.feverT - dt);
-
     // Player projectiles
     for (const p of this.projectiles) {
       updateProjectile(p, this, dt);
@@ -356,8 +356,9 @@ export class Game {
     const inp = this.input;
 
     // Remembered: the shattered worm doesn't exist — no movement, no firing,
-    // no contact. The world keeps running (glow 0 = dim, so the Warden goes
-    // blind on your death). Re-form: last position, half hp, 3s invuln.
+    // no contact. The world keeps running around the absence. Re-form: last
+    // position, half hp, 3s invuln. (R48: the old "Warden goes blind on your
+    // death" note is gone with the dim.)
     if (p.absentT > 0) {
       p.absentT -= dt;
       if (p.absentT <= 0) {
@@ -389,9 +390,11 @@ export class Game {
       this.audio.play('dash');
       this.addShake(3);
       // Flare Dash: at 40+ glow the dash IS a flare (reuses the flare ring
-      // visual). Burning 30 at 40-59 glow drops you into dim — power with teeth.
+      // visual). Burning 20 (FE b48: 30 made a stashed player eject out of
+      // BRIGHT — the old tripwire in new clothes): 80+ stays lit, spending
+      // near the notch still pays.
       p.dashBig = !!p.stats.dashFlare && this.glow >= 40;
-      if (p.dashBig) { this.gainGlow(-30); this.flareRing = 0; }
+      if (p.dashBig) { this.gainGlow(-20); this.flareRing = 0; }
     }
 
     let tvx, tvy;
@@ -441,30 +444,31 @@ export class Game {
     this.comboScore += this.streakMult * CFG.combo.scorePerSec * dt;
   }
 
-  // Glow: light is fuel. Feed it with kills and motes or fade to dim — the
-  // cave heals the unlit and the swarm loses them, but the unlit strike weakly
-  // and far less far. Flaring back scatters what's close.
+  // Glow: light is power (R48). Feed it with kills and motes; at brightAt
+  // and above you are BRIGHT — the lantern holds and your light hits +20%.
+  // Below: nothing. No heal, no lost-sight, no blind Warden, no state sound.
   updateGlow(dt) {
     const G = CFG.glow;
-    // ~300 ms blend into/out of the ghost palette — the state must be *seen*
-    this.dimT += ((this.dim ? 1 : 0) - this.dimT) * Math.min(1, dt * 9);
     // Hard Light (deep card): the light never fades — the economy stops being
-    // a clock and becomes a ledger (bank it, spend it; dim only by spending).
+    // a clock and becomes a ledger (bank it, spend it).
     this.glow = clamp(this.glow - (this.player.stats.hardlight ? 0 : G.decay) * dt, 0, G.max);
-    if (!this.dim && this.glow <= G.dimAt) {
-      this.dim = true;
-      this.audio.play('dim'); // the dark takes you — the state must be heard
-      this.emit('dim', true);
-    } else if (this.dim && this.glow >= G.brightAt) {
-      this.dim = false;
-      this.emit('dim', false);
-      this.flare();
-      // Re-light Fever: the survival chore is the DPS metronome.
-      if (this.player.stats.feverMax > 0) this.feverT = this.player.stats.feverMax;
-      // First Light: the chore ends with a punch — arm the 2x until the next kill.
-      if (this.player.stats.firstLight) this.firstLightArmed = 1;
+    // Crossing INTO bright: the threshold is a payoff moment, not a recovery
+    // from a punishment. First Light flares and scatters what's close;
+    // everyone else gets the soft 'bright' tick (guarded against flapping).
+    const nowBright = this.glow >= G.brightAt;
+    this.flareCd = Math.max(0, this.flareCd - dt);
+    if (nowBright && !this.bright) {
+      // Anti-flap floor (QA b48): hovering the 60 line (decay + one mote)
+      // could not machine-gun a room-filling burst for the cost of a mote.
+      // The burst cools down; the tick still plays on every crossing.
+      if (this.player.stats.firstLight && this.flareCd <= 0) {
+        this.flare();
+        this.flareCd = G.flareCd;
+      } else {
+        this.audio.play('bright');
+      }
     }
-    if (this.dim) this.player.hp = Math.min(this.player.maxHp, this.player.hp + G.dimHeal * dt);
+    this.bright = nowBright;
   }
   gainGlow(v) { this.glow = clamp(this.glow + v, 0, CFG.glow.max); }
   flare() {
@@ -472,7 +476,7 @@ export class Game {
     const p = this.player;
     this.flash(0.22, '#fff3c4');
     this.addShake(6);
-    this.hitstop = Math.max(this.hitstop, 0.09); // the re-light holds a beat — it is the payoff of the dark
+    this.hitstop = Math.max(this.hitstop, 0.09); // the burst holds a beat
     this.flareRing = 0;
     this.audio.play('flare');
     for (let i = 0; i < 16; i++) {
@@ -481,7 +485,6 @@ export class Game {
     }
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (e.lost) { e.lost = false; e.sx = p.x; e.sy = p.y; } // re-lighting re-acquires
       const d = dist(e.x, e.y, p.x, p.y);
       if (d < F.radius + e.radius) {
         const nx = (e.x - p.x) / (d || 1), ny = (e.y - p.y) / (d || 1);
@@ -496,11 +499,11 @@ export class Game {
     const p = this.player;
     if (!p.dashActive || !p.dashHit) return;
     const big = !!p.dashBig; // Flare Dash: wider reach, much harder hit
-    // Hollow Light (R41 rework): while dim the dash IS the weapon — 40%
-    // wider reach, 1.5x cut. Dim has no safe room to sit in; it has a
-    // high-skill melee state (FE ruling; the old contact-nullify is gone).
-    const hollowDim = !big && this.dim && !!p.stats.dimVeil;
-    const reach = p.radius + (big ? 58 : 18 * (hollowDim ? 1.4 : 1));
+    // Hollow Light (R48 rework, the dim is gone): while BRIGHT the dash IS
+    // the weapon — 40% wider reach, 1.5x cut. Brightness is a power state;
+    // this makes its teeth visible in the close game.
+    const brightVeil = !big && this.bright && !!p.stats.brightVeil;
+    const reach = p.radius + (big ? 58 : 18 * (brightVeil ? 1.4 : 1));
     const kb = big ? 620 : CFG.dash.knockback;
     for (const e of this.enemies) {
       if (e.dead || p.dashHit.has(e)) continue;
@@ -508,7 +511,7 @@ export class Game {
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
         p.dashHit.add(e);
-        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5 * (hollowDim ? 1.5 : 1))); // scales with your weapon, so it never becomes the flat "safe" answer
+        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5 * (brightVeil ? 1.5 : 1))); // scales with your weapon, so it never becomes the flat "safe" answer
         const d = Math.hypot(dx, dy) || 1;
         e.kbx += (dx / d) * kb;
         e.kby += (dy / d) * kb;
@@ -621,18 +624,18 @@ export class Game {
     if (p.absentT > 0) return; // Remembered: no worm, no light
     // Crown of Light (deep card): the worm IS the weapon — a nova every
     // 1.0s. Replaces the pulse entirely (no projectiles, no seekers, no
-    // split/pierce), and like Hollow the unlit stay silent.
+    // split/pierce). R48: it fires in every state — there is no dim.
     if (p.stats.nova) {
-      if (this.dim) { this.novaT = 0; return; }
       this.novaT += dt;
       if (this.novaT >= CFG.deep.nova.interval) { this.novaT = 0; this.novaBurst(); }
       return;
     }
-    if (this.dim && p.stats.dimVeil) { this.fireT = 0; return; } // Hollow Light: the unlit don't fire
     const target = this.nearestTarget();
     if (!target) { this.fireT = 0; return; }
     this.fireT += dt;
-    const interval = 1 / (p.stats.fireRate * (this.feverT > 0 ? 2 : 1)); // fever: 2x pulse rate
+    // Re-light Fever rework (R48): the 2x window is gone with the re-light;
+    // the card is now a while-BRIGHT bonus — +15% pulse rate per level.
+    const interval = 1 / (p.stats.fireRate * (this.bright ? 1 + 0.15 * p.stats.brightPulse : 1));
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;
@@ -642,7 +645,7 @@ export class Game {
 
   nearestTarget() {
     const p = this.player;
-    const range = CFG.weapon.aimRange * (this.dim ? CFG.glow.dimRangeMul : 1); // the unlit strike close
+    const range = CFG.weapon.aimRange; // R48: full reach in every state — no dim
     let best = null, bestD2 = range * range;
     for (const e of this.enemies) {
       if (e.dead) continue;
@@ -658,11 +661,9 @@ export class Game {
     const p = this.player;
     const s = p.stats;
     const base = angleTo(p.x, p.y, target.x, target.y);
-    // Beacon power, dulled while dim. Black Feast: every missing glow point is
-    // +1% damage (cap +100%, dim's 0.6x still applies). Fever: 2x for the window.
-    const feast = s.blackFeast ? 1 + Math.min(1, 0.01 * (CFG.glow.max - this.glow)) : 1;
-    const fever = this.feverT > 0 ? 2 : 1;
-    const dmgBoost = (1 + this.streakMult * CFG.combo.maxDamageBonus) * feast * fever * (this.dim ? CFG.glow.dimDmgMul : 1);
+    // Beacon power. The BRIGHT +20% is applied centrally in damageEnemy, so
+    // fire, dash, nova, flare and thorns all wear it (R48: one source of truth).
+    const dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
     const n = s.projCount;
     for (let i = 0; i < n; i++) {
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
@@ -683,15 +684,13 @@ export class Game {
 
   // Crown of Light (deep card): the pulse that replaced the beam. Same light
   // per target as a base beam (2.4× at 1.0s), but it fills the room. Uses
-  // fireSalvo's boost chain (beacon × Black Feast × fever — there is no dim
-  // term: the nova simply cannot fire while dim); no crit (a pulse, not a
-  // shot). A phased Warden is a ghost: it passes through.
+  // fireSalvo's boost chain (beacon); the BRIGHT +20% applies centrally in
+  // damageEnemy like every other hit. No crit (a pulse, not a shot). A
+  // phased Warden is a ghost: it passes through.
   novaBurst() {
     const p = this.player, s = p.stats, N = CFG.deep.nova;
     const R = N.radius * (s.projRadius / 5); // base projRadius is 5 → 160px
-    const feast = s.blackFeast ? 1 + Math.min(1, 0.01 * (CFG.glow.max - this.glow)) : 1;
-    const fever = this.feverT > 0 ? 2 : 1;
-    const boost = (1 + this.streakMult * CFG.combo.maxDamageBonus) * feast * fever;
+    const boost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
     const dmg = s.damage * N.dmgMul * boost;
     let hit = 0;
     for (const e of this.enemies) {
@@ -760,10 +759,9 @@ export class Game {
 
   damageEnemy(e, dmg, allowAoe = true) {
     if (e.dead) return;
-    // First Light: while armed, every hit is the 2x (consumed by the kill,
-    // so a hit that doesn't finish the target keeps the punch queued).
-    // Multiplies with Fever on purpose — re-light fever first kill = 4x.
-    if (this.player.stats.firstLight && this.firstLightArmed) dmg *= 2;
+    // BRIGHT (R48): +20% to everything you deal — the single application
+    // point, so fire, dash, nova, flare and thorns all wear the bonus.
+    if (this.bright) dmg *= CFG.glow.brightDmgMul;
     e.hp -= dmg;
     e.hitFlash = 1;
     if (this.player.stats.lifesteal > 0)
@@ -786,16 +784,16 @@ export class Game {
     this.kills++;
     this.streak++;
     this.streakT = 0;
-    // The deep feeds your light — unless Black Feast, where kills COST glow.
-    // Dark Drink: while dim, mob kills pay DOUBLE (the veil invests).
+    // The deep feeds your light. Gilded Feast (R48 re-cut, FE: the old
+    // Black Feast paid you to be DARK — the last "darkness is a resource"
+    // card in a bright-is-power economy): while BRIGHT, every kill refunds
+    // 3 extra glow — the state that feeds the state.
     // The Warden keeps its +80 dump: the built-in anti-snowball.
     const S = this.player.stats;
     // Hard Light: kills feed +2 instead of +8 (the pool is a bank, not a clock).
     const killBase = S.hardlight ? CFG.deep.hardlightKillGlow : CFG.glow.gainKill;
-    // Recorded design call (R37 QA N3): on the Hard Light + Black Feast combo,
-    // Feast's −3 wins over Hard Light's +2 — two max-1 inversions, and the
-    // bleed identity is the one that survives the collision.
-    const killGlow = e.boss ? CFG.glow.gainWarden : (S.blackFeast ? -3 : killBase);
+    let killGlow = e.boss ? CFG.glow.gainWarden : killBase;
+    if (!e.boss && S.blackFeast && this.bright) killGlow += CFG.glow.feastRefund;
     this.gainGlow(killGlow);
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
@@ -813,22 +811,8 @@ export class Game {
     } else {
       this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
     }
-    // First Light: the armed 2x is consumed by the kill — and the chore ends
-    // with a push, visual + scatter only (110px, kb 200, no damage).
-    if (S.firstLight && this.firstLightArmed) {
-      this.firstLightArmed = 0;
-      this.flareRing = 0;
-      for (const o of this.enemies) {
-        if (o.dead) continue;
-        const dx = o.x - e.x, dy = o.y - e.y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 <= 110 * 110) {
-          const d = Math.sqrt(d2) || 1;
-          o.kbx += (dx / d) * 200;
-          o.kby += (dy / d) * 200;
-        }
-      }
-    }
+    // (R48: First Light's kill-consumed 2x is gone with the re-light — the
+    // card now flares ON the bright crossing, in updateGlow.)
     this.addShake(e.boss ? 18 : 2);
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
@@ -906,9 +890,9 @@ export class Game {
     // Remembered: while absent the worm doesn't exist — nothing can hit it,
     // and a second shatter/true-death mid-absence is impossible by this gate.
     if (p.absentT > 0) return;
-    // (R41: Hollow Light's contact-nullify is GONE — the veil no longer
-    // makes dim a safe haven. Dim is a deficit in every state; the card
-    // now trades your gun for a harder, wider dash instead.)
+    // (R41→R48: Hollow Light's contact-nullify is gone, and with the dim the
+    // card is now a BRIGHT bonus — while bright your dash cuts wider and
+    // harder. Nothing about the light state nullifies contact.)
     // Chained-hurt pain (R32): hits landing inside the window escalate, so a
     // swarm closing in feels like a spiral, not uniform chip.
     p.hurtChain += 1;
@@ -930,12 +914,15 @@ export class Game {
       if (p.stats.lastLight && !p.lastLightSpent && this.glow >= 50) {
         p.lastLightSpent = true;
         this.glow = 0;
+        // The nuke below reads `bright` for one frame (updateGlow can't
+        // reset it yet) — by design: the burn IS the light, spent at full
+        // power (QA b48 NOTE 1, ruled: keep). Same for Remembered below.
         p.hp = Math.ceil(p.maxHp * 0.5);
         p.invuln = 3;
         this.flare(); // the re-light nuke: flash, ring, knockback, burst
       } else if (p.stats.remembered && p.shattersLeft > 0 && this.glow >= CFG.deep.shatterGlow) {
         // Remembered (deep card): you shatter, not die. Burn ALL your glow,
-        // be absent 4s (the Warden goes blind on your death — glow 0 = dim),
+        // be absent 4s (R48: the old "Warden goes blind" note is gone with the dim),
         // re-form at half hp + 3s invuln. Not a re-light: no Fever.
         p.shattersLeft--;
         p.absentX = p.x; p.absentY = p.y;
@@ -1061,7 +1048,7 @@ export class Game {
     }
     this.mode = 'playing';
     this.flash(0.22, '#fff3c4'); // the light comes back
-    this.audio.setDim(this.dim); // the theatrical dim bed ends; the real state owns it
+    this.audio.setDim(false); // the theatrical dim bed ends (R48: the deep choice is its only owner — the dim state is gone)
     this.audio.setIntensity(Math.min(1, this.depth / 8));
   }
 }

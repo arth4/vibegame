@@ -25,10 +25,11 @@ export class GameAudio {
     this._pickLive = 0;
     this._lastKill = -1;  // throttle: pierce/seeker/aoe/flare burst-kill in dense fields
     this._killLive = 0;
-    this._dimmed = false; // the dim state darkens the whole music bed
+    this._dimmed = false; // the deep choice's theatrical dark bed (R48: the dim state is gone)
     this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
+    this._lastBright = -1;  // R48 bright-crossing chime: 1.2s floor against threshold flapping
     this._lastShock = -1;    // shockwave boom: one per ring
   }
 
@@ -106,33 +107,36 @@ export class GameAudio {
           [220, 277.18, 329.63].forEach((f, i) =>
             this._tone({ t: t + i * 0.09, type: 'triangle', f0: f, dur: 0.35, gain: 0.15, attack: 0.008 }));
           break;
-        case 'dim':
-          // The dark takes you: a slow smooth sink + the floor falling away.
-          // Must never read as 'hurt' (sharp 0.003s onset, detuned double, noise):
-          // slow 0.09s onset, single voice, no noise, longer, lower floor (26Hz
-          // vs hurt's 44Hz). It is the one sound the player must not misread.
-          this._tone({ t, type: 'sine', f0: 120, f1: 26, dur: 1.15, gain: 0.24, attack: 0.09 });
-          this._tone({ t: t + 0.18, type: 'sine', f0: 65, f1: 22, dur: 1.0, gain: 0.12, attack: 0.1 });
+        case 'bright': {
+          // R48: crossing INTO bright (60+ glow) — the lantern lights and the
+          // +20% is on. A short warm two-note lift (C5–G5), soft: a reward
+          // tick, never a fanfare. Guarded so flapping around 60 can't
+          // machine-gun it (1.2s floor).
+          if (t - this._lastBright < 1.2) return;
+          this._lastBright = t;
+          this._tone({ t, type: 'triangle', f0: 523.25, dur: 0.22, gain: 0.10, attack: 0.008 });
+          this._tone({ t: t + 0.09, type: 'triangle', f0: 783.99, dur: 0.34, gain: 0.10, attack: 0.008 });
+          this._tone({ t: t + 0.09, type: 'sine', f0: 1567.98, dur: 0.3, gain: 0.03, attack: 0.01 });
           break;
+        }
         case 'flare':
-          // Re-lit: a loud pop + high shimmering cascade. Occupies 660-3136Hz so
-          // it owns its frame against same-frame 'kill' thocks (70-190Hz) and the
-          // 'levelup' arpeggio (220-329Hz) the re-lighting feed often triggers.
+          // Burst: a loud pop + high shimmering cascade. Occupies 660-3136Hz so
+          // it owns its frame against same-frame 'kill' thocks (70-190Hz) and
+          // the 'levelup' arpeggio (220-329Hz) the glow feed often triggers.
           this._tone({ t, type: 'triangle', f0: 660, f1: 1320, dur: 0.35, gain: 0.22, attack: 0.004 });
           this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.45, gain: 0.09, attack: 0.004 });
           this._tone({ t: t + 0.16, type: 'sine', f0: 3136, dur: 0.5, gain: 0.04, attack: 0.01 });
           break;
         case 'deep':
           // The deep speaks (R37's moment): a ~55Hz swell + one low bell — the
-          // gift comes from the dark. Slower attack and lower gain than the
-          // 'dim' sink (120→26) or the boss boom (110→32): it is an OFFER,
-          // not a state change.
+          // gift comes from the dark. Slow attack and low gain: it is an
+          // OFFER, not a state change.
           this._tone({ t, type: 'sine', f0: 55, f1: 41, dur: 1.6, gain: 0.2, attack: 0.5 });
           this._tone({ t: t + 0.4, type: 'sine', f0: 110, f1: 108, dur: 2.2, gain: 0.07, attack: 0.15 });
           break;
         case 'descent':
           // Portal acts (R39): stepping through — the floor drops away
-          // (fast sink, brighter than 'dim') and the new world blooms in.
+          // (a fast sink) and the new world blooms in.
           // The arrival chime sits at 880-1760Hz so it can't muddy a
           // same-frame 'levelup' arpeggio (220-330Hz) — the mote-to-XP
           // conversion on descent can feed a level-up.
@@ -148,18 +152,8 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.5, gain: 0.2, type: 'highpass', f0: 2500, q: 0.8 });
           this._tone({ t, type: 'sine', f0: 2400, f1: 420, dur: 0.7, gain: 0.08, attack: 0.004 });
           break;
-        case 'search':
-          // The blind Warden sweeping far away: a soft, half-buried groan —
-          // "the dark is present." Fires every 2.5s for minutes; must stay quiet.
-          this._tone({ t, type: 'sine', f0: 74, f1: 55, dur: 1.4, gain: 0.05, attack: 0.3 });
-          break;
-        case 'searchNear':
-          // The blind Warden's next spore ring can REACH you: a double low pulse
-          // that punches through the bed (150Hz start clears the pad's 110Hz
-          // ceiling). The double hit is the mix's "threat" language (hurt, boss).
-          this._tone({ t, type: 'sine', f0: 150, f1: 60, dur: 0.9, gain: 0.14, attack: 0.05 });
-          this._tone({ t: t + 0.45, type: 'sine', f0: 150, f1: 60, dur: 0.7, gain: 0.08, attack: 0.05 });
-          break;
+        // (R48: the blind Warden's 'search'/'searchNear' cues are gone with
+        // the dim — the Warden sees in every state now.)
         case 'upgrade':
           // Warm two-note chime (G4–D5) with a faint octave shimmer.
           this._tone({ t, type: 'sine', f0: 392, dur: 0.4, gain: 0.14, attack: 0.01 });
@@ -296,9 +290,10 @@ export class GameAudio {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
     try {
-      // State-aware: while unlit (dim) or while a Warden lives (boss) the bed
-      // stays darkened — 'boss' and 'descend' can fire on the same frame, so
-      // this must not undo what setBoss/setDim just scheduled (proven clobber, R7).
+      // State-aware: while the deep choice's theatrical bed is up, or while
+      // a Warden lives (boss), the bed stays darkened — 'boss' and 'descend'
+      // can fire on the same frame, so this must not undo what
+      // setBoss/setDim just scheduled (proven clobber, R7).
       const target = this._dimmed ? 140 : this._boss ? 300 : 400 + 900 * v;
       const level = this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1);
       this._pad.padFilter.frequency.setTargetAtTime(target, t, 1.2);
@@ -311,8 +306,10 @@ export class GameAudio {
       this._pluckTimer = setInterval(() => { if (Math.random() < this._pluckP()) this._pluck(); }, this._pluckMs());
   }
 
-  // The dim state darkens the whole bed: 140Hz lowpass = the light going out,
-  // and the slow 1.2s release on re-light is the flare's musical swell. Fast in, slow out.
+  // The deep choice's theatrical bed (R48: the dim state is gone, this is its
+  // only owner — game.js sets it up for the offer and down on the choice):
+  // 140Hz lowpass = the light going out, and the slow 1.2s release is the
+  // flare's musical swell. Fast in, slow out.
   setDim(on) {
     this._dimmed = !!on;
     if (!this._ok || !this._musicOn || !this._ctx) return;

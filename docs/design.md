@@ -60,20 +60,21 @@ skill still matters (kiting, saving the dash, baiting packs).
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
-- **Glow — the identity**: your light is fuel. It decays constantly; kills,
-  motes, and Warden kills feed it. When it fails you **fade to dim**: you heal,
-  the swarm loses you (far enemies drift to your last-sighted spot), and the
-  Warden goes blind, sweeping an arc and homing in on you in the dark. Flaring
-  back scatters everything close and snaps the swarm back to you. While dim,
-  your range halves and your light strikes softer. The halo *is* the meter —
-  and since R37 the meter is legible: a GLOW bar under the HP bar (ticks at
-  the 25/40 hysteresis line), a standing "DIM — healing · weak light ·
-  re-light at 40" tag while dim, a warm RELIGHTED flash on the way back, and
-  the worm itself receding to dark steel (you are the dark thing on screen;
-  the halo gutters at a 2 Hz harmonic of the vignette's breath). The title
-  teaches it in one line.
+- **Glow — the power** (R48 overhaul; the old dim state is GONE): your light
+  is a POWER, not a survival chore. It decays constantly; kills, motes, and
+  Warden kills feed it. At **60+ you are BRIGHT**: your light hits +20% and
+  the lantern-holders' push-back stands (the lantern card keys its own 60).
+  Below 60: nothing. No penalty, no hidden state, no heal, no lost-sight, no
+  blind Warden — glow 0 is simply "no bonus" (player directive: the dim
+  mechanics were "weird and unintuitive… the player will never actually
+  pick up or understand any of this"). The halo *is* the meter, and since
+  R37 the meter is legible: a GLOW bar under the HP bar with a notch at the
+  60 BRIGHT line, the fill lighting up hot gold while BRIGHT, and a standing
+  "BRIGHT — lantern lit · +20% damage" tag. Crossing into BRIGHT plays a
+  soft two-note tick (First Light's card turns the crossing into a full
+  flare burst instead).
 - **Creatures**: mote (chaser), dart (fast), husk (tank), spitter (ranged),
-  Warden (boss, each act — hunts you, and hunts your *light*).
+  Warden (boss, each act — hunts you, in every state of your light).
 - **Portal act**: the Warden's death is the curtain call. The **arena**
   closes around the fight when the Warden arrives (R41: a hard rim,
   0.75 × half-view-diagonal, centered on you — kiting ends, and the room
@@ -85,16 +86,22 @@ skill still matters (kiting, saving the dash, baiting packs).
   so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
   the one mid-depth siege, the Warden finale at 90 s).
-- **The dim-deficit doctrine** (R41, player + FE, standing): dim is ALWAYS
-  a deficit, never a reward or a safe haven. The old Hollow Light ("mobs
-  can't touch you while dim") and Dark Drink (dim kills pay 2×) were cut or
-  reworked — the pool may not pay the player to sit in the dark. Hollow is
-  now a combat mode: while dim you can't fire, and your dash cuts 40% wider
-  for 1.5× harder — the unlit donut fights with its body. Lantern is the
-  inverse card (rewards BRIGHTNESS: above 60 glow, your light pushes the
-  swarm back — banked light made spatial). The Warden's death re-lights the
-  cave for free (the clearField motes already carry the +1 glow every mote
-  does; they render hotter) — the climax pays in the game's own currency.
+- **The brightness doctrine** (R41 dim-deficit, superseded by the R48
+  player directive — light is pure power): there is no dim, so there is no
+  deficit to game. Every glow-keyed card rewards being BRIGHT (60+):
+  Blinding Pass (the old Hollow Light — while BRIGHT your dash cuts 40%
+  wider for 1.5× harder), Lantern (above 60, banked light pushes the swarm
+  back), First Light (crossing into BRIGHT fires a flare that scatters
+  nearby creatures — a 2.5 s anti-flap floor keeps the 60 line from being a
+  machine gun), Bright Fever (while BRIGHT, +15% pulse rate per
+  level). Gilded Feast (the old Black Feast, re-cut FE b48: it paid you to
+  be dark in a bright-is-power economy) is the sustain card — while BRIGHT,
+  every kill refunds 3 extra glow: the state that feeds the state. Flare
+  Dash burns 20 (FE b48: 30 ejected a stashed player out of BRIGHT —
+  spending from the bank now keeps you lit). The Warden's death re-lights
+  the cave for free (the
+  clearField motes already carry the +1 glow every mote does; they render
+  hotter) — the climax pays in the game's own currency.
 - **Run texture** (R40/41): a world never repeats the depth after next
   (A-B-A reads as a loop, not a descent), and Frost never follows Neon
   (both cool-dark caves read as the same place side by side).
@@ -197,17 +204,19 @@ skill still matters (kiting, saving the dash, baiting packs).
   the Lumen gate that had locked 13 of them — the "always the same cards"
   report was the 5-card starter pool, not broken RNG). Level-up offers 3;
   a card you already own rolls at 1.5×, so a build leans toward coherence
-  without railroading. Several cards invert the rules (the dim economy,
+  without railroading. Several cards invert the rules (the glow economy,
   the kill as a beat, death as a resource) rather than scale stats — the
   fork is the fun. Radiance pads a roll when most paths are maxed.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
 - **Mutations** (20): damage, fire rate, +projectile, pierce, projectile
   size, dash cooldown, max HP, lifesteal, crit, homing bolts, aoe-on-kill,
-  thorns — and the novel set: dim-veil (Hollow: the unlit fight with their
-  body), flare dash, kill-hitstop rhythm (Slow Light), the light's repel
-  (Lantern), re-light 2× kill (First Light), kill-cost damage (Black Feast),
-  one-shot revive (Last Light), re-light fever. Dark Drink is retired (R41:
-  it paid for being dim — see the dim-deficit doctrine).
+  thorns — and the novel set: bright-veil (Blinding Pass: while BRIGHT the
+  dash IS the weapon), flare dash, kill-hitstop rhythm (Slow Light), the
+  light's repel (Lantern), the bright-crossing flare (First Light),
+  the bright-kill refund (Gilded Feast), one-shot revive (Last Light), bright
+  fever (while BRIGHT, +15% pulse rate per level). Dark Drink is retired
+  (R41: it paid for being dim); the rest of the dim family was recut to
+  BRIGHT with the R48 overhaul.
 - **Card flavor** (R41): every card speaks the world's vocabulary. The same
   20 effects, the same math — but the card you're offered in the Ember world
   is "Molten Core", in the Frost world "Glacier Vein" (js/flavor.js; the
@@ -220,18 +229,18 @@ skill still matters (kiting, saving the dash, baiting packs).
   (never in the level-up pool) + a decline slot:
   - **Crown of Light ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
     damage to everything within 160 px, no projectiles. The worm *is* the
-    weapon. Silent while dim; a phased Warden passes through.
+    weapon. Fires in every state of the light; a phased Warden passes
+    through.
   - **Remembered ∞** — at 0 hp with glow ≥ 20 (3×/run): you shatter instead
-    of dying — burn all your glow, be absent 4 s (the world runs; the Warden
-    goes blind on your light), re-form where you shattered at half HP + 3 s
-    invuln, emerging dim. Not a re-light: no fever. Gate order: Last Light
-    (50+) → Remembered (20+) → death. Motes still collect while absent (the
-    corpse's magnet keeps working — same pattern as level-up/deep pauses);
-    glow can't re-light from it, so no phantom flare.
-  - **Hard Light ◈** — the light never fades; kills feed it +2. The re-light
-    family (Fever/First Light) dies on this build, and you can no
-    longer fade out — dim only by spending, and the Warden still goes blind
-    while you're spent: a cost legible in the wrong direction, on purpose.
+    of dying — burn all your glow, be absent 4 s (the world runs around the
+    absence), re-form where you shattered at half HP + 3 s invuln. Gate
+    order: Last Light (50+) → Remembered (20+) → death. Motes still collect
+    while absent (the corpse's magnet keeps working — same pattern as
+    level-up/deep pauses).
+  - **Hard Light ◈** — the light never fades; kills feed it +2. The meter
+    stops being a clock and becomes a ledger: bank it, spend it (Flare
+    Dash, Last Light, the shatter). BRIGHT (60+) is the default state on
+    this build — the +20% is yours until you spend it out of range.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.
@@ -253,9 +262,9 @@ skill still matters (kiting, saving the dash, baiting packs).
 
 ## Art direction
 Deep indigo/black cavern. Additive neon glow everywhere. Player = warm amber
-with a bright head and a fading trail — dark steel while dim (R37: the old
-bright ghost read as "the same or lighter" on the dark bg; the dim worm now
-recedes, same hue family as the HUD's dim fill). Creatures =
+with a bright head and a fading trail — the halo is the meter, and it dims
+as the fuel runs low (R48: the old dark-steel dim recede is gone with the
+dim state). Creatures =
 cyan/teal/violet/magenta. Motes = pale green. The cavern wall is two layers
 of real fractal coastlines — a fine Julia filament web (whisper) over a
 Mandelbrot seahorse-valley arm pattern (the visible read; R38: the R37

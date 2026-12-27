@@ -123,7 +123,8 @@ game.on('gameover', (stats) => {
 // Portal acts (R39): depth advances through the portal, not the old 90s
 // tick — the descent is the beat the music bed steps up on.
 game.on('descend', ({ depth }) => audio.setIntensity(Math.min(1, depth / 8)));
-game.on('dim', (on) => audio.setDim(on));
+// (R48: the 'dim' event is gone with the dim state — the setDim bed now
+// belongs to the deep choice alone, driven from game.js.)
 game.on('boss', () => audio.setBoss(true));
 game.on('bossdown', () => audio.setBoss(false));
 // A new run starts with a clean bed: the last run's intensity/dim/boss don't carry.

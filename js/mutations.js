@@ -67,16 +67,17 @@ export const MUTATIONS = [
   },
   // --- Novel-mechanic set (FE-cleared specs, desc strings final) ------------
   {
-    // R41 rework (player + FE ruling): the safe-haven half ("mobs can't
-    // touch you") is GONE — dim is a deficit, never a room to sit in. What
-    // remains is a combat mode: the unlit donut fights with its body.
-    id: 'hollow', name: 'Hollow Light', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
-    desc: 'While dim: you can\'t fire; your dash cuts wider.',
-    apply: (g) => { g.player.stats.dimVeil = 1; },
+    // R48 rework (the dim is gone with the R48 glow overhaul): the card now
+    // rides the BRIGHT bonus — while BRIGHT (60+ glow) the dash IS the
+    // weapon: 40% wider reach, 1.5x cut. A combat-mode card, same as before,
+    // but a power state instead of a deficit state.
+    id: 'hollow', name: 'Blinding Pass', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
+    desc: 'While BRIGHT: your dash cuts wider and hits harder.',
+    apply: (g) => { g.player.stats.brightVeil = 1; },
   },
   {
     id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 1, tint: '#b6fbca', hue: 344,
-    desc: 'With 40+ glow, your dash blazes wide and costs 30.',
+    desc: 'With 40+ glow, your dash blazes wide and costs 20.',
     apply: (g) => { g.player.stats.dashFlare = 1; },
   },
   {
@@ -89,16 +90,20 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.slowLight += 1; },
   },
   {
-    // First Light — the survival chore ends with a punch: the first kill
-    // after each re-light hits 2x and flares. Multiplies with Fever on
-    // purpose: re-light -> fever -> first kill = 4x on that one hit.
+    // R48 First Light (the re-light is gone): crossing INTO BRIGHT fires the
+    // flare burst — flash, ring, knockback, 12 dmg. The threshold is a
+    // payoff moment: back above 60 glow, and the room feels it.
     id: 'firstlight', name: 'First Light', icon: '☀', max: 1, tint: '#e2fbb6', hue: 160,
-    desc: 'First kill after re-lighting hits 2× and flares.',
+    desc: 'Crossing into BRIGHT (60+ glow) fires a flare that scatters nearby creatures.',
     apply: (g) => { g.player.stats.firstLight = 1; },
   },
   {
-    id: 'blackfeast', name: 'Black Feast', icon: '◑', max: 1, tint: '#b6fbc5', hue: 330,
-    desc: 'Kills cost 3 glow; each missing glow point is +1% damage.',
+    // R48 FE re-cut: the old Black Feast paid you to be DARK (kills cost 3
+    // glow, missing glow = +1% damage) — the last "darkness is a resource"
+    // card in a bright-is-power economy. Now it is the sustain card: while
+    // BRIGHT, every kill refunds 3 extra glow — the state that feeds the state.
+    id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 1, tint: '#b6fbc5', hue: 330,
+    desc: 'While BRIGHT, every kill refunds 3 extra glow — the feast keeps the light burning.',
     apply: (g) => { g.player.stats.blackFeast = 1; },
   },
   {
@@ -115,9 +120,12 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.lantern += 1; },
   },
   {
-    id: 'fever', name: 'Re-light Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
-    desc: 'After each re-light: 2s of double damage and fire rate.',
-    apply: (g) => { g.player.stats.feverMax += 2; },
+    // R48 Fever rework (the 2s re-light window is gone with the re-light):
+    // a while-BRIGHT bonus — +15% pulse rate per level, on for as long as
+    // you hold 60+ glow. Stacks with the base BRIGHT +20% damage.
+    id: 'fever', name: 'Bright Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
+    desc: 'While BRIGHT: pulse 15% faster per level.',
+    apply: (g) => { g.player.stats.brightPulse += 1; },
   },
 ];
 

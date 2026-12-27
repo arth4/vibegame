@@ -14,7 +14,7 @@ export function createUI(root, game) {
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
       <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
-      <div class="dimgtag hidden">DIM — healing · weak light · re-light at 40</div>
+      <div class="brightgtag hidden">BRIGHT — lantern lit · +20% damage</div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
       <div class="beacon hidden">BEACON <span class="beacon-m"></span></div>
     </div>
@@ -98,7 +98,7 @@ export function createUI(root, game) {
     bossbar: q('#bossbar'), bossfill: q('.bossfill'),
     pauseBtn: q('#pause-btn'),
     title: q('#title'), titleBest: q('.tb'),
-    glowfill: q('.glowfill'), glowtext: q('.glowtext'), dimgtag: q('.dimgtag'),
+    glowfill: q('.glowfill'), glowtext: q('.glowtext'), brightgtag: q('.brightgtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goDims: q('#go-dims'), goPath: q('#go-path'), stats: q('.stats'),
@@ -107,7 +107,11 @@ export function createUI(root, game) {
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
-  let relightT = -1; // ms timestamp of the last re-light (the RELIGHTED beat)
+  // FE b48: the first BRIGHT exit is the tutorial beat. The run opens BRIGHT
+  // (glow 100); the first time the light fades below 60, a once-per-run
+  // toast turns the first loss into the lesson.
+  let prevBright = null;
+  let brightExitHinted = false;
 
   // Desktop-site-mode detector (playtest b17): a touch device whose browser
   // reports a DESKTOP user agent is in "Desktop site" mode — the page lays
@@ -127,9 +131,7 @@ export function createUI(root, game) {
   // (game.holdOnStart, set in main.js) — this code is display-only. Once per
   // run (a later card pick must not re-show the line).
   let zhRunSeen = false;
-  // relightT reset too: a re-light ≤1s before death must not flash RELIGHTED
-  // on the fresh run (R37 QA N4).
-  game.on('start', () => { zhRunSeen = false; relightT = -1; });
+  game.on('start', () => { zhRunSeen = false; });
   window.addEventListener('pointerdown', (e) => {
     if (zhRunSeen && e.pointerType === 'touch' && el.zoneHint.classList.contains('hidden') === false) {
       el.zoneHint.classList.add('hidden');
@@ -168,20 +170,21 @@ export function createUI(root, game) {
     // holds you" hue, not the "you are dying" one (R37 QA M2).
     el.hpfill.style.background = p.absentT > 0 ? '#5b6b8c' : frac < 0.3 ? '#ff5252' : '#ffd36a';
     el.hptext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
-    // GLOW bar (R37): the core resource finally has a readout. The 25/40
-    // hysteresis ticks are CSS; the pale fill binds the g.dim FLAG, so the
-    // 25→40 band stays dim (the bar is the meter, the flag is the state).
+    // GLOW bar (R37, R48): the core resource has a readout, and the bar is
+    // the meter — gold when BRIGHT (60+), plain below. No dim state exists
+    // to bind to (R48: the pale dim fill + the DIM/RELIGHTED tags are gone;
+    // the tag now names the bonus, not a penalty).
     const gf = Math.max(0, game.glow / CFG.glow.max);
     el.glowfill.style.width = (gf * 100) + '%';
     el.glowtext.textContent = String(Math.ceil(game.glow));
-    el.glowfill.classList.toggle('dim', game.dim);
-    // Standing DIM tag + the ~1.0s RELIGHTED beat — frame-driven off one
-    // timestamp, so text, flash, and visibility agree every frame (and a
-    // mid-beat re-dim, e.g. Flare Dash, just reads the same clock).
-    const relit = relightT >= 0 && performance.now() - relightT < 1000;
-    el.dimgtag.textContent = relit ? 'RELIGHTED' : 'DIM — healing · weak light · re-light at 40';
-    el.dimgtag.classList.toggle('relit', relit);
-    el.dimgtag.classList.toggle('hidden', !game.dim && !relit);
+    el.glowfill.classList.toggle('bright', game.bright);
+    el.brightgtag.classList.toggle('bright', game.bright);
+    el.brightgtag.classList.toggle('hidden', !game.bright);
+    if (prevBright === true && game.bright === false && !brightExitHinted && game.mode === 'playing') {
+      brightExitHinted = true;
+      toast('THE LIGHT FADED — kills and motes feed it · BRIGHT at 60');
+    }
+    prevBright = game.bright;
     el.lv.textContent = 'LV ' + p.level;
     el.xpb.textContent = `${Math.floor(p.xp)}/${p.xpNext}`;
     el.time.textContent = fmtTime(game.time);
@@ -193,9 +196,7 @@ export function createUI(root, game) {
     if (sm > 0.05 && game.mode === 'playing') {
       el.beacon.classList.remove('hidden');
       el.beaconM.textContent = '×' + (1 + sm * CFG.combo.maxDamageBonus).toFixed(1);
-      // The HUD speaks your color: the beacon dims with you.
-      el.beacon.classList.toggle('dim', game.dim);
-      el.beacon.classList.toggle('hot', sm >= 0.99 && !game.dim);
+      el.beacon.classList.toggle('hot', sm >= 0.99);
     } else {
       el.beacon.classList.add('hidden');
     }
@@ -331,12 +332,7 @@ export function createUI(root, game) {
     fsBtns.forEach((b) => b.classList.add('hidden'));
   }
 
-  // Re-light beat (R37 replaces the one-shot toast, which taught 72 chars
-  // for 1.8s at the worst possible moment — the first dim is usually
-  // mid-Warden-fight): the 'dim' event fires `false` on exactly one thing,
-  // the dim→bright transition, which IS the re-light. (flareRing is not a
-  // clean signal: Flare Dash and First Light kills reset it too.)
-  game.on('dim', (on) => { if (!on) relightT = performance.now(); });
+  // (R48: the re-light beat is gone with the dim — there is no 'dim' event.)
 
   // THE DEEP OFFERS (R37): three strategy cards + a decline slot.
   function showDeepChoice() {
@@ -360,7 +356,7 @@ export function createUI(root, game) {
   // Portal acts (R39): depth advances through the portal, not the old 90s
   // tick — the toast now announces the descent + the new world.
   game.on('descend', ({ depth, theme }) => toast('DEPTH ' + depth + ' — ' + CFG.themes.names[theme]));
-  game.on('start', () => setMode());
+  game.on('start', () => { setMode(); prevBright = null; brightExitHinted = false; });
 
   return { setMode, updateHud, updateDash, showGameOver, setMuted };
 }

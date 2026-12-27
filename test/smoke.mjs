@@ -60,17 +60,16 @@ function towardPortal(g, p) {
 
 // Case B only (R40; R41: the portal now opens a fixed walk away from the
 // player, not on the corpse — B still must kill the Warden, it just walks to
-// the gate afterwards). Two stall mechanisms were captured by probe, both 1-in-200:
-// (1) a LIT B stalls in the 672-900px band (outside projectile reach —
+// the gate afterwards). One stall mechanism was captured by probe (1-in-200):
+// a LIT B stalls in the 672-900px band (outside projectile reach —
 // 480 px/s x 1.4s life — inside its 900px aim range: shots expire in flight,
-// Warden charges aim at B's stale position); (2) a DIM B with a randomly
-// picked Hollow Light can't fire at all, and while dim the Warden runs its
-// blind-hunt (no state machine, no charges) — an unrecoverable deadlock for
-// a bot with no agency. Both die the same way: ENGAGE like a real player.
-// Walking at it closes range in ~2s, and the DASH is the game's own designed
-// dim escape (entities.js: a Hollow-veiled player re-lights by dash-killing
-// the Warden's blind-summon trickle) — dash contact deals 1.5x damage, so
-// the kill is a guaranteed one-shot regardless of glow state.
+// Warden charges aim at B's stale position). (R48: the second mechanism —
+// a DIM B with a picked Hollow Light couldn't fire while the blind Warden
+// ran its orbit, an unrecoverable deadlock for a bot with no agency — is
+// gone with the dim.) It dies the same way a real player's stall does:
+// ENGAGE. Walking at it closes range in ~2s, and the DASH is the game's own
+// designed close-range tool — dash contact deals 1.5x damage, so the kill
+// is a guaranteed one-shot at any glow.
 function towardWarden(g, p) {
   const w = g.enemies.find((e) => e.boss);
   if (!w) return false;
@@ -84,28 +83,32 @@ function towardWarden(g, p) {
 }
 
 // C and D measure the core kill->light economy ("killers keep their glow").
-// Three cards' designed cost is the glow economy (Black Feast: kills cost
-// glow; Flare Dash: dashes burn 30; Hollow: while dim you can't fire, so a
-// dim stretches) — a real player picks those knowing the trade, so the
-// auto-pick skips them. Their cost is the card's design, not an economy
-// regression; B still picks fully at random and exercises them.
-const GLOW_COST = new Set(['blackfeast', 'flaredash', 'hollow']);
+// One card's designed cost is the glow economy (Flare Dash: dashes burn 20)
+// — a real player takes it knowing the trade, so the auto-pick skips it;
+// its cost is the card's design, not an economy regression; B still picks
+// fully at random and exercises it.
+// (R48: Hollow left the set — it is a BRIGHT bonus now, free to take.
+// Gilded Feast left too — it REFUNDS glow while BRIGHT, an economy boost,
+// not a cost. The old Black Feast was here for the reverse reason: kills
+// COST glow.)
+const GLOW_COST = new Set(['flaredash']); // b48: gilded feast refunds (no longer a glow cost)
 function pickMutation(g) {
   const opts = g.levelUpOptions;
   const ok = [];
   for (let i = 0; i < opts.length; i++) if (!GLOW_COST.has(opts[i].id)) ok.push(i);
   if (ok.length) { g.chooseMutation(ok[(Math.random() * ok.length) | 0]); return; }
-  // Forced to take a glow-cost card (rare: all 3 options are). A real
-  // player takes the survivable one and never Black Feast — it inverts the
-  // kill economy (kills cost 3 instead of feeding +8) and a bot with no
-  // agency cannot recover: the R39 1-in-~30 dim-collapse tail was exactly
-  // this fallback rolling Black Feast. R47 QA flake catch (1-in-~40 Case C
-  // dim-gate fail): Flare Dash is the second card a bot can't use — the bot
-  // dashes on a timer, each dash burns 30 glow, and the glow pins at the dim
-  // threshold (probed: 19-25% dim frames vs 0% plain). A HUMAN wants Flare
-  // Dash; the bot just can't pay for it, so the fallback skips it too.
+  // Forced to take the glow-cost card (rare: all 3 options are). A real
+  // player takes the survivable one. (R48: the old Black Feast exclusion is
+  // gone — the re-cut Gilded Feast refunds glow while BRIGHT and never
+  // costs it; the R39 glow-collapse tail it guarded against is dead with
+  // the dim.) R47 QA flake catch (1-in-~40 Case C glow-gate fail): Flare
+  // Dash is the card a no-agency bot distorts — the bot dashes on a timer,
+  // each dash burns 20 glow (R48: was 30), dragging the measured bright
+  // share off the plain baseline (probed pre-R48: 19-25% low-glow frames
+  // vs 0% plain). A HUMAN wants Flare Dash; the bot just spends the economy
+  // the case measures, so the fallback skips it too.
   const safe = [];
-  for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'blackfeast' && opts[i].id !== 'flaredash') safe.push(i);
+  for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'flaredash') safe.push(i);
   const pool = safe.length ? safe : opts.map((o, i) => i);
   g.chooseMutation(pool[(Math.random() * pool.length) | 0]);
 }
@@ -192,16 +195,16 @@ function checkState(g) {
   // the window absorbs a slow W5 fight (probe: a weak random build can stretch
   // it well past the 540s that used to be the end of the run).
   const frames = 660 * 60;
-  let t = 0, maxConc = 0, maxBeacon = 0, dimFrames = 0;
+  let t = 0, maxConc = 0, maxBeacon = 0, brightFrames = 0;
   const levelTimes = [];
   for (let i = 0; i < frames; i++) {
     if (!towardPortal(g, p)) scriptedInput(g, i, t);
     g.update(dt);
     t += dt;
-    if (g.dim) dimFrames++;
+    if (g.bright) brightFrames++;
     if (g.mode === 'levelup') { levelTimes.push(t); pickMutation(g); }
     // THE DEEP OFFERS (R37): the bot takes the safe branch (Remembered —
-    // the death axis, not the dim axis; FE's deterministic auto-pick rule).
+    // the death axis, not the glow axis; FE's deterministic auto-pick rule).
     if (g.mode === 'deepchoice') g.chooseDeep(1);
     maxConc = Math.max(maxConc, g.enemies.length);
     maxBeacon = Math.max(maxBeacon, g.streakMult);
@@ -237,20 +240,22 @@ function checkState(g) {
   assert(maxFight >= 4 && maxFight < 150, `C: Warden fight is a real, bounded fight (max ${maxFight.toFixed(0)}s)`);
   assert(clearLeft >= 0 && clearLeft < 12, `C: field clears on Warden death (left ${clearLeft})`);
   assert(maxBeacon > 0.5, `C: the beacon is reachable (max ${maxBeacon.toFixed(2)})`);
-  // Run-based, not point-in-time: the run ends mid-Warden-fight, and dimming
-  // during a fight is a designed state (the blind Warden hunts the dimmed
-  // player). The economy property is that a killing player is never PERSISTENTLY
-  // dim — kill + mote income outpace the 5/s decay across the whole run.
-  assert(dimFrames < frames * 0.2, `C: a killing player rarely dims (${dimFrames}/${frames} frames)`);
+  // Run-based, not point-in-time: the run ends mid-Warden-fight, and the
+  // glow dips during fights (spawns pause, kills stop). The economy
+  // property (R48) is the inverse of the old one: a killing player is
+  // BRIGHT a good share of the run — kill + mote income outpace the 5/s
+  // decay, so the +20% bonus is a lived state, not a ghost.
+  assert(brightFrames > frames * 0.2, `C: a killing player is often BRIGHT (${brightFrames}/${frames} frames)`);
   assert(g.wardensDown >= 5, `C: the run reached the 5th Warden (got ${g.wardensDown})`);
   assert(g.deepChosen === 'remembered', `C: the deep offer resolved (picked ${g.deepChosen})`);
 }
 
-// --- D: glow — light is fuel ------------------------------------------------
+// --- D: glow — light is power (R48: glow 0 is harmless; BRIGHT is the bonus)
 {
   const dt = 1 / 60;
-  // Starved + untouchable ghost: with no kills the glow must fail to dim, and
-  // a blind Warden must NOT be skippable — it homes in on the dimmed player.
+  // Starved ghost: with no kills the glow drains to zero — and R48's core
+  // property: glow 0 is HARMLESS. No heal, no lost-sight drift, and the
+  // Warden still hunts the ghost (the blind state is gone).
   {
     const { g } = makeGame();
     g.start();
@@ -260,68 +265,66 @@ function checkState(g) {
       g.input.up = g.input.down = g.input.left = g.input.right = false;
       g.update(dt);
     }
-    assert(g.dim === true, `D: a starved player fails to dim (glow ${g.glow.toFixed(0)}, dim ${g.dim})`);
-    assert(g.glow < 30, `D: glow stays low when starved (${g.glow.toFixed(0)})`);
-    // Lost enemies re-acquire when the player steps back into their sight.
-    const lost = g.enemies.find((e) => !e.boss && e.lost);
-    assert(!!lost, 'D: a lost enemy exists to test re-acquire');
-    if (lost) {
-      const d0 = Math.hypot(lost.x - p.x, lost.y - p.y);
-      p.x = lost.x + 100; p.y = lost.y;
+    assert(g.glow < 10, `D: a starved player's glow drains to zero (${g.glow.toFixed(0)})`);
+    assert(g.bright === false, 'D: a starved player is not BRIGHT');
+    // No dim heal: hp can only fall (contact damage), never rise — the
+    // meter at zero no longer feeds you (regen is 0 by the base stats).
+    const hp0 = p.hp;
+    for (let i = 0; i < 60; i++) g.update(dt);
+    assert(p.hp <= hp0, `D: glow 0 heals nothing (hp ${hp0} -> ${p.hp}, no rise)`);
+    // Enemies keep tracking at glow 0 (the lost-sight drift is gone):
+    // drag one far away — it must come back, not drift to a last-sight.
+    const e0 = g.enemies.find((e) => !e.boss);
+    if (e0) {
+      e0.x = p.x + 300; e0.y = p.y;
+      const d0 = Math.hypot(e0.x - p.x, e0.y - p.y);
       for (let i = 0; i < 30; i++) g.update(dt);
-      const d1 = Math.hypot(lost.x - p.x, lost.y - p.y);
-      assert(lost.lost === false && d1 < d0, `D: lost enemy re-acquires and resumes chase (${d0.toFixed(0)} -> ${d1.toFixed(0)}px)`);
+      const d1 = Math.hypot(e0.x - p.x, e0.y - p.y);
+      assert(d1 < d0 - 20, `D: enemies keep tracking at glow 0 (${d0.toFixed(0)} -> ${d1.toFixed(0)}px)`);
     }
-    // Run to the first heartbeat: the Warden spawns, goes blind, and must find the ghost.
+    // Run to the first heartbeat: the Warden spawns and must find the ghost.
     for (let i = 0; i < (135 - 20) * 60; i++) g.update(dt);
     const w = g.enemies.find((e) => e.boss);
-    assert(!!w, 'D: the Warden arrives even while dim');
+    assert(!!w, 'D: the Warden arrives even at glow 0');
     if (w) {
       const wd = Math.hypot(w.x - p.x, w.y - p.y);
-      assert(w.blind === true && wd < 700, `D: the blind Warden homes in on the dimmed player (dist ${wd.toFixed(0)}px)`);
+      assert(w.blind === undefined && wd < 700, `D: the Warden hunts the ghost — no blind state (dist ${wd.toFixed(0)}px)`);
     }
   }
-  // And a killing player rarely dims: kills + motes outpace the decay.
+  // And a killing player is often BRIGHT: kills + motes outpace the decay.
   {
     // A COMPETENT killer (R37 hardening): kill-splash keeps kill income
     // reliable across random builds. The case measures the economy (kill
     // income vs 5/s decay), not kiting luck — a bare kiter's kill rate has a
-    // rare collapse tail (one 69%-dim run in ~30 green rounds) that would
-    // flake the deploy gate on a healthy build.
-    // damage: 6000 (R39): a base-12 killer takes ~174s to drop the 5000hp
-    // Warden, but while the Warden lives normal spawns pause (the R30
-    // heartbeat) — the 90-120s tail was then kill-free, glow decayed 5/s,
-    // and the case flaked ~10% of runs on the glow it happened to have at
-    // the 90s mark (pre-existing on b38; QA R39 caught the flake). A
-    // competent killer drops the Warden in one hit: the tail becomes the
-    // designed release — kill, portal, descent, refill — and the economy
-    // is measured across a real act boundary.
+    // rare collapse tail that would flake the deploy gate on a healthy build.
+    // damage: 6000 (R39): a competent killer drops the Warden in one hit,
+    // so the tail becomes the designed release — kill, portal, descent,
+    // refill — and the economy is measured across a real act boundary.
     // Measured 3× (b42; QA F-flake follow-up): the run is live-sim
-    // stochastic (random spawns + random card picks) and still carries a
-    // rare ~2-3% tail that trips the 10% threshold (a 14.5% run caught on
-    // the b42 gauntlet). The MEDIAN of 3 runs is the economy property — a
-    // real regression dims all three, a tail event dims one.
+    // stochastic (random spawns + random card picks) and carries a rare
+    // tail. The MEDIAN of 3 runs is the economy property — a real
+    // regression makes all three dark, a tail event makes one.
     const frames = 120 * 60;
-    const dimFracs = [];
+    const brightFracs = [];
     for (let run = 0; run < 3; run++) {
       const { g } = makeGame();
       g.start();
       const p = g.player;
       p.maxHp = 1e6; p.hp = 1e6;
       Object.assign(p.stats, { aoeRadius: 50, aoeDmg: 10, damage: 6000 });
-      let dimFrames = 0, t = 0;
+      let brightFrames = 0, t = 0;
       for (let i = 0; i < frames; i++) {
         if (!towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp;
-        if (g.dim) dimFrames++;
+        if (g.bright) brightFrames++;
         if (g.mode === 'levelup') pickMutation(g);
       }
-      dimFracs.push(dimFrames / frames);
+      brightFracs.push(brightFrames / frames);
     }
-    dimFracs.sort((a, b) => a - b);
-    const med = dimFracs[1];
-    assert(med < 0.1, `D: a killing player rarely dims (median ${Math.round(med * 100)}% of frames; runs ${dimFracs.map((f) => Math.round(f * 100) + '%').join('/')})`);
+    brightFracs.sort((a, b) => a - b);
+    const med = brightFracs[1];
+    assert(med > 0.2, `D: a killing player is often BRIGHT (median ${Math.round(med * 100)}% of frames; runs ${brightFracs.map((f) => Math.round(f * 100) + '%').join('/')})`);
   }
-  console.log(`D glow     | (see asserts) starved dims, killers don't`);
+  console.log(`D glow     | (see asserts) glow 0 is harmless, killers are often BRIGHT`);
 }
 
 // --- E: Warden shockwave — the A2 signature verb must actually fire (R28) ----
@@ -367,34 +370,31 @@ function checkState(g) {
   p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9; // no level-ups, no heal
   const dt = 1 / 60;
 
-  // Hollow Light (R41 rework): the safe-haven half is GONE. While dim, mob
-  // hits LAND (no more voiding), the Warden lands, and the unlit don't fire —
-  // but the dash is the weapon: wider reach, harder cut.
-  p.stats.dimVeil = 1;
-  g.glow = 10; g.dim = true;
+  // Blinding Pass (R48 rework — the dim is gone): while BRIGHT (60+ glow)
+  // the dash IS the weapon — 40% wider reach, 1.5x cut. Nothing about the
+  // state of the light nullifies contact or the gun.
+  p.stats.brightVeil = 1;
+  g.glow = 100; // BRIGHT
   const hv0 = p.hp;
-  g.damagePlayer(20, null);            // a mob — no longer voided
-  assert(p.hp === hv0 - 20, 'F: hollow — a mob hit LANDS while dim (no safe room)');
+  g.damagePlayer(20, null);            // a mob hit lands
+  assert(p.hp === hv0 - 20, 'F: bright veil — a mob hit LANDS (no safe room in any state)');
   p.hurtChain = 0;                     // reset the R32 chained-hurt escalation so the
   const hv1 = p.hp;                    // second hit measures at flat 20, not pain-scaled
   g.damagePlayer(20, null, true);      // Warden-originated
-  assert(p.hp === hv1 - 20, 'F: hollow — the Warden still lands while dim');
-  // The gun is gone while dim + veiled... and only because of the card:
-  // plain dim (no veil) still fires, just short.
-  // 400px out: inside the dim aim range (450), and the shot is still in
-  // flight when the window ends (the target chases at 94 px/s). Invincible:
-  // a kill here would cost a 0.03s hitstop that steals the next section's
-  // first frame (the R41 flare-dash probe caught exactly this).
+  assert(p.hp === hv1 - 20, 'F: bright veil — the Warden still lands');
+  // The gun works in EVERY state of the light (the dim fire-gate is gone).
+  // 400px out: inside the aim range (900), and the shot is still in flight
+  // when the window ends (the target chases at 94 px/s). Invincible: a kill
+  // here would cost a 0.03s hitstop that steals the next section's first
+  // frame (the R41 flare-dash probe caught exactly this).
   const fh = makeEnemy('mote', p.x + 400, p.y, 1);
   fh.hp = 1e4; fh.maxHp = 1e4;
   g.enemies.push(fh);
-  for (let i = 0; i < 40; i++) g.update(dt);
-  assert(g.projectiles.length === 0, 'F: hollow — the unlit don\'t fire while dim');
-  p.stats.dimVeil = 0;
-  for (let i = 0; i < 40; i++) g.update(dt);
-  assert(g.projectiles.length > 0, 'F: hollow — without the veil, plain dim still fires');
-  // The dim dash is the weapon: reach 18 -> 25.2 (1.4x). A target 21px out
-  // from the body is outside plain reach, inside the dim reach.
+  g.glow = 10; // not bright — the gun still works
+  for (let i = 0; i < 90; i++) g.update(dt);
+  assert(g.projectiles.length > 0, 'F: bright veil — the gun fires at low glow (no dim gate)');
+  // The bright dash is the weapon: reach 18 -> 25.2 (1.4x). A target 21px
+  // out from the body is outside plain reach, inside the bright reach.
   const mr = CFG.creatures.mote.radius;
   const dr1 = makeEnemy('mote', p.x + p.radius + mr + 21, p.y, 1);
   dr1.hp = 1e4; dr1.maxHp = 1e4;
@@ -402,24 +402,24 @@ function checkState(g) {
   dr2.hp = 1e4; dr2.maxHp = 1e4;
   g.enemies.push(dr1, dr2);
   p.dashActive = true; p.dashT = 0; p.dashHit = new Set(); p.dashBig = false;
-  p.stats.dimVeil = 1;
+  g.glow = 100; g.updateGlow(dt); // BRIGHT: the veil arms (bright recomputes in updateGlow)
   g.dashHit();
-  assert(p.dashHit.has(dr1), 'F: hollow — the dim dash reach widens (21px out: beyond plain 18)');
-  p.stats.dimVeil = 0;
+  assert(p.dashHit.has(dr1), 'F: bright veil — the bright dash reach widens (21px out: beyond plain 18)');
+  g.glow = 10; g.updateGlow(dt); // not bright: the veil is idle
   p.dashHit = new Set();
   g.dashHit();
-  assert(!p.dashHit.has(dr1), 'F: hollow — without the veil the same target is out of reach');
-  assert(p.dashHit.has(dr2), 'F: hollow — the plain dash still reaches a close target');
+  assert(!p.dashHit.has(dr1), 'F: bright veil — below 60 the same target is out of reach');
+  assert(p.dashHit.has(dr2), 'F: bright veil — the plain dash still reaches a close target');
   p.dashActive = false; p.dashT = 0; p.dashHit = null;
-  g.dim = false;
 
-  // Flare Dash: 40+ glow dash burns 30 and sets dashBig.
+  // Flare Dash: 40+ glow dash burns 20 and sets dashBig (FE b48: 30 -> 20
+  // so a stashed player spends from the bank and stays BRIGHT).
   p.stats.dashFlare = 1;
   g.glow = 60;
   g.input.dash = true;
   g.update(dt);                         // dash triggers (dashCd 0, not active)
   assert(p.dashBig === true, 'F: flare dash — the big dash triggers at 40+ glow');
-  assert(Math.abs(g.glow - 30) < 1, `F: flare dash — burns 30 glow (${g.glow.toFixed(0)})`);
+  assert(Math.abs(g.glow - 40) < 1, `F: flare dash — burns 20 glow (60 -> ${g.glow.toFixed(0)})`);
   for (let i = 0; i < 20; i++) g.update(dt); // let the dash end
   assert(p.dashBig === false, 'F: flare dash — dashBig clears when the dash ends');
 
@@ -463,7 +463,7 @@ function checkState(g) {
   const la = makeEnemy('mote', p.x + 50, p.y, 1);
   const lb = makeEnemy('warden', p.x + 120, p.y, 1);
   g.enemies.push(la, lb);
-  g.glow = 80; g.dim = false;
+  g.glow = 80;
   const ax0 = la.x, bx0 = lb.x;
   g.updateLantern(0.1);
   assert(la.x > ax0 + 1, `F: lantern — the aura pushes the swarm (${(la.x - ax0).toFixed(1)}px in 0.1s)`);
@@ -473,46 +473,89 @@ function checkState(g) {
   g.updateLantern(0.1);
   assert(Math.abs(la.x - ax1) < 1e-9, 'F: lantern — below 60 glow the aura collapses');
 
-  // First Light: the first kill after each re-light hits 2x and is consumed.
+  // First Light (R48): crossing INTO bright fires the flare burst — the
+  // threshold is a payoff moment, not a recovery from a punishment.
   p.stats.firstLight = 1;
-  for (let i = 0; i < 10 && g.hitstop > 0; i++) g.update(dt); // drain d1's kill freeze
-  g.glow = 10; g.dim = true;
-  g.update(dt);
-  g.glow = 45;
-  g.update(dt);                         // re-light: flare + arm the 2x
-  assert(g.firstLightArmed === 1, 'F: first light — the re-light arms the 2x');
-  const f1 = makeEnemy('mote', p.x + 50, p.y, 1);
-  f1.hp = 10; f1.maxHp = 10;
-  g.enemies.push(f1);
-  g.damageEnemy(f1, 10);
-  assert(f1.dead === true, 'F: first light — the armed hit is 2x (10 dmg kills a 10hp target)');
-  assert(g.firstLightArmed === 0, 'F: first light — the kill consumes the arm');
-  const f2 = makeEnemy('mote', p.x + 60, p.y, 1);
-  f2.hp = 20; f2.maxHp = 20;
-  g.enemies.push(f2);
-  g.damageEnemy(f2, 10);
-  assert(f2.hp === 10 && !f2.dead, 'F: first light — the next hit is back to 1x');
+  for (let i = 0; i < 10 && g.hitstop > 0; i++) g.update(dt); // drain the kill freeze
+  g.glow = 55; g.bright = false;
+  const fl = makeEnemy('mote', p.x + 50, p.y, 1);
+  fl.hp = 1e4; fl.maxHp = 1e4;
+  g.enemies.push(fl);
+  const flx0 = fl.x;
+  g.glow = 65;
+  g.updateGlow(dt);                     // cross into bright: the flare fires
+  assert(g.bright === true, 'F: first light — the crossing lands');
+  assert(g.flareRing === 0, 'F: first light — crossing INTO bright fires the flare');
+  for (let i = 0; i < 30 && g.hitstop > 0; i++) g.update(dt); // the flare's beat holds the world
+  for (let i = 0; i < 10; i++) g.update(dt);                  // knockback flies
+  assert(fl.x - flx0 > 5, `F: first light — the flare scatters what's close (${(fl.x - flx0).toFixed(0)}px)`);
+  // Anti-flap floor (QA b48): hovering the 60 line (decay + one mote) must
+  // not machine-gun a room-filling burst for the cost of a mote — the
+  // crossing flare cools for 2.5s (the tick stays allowed).
+  {
+    let flares = 0;
+    const oa = g.audio;
+    g.audio = { play: (n) => { if (n === 'flare') flares++; }, setIntensity() {}, setDim() {}, startMusic() {}, stopMusic() {}, muted: true };
+    g.glow = 55; g.updateGlow(dt); // dip below
+    g.glow = 65; g.updateGlow(dt); // re-cross mid-cooldown: suppressed
+    assert(flares === 0, 'F: first light — hovering the 60 line cannot re-fire the burst');
+    for (let i = 0; i < 160; i++) g.updateGlow(dt); // drain the floor (glow sinks below 60)
+    g.glow = 65; g.updateGlow(dt); // cross again: the burst is back
+    assert(flares === 1, 'F: first light — after the floor the crossing flares again');
+    g.audio = oa;
+  }
 
-  // Black Feast: a kill costs 3 glow (not +8).
+  // Gilded Feast (R48 FE re-cut): while BRIGHT a kill pays the plain +8
+  // PLUS a 3 glow refund (the state that feeds the state); below 60 the
+  // refund is idle. The old "kills cost 3, missing glow = damage" inversion
+  // is gone with the dim — it paid for darkness in a bright-is-power economy.
   p.stats.blackFeast = 1;
-  g.glow = 50;
-  const m = makeEnemy('mote', p.x + 10, p.y, 1);
+  p.stats.firstLight = 0;
+  g.glow = 70; g.updateGlow(dt); // BRIGHT: the refund is live
+  let m = makeEnemy('mote', p.x + 10, p.y, 1);
   g.enemies.push(m);
   g.damageEnemy(m, 1e9);
-  assert(Math.abs(g.glow - 47) < 0.5, `F: black feast — a kill costs 3 glow (${g.glow.toFixed(1)})`);
+  assert(Math.abs(g.glow - 81) < 0.5, `F: gilded feast — a BRIGHT kill pays +8 and refunds 3 (${g.glow.toFixed(1)})`);
+  g.glow = 50; g.updateGlow(dt); // below 60: the refund is idle
+  m = makeEnemy('mote', p.x + 10, p.y, 1);
+  g.enemies.push(m);
+  g.damageEnemy(m, 1e9);
+  assert(Math.abs(g.glow - 58) < 0.5, `F: gilded feast — below 60 the kill pays the plain +8 (${g.glow.toFixed(1)})`);
 
-  // Re-light Fever: the dim->bright transition grants the window.
-  p.stats.feverMax = 2;
-  for (let i = 0; i < 5 && g.hitstop > 0; i++) g.update(dt); // the feast kill's hitstop skips sim frames
-  g.glow = 10; g.dim = true;
-  g.update(dt);
-  g.glow = 45;
-  g.update(dt);                         // re-light
-  assert(g.feverT > 1.5, `F: fever — re-light grants the window (${g.feverT.toFixed(1)}s)`);
+  // Bright Fever (R48): a while-BRIGHT bonus — +15% pulse rate per level.
+  // Measured the honest way: count 'shoot' calls over the same 10s window,
+  // not-bright vs BRIGHT (brightPulse 2 → 1.3x). The crossing into bright
+  // re-fires First Light's flare (hitstop eats a few frames) — the tolerance
+  // absorbs it.
+  p.stats.brightPulse = 2;
+  // Hermetic: the flare-dash section left input.dash latched and the card
+  // picked — a dashing player would burn the window's glow (20 per big
+  // dash) and the window would measure a different game. Stand the player
+  // still and take the card back.
+  g.input.up = g.input.down = g.input.left = g.input.right = g.input.dash = false;
+  p.stats.dashFlare = 0;
+  p.dashCd = 0; p.dashActive = false; p.dashT = 0;
+  const shots = { n: 0 };
+  const oldAudio = g.audio;
+  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, setIntensity() {}, setDim() {}, startMusic() {}, stopMusic() {}, muted: false };
+  const ft = makeEnemy('mote', p.x + 300, p.y, 1);
+  ft.hp = 1e9; ft.maxHp = 1e9;
+  g.enemies.push(ft);
+  const fireWindow = (glow0, frames) => {
+    p.fireT = 0; shots.n = 0;
+    g.glow = glow0;
+    for (let i = 0; i < frames; i++) { ft.x = p.x + 300; ft.y = p.y; g.update(dt); }
+    return shots.n;
+  };
+  const sb = fireWindow(10, 600);   // not bright: base 2.4/s -> ~24 shots
+  const sB = fireWindow(100, 600);  // BRIGHT: 2.4 x 1.3 -> ~31 shots
+  g.audio = oldAudio;
+  assert(sB > sb && Math.abs(sB / sb - 1.3) < 0.15,
+    `F: bright fever — while BRIGHT the pulse runs 1.3x faster (${sB} vs ${sb} shots in 10s)`);
 
   // Last Light: dying at 50+ glow revives once; the second death is real.
   p.stats.lastLight = 1;
-  g.dim = false; g.glow = 60; p.hp = 1;
+  g.glow = 60; p.hp = 1;
   g.damagePlayer(5, null);
   assert(p.hp === Math.ceil(p.maxHp * 0.5) && g.glow === 0 && p.lastLightSpent,
     'F: last light — dying bright burns the glow and re-lights you');
@@ -520,7 +563,7 @@ function checkState(g) {
   g.damagePlayer(5, null);
   assert(g.mode === 'gameover', 'F: last light — the second death is a real death');
   checkState(g);
-  console.log('F novel cards| hollow, flare dash, slow/dark/first light, feast, fever, last light — all asserted');
+  console.log('F novel cards| bright veil, flare dash, slow/first light, feast, fever, last light — all asserted');
 }
 
 // --- G: death means something (R32) — chained-hurt pain + cause of death ----
@@ -574,28 +617,10 @@ function checkState(g) {
   console.log('G death      | chain pain (escalate/cap/decay) + cause of death — all asserted');
 }
 
-// --- H: 1.1 fold-ins (R33) — beacon build-identity tint + swallowed dim snap -
+// --- H: 1.1 fold-ins (R33) — beacon build-identity tint ----------------------
 {
-  // Swallowed: when the dark takes the player, the Warden is pulled into the
-  // blind orbit over ~150 ms, not as a visible teleport.
-  const { g } = makeGame();
-  g.start();
-  const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
-  const dt = 1 / 60;
-  const w = makeEnemy('warden', p.x + 100, p.y, 1);
-  w.state = 'charge'; w.stateT = 0.3; w.charge = 0; // mid-charge when the light dies
-  g.enemies.push(w);
-  const x0 = w.x, y0 = w.y;
-  g.glow = 10; g.dim = true; // the dark takes the player
-  g.update(dt);
-  const moved = Math.hypot(w.x - x0, w.y - y0);
-  assert(w.blind === true, 'H: swallow — the Warden goes blind on dim');
-  assert(moved < 60, `H: swallow — the first frame blends, not teleports (${moved.toFixed(0)}px)`);
-  for (let i = 0; i < 30; i++) g.update(dt); // 0.5s > the 150 ms blend
-  assert(w.swallowT <= 0, 'H: swallow — the blend ends and the orbit owns the Warden');
-  checkState(g);
-
+  // (R48: the swallowed-dim-snap subcase is gone with the dim — the Warden
+  // no longer has a blind state to swallow into.)
   // Beacon build identity: the ring tints toward the dominant stack
   // (highest count, tie -> most recently picked); no build = classic gold.
   const { g: g2 } = makeGame();
@@ -618,7 +643,7 @@ function checkState(g) {
   assert(g2.beaconTint() === tint('beam'), 'H: beacon — no inversion held = the dominant stack again');
   g2.mutCount.bulwark = 1;
   assert(g2.beaconTint() === tint('beam'), 'H: beacon — non-inversions do not floor');
-  console.log('H fold-ins   | swallow blend (no teleport) + beacon tint (dominant + inversion floor) — all asserted');
+  console.log('H fold-ins   | beacon tint (dominant + inversion floor) — all asserted');
 }
 
 // --- I: the deck (R36) — 20 cards, no gate, weighted toward owned paths ---
@@ -704,7 +729,9 @@ function checkState(g) {
   // Crown of Light: the nova replaces the pulse — 1.0s, 2.4× damage to
   // everything within 160px, no projectiles; a phased Warden is a ghost.
   p.stats.nova = 1; g.novaT = 0; p.stats.damage = 12;
-  g.glow = 100; g.hitstop = 0; // the w2 kill-stay must not eat the nova window
+  g.glow = 50; g.hitstop = 0; // 50 = NOT bright: the 2.4x baseline stays clean (R48)
+  g.motes.length = 0; // the Warden-death motes (+2 glow) would feed the meter
+                      // across the 60 BRIGHT line mid-window
   const mk = (dx, dy) => { const m = makeEnemy('mote', p.x + dx, p.y + dy, 1); m.hp = m.maxHp = 1000; g.enemies.push(m); return m; };
   const c1 = mk(50, 0), c2 = mk(120, 0), c3 = mk(300, 0); // 300px: out of range through the drift
   for (let i = 0; i < 70; i++) g.update(dt); // exactly one nova (at 1.0s)
@@ -740,7 +767,7 @@ function checkState(g) {
   p4.stats.hardlight = 1;
   g4.glow = 100;
   for (let i = 0; i < 600; i++) g4.update(dt); // 10s, zero kills
-  assert(g4.glow === 100 && g4.dim === false, `J: hard light — the light never fades (glow ${g4.glow})`);
+  assert(g4.glow === 100 && g4.bright === true, `J: hard light — the light never fades (glow ${g4.glow})`);
   g4.glow = 50;
   const h1 = makeEnemy('mote', p4.x + 10, p4.y, 1);
   g4.enemies.push(h1);
@@ -918,7 +945,7 @@ function checkState(g) {
     for (const k of ['mote', 'dart', 'husk', 'spitter']) assert(hex(s.enemy?.[k]), `N: ${name} enemy.${k}`);
     for (const k of ['spore', 'ring', 'void']) assert(hex(s.warden?.[k]), `N: ${name} warden.${k}`);
     assert(hex(s.proj) && hex(s.mote), `N: ${name} proj + mote colors`);
-    for (const k of ['body', 'core', 'heart', 'head']) assert(hex(s.dim?.[k]), `N: ${name} dim.${k}`);
+    // (R48: the per-skin dim recede palettes are gone with the dim state.)
     assert(s.relight && hex(s.relight.color) && s.relight.haloMul > 1 && s.relight.coreMul > 1 && s.relight.ring === true, `N: ${name} relight table`);
     assert(typeof s.shape === 'object' && s.shape !== null, `N: ${name} shape table`);
   };
@@ -926,7 +953,6 @@ function checkState(g) {
   // player/enemy tables on purpose: it keeps the shipped CFG.palette look).
   checkEnv(CFG.themes.neonEnv, 'neon');
   assert(NEON_SKIN && hex(NEON_SKIN.mote), 'N: neon pickup color');
-  for (const k of ['body', 'core', 'heart', 'head']) assert(hex(NEON_SKIN.dim?.[k]), `N: neon dim.${k}`);
   assert(NEON_SKIN.relight && NEON_SKIN.relight.ring === true, 'N: neon relight table');
   assert(NEON_SKIN.shape !== undefined, 'N: neon shape table ({} = shipped geometry)');
   // QA b43 MINOR 2(a): object-name RESOLUTION. A typo in shape.*.object renders

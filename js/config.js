@@ -54,19 +54,23 @@ export const CFG = {
     depthXpScale: 0.5,   // +50% xp per depth past the first, so power keeps pace
   },
 
-  // Glow: light is fuel. It decays constantly; kills and motes feed it. When it
-  // fails (dim), the swarm loses you and you heal, but your reach and damage
-  // halve — and flaring back re-light scatters everything near you.
+  // Glow: light is POWER, not survival (R48 player directive: the dim state
+  // — dim heal, weak strikes, lost-sight, the blind Warden, the dim bed —
+  // was a hidden state a first-time player could never see, so it could
+  // only feel like the game breaking. "No dim bonuses or weird enemy
+  // interactions; only keep bonuses when you have +X glow.") The meter
+  // stands: kills and motes feed it, it decays, the bar is on screen.
+  // At brightAt or above you are BRIGHT: the lantern holds (it keys its own
+  // glowAt, same 60) and your light hits +20%. Below: nothing. No penalty,
+  // no hidden state — glow 0 is simply "no bonus".
   glow: {
     max: 100, start: 100, decay: 5,
-    dimAt: 25, brightAt: 40,    // hysteresis so the state doesn't flap
-    dimHeal: 6,                 // hp/s while dim (the cave heals the unlit)
-    dimRangeMul: 0.5,           // aim range halves while dim
-    dimDmgMul: 0.6,             // damage drops while dim
-    loseDist: 250,              // while dim, enemies farther than this lose you
-    driftMul: 0.25,             // lost enemies drift at this fraction of speed
-    flare: { radius: 180, knockback: 320, dmg: 12 },
+    brightAt: 60,               // BRIGHT threshold (the lantern's glowAt matches)
+    brightDmgMul: 1.2,          // +20% damage while BRIGHT (player-confirmed)
+    flare: { radius: 180, knockback: 320, dmg: 12 }, // shatter nuke + First Light crossing
     gainMote: 1, gainKill: 8, gainWarden: 80,
+    feastRefund: 3,             // Gilded Feast: extra glow per kill while BRIGHT
+    flareCd: 2.5,               // First Light crossing burst cooldown (QA b48: the anti-flap floor)
   },
 
   // Lantern (R41): the banked-light repel aura. A gentle push, not a
@@ -654,8 +658,12 @@ export const CFG = {
       ground: [
         // R47 PLAYER CALL (device): "make the fractal lines thicker, still a bit
         // hard to see" — line brightness up (the bakes got wider too, render.js).
-        { tile: 'fracA', alpha: 0.11, s: 440, z: 0.06, drift: [5, 3.2], add: true },
-        { tile: 'fracB', alpha: 0.30, s: 760, z: 0.12, drift: [0, 0], add: true },
+        // R48 PLAYER CALL (device): "zoom in a bit" — +25% draw size. fracA at
+        // 560 is a 1.09x upscale of its 512 bake (sub-10%, invisible); fracB
+        // stays a downscale of 1024. (Baking fracA at 1024 was considered and
+        // rejected: 4x the first-draw cost on the world every run starts in.)
+        { tile: 'fracA', alpha: 0.11, s: 560, z: 0.06, drift: [5, 3.2], add: true },
+        { tile: 'fracB', alpha: 0.30, s: 950, z: 0.12, drift: [0, 0], add: true },
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
       wall: {
@@ -717,7 +725,7 @@ export const CFG = {
     radialShots: 18,
     summon: 6,
     summonAtPlayer: 0.3, // chance a summon drops near the player (so you can't hide)
-    blindSummon: { every: 3, n: 2 }, // while blind it stirs the dark: killable motes, so a dimmed player can re-light mid-fight
+    // (R48: blindSummon removed with the blind Warden — there is no dim.)
     // Archetype verbs: each depth band adds ONE verb to the shared pool (A1 d1-3 /
     // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the
     // same three moves with a new HP bar" (FE variety directive). Same red silhouette.

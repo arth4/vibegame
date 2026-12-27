@@ -231,17 +231,15 @@ function beatSeeds(theme) {
 // stay byte-identical across worlds; only the identity changes. R40-R42 add
 // the other nine worlds (garden, abyss, candy, frost, circuit, myth, pantry,
 // starlight, inkwell) with per-world shape work.
-// Hazard cues stay universal (the Warden's telegraph/charge/shockwave/blind
+// Hazard cues stay universal (the Warden's telegraph/charge/shockwave
 // lines keep their red safety language — QA-verified legibility floors);
 // only the body art wears the skin.
 // The Neon Cave (reference) skin: enemy/mote/player geometry = every
 // default = byte-identical to the shipped neon rendering; `shape` now
-// carries only the Warden swap (R46: the spiked orb → the NEON RING).
-// `dim` is R41 — the old hardcoded #43536e was BRIGHTER than the new
-// lamp-lit base (the dim worm glowed); the dim worm must recede (darker
-// than the local base by ≥10 L*, probe: −15.3).
+// carries only the Warden swap (R48: the NEON RING → THE EYE — the player
+// read the open tube as "a big letter C with two blue balls").
+// (R48: the per-skin dim recede palettes are gone with the dim state.)
 const NEON_SKIN = {
-  dim: { body: '#26324e', core: '#33415e', heart: '#2a3854', head: '#4a5a78' },
   // R46 AC fold: the default spiked orb read "a white sun" (one of the two
   // Warden sun-skins in the campaign). Now THE NEON RING — the cave's own
   // material as the boss: a tube bent into a ring, open ends, electrode
@@ -269,7 +267,6 @@ const SKINS = {
     // R41 FE: pushed toward WHITE — the warm gold still blended into the
     // orange field; "cooler white" keeps the want channel, breaks the hue.
     mote: '#fff4d6',
-    dim: { body: '#1c0f05', core: '#2a1808', heart: '#201206', head: '#402814' },
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     // R41 shape language: ANGLULAR AND WARM — spiked everything, long tails.
     shape: {
@@ -293,7 +290,6 @@ const SKINS = {
     // R41: warm gold — the only warm thing in an all-cool swarm (the R40
     // cool-blue pickup read as a fourth enemy).
     mote: '#ffe6a3',
-    dim: { body: '#101826', core: '#1a2436', heart: '#16202e', head: '#2c3a52' },
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     // R41 shape language: CRYSTALLINE — diamond segments, faceted husks,
     // a 12-spike Warden.
@@ -319,7 +315,6 @@ const SKINS = {
     // R41: the LANTERN — warm gold in the deep (the R40 teal dot was another
     // cool thing in a cool dark).
     mote: '#ffd36a',
-    dim: { body: '#03100f', core: '#081c1a', heart: '#051615', head: '#12302c' },
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     // R41 shape language: SMOOTH AND DRIFTING — the deep has no hard edges
     // (spikes 0 everywhere that can go 0), tendrils, a lure, a 6-spike
@@ -359,7 +354,6 @@ const SKINS = {
     proj: '#241c30', // ink spits — dark on paper
     // the pickup: a drop of GOLD — the warm "want" channel on paper.
     mote: '#ffdf80',
-    dim: { body: '#140d05', core: '#1e150a', heart: '#181007', head: '#2e2212' },
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
       mote: { object: 'inkDrop' },      dart: { object: 'inkFling' },
@@ -384,7 +378,6 @@ const SKINS = {
   candy: {
     material: 'object',
     player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
-    dim: { body: '#2a0a20', core: '#3a1430', heart: '#321028', head: '#4a1e3e' },
     // cool mint/aqua/lilac swarm — the cool side of a pink world; the warm
     // things are the player (gold) + the pickup (gold-white) + red.
     enemy: { mote: '#7dffc4', dart: '#8adfff', husk: '#c08aff', spitter: '#a5d8ff' },
@@ -409,7 +402,6 @@ const SKINS = {
   starlight: {
     material: 'object',
     player: { body: '#ffc94d', core: '#fff0b3', heart: '#fff7e0', head: '#fffdf4' },
-    dim: { body: '#0e1028', core: '#181c3e', heart: '#141836', head: '#262c52' },
     enemy: { mote: '#cfe4ff', dart: '#a8c8ff', husk: '#8fa8e8', spitter: '#b8ccff' },
     warden: { spore: '#9fb8ff', ring: '#252a52', void: '#101226' },
     proj: '#ffdf8f',
@@ -428,7 +420,6 @@ const SKINS = {
   circuit: {
     material: 'object',
     player: { body: '#ffd36a', core: '#fff3c4', heart: '#fff6d8', head: '#ffffff' },
-    dim: { body: '#0a1f18', core: '#123026', heart: '#0e2a20', head: '#1c4436' },
     enemy: { mote: '#7ad8ff', dart: '#8fa8ff', husk: '#b48aff', spitter: '#9fd8ff' },
     warden: { spore: '#ff8a8a', ring: '#2a3a4a', void: '#101a22' },
     proj: '#ffe9a8',
@@ -453,7 +444,6 @@ const SKINS = {
   ocean: {
     material: 'object',
     player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
-    dim: { body: '#04161c', core: '#0a2430', heart: '#081e28', head: '#123a48' },
     // silver/teal school against the deep blue — the cool side of a cool world;
     // warm is the player (gold fish) + pickup (pearl) + red.
     enemy: { mote: '#9fd8e8', dart: '#b8ecf5', husk: '#6fb8d8', spitter: '#7fd8c8' },
@@ -476,7 +466,6 @@ const SKINS = {
     // THE LADYBUG — warm gold-orange body, dark spots (read as a ladybug at a
     // glance; "warm = you" holds).
     player: { body: '#ffb84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
-    dim: { body: '#0a1c08', core: '#142c10', heart: '#10260c', head: '#1e4016' },
     // cool violet/blue bugs break the green field (the swarm never sits on the
     // meadow's own hue).
     enemy: { mote: '#c8a0ff', dart: '#a888ff', husk: '#8870e0', spitter: '#d0b0ff' },
@@ -497,7 +486,6 @@ const SKINS = {
   myth: {
     material: 'object',
     player: { body: '#ffd848', core: '#fff8e0', heart: '#fffdf0', head: '#ffffff' },
-    dim: { body: '#14100c', core: '#201a14', heart: '#1a140e', head: '#2c241a' },
     // shadow harpies — cool stone-gray/blue, sculpted silhouettes.
     enemy: { mote: '#8890b0', dart: '#a0a8d0', husk: '#707a9a', spitter: '#b0b8d8' },
     warden: { spore: '#9fe8a8', ring: '#1a2a1a', void: '#0a140a' },
@@ -519,7 +507,6 @@ const SKINS = {
     // THE ANT — warm amber, 3 body segments (head+thorax+abdomen = the worm's
     // 3 segments, a perfect fit).
     player: { body: '#d89048', core: '#ffe8c0', heart: '#fff2e0', head: '#fffdf4' },
-    dim: { body: '#140c04', core: '#20160c', heart: '#1a1208', head: '#2c2012' },
     // cool sugar/crumb tones break the warm wood table.
     enemy: { mote: '#a8e0f0', dart: '#c0ecf5', husk: '#80c8e0', spitter: '#b8d8f0' },
     warden: { spore: '#d8e0e8', ring: '#2a3038', void: '#14181c' },
@@ -542,7 +529,6 @@ const SKINS = {
     // THE SIGMA — gold chalk on the board (warm = you; the chalk strokes are
     // flat, the object path's natural home).
     player: { body: '#ffd84d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf6' },
-    dim: { body: '#0c1410', core: '#141e18', heart: '#101a14', head: '#1a241c' },
     // chalk blue/white glyphs break the green board (cool on green).
     enemy: { mote: '#b8d8e8', dart: '#d0e8f5', husk: '#90b8d0', spitter: '#c0d8e0' },
     warden: { spore: '#d8e8e0', ring: '#101c18', void: '#08100c' },
@@ -563,7 +549,6 @@ const SKINS = {
     material: 'object',
     // THE LIZARD — a gold reptile on sun-bleached sand.
     player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
-    dim: { body: '#1c1206', core: '#2a1c0c', heart: '#241808', head: '#32220e' },
     // dark beetles on the light sand — the strongest threat contrast of the
     // batch (the swarm is DARK, the world is BRIGHT).
     enemy: { mote: '#5a4028', dart: '#6a4c30', husk: '#4c3420', spitter: '#64482c' },
@@ -586,7 +571,6 @@ const SKINS = {
     // THE CILLIATE — a gold paramecium: oval body, a fringe of wiggling
     // cilia, a dark nucleus.
     player: { body: '#ffd04d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf4' },
-    dim: { body: '#0e180c', core: '#162212', heart: '#121e0e', head: '#1c2a14' },
     // pink/cream bacteria break the green agar (cool-pink on green).
     enemy: { mote: '#e8a8b0', dart: '#f0c0c8', husk: '#d090a0', spitter: '#e8c0c8' },
     warden: { spore: '#e8b0b8', ring: '#200c10', void: '#120608' },
@@ -609,7 +593,6 @@ const SKINS = {
     // THE COMET, but starlight already wears the comet — celestial triads
     // must stay distinct: starlight = the star, space = its moon.)
     player: { body: '#ffd860', core: '#fff4c8', heart: '#fffbe8', head: '#fffef8' },
-    dim: { body: '#0a0c1c', core: '#12142c', heart: '#101224', head: '#1a1c36' },
     // grey tumbling rocks break the deep blue; the meteor spitter runs warm.
     enemy: { mote: '#a8a8b8', dart: '#b8b8c8', husk: '#888898', spitter: '#c0b8a8' },
     // b44 rep pass (Art Critic): the redGiant's pink spore body + dark
@@ -639,7 +622,6 @@ const SKINS = {
     // THE WISP — a small wind vortex: 2-3 tapering arcs sweeping back from a
     // bright gold head (warm = you).
     player: { body: '#ffd84d', core: '#fff2c0', heart: '#fffbe8', head: '#fffef4' },
-    dim: { body: '#20180a', core: '#2e2410', heart: '#261e0e', head: '#362c14' },
     // pale rain drops — the threat is the weather itself
     enemy: { mote: '#c8e0e8', dart: '#d8ecf2', husk: '#a8c8d8', spitter: '#e0f0f8' },
     warden: { spore: '#8a92a8', ring: '#1c2030', void: '#12141c' },
@@ -667,7 +649,6 @@ const SKINS = {
     // the muddy bog (it vanished) — lifted ~1 step; the lantern now pops
     // (see the tail-segment draw).
     player: { body: '#4a3818', core: '#ffd84d', heart: '#fff4d8', head: '#5a4620' },
-    dim: { body: '#14100a', core: '#6a5a28', heart: '#4a3c1c', head: '#1c160c' },
     // warm amber midges — warm danger on the cold dark (desert logic inverted)
     enemy: { mote: '#8a6a38', dart: '#9a7840', husk: '#7a5c30', spitter: '#b08848' },
     warden: { spore: '#4a5a54', ring: '#141c18', void: '#0c100e' },
@@ -692,7 +673,6 @@ const SKINS = {
     // THE SHARD — an elongated gold crystal: 6-pt polygon along facing, a
     // bright facet on the leading face, a white core facet.
     player: { body: '#e0c050', core: '#fff2c0', heart: '#fffbe8', head: '#fffef4' },
-    dim: { body: '#221830', core: '#2e2440', heart: '#261e36', head: '#362c48' },
     enemy: { mote: '#7fe0d0', dart: '#98ecd8', husk: '#68c8b8', spitter: '#a8f0e0' },
     // gem body stays hazard-red (the Warden grammar); the facets are the
     // identity (a brighter red for the facet tops)
@@ -718,7 +698,6 @@ const SKINS = {
     // THE GEARBOT — a small gold gear: disc + 10 teeth on a ring, a hub
     // with one bright eye dot on the facing side. The eye blinks.
     player: { body: '#d8a840', core: '#ffe8a8', heart: '#fff6e0', head: '#fffef0' },
-    dim: { body: '#1a1610', core: '#28221a', heart: '#221c14', head: '#30281e' },
     // R46 AC fold: cool steel-blue was off-palette in the warm foundry and
     // the cast collapsed to "nuts ×3" at roster scale. Warm brass, in
     // palette, +1 value step, and the draw cases gain eye dots + a real
@@ -2593,8 +2572,8 @@ export class Renderer {
     const ctx = this.ctx;
     const W = g.viewW, H = g.viewH;
     this.bgTime += dt;
-    // The world you're in (R39); neon = the reference skin (R41: dim targets
-    // + relight + shape {}, i.e. every default = byte-identical geometry).
+    // The world you're in (R39); neon = the reference skin (R48: shape {} =
+    // every default geometry except the Warden swap).
     this.skin = SKINS[g.theme] || NEON_SKIN;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
@@ -2734,7 +2713,7 @@ export class Renderer {
       this.drawPortal(g, sx, sy, W, H);
     }
 
-    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.dimT, g.beaconTint());
+    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max, g.beaconTint());
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -2787,12 +2766,12 @@ export class Renderer {
       ctx.fillStyle = eg(0, H, 0, H - band);        ctx.fillRect(0, H - band, W, band);  // bottom
     }
 
-    // Glow: as your light fails, the dark closes in — and while you're dim it
-    // keeps breathing, so the state has a pulse, not just a static gradient.
+    // Glow: as your light fails, the dark closes in — meter feedback, not a
+    // state (R48: the dim breathing is gone with the dim; the fade is a
+    // smooth function of the fuel, visible and proportional).
     const gf = g.glow / CFG.glow.max;
     if (gf < 1) {
-      let va = (1 - gf) * 0.65;
-      if (g.dim) va += 0.1 + 0.06 * Math.sin(this.bgTime * 2.6);
+      const va = (1 - gf) * 0.65;
       const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.15 + 0.3 * gf), W / 2, H / 2, Math.max(W, H) * 0.72);
       grad.addColorStop(0, 'rgba(0,0,0,0)');
       grad.addColorStop(1, `rgba(0,0,0,${Math.min(0.9, va).toFixed(3)})`);
@@ -3763,21 +3742,16 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, dimT = 0, ringC = null) {
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, ringC = null) {
     if (p.absentT > 0) return; // Remembered: the shattered worm doesn't exist
     const ctx = this.ctx;
     const S = this.ss; // world->screen scale (declared first: the beacon ring below uses it)
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
-    let ga = 0.45 + 0.55 * glowFrac;              // and it dims as the fuel runs low
-    // The unlit worm RECEDES (R37: the old bright-ghost read as "same or
-    // lighter" on the dark bg — playtest: "it looked the same to me"). A
-    // designed exception to "warm = you": while dim, you are the DARK thing
-    // on screen. Dark steel, not bright ghost — the tail dissolves, the
-    // head anchor stays trackable, same hue family as the HUD's dim fill.
-    // Skinned palette (R39): the world's version of you. The dim recede
-    // still mixes toward the same dark steel — "you are the dark thing"
-    // reads in every world.
+    const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
+    // (R48: the dim recede — the dark-steel ghost blend, the gutter flicker —
+    // is gone with the dim state. The halo is the meter, in every state.)
+    // Skinned palette (R39): the world's version of you.
     const skp = this.skin.player || {};
     const pBody = skp.body || CFG.palette.player;
     const pCore = skp.core || CFG.palette.playerCore;
@@ -3787,19 +3761,10 @@ export class Renderer {
     // owns the light — skin.player.bloom re-points the trail + segment
     // halos at the warm colour while the silhouette stays ink-dark.
     const pBloom = skp.bloom || null;
-    // R41: the dim recede blends toward the WORLD's dark (skin.dim), not a
-    // shared steel — the old #43536e was BRIGHTER than the new lamp-lit
-    // bases, so the dim worm glowed instead of receding. Per-world targets
-    // are ≥10 L* below the local base (probe §6).
-    const dim = this.skin.dim || NEON_SKIN.dim;
-    const bodyC = dimT > 0.01 ? mixHex(pBody, dim.body, dimT) : pBody;
-    const coreC = dimT > 0.01 ? mixHex(pCore, dim.core, dimT) : pCore;
-    const heartC = dimT > 0.01 ? mixHex(pHeart, dim.heart, dimT) : pHeart;
-    const headC = dimT > 0.01 ? mixHex(pHead, dim.head, dimT) : pHead;
-    if (dimT > 0.01) {
-      ga *= 1 - 0.55 * dimT;                                 // the halo recedes ~half
-      ga *= 0.82 + 0.18 * Math.sin(this.bgTime * 13.0);      // the gutter (5× the vignette's 2.6 rad/s — one shared 2.42s period, no beating)
-    }
+    const bodyC = pBody;
+    const coreC = pCore;
+    const heartC = pHeart;
+    const headC = pHead;
     // shape.player (R41): the world's cut of your trail (neon shape {} → ×1)
     const pshp = (this.skin.shape || {}).player || {};
     const tailMul = (pshp.tailStretch || 1) * (pshp.tailWide || 1);
@@ -4137,9 +4102,9 @@ export class Renderer {
     const S = this.ss;
     const r = e.radius;
     // Skinned world palette (R39): the swarm's identity. Hazard cues stay
-    // universal — the Warden's telegraph/charge/shockwave/blind lines keep
-    // their red safety language (QA legibility floors); only the body art
-    // wears the skin.
+    // universal — the Warden's telegraph/charge/shockwave lines keep their
+    // red safety language (QA legibility floors); only the body art wears
+    // the skin.
     const skE = this.skin.enemy || {};
     const skW = e.kind === 'warden' ? (this.skin.warden || {}) : null;
     // shape (R41): the world's shape language — parameter tables consumed
@@ -4157,7 +4122,6 @@ export class Renderer {
       if (e.state === 'phase') ph = 0.25 + 0.15 * Math.sin(this.bgTime * 20);
     }
     if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
-    if (e.blind) color = mixHex(color, '#1a2033', 0.55); // the dark has swallowed it
 
     // B42: solid-object worlds — the object IS the read (no halo). Swarm
     // mobs are fully owned by the object branch; the Warden only swaps its
@@ -4166,7 +4130,6 @@ export class Renderer {
       // R42 fold (QA F3): the early return used to skip the hit-flash and
       // HP bar. Solid hit reaction instead of a glow blob: a scale pop on
       // the object while hitFlash is live, plus the desktop HP bar.
-      // (blind dimming is already folded into `color` above)
       const pop = 1 + (e.hitFlash > 0 ? 0.15 * e.hitFlash : 0);
       this.drawObjectSwarm(e, x, y, S, color, r * S * pop);
       this.drawHpBar(e, x, y, S, color, r * S);
@@ -4178,7 +4141,7 @@ export class Renderer {
     // telegraph) + the red arch ring + the red telegraph line carry the
     // danger read. Glow worlds keep the halo exactly as before.
     if (!(this.skin.material === 'object')) {
-      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, (e.blind ? 0.5 : 0.95) * ph);
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1), color, 0.95 * ph);
     }
 
     switch (e.kind) {
@@ -4301,8 +4264,8 @@ export class Renderer {
           // R42: the object Warden (THE PEPPERMINT / THE PULSAR / THE
           // CORRUPT CORE, and R43's directional THE GREAT WHITE / HORNET /
           // GORGON / SPOON) — solid body art; the universal red hazard code
-          // below (arch rings, telegraph line, charge, shockwave, blind
-          // orbit) is untouched. ang = the facing (toward the player).
+          // below (arch rings, telegraph line, charge, shockwave) is
+          // untouched. ang = the facing (toward the player).
           const wAng = Math.atan2(this.game.player.y - e.y, this.game.player.x - e.x);
           this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng);
         } else {
@@ -4324,9 +4287,9 @@ export class Renderer {
           }
           ctx.globalAlpha = ph;
           this.core(x, y, r * 0.75, color);
-          this.core(x, y, r * 0.28, e.blind ? '#ff9a9a' : '#ffffff'); // white-hot pupil (red when blind)
+          this.core(x, y, r * 0.28, '#ffffff'); // white-hot pupil
           ctx.globalAlpha = 1;
-          this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', (e.blind ? 0.2 : 0.9) * ph); // its own spore color, not the player's cream
+          this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', 0.9 * ph); // its own spore color, not the player's cream
         }
         // Archetype tells: same red silhouette, identity read from the aura.
         if (e.arch >= 2) { // A2: a dark-red ring a touch beyond the spikes (static)
@@ -4345,9 +4308,7 @@ export class Renderer {
           ctx.restore();
         }
         // A2+ shockwave telegraph: the final-radius zone, charging as stateT winds down.
-        // Gated on !e.blind: while the player is dim the blind branch owns the Warden
-        // and the wave can never fire — drawing it would be a phantom that dies.
-        if (e.state === 'shockwave' && !e.blind) {
+        if (e.state === 'shockwave') {
           const swT = 1 - Math.max(0, e.stateT) / CFG.warden.shockwave.telegraph;
           // A faint filled disc sells "the GROUND is the zone" (the charge telegraph
           // is a line; this is an area). Floors raised over the depth-6+ green tint.
@@ -4383,20 +4344,7 @@ export class Renderer {
           ctx.stroke();
           ctx.globalCompositeOperation = 'source-over';
         }
-        // blind: its orbit is visible (the sweep of the dark) and the last-sight
-        // point — where the spore volleys fire — brightens as each shot nears.
-        if (e.blind) {
-          const ox = sx(e.lsx), oy = sy(e.lsy);
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.strokeStyle = withAlpha('#ff5252', 0.35);
-          ctx.lineWidth = Math.max(1, 3 * S);
-          ctx.beginPath(); ctx.arc(ox, oy, 320 * S, e.sweepA - 1.0, e.sweepA); ctx.stroke(); // 320 = blind orbit radius (entities.js)
-          const ph = 1 - Math.max(0, e.sweepT) / 2.5;
-          ctx.strokeStyle = withAlpha('#ff8a8a', 0.15 + 0.35 * ph);
-          ctx.lineWidth = Math.max(0.75, 2 * S);
-          ctx.beginPath(); ctx.arc(ox, oy, (18 + 12 * ph) * S, 0, TAU); ctx.stroke();
-          ctx.globalCompositeOperation = 'source-over';
-        }
+        // (R48: the blind orbit is gone with the dim — the Warden sees in every state.)
         break;
       }
     }
@@ -5081,14 +5029,14 @@ export class Renderer {
 
   // R42: the three object Wardens (THE PEPPERMINT / THE PULSAR / THE
   // CORRUPT CORE). Solid body art; the universal red hazard code (arch
-  // rings, telegraph line, charge, shockwave, blind orbit) is drawn by the
+  // rings, telegraph line, charge, shockwave) is drawn by the
   // shipped case around this call. color is the pre-lerped hazard red
   // (the probe pipeline re-lerps toward #ffd7d7 here, verbatim). r CSS px.
   drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0) {
     const ctx = this.ctx;
     const t = this.bgTime;
     // color is the caller's PRE-lerped hazard red: drawEnemy already lerps
-    // #ff5252 -> #ffd7d7 by tele*0.8 (and folds in the blind dim). The probe
+    // #ff5252 -> #ffd7d7 by tele*0.8. The probe
     // did that lerp inside this fn instead — re-doing it here would double
     // the lerp and over-brighten the charge body past the measured +55.9.
     const bodyC = color;
@@ -5578,27 +5526,31 @@ export class Renderer {
       fillPoly(ctx, discPts(r * 2.1, r * 0.12 + drip * r * 0.5, r * (0.1 + 0.1 * drip)), ink, 0.9 * (1 - drip * 0.5));
       corePx(ctx, r * 0.85, 0, r * 0.14, '#ffffff', 0.9);
       ctx.restore();
-    } else if (obj === 'neonRing') { // THE NEON RING — a neon tube bent into a ring
-      // R46 AC fold: the default spiked orb read "a white sun." The cave's
-      // own material is the boss: a red tube with a white-hot core line,
-      // OPEN ENDS (a bent tube, not a circle) with electrode caps in the
-      // cave's blue, a slow spin, and a flickering power core — a real
-      // neon sign flickers.
+    } else if (obj === 'neonRing') { // THE EYE — the neon cave's boss
+      // R48 PLAYER CALL (device, the decisive reading): the R46 open-tube
+      // ring read "a big letter C with two blue balls and a random red
+      // tail" — the 34° gap + electrode caps broke the silhouette into
+      // parts, not an object. The cave's boss is the EYE in the dark: a
+      // CLOSED red tube ring (the iris), a white-hot flickering pupil,
+      // and three thin iris ticks so the slow spin is visible on a plain
+      // circle. Same material as before (red tube, white core line,
+      // neon-sign flicker) — now it reads as one thing at a glance.
       const rot = t * 0.3;
       ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-      const R = r * 1.25, gap = 0.6, a0 = gap / 2, a1 = TAU - gap / 2;
+      const R = r * 1.25;
       ctx.globalCompositeOperation = 'lighter';
-      strokeArc(ctx, 0, 0, R, a0, a1, r * 0.62, bodyC, 0.25, true); // the halo
+      strokeArc(ctx, 0, 0, R, 0, TAU, r * 0.62, bodyC, 0.25, true); // the halo
       ctx.globalCompositeOperation = 'source-over';
-      strokeArc(ctx, 0, 0, R, a0, a1, r * 0.42, bodyC, 0.95, false); // the tube
-      strokeArc(ctx, 0, 0, R, a0, a1, r * 0.16, light, 0.9, false);  // the white core line
-      for (const a of [a0, a1]) { // the electrode caps at the open ends
-        const ex = Math.cos(a) * R, ey = Math.sin(a) * R;
-        fillPoly(ctx, discPts(ex, ey, r * 0.26), (skW && skW.spore) || '#8fb4ff', 0.95);
-        strokePoly(ctx, discPts(ex, ey, r * 0.26), Math.max(0.75, 1.2 * S), edgeC, 0.9);
+      strokeArc(ctx, 0, 0, R, 0, TAU, r * 0.42, bodyC, 0.95, false); // the tube
+      strokeArc(ctx, 0, 0, R, 0, TAU, r * 0.16, light, 0.9, false);  // the white core line
+      for (let i = 0; i < 3; i++) { // iris ticks: the spin reads
+        const a = (i / 3) * TAU;
+        line(ctx, Math.cos(a) * R * 0.48, Math.sin(a) * R * 0.48,
+             Math.cos(a) * R * 0.82, Math.sin(a) * R * 0.82,
+             Math.max(0.8, 1.2 * S), edgeC, 0.5);
       }
       const flick = 0.55 + 0.45 * Math.sin(t * 7.3) * Math.sin(t * 3.1); // the sign flicker
-      corePx(ctx, 0, 0, r * 0.34 * (0.7 + 0.3 * flick), '#ffffff', 0.5 + 0.4 * flick);
+      corePx(ctx, 0, 0, r * 0.34 * (0.7 + 0.3 * flick), '#ffffff', 0.5 + 0.4 * flick); // the pupil
       ctx.restore();
     }
     ctx.globalAlpha = 1;

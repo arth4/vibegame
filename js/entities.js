@@ -53,28 +53,8 @@ export function updateEnemy(e, game, dt) {
   const ang = angleTo(e.x, e.y, p.x, p.y);
   e.angle = ang;
 
-  // Glow: while the player is dim, enemies beyond loseDist lose them — they
-  // drift toward the last sighted spot until the player steps close again.
-  if (!e.boss) {
-    const d = dist(e.x, e.y, p.x, p.y);
-    if (game.dim) {
-      if (e.lost) {
-        if (d > CFG.glow.loseDist) {
-          const a = Math.atan2(e.sy - e.y, e.sx - e.x);
-          e.angle = a;
-          e.x += Math.cos(a) * e.speed * CFG.glow.driftMul * dt;
-          e.y += Math.sin(a) * e.speed * CFG.glow.driftMul * dt;
-          return;
-        }
-        e.lost = false;
-      } else if (d > CFG.glow.loseDist) {
-        e.sx = p.x; e.sy = p.y; // losing sight NOW — last-sighted is the current position (prevents NaN drift)
-        e.lost = true;
-        return;
-      }
-    }
-    e.sx = p.x; e.sy = p.y; // last sighted
-  }
+  // R48: the lost-sight drift is gone with the dim — every enemy, in every
+  // state of the light, chases what it can see, which is you.
 
   switch (e.kind) {
     case 'mote':
@@ -117,81 +97,15 @@ function moveToward(e, p, speed, dt, aOverride) {
 }
 
 // --- Warden boss: telegraphed, readable patterns --------------------------
-const SWALLOW = 0.15; // s — the dim-snap blend ("the dark swallows the Warden")
+// R48: the BLIND WARDEN is gone with the dim. The old "hunts by light" state
+// (orbit the last-sighted spot, spore the orbit centre, the swallow-blend,
+// the search trickle) was the source of the player's "weird Warden / nova
+// from a separate spot" reports — a whole hidden sub-fight a first-time
+// player could never see. The Warden now sees you in every state of the
+// light and runs the same chase/verb state machine, always.
 function updateWarden(e, game, dt, ang) {
   e.stateT -= dt;
   const p = game.player;
-
-  // Glow: the Warden hunts by light. While the player is dim it cannot see
-  // them — it sweeps a wide arc around the last sighted spot and spores it.
-  if (game.dim) {
-    if (!e.blind) {
-      e.blind = true; e.lsx = p.x; e.lsy = p.y;
-      e.sweepA = Math.random() * TAU;
-      e.sweepT = 2.0; // 2.0s: the first volley shouldn't punish the dim itself
-      e.summonT = CFG.warden.blindSummon.every;
-      // "Swallowed" (1.1): the dark takes the player's light and the Warden is
-      // pulled into the orbit — but over 150 ms, not as a visible teleport.
-      e.fromX = e.x; e.fromY = e.y; e.swallowT = SWALLOW;
-    }
-    // It is finding you in the dark: the orbit center homes in on where you actually
-    // are — close-range crawl, far-range sprint, so a dimmed kite can't skip the fight.
-    const hdx = p.x - e.lsx, hdy = p.y - e.lsy;
-    const hdl = Math.hypot(hdx, hdy);
-    if (hdl > 1) {
-      const step = Math.min(hdl, Math.min(400, 60 + hdl * 0.2) * dt);
-      e.lsx += (hdx / hdl) * step;
-      e.lsy += (hdy / hdl) * step;
-    }
-    e.sweepA += dt * 0.6;
-    const ox = e.lsx + Math.cos(e.sweepA) * 320;
-    const oy = e.lsy + Math.sin(e.sweepA) * 320;
-    if (e.swallowT > 0) {
-      // Blend from the pre-dim position into the orbit so the dim-mid-charge
-      // snap reads as the dark swallowing it, not a teleport.
-      e.swallowT = Math.max(0, e.swallowT - dt);
-      const u = e.swallowT / SWALLOW;
-      e.x = e.fromX + (ox - e.fromX) * (1 - u);
-      e.y = e.fromY + (oy - e.fromY) * (1 - u);
-    } else {
-      e.x = ox; e.y = oy;
-    }
-    e.sweepT -= dt;
-    if (e.sweepT <= 0) {
-      e.sweepT = 2.5;
-      // R47 PLAYER CALL (device): "the ring of red balls didn't come out of
-      // him, from a separate spot." The old code spore-d from the ORBIT
-      // CENTER (e.lsx/e.lsy — where it last sighted you), 320px away from the
-      // Warden's body on the sweep circle: the attack had no visible cause.
-      // An attack must leave the attacker: fire from e.x/e.y. The ring still
-      // covers the centre (any point on the orbit is 320px out, the ring
-      // reaches 480px), but now it ARRIVES at the centre ~2s after it visibly
-      // leaves the Warden — a dodgeable wave instead of an uncaused pop.
-      for (let i = 0; i < CFG.warden.radialShots; i++) {
-        const a = (i / CFG.warden.radialShots) * TAU;
-        spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
-      }
-      // Two-level cue: does the ring (spores 150px/s × 3.2s ≈ 480px, now from
-      // the Warden's body) reach the player?
-      game.audio.play(Math.hypot(p.x - e.x, p.y - e.y) < 460 ? 'searchNear' : 'search');
-    }
-    // Stir the dark: a trickle of killable motes on the orbit. They are
-    // TARGETS, not a drip: the trickle alone (+0.67 glow/s) can't outpace the
-    // 5/s decay — the dimmed player re-lights by KILLING them for their
-    // kill-glow (at 0.6x damage, or with dashes while Hollow-veiled).
-    e.summonT -= dt;
-    if (e.summonT <= 0) {
-      e.summonT = CFG.warden.blindSummon.every;
-      for (let i = 0; i < CFG.warden.blindSummon.n; i++) {
-        if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
-        const a = e.sweepA + rand(0, TAU);
-        const r = rand(260, 380);
-        game.enemies.push(makeEnemy('mote', e.lsx + Math.cos(a) * r, e.lsy + Math.sin(a) * r, game.depthScale.hp));
-      }
-    }
-    return;
-  }
-  if (e.blind) { e.blind = false; e.state = 'chase'; e.stateT = 1; }
 
   if (e.state === 'enter') {
     moveToward(e, p, e.speed, dt);
@@ -207,7 +121,7 @@ function updateWarden(e, game, dt, ang) {
     // Note: this is a PRESENCE leash, not a catch. Beyond aimRange the Warden
     // out-sprints (2.8x) but drops to 1x the moment the gap re-enters aimRange,
     // so a bright kiter stalls it in a ~900-1100px band rather than being caught.
-    // Bright kiting is self-defeating anyway: no kills -> no glow -> dim in ~30-45s.
+    // Kiting is still self-defeating (R48): no kills -> no glow -> no BRIGHT.
     moveToward(e, p, e.speed * (far ? 2.8 : 1), dt);
     if (e.stateT <= 0) {
       // Verb pool by archetype: A1 = today's Warden; A2 adds shockwave; A3 adds
