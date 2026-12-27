@@ -23,27 +23,37 @@
 // World → musical identity. root in Hz (low: it leaves the mid band to SFX);
 // scale = semitone offsets; third = the pad's colour note (m/M/none→7th);
 // bright = the pad filter's base opening (dark worlds stay dark).
+// R59 (device): "the music in different themes still seems very similar" —
+// the scale color was the ONLY identity axis (same step-walk process, same
+// sine/triangle plucks, same 2400Hz filter). Now each world owns three more
+// audible axes: `walk` (the character of its melodic steps — how the tune
+// moves: bouncy, crawling, twitchy, stamped), a pluck WAVEFORM where the
+// world's material says so (circuit is wired sawtooth, the foundry is iron
+// square, storm is driving sawtooth, candy is toy square), and the pluck
+// FILTER is coloured by the world's own `bright` (dark worlds muddy, bright
+// worlds ring). The composition machinery (form, cadences, determinism) is
+// untouched — only the vocabulary per world changes.
 export const MUSIC_THEMES = {
-  neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 72, bright: 420 },
-  ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380 }, // R58.8 FE variety: G1 — its OWN key (neon is A1; the campaign's most common adjacency no longer shares a song)
-  frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620 }, // D2 dorian: cold, wide
-  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300 }, // E1 phrygian: the low drone
-  inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360 },
-  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 92, bright: 700 }, // E2 major penta: bouncy
-  starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640 }, // G2 lydian: the floating 4th
-  circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'triangle', bpm: 88, bright: 760 }, // A2 + flat6: wired
-  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520 }, // B1 dorian: slow swell
-  garden:    { root: 87.31,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'triangle', bpm: 80, bright: 560 }, // F2 major: open
-  myth:      { root: 55,     scale: [0, 2, 3, 5, 7, 8, 11],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340 }, // A1 harmonic: the raised 7th
-  pantry:    { root: 73.42,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 84, bright: 580 },
-  numbers:   { root: 73.42,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 78, bright: 460 },
-  desert:    { root: 55,     scale: [0, 1, 4, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 480 }, // phrygian dominant
-  microbe:   { root: 130.81, scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sine',     bpm: 86, bright: 680 }, // C3: small + fast
-  space:     { root: 41.2,   scale: [0, 2, 4, 6, 8, 10],         third: null, pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 380 }, // E1 whole-tone: adrift
-  storm:     { root: 55,     scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 96, bright: 600 }, // driving
-  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3 }, // Bb1 dorian, lazy
-  crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720 }, // F2 lydian: high shimmer
-  mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 82, bright: 420 }, // D1: the foundry's iron
+  neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 72, bright: 420, walk: [-2, -1, 1, 1, 2, -1] },
+  ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380, walk: [-2, 1, 1, 2, -1, 2] }, // R58.8 FE variety: G1 — its OWN key; restless heat
+  frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620, walk: [-1, -1, 1, -2] }, // D2 dorian: cold, slow crawl
+  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1] }, // E1 phrygian: the low drone, the deep crawl
+  inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360, walk: [-1, 1, -2, 1] }, // the drip
+  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2] }, // E2 major penta: bouncy, toy square
+  starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640, swing: 0.15, walk: [2, 1, 2, -1] }, // G2 lydian: floating up
+  circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'sawtooth', bpm: 88, bright: 760, walk: [1, -1, 1, 2] }, // A2 + flat6: wired, chromatic
+  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520, walk: [-1, 1, -1, 2] }, // B1 dorian: the slow swell
+  garden:    { root: 87.31,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'triangle', bpm: 80, bright: 560, walk: [1, 2, -1, 1] }, // F2 major: wandering
+  myth:      { root: 55,     scale: [0, 2, 3, 5, 7, 8, 11],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, walk: [2, -1, 1, -2] }, // A1 harmonic: stately
+  pantry:    { root: 73.42,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 84, bright: 580, walk: [1, -1, 1, 2] }, // the quick skitter
+  numbers:   { root: 73.42,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 78, bright: 460, walk: [1, 1, -1, 2] }, // systematic
+  desert:    { root: 55,     scale: [0, 1, 4, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 480, walk: [1, -2, 1, -1] }, // phrygian dominant: the lilt
+  microbe:   { root: 130.81, scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sine',     bpm: 86, bright: 680, walk: [1, -1, 2, -2] }, // C3: small, fast, twitchy
+  space:     { root: 41.2,   scale: [0, 2, 4, 6, 8, 10],         third: null, pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 380, walk: [2, 2, -1, -2] }, // E1 whole-tone: adrift
+  storm:     { root: 55,     scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sawtooth', bpm: 92, bright: 600, swing: 0.2, walk: [2, 1, 1, -1] }, // driving sawtooth (92: the boss drive ×1.5 must stay under the 140 tempo ceiling)
+  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3, walk: [-1, -1, 1, -2] }, // Bb1 dorian: lazy sludge
+  crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720, walk: [2, 1, 2, -1] }, // F2 lydian: high shimmer
+  mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 82, bright: 420, walk: [1, 2, -2, 1] }, // D1: the foundry's iron, stamped
 };
 
 // Intensity tiers: how the 16-step bar is filled. calm ≈ 1 pluck/bar
@@ -56,7 +66,11 @@ const TIERS = {
   calm:    { plucks: 6, pulse: [0, 8],        bpmMul: 1.0 },
   active:  { plucks: 8, pulse: [0, 6, 8, 14], bpmMul: 1.08 },
   intense: { plucks: 10, pulse: [0, 4, 8, 12], bpmMul: 1.16 },
-  boss:    { plucks: 6, pulse: [0, 4, 8, 12], bpmMul: 1.3, staccato: true }, // the Warden drive
+  // R59 (device): "I don't really notice any change in music tempo between
+  // the warden and none-warden states" — the old 1.3 sat only 12% above
+  // intense's 1.16, and the bed was DIMMED 25% at the same moment. Now the
+  // drive is a real gear change: 1.5 (≈34% above intense) at full level.
+  boss:    { plucks: 6, pulse: [0, 4, 8, 12], bpmMul: 1.5, staccato: true }, // the Warden drive
 };
 
 // Deterministic seeding: FNV-1a string hash + mulberry32 PRNG.
@@ -126,7 +140,10 @@ export function buildBar(worldKey, tier, barNo = 0, variant = 0) {
   const iA = (gridRng() * grids.length) | 0;
   const iB = (iA + 1 + ((gridRng() * (grids.length - 1)) | 0)) % grids.length; // B gets a DIFFERENT grid
   const stepsA = grids[iA], stepsB = grids[iB];
-  const STEP = [-2, -1, -1, 1, 1, 2]; // small steps: in-key by construction
+  // R59: the world's own melodic character (MUSIC_THEMES.walk) — how the
+  // tune MOVES is part of the identity, not just the key. Small integer
+  // steps mod the scale stay in-key by construction.
+  const STEP = th.walk || [-2, -1, -1, 1, 1, 2];
   // R58.5 player call: "modulate the rhythm a bit — different note
   // lengths". makeMotif now returns degrees AND a duration multiplier per
   // note: the section opener is long (it anchors), the middle walks at
@@ -513,7 +530,9 @@ export class GameAudio {
       // can fire on the same frame, so this must not undo what
       // setBoss/setDim just scheduled (proven clobber, R7).
       this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, 1.2);
-      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, 1.0);
+      // R59: the boss bed no longer dims (×0.75 was hiding the tempo jump —
+      // the fight must be LOUDER-faster, not quieter-faster).
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1), t, 1.0);
     } catch (e) {}
     if (this._tier() !== prevTier) this._restartSeq();
   }
@@ -530,7 +549,7 @@ export class GameAudio {
       // Respect the boss cap: a mid-boss re-light swells to the boss's darkened
       // bed, not to full brightness.
       this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, on ? 0.35 : 1.2);
-      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, on ? 0.4 : 1.2);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1), t, on ? 0.4 : 1.2);
     } catch (e) {}
   }
 
@@ -546,7 +565,7 @@ export class GameAudio {
     const t = this._ctx.currentTime;
     try {
       this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, 0.8);
-      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1) * (this._boss ? 0.75 : 1), t, 0.8);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1), t, 0.8);
     } catch (e) {}
     this._restartSeq(); // the drive in, the release back — always a tier change
   }
@@ -715,9 +734,11 @@ export class GameAudio {
       // R58.7 (device): "the chords are a bit loud now compared to the
       // plucks" — the melody is the foreground: plucks up, triad down a
       // notch (still well above the inaudible b58.2 level).
-      [r * 4, 'sine', 0.19],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.14],
-      [r * 6, 'sine', 0.11],                   // the fifth, up two octaves
+      // R59 (device): "the chords are still too loud — reduce to two
+      // thirds, pluck a little more": triad ×2/3, pluck 0.16 → 0.19.
+      [r * 4, 'sine', 0.13],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.09],
+      [r * 6, 'sine', 0.07],                   // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
@@ -825,7 +846,10 @@ export class GameAudio {
         // longest — the cadence rings); the boss's staccato stays short.
         const dMul = (bar.dur && bar.dur[idx] != null) ? bar.dur[idx] : 1;
         // R58.7: pluck 0.12 → 0.16 — the melody in front of the chord bed.
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9 * dMul, gain: stacc ? 0.14 : 0.16, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
+        // R59: 0.16 → 0.19 with the triad at ×2/3 — the melody leads now.
+        // The filter is coloured by the world's own `bright` (dark worlds
+        // muddy low, bright worlds ring high) — identity axis #3.
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9 * dMul, gain: stacc ? 0.14 : 0.19, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
         if (!stacc && Math.random() < 0.5)
           this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
       }
