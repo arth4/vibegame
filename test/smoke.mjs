@@ -905,7 +905,7 @@ function checkState(g) {
     // R44 bakes (numbers/desert/microbe/space; starField is b42's,
     // starFieldDeep = space's 700px field renamed in R46 (QA b45 fold:
     // the double definition made starlight run space's bake))
-    'chalkDust', 'equations', 'duneRipples', 'sandCracks', 'cacti', 'agarBase', 'agarRings', 'colonies', 'nebulaHaze', 'farPlanet', 'starFieldDeep',
+    'chalkDust', 'equations', 'chalkSmears', 'duneRipples', 'sandCracks', 'cacti', 'agarBase', 'agarRings', 'colonies', 'nebulaHaze', 'farPlanet', 'starFieldDeep',
     // b45 bakes (storm/swamp/crystal/mecha — the 20-world goal)
     'stormMottle', 'cumulus', 'puddles', 'mudBlobs', 'lilyPads', 'glowPool',
     'facetMottle', 'crystalVeins', 'geodeDots', 'plateGrid', 'pipes', 'oilStains']);

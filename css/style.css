@@ -405,14 +405,3 @@ body.touch .touch-only { display: block; }
 .zh-move { left: 25%; transform: translate(-50%, -50%); color: rgba(255,211,106,0.6); }
 .zh-dash { right: 25%; transform: translate(50%, -50%); color: rgba(95,215,255,0.6); }
 
-/* Gentle rotate hint: portrait still plays (the camera zooms out), but landscape
-   is where the arena reads best. Non-blocking. */
-.rotate-hint {
-  position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
-  z-index: 25; pointer-events: none; display: none;
-  font-size: 12px; letter-spacing: 0.18em; color: var(--muted);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
-  padding: 7px 16px;
-}
-body.touch .rotate-hint { display: block; }
-@media (orientation: landscape) { body.touch .rotate-hint { display: none; } }

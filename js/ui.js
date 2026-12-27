@@ -107,11 +107,10 @@ export function createUI(root, game) {
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
-  // FE b48: the first BRIGHT exit is the tutorial beat. The run opens BRIGHT
-  // (glow 100); the first time the light fades below 60, a once-per-run
-  // toast turns the first loss into the lesson.
-  let prevBright = null;
-  let brightExitHinted = false;
+  // b50 player directive: no mid-play text lessons. The first-BRIGHT-exit
+  // toast ("THE LIGHT FADED — …") fired as a 1.8 s flash during combat and
+  // read as noise ("too fast to read"). The HUD carries the state instead:
+  // the glow bar + the BRIGHT tag already name the threshold and the bonus.
 
   // Desktop-site-mode detector (playtest b17): a touch device whose browser
   // reports a DESKTOP user agent is in "Desktop site" mode — the page lays
@@ -180,11 +179,7 @@ export function createUI(root, game) {
     el.glowfill.classList.toggle('bright', game.bright);
     el.brightgtag.classList.toggle('bright', game.bright);
     el.brightgtag.classList.toggle('hidden', !game.bright);
-    if (prevBright === true && game.bright === false && !brightExitHinted && game.mode === 'playing') {
-      brightExitHinted = true;
-      toast('THE LIGHT FADED — kills and motes feed it · BRIGHT at 60');
-    }
-    prevBright = game.bright;
+
     el.lv.textContent = 'LV ' + p.level;
     el.xpb.textContent = `${Math.floor(p.xp)}/${p.xpNext}`;
     el.time.textContent = fmtTime(game.time);
@@ -356,7 +351,7 @@ export function createUI(root, game) {
   // Portal acts (R39): depth advances through the portal, not the old 90s
   // tick — the toast now announces the descent + the new world.
   game.on('descend', ({ depth, theme }) => toast('DEPTH ' + depth + ' — ' + CFG.themes.names[theme]));
-  game.on('start', () => { setMode(); prevBright = null; brightExitHinted = false; });
+  game.on('start', setMode);
 
   return { setMode, updateHud, updateDash, showGameOver, setMuted };
 }

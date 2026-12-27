@@ -470,6 +470,13 @@ export const CFG = {
           // upscale is the point (chalk from arm's length is soft).
           { tile: 'chalkDust', alpha: 0.30, s: 2880, z: 0.05, drift: [0.6, 0.4], add: false, noflip: true },  // dust grain + eraser scrubs (anchor)
           { tile: 'equations', alpha: 0.34, s: 2880, z: 0.10, drift: [0, 0], add: false, jit: 15, vflip: true }, // written equation rows (fingerprint; vflip: AC b45 — the hash once paired two rows on the same flip, locking the content period)
+          // b50 player fold (the flat-board finding): the MID band — the
+          // campaign's first midground ground layer (z 0.16, faster than
+          // the far board, slower than the entities): the frame of
+          // reference the board was missing. Broad formless eraser sweeps,
+          // aperiodic + torus-exact; s 2000 = oversized (no in-frame
+          // repeat at phone or desktop width).
+          { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 0.16, drift: [0.5, 0.25], add: false, noflip: true },
         ],
         dust: { color: '#cfe8d8', alpha: 0.04 },
         wall: {   // the board's wooden frame — dark band, chalk-dust rim, chalk pulse

@@ -535,11 +535,15 @@ const SKINS = {
     // THE SIGMA — gold chalk on the board (warm = you; the chalk strokes are
     // flat, the object path's natural home).
     player: { body: '#ffd84d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf6' },
-    // chalk blue/white glyphs break the green board (cool on green).
-    enemy: { mote: '#b8d8e8', dart: '#d0e8f5', husk: '#90b8d0', spitter: '#c0d8e0' },
+    // b50 player fold (the pickup-confusion finding): pale blue-white
+    // glyphs vs a pale cream stick were two tints of the same chalk mark
+    // at phone scale. Now the split is TRUTH: the swarm is a saturated
+    // chalk BLUE (threat), the pickup is the campaign's warm WANT gold —
+    // cool vs warm, not pale vs paler.
+    enemy: { mote: '#74c4ea', dart: '#8fd0f0', husk: '#5aa8d8', spitter: '#7cc9e5' },
     warden: { spore: '#d8e8e0', ring: '#101c18', void: '#08100c' },
     proj: '#fff0b0',
-    mote: '#fff3c4',
+    mote: '#ffe9a0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
       mote: { object: 'digit' },      dart: { object: 'digitDart' },
@@ -1855,6 +1859,47 @@ function makeTiles() {
           if (d < 2.6) A = Math.max(A, (1 - d / 2.6) * sg.a);
         }
         return A <= 0.003 ? [0, 0, 0, 0] : [0.88, 0.93, 0.89, A];
+      });
+    },
+    // NUMBERS — chalk smears (the mid band). b50 player fold: the board read
+    // FLAT — "only one parallax layer far away so no frame of reference"
+    // (two layers at z 0.05/0.10, both one 2880px tile, the equations drift
+    // [0,0] — the only visible content crawled at 10% of camera speed, the
+    // original first-level flatness). This is the campaign's first
+    // MIDGROUND ground band: drawn at z 0.16 (faster than the far board,
+    // slower than the entities), so the eye finally has a band that slides
+    // with you. Content = BROAD SOFT eraser sweeps — formless on purpose
+    // (a symbol in this band would blur the enemy/pickup channel the player
+    // flagged in the same playtest), an aperiodic rng field (the candy-dome
+    // recipe) that is SEPARABLE per axis, so the torus wrap is exact: a
+    // sweep crossing the seam reappears as the same sweep.
+    chalkSmears: () => {
+      const S = 768, rng = mulberry32(411);
+      const sm = [];
+      for (let i = 0; i < 6; i++) {
+        // b50 AC fold: one patch (rounder, darker) read as a stain/shadow —
+        // every sweep is now strongly directional (long axis ≥ ~2.8× the
+        // short) and the alpha range is narrowed so no patch sits darker
+        // than its neighbours.
+        const wide = rng() < 0.5;              // an eraser sweep: long one way
+        const rl = 0.34 + rng() * 0.20, rs = 0.06 + rng() * 0.06;
+        sm.push({
+          x: rng(), y: rng(),
+          rx: wide ? rl : rs,                  // in tile units
+          ry: wide ? rs : rl,
+          a: 0.44 + rng() * 0.14,
+          q: 1.6 + rng() * 1.2,                // falloff hardness
+        });
+      }
+      return objTile(S, (u, v) => {
+        let A = 0;
+        for (const b of sm) {
+          let du = Math.abs(u - b.x); if (du > 0.5) du = 1 - du;
+          let dv = Math.abs(v - b.y); if (dv > 0.5) dv = 1 - dv;
+          const t = 1 - Math.pow(du / b.rx, 2) - Math.pow(dv / b.ry, 2);
+          if (t > 0) A = Math.max(A, Math.pow(t, b.q) * b.a);
+        }
+        return A <= 0.004 ? [0, 0, 0, 0] : [0.88, 0.93, 0.89, A];
       });
     },
     // DESERT — wind ripples (anchor): diagonal dune bands. Wrap-exact: every
@@ -4766,41 +4811,59 @@ export class Renderer {
         corePx(ctx, x + Math.cos(e.angle) * r * 0.5, y + Math.sin(e.angle) * r * 0.5, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
         break; }
       // ---- NUMBERS (chalk glyphs on the blackboard: flat strokes, no fill) ----
-      case 'digit': { // a chalk zero: an open ring + a small inner tick
-        const a = e.angle;
-        strokeArc(ctx, x, y, r * 0.75, a + 0.5, a + TAU - 0.3, Math.max(1, 2.2 * S), color, 0.95, false);
-        line(ctx, x, y - r * 0.25, x, y + r * 0.25, Math.max(0.75, 1.4 * S), color, 0.8);
-        corePx(ctx, x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, r * 0.12, '#ffffff');
+      // b50 player fold ("the enemies seemed too small to see and notice
+      // the difference between them and the pick-ups"): thin 2.2S strokes
+      // on an open ring read as "a small chalk mark", the same weight as
+      // the chalk-stick pickup. FAT chalk (3.4S) + bigger geometry (draw
+      // only — hitboxes untouched) + the cooler/warmer skin split below
+      // make threat and want different things, not different tints of the
+      // same mark.
+      case 'digit': { // a chalk zero: a closed ring + a slash through it (the math Ø)
+        // b50 AC/FE fold: the open ring + inner tick + facing dot read as
+        // "a C with a dot" / "a ring with a dot" — the exact shape language
+        // the game reserves for beacons and pickups (the player's own
+        // confusion, in one glyph). A SLASHED ZERO is a digit by shape, not
+        // by context: closed ring + one diagonal stroke, anchor at the tip.
+        const a = e.angle, c = Math.cos(a), s = Math.sin(a);
+        strokeArc(ctx, x, y, r * 0.9, a, a + TAU, Math.max(1, 3.4 * S), color, 0.95, false);
+        const P = (lx, ly) => [x + lx * c * r - ly * s * r, y + lx * s * r + ly * c * r];
+        const [sx0, sy0] = P(-0.45, -0.85), [sx1, sy1] = P(0.45, 0.85);
+        line(ctx, sx0, sy0, sx1, sy1, Math.max(1, 2.8 * S), color, 0.95);
+        corePx(ctx, sx1, sy1, r * 0.16, '#ffffff');
         break; }
       case 'digitDart': { // a chalk cross (×): two strokes, facing its heading
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        line(ctx, x - c * r * 0.8 - s * r * 0.8, y - s * r * 0.8 + c * r * 0.8,
-          x + c * r * 0.8 + s * r * 0.8, y + s * r * 0.8 - c * r * 0.8, Math.max(1, 2.2 * S), color, 0.95);
-        line(ctx, x - c * r * 0.8 + s * r * 0.8, y - s * r * 0.8 - c * r * 0.8,
-          x + c * r * 0.8 - s * r * 0.8, y + s * r * 0.8 + c * r * 0.8, Math.max(1, 2.2 * S), color, 0.95);
-        corePx(ctx, x + c * r * 0.9, y + s * r * 0.9, r * 0.12, '#ffffff');
+        line(ctx, x - c * r * 1.0 - s * r * 1.0, y - s * r * 1.0 + c * r * 1.0,
+          x + c * r * 1.0 + s * r * 1.0, y + s * r * 1.0 - c * r * 1.0, Math.max(1, 3.4 * S), color, 0.95);
+        line(ctx, x - c * r * 1.0 + s * r * 1.0, y - s * r * 1.0 - c * r * 1.0,
+          x + c * r * 1.0 - s * r * 1.0, y + s * r * 1.0 + c * r * 1.0, Math.max(1, 3.4 * S), color, 0.95);
+        corePx(ctx, x + c * r * 0.9, y + s * r * 0.9, r * 0.16, '#ffffff');
         break; }
       case 'piSym': { // a pi (π): a bar + two legs, tilted with its heading
         const a = e.angle + Math.sin(t * 1.2) * 0.15;
         const c = Math.cos(a), s = Math.sin(a);
         const P = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
-        const [x0, y0] = P(-r * 0.7, -r * 0.5), [x1, y1] = P(r * 0.7, -r * 0.5);
-        line(ctx, x0, y0, x1, y1, Math.max(1, 2.2 * S), color, 0.95);
-        const [lx0, ly0] = P(-r * 0.35, -r * 0.5), [lx1, ly1] = P(-r * 0.45, r * 0.55);
-        line(ctx, lx0, ly0, lx1, ly1, Math.max(1, 2 * S), color, 0.9);
-        const [rx0, ry0] = P(r * 0.35, -r * 0.5), [rx1, ry1] = P(r * 0.5, r * 0.55);
-        line(ctx, rx0, ry0, rx1, ry1, Math.max(1, 2 * S), color, 0.9);
-        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.12, '#ffffff');
+        const [x0, y0] = P(-r * 0.8, -r * 0.55), [x1, y1] = P(r * 0.8, -r * 0.55);
+        line(ctx, x0, y0, x1, y1, Math.max(1, 3.4 * S), color, 0.95);
+        // b50 AC fold ("a blocky F with a foot"): the legs left the bar at
+        // ±0.4 (mid-span) and flared unevenly, so bar + one leg read as an F
+        // with a stray foot. Both legs now leave near the bar's ENDS and run
+        // down at matching length/flare — a π, not an F.
+        const [lx0, ly0] = P(-r * 0.66, -r * 0.55), [lx1, ly1] = P(-r * 0.78, r * 0.62);
+        line(ctx, lx0, ly0, lx1, ly1, Math.max(1, 3 * S), color, 0.9);
+        const [rx0, ry0] = P(r * 0.66, -r * 0.55), [rx1, ry1] = P(r * 0.78, r * 0.62);
+        line(ctx, rx0, ry0, rx1, ry1, Math.max(1, 3 * S), color, 0.9);
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.16, '#ffffff');
         break; }
       case 'percentSym': { // a percent (%): a slash + two small rings, mouth on the front
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        line(ctx, x - c * r * 0.9, y - s * r * 0.9, x + c * r * 0.9, y + s * r * 0.9, Math.max(0.9, 1.8 * S), color, 0.9);
+        line(ctx, x - c * r * 1.0, y - s * r * 1.0, x + c * r * 1.0, y + s * r * 1.0, Math.max(0.9, 2.8 * S), color, 0.9);
         for (const off of [-1, 1]) {
-          const rx = x + c * off * r * 0.55 + s * off * r * 0.45;
-          const ry = y + s * off * r * 0.55 - c * off * r * 0.45;
-          strokeArc(ctx, rx, ry, r * 0.32, 0, TAU, Math.max(0.9, 1.6 * S), color, 0.9, false);
+          const rx = x + c * off * r * 0.6 + s * off * r * 0.5;
+          const ry = y + s * off * r * 0.6 - c * off * r * 0.5;
+          strokeArc(ctx, rx, ry, r * 0.42, 0, TAU, Math.max(0.9, 2.4 * S), color, 0.9, false);
         }
-        corePx(ctx, x + c * r * 0.55 + s * r * 0.45, y + s * r * 0.55 - c * r * 0.45, r * 0.12 * (0.8 + ready * 0.6), '#ffffff');
+        corePx(ctx, x + c * r * 0.6 + s * r * 0.5, y + s * r * 0.6 - c * r * 0.5, r * 0.16 * (0.8 + ready * 0.6), '#ffffff');
         break; }
       // ---- DESERT (the peppergrass beetles: dark solids on bright sand) ----
       case 'pepperBeetle': { // a small dark beetle: shell + head + 4 legs
