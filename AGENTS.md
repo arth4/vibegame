@@ -150,6 +150,19 @@ independent verdict: *beauty and visual identity*.
   is drawn — glow vs. solid object vs. pattern — is a first-class axis of
   variety. A batch of worlds that are all "the same glow in a new colour" is
   a failure even if each one passes its individual legibility floor.
+- **Point light: per-world exception only, never the default** — player
+  policy, R54 (refining the b45 ruling). The b45 ruling banned point lights
+  as a DEFAULT because a light on the player made every theme read as "a ball
+  of light wearing a shape" and the themes blurred into each other. The
+  player has since sanctioned point light **for a single world where the
+  character literally IS light** (first instance: the swamp firefly — its
+  lantern casts a pool on the mud). The constraints carry over: the light
+  must be **off the body** (cast on the ground/world, never a halo on the
+  silhouette), it needs a **visible source and a visible surface it lands
+  on**, and it should tie to a mechanic (the firefly pool scales with glow
+  fuel). Any future world adopting it must pass that same test on its own
+  merit; the FE's named candidates (R54) are the abyss angler lure and the
+  inkwell's last-warm-light — both subtle, both world-true.
 - **No lockable tile period** — player directive, R44. A ground layer
   fails the moment the eye can say "it repeats every X px": no even
   spacing of content (rows / objects / patches), no N×N fields of blobs,
