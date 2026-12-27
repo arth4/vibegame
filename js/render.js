@@ -1740,6 +1740,14 @@ function makeTiles() {
     // tiny (7-13px) flowers were invisible at phone scale — the meadow's
     // only fingerprint was the grass blades. 10 bigger flowers (11-18px)
     // with a visible centre now.
+    // R59.18 (AC 20-grid comparative pass: GARDEN↔CANDY "the most samey
+    // pair" — both read as a field of small pale specks on a soft ground):
+    // the flowers were solid DISCS, which at a glance ARE the specks. Now
+    // each flower is a real little DAISY — 5-6 petals around a warm
+    // centre — same r, same count, same alpha (the R43 FE fold "the
+    // decoration recedes; the swarm leads" is untouched: size/weight vs
+    // the aphid swarm is identical, only the form gains its referent),
+    // same warm palette (R59.1 channel contract: no cool/enemy hue).
     flowers: () => {
       const S = 512, rng = mulberry32(113);
       // R59.1 (device: "the background flowers look a bit similar to the
@@ -1750,7 +1758,19 @@ function makeTiles() {
       // no flower carries the enemy hue.
       const cols = [[0.95, 0.72, 0.82], [0.95, 0.85, 0.5], [0.99, 0.92, 0.72], [0.9, 0.55, 0.62]];
       const fl = [];
-      for (let i = 0; i < 10; i++) fl.push({ x: 40 + rng() * (S - 80), y: 40 + rng() * (S - 80), r: 11 + rng() * 7, col: cols[(rng() * cols.length) | 0] });
+      for (let i = 0; i < 10; i++) {
+        const x = 40 + rng() * (S - 80), y = 40 + rng() * (S - 80), r = 11 + rng() * 7;
+        // 5-6 petals, per-flower rotation; petal orbit + radius keep the
+        // whole flower within r (margin 40 holds: no tile seam crossing).
+        const n = 5 + ((rng() * 2) | 0), rot = rng() * TAU;
+        const pr = r * 0.42, orbit = r * 0.55;
+        const petals = [];
+        for (let p = 0; p < n; p++) {
+          const a = rot + (p / n) * TAU;
+          petals.push({ x: x + Math.cos(a) * orbit, y: y + Math.sin(a) * orbit });
+        }
+        fl.push({ x, y, col: cols[(rng() * cols.length) | 0], petals, pr, core: r * 0.3 });
+      }
       const blades = [];
       for (let i = 0; i < 40; i++) blades.push({ x: rng() * S, y: rng() * S, h: 7 + rng() * 11 });
       return objTile(S, (u, v, x, y) => {
@@ -1762,12 +1782,13 @@ function makeTiles() {
           if (dx < 1.3 && dy < b.h) over([0.42, 0.72, 0.34], 0.75);
         }
         for (const f of fl) {
-          let dx = Math.abs(x - f.x); if (dx > S / 2) dx = S - dx;
-          let dy = Math.abs(y - f.y); if (dy > S / 2) dy = S - dy;
-          const d = Math.hypot(dx, dy);
-          if (d < f.r) over(f.col, 1);
-          else if (d < f.r + 1) over([f.col[0] * 0.6, f.col[1] * 0.6, f.col[2] * 0.6], 0.5);
-          if (d < f.r * 0.35) over([1, 0.95, 0.6], 0.95);
+          for (const p of f.petals) {
+            const dx = x - p.x, dy = y - p.y;
+            if (dx > f.pr + 1 || dx < -f.pr - 1 || dy > f.pr + 1 || dy < -f.pr - 1) continue;
+            if (dx * dx + dy * dy < f.pr * f.pr) over(f.col, 1);
+          }
+          const dx = x - f.x, dy = y - f.y;
+          if (dx * dx + dy * dy < f.core * f.core) over([1, 0.95, 0.6], 0.95);
         }
         return [R, G, B, A];
       });
