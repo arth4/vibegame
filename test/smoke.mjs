@@ -999,6 +999,10 @@ function checkState(g) {
     'inkworm',
     // b49 (the shapeless weakest tier got a form: abyss's angler, ember's spark)
     'angler', 'spark']);
+  // b51 (the world's form on YOUR shot: shape.proj.form → a real draw case)
+  const PROJ_FORM = new Set(['inkShot', 'gummyShot', 'starShot', 'packetShot', 'pearlShot', 'seedShot',
+    'arrowShot', 'cubeShot', 'chalkShot', 'stoneShot', 'cellShot', 'shardShot',
+    'boltShot', 'sparkShot', 'sliverShot', 'rivetShot']);
   const checkShapeNames = (s, name) => {
     if (!s || !s.shape) return;
     for (const k of ['mote', 'dart', 'husk', 'spitter']) {
@@ -1011,6 +1015,8 @@ function checkState(g) {
     if (po !== undefined) assert(PICKUP_OBJ.has(po), `N: ${name} pickup.object "${po}" is a real draw case`);
     const to = s.shape.portal && s.shape.portal.object;
     if (to !== undefined) assert(PORTAL_OBJ.has(to), `N: ${name} portal.object "${to}" is a real draw case`);
+    const pf = s.shape.proj && s.shape.proj.form;
+    if (pf !== undefined) assert(PROJ_FORM.has(pf), `N: ${name} proj.form "${pf}" is a real draw case`);
     const sg = s.shape.player && s.shape.player.segShape;
     if (sg !== undefined) assert(SEG_SHAPE.has(sg), `N: ${name} player.segShape "${sg}" is a real draw branch`);
   };

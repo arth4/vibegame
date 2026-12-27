@@ -366,7 +366,7 @@ const SKINS = {
       husk: { object: 'inkPuddle' },    spitter: { object: 'nibSpit' },
       warden: { object: 'nib' },
       player: { segShape: 'inkworm', tailWide: 1.4, tailStretch: 0.9 },
-      proj: { stretchMul: 1.0, wideMul: 1.3 },
+      proj: { stretchMul: 1.0, wideMul: 1.3, form: 'inkShot' },
       pickup: { object: 'oilDrop' },
       portal: { object: 'inkGate' },
     },
@@ -400,7 +400,7 @@ const SKINS = {
       husk: { object: 'lollipop' },   spitter: { object: 'wrap' },
       warden: { object: 'candyStriped' },
       player: { segShape: 'gummy', tailStretch: 1.1, tailWide: 1.1 },
-      proj: { stretchMul: 1.15, wideMul: 1.1 },
+      proj: { stretchMul: 1.15, wideMul: 1.1, form: 'gummyShot' },
       pickup: { object: 'wrapCandy' },
       portal: { object: 'candyGate' },
     },
@@ -418,7 +418,7 @@ const SKINS = {
       husk: { object: 'moon' },       spitter: { object: 'cometSpit' },
       warden: { object: 'pulsar' },
       player: { segShape: 'star', tailStretch: 1.5 }, // the longest tail of the campaign
-      proj: { stretchMul: 1.35, wideMul: 0.9 },
+      proj: { stretchMul: 1.35, wideMul: 0.9, form: 'starShot' },
       pickup: { object: 'starPick' },
       portal: { object: 'starGate' },
     },
@@ -436,7 +436,7 @@ const SKINS = {
       husk: { object: 'chip' },       spitter: { object: 'cap' },
       warden: { object: 'cpu' },
       player: { segShape: 'square', tailWide: 1.15 },
-      proj: { stretchMul: 1.4, wideMul: 0.8 },
+      proj: { stretchMul: 1.4, wideMul: 0.8, form: 'packetShot' },
       pickup: { object: 'padPick' },
       portal: { object: 'socketGate' },
     },
@@ -462,7 +462,7 @@ const SKINS = {
       husk: { object: 'jelly' },      spitter: { object: 'puffer' },
       warden: { object: 'shark' },
       player: { segShape: 'fish', tailStretch: 1.3 },
-      proj: { stretchMul: 1.2, wideMul: 1.0 },
+      proj: { stretchMul: 1.2, wideMul: 1.0, form: 'pearlShot' },
       pickup: { object: 'pearl' },
       portal: { object: 'currentGate' },
     },
@@ -484,7 +484,7 @@ const SKINS = {
       husk: { object: 'worm' },       spitter: { object: 'beetle' },
       warden: { object: 'hornet' },
       player: { segShape: 'ladybug', tailStretch: 1.0 },
-      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      proj: { stretchMul: 1.1, wideMul: 1.1, form: 'seedShot' },
       pickup: { object: 'berry' },
       portal: { object: 'flowerGate' },
     },
@@ -503,7 +503,7 @@ const SKINS = {
       husk: { object: 'golem' },      spitter: { object: 'trident' },
       warden: { object: 'gorgon' },
       player: { segShape: 'hero', tailStretch: 1.1 },
-      proj: { stretchMul: 1.2, wideMul: 1.0 },
+      proj: { stretchMul: 1.2, wideMul: 1.0, form: 'arrowShot' },
       pickup: { object: 'coin' },
       portal: { object: 'columnGate' },
     },
@@ -524,7 +524,7 @@ const SKINS = {
       husk: { object: 'cookie' },     spitter: { object: 'pepper' },
       warden: { object: 'spoon' },
       player: { segShape: 'ant', tailStretch: 1.0 },
-      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      proj: { stretchMul: 1.1, wideMul: 1.1, form: 'cubeShot' },
       pickup: { object: 'sugarCube' },
       portal: { object: 'plateGate' },
     },
@@ -550,7 +550,7 @@ const SKINS = {
       husk: { object: 'piSym' },      spitter: { object: 'percentSym' },
       warden: { object: 'infinity' },
       player: { segShape: 'sigma', tailStretch: 1.1 },
-      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      proj: { stretchMul: 1.1, wideMul: 1.1, form: 'chalkShot' },
       pickup: { object: 'chalkStick' },
       portal: { object: 'tombGate' },
     },
@@ -563,7 +563,13 @@ const SKINS = {
     // batch (the swarm is DARK, the world is BRIGHT).
     enemy: { mote: '#5a4028', dart: '#6a4c30', husk: '#4c3420', spitter: '#64482c' },
     warden: { spore: '#e8c890', ring: '#2a1408', void: '#180a04' },
-    proj: '#ffe9a8',
+    // b51 FE fold: the pale cream pebble read as ground debris on the
+    // sun-bleached sand (your shot vanishing against your own ground — a
+    // playability hole in the player's own channel). Now the lizard's own
+    // saturated gold: still "yours," but Δvalue + saturation against the sand.
+    // (A DARK stone was considered and rejected: dark is the enemy channel
+    // in the desert — the beetles.)
+    proj: '#ffab3d',
     mote: '#fff0c0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
@@ -571,7 +577,7 @@ const SKINS = {
       husk: { object: 'tickBug' },      spitter: { object: 'thornBug' },
       warden: { object: 'scorpion' },
       player: { segShape: 'lizard', tailStretch: 1.2 },
-      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      proj: { stretchMul: 1.1, wideMul: 1.1, form: 'stoneShot' },
       pickup: { object: 'cactusFruit' },
       portal: { object: 'cactusGate' },
     },
@@ -584,7 +590,11 @@ const SKINS = {
     // pink/cream bacteria break the green agar (cool-pink on green).
     enemy: { mote: '#e8a8b0', dart: '#f0c0c8', husk: '#d090a0', spitter: '#e8c0c8' },
     warden: { spore: '#e8b0b8', ring: '#200c10', void: '#120608' },
-    proj: '#ffe9a8',
+    // b51 FE fold: the pale cream spore blended into the agar's pastel-dot
+    // confetti (and flirted with the cream bacteria). Now the ciliate's own
+    // saturated gold — the player's channel, with the player's own form
+    // language (bright body, dark membrane, dark nucleus).
+    proj: '#ffd04d',
     mote: '#fff0c0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
@@ -592,7 +602,7 @@ const SKINS = {
       husk: { object: 'coccus' },      spitter: { object: 'vibrio' },
       warden: { object: 'virus' },
       player: { segShape: 'ciliate', tailStretch: 1.0 },
-      proj: { stretchMul: 1.1, wideMul: 1.1 },
+      proj: { stretchMul: 1.1, wideMul: 1.1, form: 'cellShot' },
       pickup: { object: 'nutrientDrop' },
       portal: { object: 'colonyGate' },
     },
@@ -617,7 +627,7 @@ const SKINS = {
       husk: { object: 'boulder' },     spitter: { object: 'meteor' },
       warden: { object: 'redGiant' },
       player: { segShape: 'moon', tailStretch: 1.3 },
-      proj: { stretchMul: 1.1, wideMul: 1.0 },
+      proj: { stretchMul: 1.1, wideMul: 1.0, form: 'shardShot' },
       pickup: { object: 'cometShard' },
       portal: { object: 'ringGate' },
     },
@@ -643,7 +653,7 @@ const SKINS = {
       husk: { object: 'hail' },          spitter: { object: 'cloudSpit' }, // b49: the 3rd rain-drop → a faceted HAILSTONE
       warden: { object: 'thunderbird' },
       player: { segShape: 'wisp', tailStretch: 1.2 },
-      proj: { stretchMul: 1.0, wideMul: 0.8 },
+      proj: { stretchMul: 1.0, wideMul: 0.8, form: 'boltShot' },
       pickup: { object: 'stormDrop' },
       portal: { object: 'stormEye' },
     },
@@ -673,7 +683,7 @@ const SKINS = {
       husk: { object: 'gnat' },          spitter: { object: 'sporeMoth' },
       warden: { object: 'heron' },
       player: { segShape: 'firefly', tailStretch: 0.9 },
-      proj: { stretchMul: 1.0, wideMul: 1.0 },
+      proj: { stretchMul: 1.0, wideMul: 1.0, form: 'sparkShot' },
       pickup: { object: 'glowMushroom' },
       portal: { object: 'lilyGate' },
     },
@@ -698,7 +708,7 @@ const SKINS = {
       husk: { object: 'geodeChunk' },    spitter: { object: 'crystalSpit' },
       warden: { object: 'gemCore' },
       player: { segShape: 'shard', tailStretch: 1.1 },
-      proj: { stretchMul: 1.15, wideMul: 0.7 },
+      proj: { stretchMul: 1.15, wideMul: 0.7, form: 'sliverShot' },
       pickup: { object: 'gemSliver' },
       portal: { object: 'geodeGate' },
     },
@@ -725,7 +735,7 @@ const SKINS = {
       husk: { object: 'gearChunk' },     spitter: { object: 'weldSpit' },
       warden: { object: 'pillarMachine' },
       player: { segShape: 'gearbot', tailStretch: 0.9 },
-      proj: { stretchMul: 1.1, wideMul: 0.9 },
+      proj: { stretchMul: 1.1, wideMul: 0.9, form: 'rivetShot' },
       pickup: { object: 'oilDrop' },
       portal: { object: 'gearGate' },
     },
@@ -2717,6 +2727,13 @@ export class Renderer {
       const x = sx(p.x), y = sy(p.y);
       const ang = Math.atan2(p.vy, p.vx);
       const r = p.radius * S;
+      if (pshpP.form) {
+        // b51: the world's FORM on your shot (player directive: glowing balls
+        // are not the world). A solid in the world's material, in the
+        // world's cut of your light, flying with a motion streak.
+        this.drawProjForm(pshpP.form, x, y, ang, Math.max(r * 4, 4.5) * (p.crit ? 1.18 : 1), projC);
+        continue;
+      }
       const gs = glowSprite(projC || p.color);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
@@ -5219,6 +5236,158 @@ export class Renderer {
         ctx.restore();
         break; }
     }
+  }
+
+  // b51: the world's form on YOUR shot (player directive: "world form on the
+  // player's shots, not glowing balls"). Drawn in the skin's proj color —
+  // the world's cut of your light, made literal. source-over, not 'lighter':
+  // these are solid objects (inkwell's is dark ink on bright paper, where
+  // additive would erase it). Local space: +x = direction of travel.
+  // f = form size in CSS px (~4.5-9: a shot must read at phone scale — the
+  // b50 enemy-legibility lesson, applied to the player's own channel).
+  drawProjForm(name, x, y, ang, f, color) {
+    const ctx = this.ctx;
+    if (!color) color = '#ffe9a8';
+    const edge = mixHex(color, '#000000', 0.45), light = mixHex(color, '#ffffff', 0.55);
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(ang);
+    // the motion streak: a tapering tail opposite the travel — "yours: fast"
+    line(ctx, -f * 0.9, 0, -f * 2.2, 0, Math.max(1, f * 0.4), color, 0.3);
+    line(ctx, -f * 0.8, f * 0.35, -f * 1.8, f * 0.55, Math.max(0.7, f * 0.18), color, 0.16);
+    switch (name) {
+      // ---- inkwell: the study's ink ----
+      case 'inkShot': { // a flung drop of ink: the point leads, a bristle trails
+        const pts = [[f * 1.15, 0], [f * 0.3, -f * 0.55], [-f * 0.85, -f * 0.38],
+          [-f * 1.0, 0], [-f * 0.85, f * 0.38], [f * 0.3, f * 0.55]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, f * 0.16), edge, 0.9);
+        corePx(ctx, f * 0.35, -f * 0.1, f * 0.16, '#f2ecda', 0.9); // the page glint
+        break; }
+      // ---- candy: the wrapper ----
+      case 'gummyShot': { // a flying wrapped candy: body + wrapper wings
+        for (const s of [-1, 1]) {
+          const w = [[-f * 0.4, s * f * 0.35], [-f * 1.5, s * f * 0.95], [-f * 1.15, s * f * 0.05]];
+          fillPoly(ctx, w, light); strokePoly(ctx, w, Math.max(0.6, f * 0.1), edge, 0.7);
+        }
+        const b = [[f * 0.95, 0], [0, -f * 0.68], [-f * 0.95, 0], [0, f * 0.68]];
+        fillPoly(ctx, b, color); strokePoly(ctx, b, Math.max(0.75, f * 0.14), edge, 0.9);
+        corePx(ctx, f * 0.28, -f * 0.2, f * 0.18, '#ffffff', 0.9); // gloss
+        break; }
+      // ---- starlight: the sparkle ----
+      case 'starShot': { // a sharp 4-point sparkle (the enemy stars are 5-point)
+        const pts = [[f * 1.3, 0], [f * 0.26, -f * 0.26], [0, -f * 1.0], [-f * 0.26, -f * 0.26],
+          [-f * 1.3, 0], [-f * 0.26, f * 0.26], [0, f * 1.0], [f * 0.26, f * 0.26]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.6, f * 0.12), edge, 0.85);
+        corePx(ctx, 0, 0, f * 0.26, '#ffffff', 0.95);
+        break; }
+      // ---- circuit: the data packet ----
+      case 'packetShot': { // a chip square, the leading edge hot
+        const b = [[f * 0.8, -f * 0.62], [f * 0.8, f * 0.62], [-f * 0.8, f * 0.62], [-f * 0.8, -f * 0.62]];
+        fillPoly(ctx, b, color); strokePoly(ctx, b, Math.max(0.75, f * 0.14), edge, 0.9);
+        line(ctx, f * 0.8, -f * 0.5, f * 0.8, f * 0.5, Math.max(0.8, f * 0.3), light, 0.95); // hot edge
+        corePx(ctx, -f * 0.15, 0, f * 0.2, '#ffffff', 0.85);
+        break; }
+      // ---- ocean: the pearl ----
+      case 'pearlShot': { // a pearl cutting water: a glossy sphere + a wake
+        strokeArc(ctx, -f * 1.4, 0, f * 0.5, 0.6, 2.5, Math.max(0.7, f * 0.16), light, 0.55);
+        corePx(ctx, 0, 0, f * 0.85, color);
+        strokeArc(ctx, -f * 0.18, -f * 0.2, f * 0.42, -2.5, -0.8, Math.max(0.7, f * 0.16), '#ffffff', 0.85); // gloss crescent
+        break; }
+      // ---- garden: the leaf ----
+      case 'seedShot': { // a tossed leaf: pointed oval + a midrib
+        const pts = [[f * 1.15, 0], [f * 0.2, -f * 0.72], [-f * 0.9, -f * 0.34],
+          [-f * 0.9, f * 0.34], [f * 0.2, f * 0.72]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, f * 0.14), edge, 0.9);
+        line(ctx, f * 0.95, 0, -f * 0.75, 0, Math.max(0.7, f * 0.14), light, 0.8);
+        break; }
+      // ---- myth: the hero's arrow ----
+      case 'arrowShot': { // shaft, head, fletch
+        line(ctx, -f * 1.8, 0, f * 0.45, 0, Math.max(1, f * 0.28), color, 1);
+        for (const s of [-1, 1]) {
+          line(ctx, -f * 1.8, 0, -f * 2.35, s * f * 0.42, Math.max(0.7, f * 0.18), light, 0.9);
+        }
+        const h = [[f * 1.3, 0], [f * 0.4, -f * 0.58], [f * 0.4, f * 0.58]];
+        fillPoly(ctx, h, color); strokePoly(ctx, h, Math.max(0.6, f * 0.1), edge, 0.85);
+        break; }
+      // ---- pantry: the sugar cube ----
+      case 'cubeShot': { // a flung sugar cube, 3/4 view: a front face + a lit top face
+        // b51 AC fold: "sugar is supplied by the tablecloth, not the shape"
+        // — a flat square with a dot twinned the circuit chip. Two faces =
+        // an object that has corners.
+        const front = [[-f * 0.7, -f * 0.18], [f * 0.7, -f * 0.18], [f * 0.7, f * 0.78], [-f * 0.7, f * 0.78]];
+        fillPoly(ctx, front, color); strokePoly(ctx, front, Math.max(0.75, f * 0.14), edge, 0.9);
+        const top = [[-f * 0.7, -f * 0.18], [f * 0.7, -f * 0.18], [f * 0.95, -f * 0.75], [-f * 0.45, -f * 0.75]];
+        fillPoly(ctx, top, light); strokePoly(ctx, top, Math.max(0.75, f * 0.14), edge, 0.9);
+        break; }
+      // ---- numbers: the chalk tick ----
+      case 'chalkShot': { // one bold chalk tick + a smudge trail
+        line(ctx, -f * 0.85, f * 0.5, f * 0.85, -f * 0.5, Math.max(1.2, f * 0.62), color, 1);
+        line(ctx, -f * 1.15, f * 0.15, -f * 1.95, f * 0.75, Math.max(0.7, f * 0.26), color, 0.4);
+        line(ctx, -f * 0.95, -f * 0.6, -f * 1.6, -f * 1.05, Math.max(0.6, f * 0.2), color, 0.3);
+        break; }
+      // ---- desert: the pebble ----
+      case 'stoneShot': { // a thrown pebble: an irregular six, one facet
+        const pts = [[f * 0.95, -f * 0.08], [f * 0.55, -f * 0.58], [-f * 0.28, -f * 0.62],
+          [-f * 0.95, -f * 0.14], [-f * 0.58, f * 0.58], [f * 0.42, f * 0.52]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, f * 0.14), edge, 0.9);
+        line(ctx, -f * 0.15, -f * 0.38, -f * 0.4, f * 0.3, Math.max(0.6, f * 0.1), mixHex(color, '#000000', 0.3), 0.7);
+        break; }
+      // ---- microbe: the spore ----
+      case 'cellShot': { // a hurled spore: a cell, nucleus leading, a flagellum
+        line(ctx, -f * 0.9, 0, -f * 1.9, f * 0.5, Math.max(0.8, f * 0.18), light, 0.75);
+        line(ctx, -f * 1.9, f * 0.5, -f * 2.6, 0, Math.max(0.7, f * 0.15), light, 0.55);
+        corePx(ctx, 0, 0, f * 1.0, color);
+        strokeArc(ctx, 0, 0, f * 1.0, 0, TAU, Math.max(0.9, f * 0.2), mixHex(color, '#000000', 0.6), 0.9); // the membrane
+        corePx(ctx, f * 0.35, -f * 0.12, f * 0.32, mixHex(color, '#000000', 0.45), 1); // the nucleus
+        break; }
+      // ---- space: the comet shard ----
+      case 'shardShot': { // a comet: a bright HEAD leading, a shard body, a tail
+        // b51 AC fold: "shard + generic streak — the referent collapses to
+        // shard." The comet-ness is the head: a hot white-gold bead on the
+        // point, the shard trailing behind it.
+        line(ctx, -f * 0.8, 0, -f * 2.6, f * 0.3, Math.max(0.8, f * 0.2), light, 0.55);
+        line(ctx, -f * 0.8, f * 0.25, -f * 2.1, f * 0.55, Math.max(0.6, f * 0.13), light, 0.4);
+        const pts = [[f * 0.45, 0], [-f * 0.25, -f * 0.55], [-f * 1.15, -f * 0.24],
+          [-f * 1.15, f * 0.24], [-f * 0.25, f * 0.55]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, f * 0.13), edge, 0.9);
+        corePx(ctx, f * 0.55, 0, f * 0.5, '#fff3c0', 1); // the head
+        corePx(ctx, f * 0.55, 0, f * 0.24, '#ffffff', 1);
+        break; }
+      // ---- storm: the bolt ----
+      case 'boltShot': { // a lightning zigzag, the point leading
+        const pts = [[f * 1.4, -f * 0.05], [f * 0.3, -f * 0.6], [f * 0.52, -f * 0.02],
+          [-f * 0.4, -f * 0.02], [f * 0.05, f * 0.62], [-f * 0.62, -f * 0.08]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.6, f * 0.12), edge, 0.85);
+        break; }
+      // ---- swamp: the firefly spark ----
+      case 'sparkShot': { // a lit bead + wing arcs + a glow tail
+        strokeArc(ctx, -f * 0.1, -f * 0.3, f * 0.55, -2.6, -0.7, Math.max(0.7, f * 0.14), light, 0.8);
+        strokeArc(ctx, -f * 0.1, f * 0.3, f * 0.55, 0.7, 2.6, Math.max(0.7, f * 0.14), light, 0.8);
+        corePx(ctx, f * 0.25, 0, f * 0.55, color);
+        corePx(ctx, f * 0.55, 0, f * 0.2, light, 1); // the head glow
+        break; }
+      // ---- crystal: the sliver ----
+      case 'sliverShot': { // a cut crystal: TWO tones — a bright facet plane at the lead
+        // b51 AC fold: the faint facet line couldn't carry "cut crystal" —
+        // the sliver twinned the space comet. Now the leading half is a
+        // real lighter plane: cut, not streaked.
+        const pts = [[f * 1.25, 0], [f * 0.45, -f * 0.36], [-f * 0.75, -f * 0.36],
+          [-f * 1.05, 0], [-f * 0.75, f * 0.36], [f * 0.45, f * 0.36]];
+        fillPoly(ctx, pts, color);
+        fillPoly(ctx, [[f * 1.25, 0], [f * 0.45, -f * 0.36], [f * 0.45, f * 0.36]], light); // the facet plane
+        strokePoly(ctx, pts, Math.max(0.75, f * 0.12), edge, 0.9);
+        line(ctx, f * 0.45, -f * 0.32, f * 0.45, f * 0.32, Math.max(0.6, f * 0.09), edge, 0.8); // the cut
+        corePx(ctx, f * 0.85, -f * 0.08, f * 0.12, '#ffffff', 0.9);
+        break; }
+      // ---- mecha: the rivet ----
+      case 'rivetShot': { // a fired rivet: cylinder body + a wider head at the lead
+        const b = [[-f * 1.0, -f * 0.4], [f * 0.45, -f * 0.4], [f * 0.45, f * 0.4], [-f * 1.0, f * 0.4]];
+        fillPoly(ctx, b, color); strokePoly(ctx, b, Math.max(0.7, f * 0.12), edge, 0.9);
+        const h = [[f * 0.45, -f * 0.6], [f * 0.95, -f * 0.6], [f * 0.95, f * 0.6], [f * 0.45, f * 0.6]];
+        fillPoly(ctx, h, mixHex(color, '#ffffff', 0.25)); strokePoly(ctx, h, Math.max(0.7, f * 0.12), edge, 0.9);
+        line(ctx, f * 0.7, -f * 0.38, f * 0.7, f * 0.38, Math.max(0.6, f * 0.12), light, 0.9); // head glint
+        break; }
+    }
+    ctx.restore();
   }
 
   // R42: the three object Wardens (THE PEPPERMINT / THE PULSAR / THE
