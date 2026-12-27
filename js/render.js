@@ -302,6 +302,12 @@ const NEON_SKIN = {
     dart: { zig: true },
     husk: { ringGap: 0.5, spin: 0.3, noCore: true, cracked: true },
     spitter: { sides: 5, spikeLen: 0.5, mouthGlow: 1.3 },
+    // R59.16 (device, 2nd call — R59.4's radius bump wasn't enough): the
+    // reference world was the ONLY glow world with no halo boost (fallback
+    // 1.0 → the smallest "want" dot in the campaign: 2px core + 18px faint
+    // halo). 1.5 brings the dot to ~the solid worlds' glow size; the relight
+    // moment (2.2) stays clearly the special one.
+    pickup: { haloMul: 1.5 },
   },
 };
 const SKINS = {
@@ -2873,7 +2879,11 @@ export class Renderer {
           }
         } else {
           this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
-          this.core(x, y, 2, moteC);
+          // R59.16 (device): the core tracks the halo, so haloMul scales the
+          // whole dot — halo alone grew the faint bloom but the bright point
+          // stayed 2px. Worlds without a pickup key fall back to 1.0 →
+          // byte-identical; ember/frost/abyss cores now match their halos.
+          this.core(x, y, 2 * pickHalo, moteC);
         }
       }
     }
