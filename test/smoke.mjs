@@ -1179,10 +1179,15 @@ function checkState(g) {
       // b57 (device): "still sparse, disconnect notes" — the cap moved 9 → 10
       // with the calm 4→6 / active 6→8 / intense 8→10 densification (notes
       // also pair into phrases; the floor stays: ambient, not a wall).
-      assert(nPluck >= 3 && nPluck <= 10, `P: ${w}/${tier} pluck density in [3, 10] (tight, not a wall of notes)`);
+      // R59.3 (device): "still a bit sparse in general" — one step denser
+      // at every tier: calm 8 / active 10 / intense 12 (boss stays sparse:
+      // its drive lives in the pulse/bass/hats, not the melody).
+      assert(nPluck >= 3 && nPluck <= 12, `P: ${w}/${tier} pluck density in [3, 12] (tight, not a wall of notes)`);
       for (const d of bar.pluck) if (d != null) assert(d >= 0 && d < MUSIC_THEMES[w].scale.length, `P: ${w}/${tier} pluck degrees are in-scale`);
       const nPulse = bar.pulse.filter(Boolean).length;
-      assert(nPulse >= 2 && nPulse <= 5, `P: ${w}/${tier} pulse count in [2, 5]`);
+      // R59.3: the boss pulse doubles to eighths (8) — the felt tempo
+      // change of the Warden drive.
+      assert(nPulse >= 2 && nPulse <= 8, `P: ${w}/${tier} pulse count in [2, 8]`);
       assert(bar.bpm >= 50 && bar.bpm <= 140, `P: ${w}/${tier} tempo in [50, 140] (boss drive stays playable)`);
     }
   }

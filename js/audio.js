@@ -102,10 +102,14 @@ export function mulberry32(seed) {
 // R58.4: hand-placed rhythm grids per tier. No clumps, no gap > 4 steps —
 // the old "random step + 65% pair" placement is exactly what read as
 // "a run of 3 quick notes, a sparse gap, 3-4 more random notes".
+// R59.3 (device): "the plucks are still a bit sparse and quiet in general" —
+// the grids densify a step at every tier (calm 6→8, active 8→10, intense
+// 10→12; the boss melody stays sparse on purpose — its drive now lives in
+// the pulse, the bass and the hats, not in the melody).
 const RHYTHMS = {
-  calm:    [[0, 2, 4, 6, 8, 12], [0, 3, 5, 7, 10, 14], [0, 2, 5, 8, 10, 13]],
-  active:  [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 5, 8, 10, 12, 14], [0, 3, 4, 6, 8, 11, 12, 14]],
-  intense: [[0, 2, 3, 4, 6, 8, 10, 12, 13, 14], [0, 2, 4, 6, 7, 8, 10, 12, 14, 15]],
+  calm:    [[0, 2, 4, 6, 8, 10, 12, 14], [0, 3, 5, 7, 8, 11, 12, 14], [0, 2, 5, 7, 9, 10, 12, 15]],
+  active:  [[0, 2, 4, 6, 8, 9, 10, 12, 13, 14], [0, 2, 3, 5, 6, 8, 10, 12, 14, 15], [0, 1, 2, 4, 6, 8, 10, 11, 12, 14]],
+  intense: [[0, 1, 2, 4, 5, 6, 8, 10, 11, 12, 14, 15], [0, 2, 3, 4, 6, 7, 8, 10, 12, 13, 14, 15], [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 14, 15]],
   boss:    [[0, 4, 6, 8, 12, 14]],
 };
 
