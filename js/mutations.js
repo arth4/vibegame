@@ -67,17 +67,17 @@ export const MUTATIONS = [
   },
   // --- Novel-mechanic set (FE-cleared specs, desc strings final) ------------
   {
-    // R48 rework (the dim is gone with the R48 glow overhaul): the card now
-    // rides the BRIGHT bonus — while BRIGHT (60+ glow) the dash IS the
-    // weapon: 40% wider reach, 1.5x cut. A combat-mode card, same as before,
-    // but a power state instead of a deficit state.
-    id: 'hollow', name: 'Wide Cut', icon: '◌', max: 1, tint: '#b6fbc0', hue: 316,
-    desc: 'While BRIGHT: your dash cuts wider and hits harder.',
-    apply: (g) => { g.player.stats.brightVeil = 1; },
+    // b57 (device): Wide Cut is gone — it was the third BRIGHT-focused card
+    // in a pool the player wanted the state out of. Its slot takes FINISHER:
+    // the killing blow. Wounded creatures take +75%/level — the hunt gets a
+    // pay-off beat at the end of every kill, no state required.
+    id: 'finisher', name: 'Finisher', icon: '✂', max: 2, tint: '#b6fbc0', hue: 316,
+    desc: 'Creatures below half vitality take +75% damage per level.',
+    apply: (g) => { g.player.stats.finisher += 1; },
   },
   {
     id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 1, tint: '#b6fbca', hue: 344,
-    desc: 'With 40+ glow, your dash blazes wide and costs 20.',
+    desc: 'With 40+ drive, your dash blazes wide and costs 20.',
     apply: (g) => { g.player.stats.dashFlare = 1; },
   },
   {
@@ -90,42 +90,98 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.slowLight += 1; },
   },
   {
-    // R48 First Light (the re-light is gone): crossing INTO BRIGHT fires the
-    // flare burst — flash, ring, knockback, 12 dmg. The threshold is a
-    // payoff moment: back above 60 glow, and the room feels it.
-    id: 'firstlight', name: 'Breakthrough', icon: '☀', max: 1, tint: '#e2fbb6', hue: 160,
-    desc: 'Crossing into BRIGHT (60+ glow) fires a flare that scatters nearby creatures.',
-    apply: (g) => { g.player.stats.firstLight = 1; },
+    // b57 (device): Breakthrough is gone — its whole identity was "crossing
+    // into the state". Its slot takes SCORCH: shots brand a 2s burn. A
+    // damage-over-time lane the pool never had (kills keep crediting: the
+    // burn is your damage, motes and all).
+    id: 'scorch', name: 'Scorch', icon: '♨', max: 2, tint: '#e2fbb6', hue: 160,
+    desc: 'Your shots apply a burn: 4 damage per second per level, for 2 seconds.',
+    apply: (g) => { g.player.stats.scorch += 1; },
   },
   {
-    // R48 FE re-cut: the old Black Feast paid you to be DARK (kills cost 3
-    // glow, missing glow = +1% damage) — the last "darkness is a resource"
-    // card in a bright-is-power economy. Now it is the sustain card: while
-    // BRIGHT, every kill refunds 3 extra glow — the state that feeds the state.
+    // Gilded Feast (b57: the other card that keeps riding OVERDRIVE — the
+    // sustain/economy lane, now one of two state-based effects, not five):
+    // while OVERDRIVE, every kill refunds 3 extra drive — the state that
+    // feeds the state.
     id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 1, tint: '#b6fbc5', hue: 330,
-    desc: 'While BRIGHT, every kill refunds 3 extra glow — the feast feeds the state.',
+    desc: 'While OVERDRIVE, every kill refunds 3 extra drive — the feast feeds the state.',
     apply: (g) => { g.player.stats.blackFeast = 1; },
   },
   {
     id: 'lastlight', name: 'Second Wind', icon: '❂', max: 1, tint: '#c3fbb6', hue: 250,
-    desc: 'Once: dying at 50+ glow burns it all and brings you back.',
+    desc: 'Once: dying at 50+ drive burns it all and brings you back.',
     apply: (g) => { g.player.stats.lastLight = 1; },
   },
   {
-    // R41: backfills Dark Drink's slot (cut — it paid for BEING dim). The
-    // inverse card: rewards BRIGHTNESS. Banked glow becomes a visible ring
-    // of pushed-back cave — the light economy made spatial (FE spec).
-    id: 'lantern', name: 'Repulsor', icon: '◍', max: 3, tint: '#ffe9b6', hue: 50,
-    desc: 'While BRIGHT: your presence pushes the swarm back.',
-    apply: (g) => { g.player.stats.lantern += 1; },
+    // b57 (device): Repulsor is gone — "while the state, push the swarm" was
+    // state-adjacent control. Its slot takes WARD: a shield that absorbs the
+    // next hit, then recharges (8s; level 2: 5s). A defensive tempo card the
+    // pool never had — you choose the moment the swarm touches you.
+    id: 'ward', name: 'Ward', icon: '⬡', max: 2, tint: '#ffe9b6', hue: 50,
+    desc: 'A shield absorbs the next hit. Recharges after 8 seconds (level 2: 5).',
+    apply: (g) => { g.player.stats.ward += 1; },
   },
   {
-    // R48 Fever rework (the 2s re-light window is gone with the re-light):
-    // a while-BRIGHT bonus — +15% pulse rate per level, on for as long as
-    // you hold 60+ glow. Stacks with the base BRIGHT +20% damage.
-    id: 'fever', name: 'Bright Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
-    desc: 'While BRIGHT: pulse 15% faster per level.',
-    apply: (g) => { g.player.stats.brightPulse += 1; },
+    // Fever (b57: one of the two cards that keep riding OVERDRIVE — the
+    // tempo lane): +15% pulse rate per level while the meter holds.
+    // Stacks with the base OVERDRIVE +20% damage.
+    id: 'fever', name: 'Fever', icon: '☄', max: 2, tint: '#b6fbca', hue: 344,
+    desc: 'While OVERDRIVE: pulse 15% faster per level.',
+    apply: (g) => { g.player.stats.overdrivePulse += 1; },
+  },
+  {
+    // Delayed Fuse (b57 player idea): dashing arms the floor where you WERE.
+    // A 3s fuse, then a blast that hits and scatters everything in the ring.
+    // Per level: more damage AND a wider ring. The dashed ring is the
+    // telegraph — you can see exactly where your ground is live.
+    id: 'dashbomb', name: 'Delayed Fuse', icon: '⊙', max: 3, tint: '#ffd9b6', hue: 24,
+    desc: 'Your dash leaves a bomb where you were: 3 seconds, then it blows. Damage and blast radius per level.',
+    apply: (g) => { g.player.stats.dashBomb += 1; },
+  },
+  {
+    // Chain Arc (b57): the crowd lane. A landed shot leaps to the nearest
+    // other creature for half the shot's own damage — beam and streak ride
+    // along. Level 2: the arc hops a second time.
+    id: 'arc', name: 'Chain Arc', icon: '↯', max: 2, tint: '#c9e2fb', hue: 205,
+    desc: 'Your shots arc to the nearest other creature on hit (50% damage). Level 2: the arc hops again.',
+    apply: (g) => { g.player.stats.arc += 1; },
+  },
+  {
+    // Boomerang (b57): every shot that leaves you comes back. After 45% of
+    // its range it turns home and can strike again on the way in. Level 2:
+    // the return leg hits 50% harder.
+    id: 'boomerang', name: 'Boomerang', icon: '↩', max: 2, tint: '#f0d9fb', hue: 285,
+    desc: 'Shots curve back to you after most of their range and can strike again. Level 2: the return leg hits 50% harder.',
+    apply: (g) => { g.player.stats.boomerang += 1; },
+  },
+  {
+    // Gravity Well (b57): the rhythm card. Every kill opens a well at the
+    // corpse that slows the swarm inside for 2.5s — pressure and release,
+    // carved out of the fight itself. Level 2: wider and stronger.
+    id: 'well', name: 'Gravity Well', icon: '◎', max: 2, tint: '#e2d9fb', hue: 265,
+    desc: 'Every kill opens a well at the corpse that slows the swarm inside for 2.5 seconds. Wider and stronger per level.',
+    apply: (g) => { g.player.stats.well += 1; },
+  },
+  // --- Skill set (b57, player: "more mutations with a skill ceiling — not
+  // just making the auto-shots bigger"). Each one turns a player DECISION
+  // into power: whether you commit into the rain, and how far you keep the
+  // swarm. (b57 late cut: Phantom + Hunt Mark are retired — the player
+  // wanted the dash kept to three effects: itself, the fuse, the parry.)
+  {
+    // Parry (b57, skill): dashing into the rain. Enemy shots within reach
+    // shatter — the deflection is the card, and it pays drive back.
+    // Level 2: a wider reach and a bigger pay.
+    id: 'parry', name: 'Parry', icon: '⊘', max: 2, tint: '#c8f4fb', hue: 190,
+    desc: 'Your dash shatters enemy shots in reach; each shatter pays +1 drive (level 2: +2, wider reach).',
+    apply: (g) => { g.player.stats.parry += 1; },
+  },
+  {
+    // Long Shot (b57, skill): kiting is a damage source. The farther a shot
+    // has flown when it lands, the harder it hits — the fight stops being
+    // "shoot what is next to you".
+    id: 'range', name: 'Long Shot', icon: '↔', max: 2, tint: '#c9fbf2', hue: 165,
+    desc: 'Shots hit harder the farther they travel: +100% damage at 300px (level 2: +200%).',
+    apply: (g) => { g.player.stats.range += 1; },
   },
 ];
 
@@ -140,12 +196,12 @@ export const DEEP_CARDS = [
   },
   {
     id: 'remembered', name: 'Remembered', icon: '∞', hue: 336, tint: '#c6fbc4',
-    desc: 'You shatter, not die — 3× per run, burning all your glow.',
+    desc: 'You shatter, not die — 3× per run, burning all your drive.',
     apply: (g) => { g.player.stats.remembered = 1; g.player.shattersLeft = CFG.deep.shatters; },
   },
   {
-    id: 'hardlight', name: 'Undying Glow', icon: '◈', hue: 318, tint: '#aefbbc',
-    desc: 'Your glow never fades: kills feed it +2. Spend it freely.',
+    id: 'hardlight', name: 'Undying Drive', icon: '◈', hue: 318, tint: '#aefbbc',
+    desc: 'Your drive never fades: kills feed it +2. Spend it freely.',
     apply: (g) => { g.player.stats.hardlight = 1; },
   },
 ];

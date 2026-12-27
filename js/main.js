@@ -72,11 +72,8 @@ function resize() {
   // 0.333. CSS consumes --us; text floors in the CSS keep it legible.
   document.documentElement.style.setProperty('--us', Math.min(1, s / 1080).toFixed(4));
   renderer.resize();
-  // Live viewport diagnostics (title + pause): viewport size, device scale,
-  // camera zoom, and whether the fullscreen pin engaged. For playtest
-  // comparison — normal vs fullscreen.
-  const info = `${window.innerWidth}×${window.innerHeight} · dpr ${renderer.dpr} · vs ${renderer.vs.toFixed(2)} · scr ${screen.width}×${screen.height}${pinScale ? ' · pin ' + pinScale.toFixed(3) : ''}`;
-  document.querySelectorAll('.vinfo').forEach((n) => { n.textContent = info; });
+  // (b57: the live viewport-diagnostics line on title + pause is gone —
+  // it was a playtest probe, and the player read it as part of the game.)
 }
 window.addEventListener('resize', resize);
 // Fullscreen entry + orientation lock don't always fire 'resize' with settled

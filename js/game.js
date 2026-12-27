@@ -21,6 +21,16 @@ const NOOP = { play() {}, setIntensity() {}, setDim() {}, startMusic() {}, stopM
 // on `c.hue`, freezing the render loop the moment a deep card was held).
 const ALL_CARDS = [...MUTATIONS, ...DEEP_CARDS];
 
+// b57 (device): the per-world Warden name for the death screen ("the shark",
+// "the heron", "the scorpion" …) so the cause of death matches the world.
+export const WARDEN_NOUN = {
+  neon: 'eye', ember: 'sun', frost: 'glacier', abyss: 'leviathan', inkwell: 'nib',
+  candy: 'peppermint', starlight: 'pulsar', circuit: 'chip', ocean: 'shark',
+  garden: 'hornet', myth: 'gorgon', pantry: 'spoon', numbers: 'lemniscate',
+  desert: 'scorpion', microbe: 'virus', space: 'red giant', storm: 'thunderbird',
+  swamp: 'heron', crystal: 'gem', mecha: 'machine',
+};
+
 export class Game {
   constructor(opts = {}) {
     this.audio = opts.audio || NOOP;
@@ -142,16 +152,21 @@ export class Game {
     this.comboScore = 0; // extra score earned while the beacon is up
     this.glow = CFG.glow.start; // light fuel (0..max)
     this.held = false;   // the world waits for the first touch (zone tutorial, touch only)
-    // R48: the dim state is GONE. Brightness is a computed bonus, not a
-    // tracked state — one comparison per frame, no hysteresis, no heal.
-    this.bright = this.glow >= CFG.glow.brightAt;
+    // R48: the dim state is GONE. The OVERDRIVE bonus is computed, not
+    // tracked — one comparison per frame, no hysteresis, no heal.
+    // (b57 device rename: BRIGHT → OVERDRIVE, a neutral name for the state.)
+    this.overdrive = this.glow >= CFG.glow.overdriveAt;
     this.flareRing = -1; // seconds since the flare ring; <0 = inactive
-    this.flareCd = 0;   // First Light: crossing-burst cooldown (QA b48 anti-flap floor)
+    this.bombs = [];      // Delayed Fuse (b57): the dash bombs burning their fuse
+    this.bombBlast = null; // the newest detonation's expanding ring {x,y,max,t}
+    this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
+    this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
     this.slowChain = 0;   // Slow Light: kills already landed in the current chain
     this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
-    // (R48: firstLightArmed/feverT removed with the re-light — First Light
-    // now fires ON the bright crossing, Fever is a while-bright bonus.)
+    // (R48: firstLightArmed/feverT removed with the re-light; b57: First
+    // Light's crossing-burst is gone with the card — the crossing now only
+    // ticks, Fever is a while-OVERDRIVE bonus.)
     this.mutCount = {};
     this.lastMut = null; // most recently picked card (tie-break for beaconTint)
     this.enemies = [];
@@ -177,6 +192,7 @@ export class Game {
       hurtChain: 0, hurtChainT: 0, // chained-hurt pain (R32)
       lastLightSpent: false,
       absentT: 0, absentX: 0, absentY: 0, // Remembered: seconds of absence + re-form spot
+      wardUp: false, wardT: 0,            // Ward (b57): shield up? + seconds to the next charge
       shattersLeft: 0,                    // Remembered: shatters left this run
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
       facing: 0,
@@ -199,17 +215,23 @@ export class Game {
         aoeRadius: 0,
         aoeDmg: 0,
         thorns: 0,
-        brightVeil: 0, // R48 Hollow rework: 1 = while BRIGHT the dash IS the weapon (wider, harder)
+        finisher: 0,   // Finisher (b57 rework of Wide Cut): stacks — +75%/lvl to creatures below half vitality
         dashFlare: 0,  // Flare Dash: 1 = 40+ glow dashes burn 20 for a wide hit
         slowLight: 0,  // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
-        lantern: 0,    // Lantern: stacks (max 3) — above 60 glow, banked light pushes the swarm back
-        firstLight: 0, // R48 First Light rework: 1 = crossing INTO bright fires a flare burst
+        ward: 0,       // Ward (b57 rework of Repulsor): stacks (max 2) — a shield absorbs the next hit, then recharges
+        scorch: 0,     // Scorch (b57 rework of Breakthrough): stacks (max 2) — shots apply a burn
         nova: 0,       // Crown of Light (deep card): 1 = the worm IS the weapon
         remembered: 0, // Remembered (deep card): 1 = shatter, not die (glow is the life bank)
         hardlight: 0,  // Hard Light (deep card): 1 = no decay, kills feed +2
-        blackFeast: 0, // Gilded Feast: 1 = while BRIGHT, kills refund 3 extra glow
+        blackFeast: 0, // Gilded Feast: 1 = while OVERDRIVE, kills refund 3 extra glow
         lastLight: 0,  // Last Light: 1 = once, dying at 50+ glow burns it all and revives you
-        brightPulse: 0,// R48 Fever rework: stacks — while BRIGHT, fire rate +15% per level
+        overdrivePulse: 0, // Fever: stacks — while OVERDRIVE, fire rate +15% per level
+        dashBomb: 0,       // Delayed Fuse (b57): stacks — dashing leaves a 3s bomb (dmg + radius per level)
+        arc: 0,            // Chain Arc (b57): stacks (max 2) — a landed shot arcs to the nearest other
+        boomerang: 0,      // Boomerang (b57): stacks (max 2) — shots turn home and strike again
+        well: 0,           // Gravity Well (b57): stacks (max 2) — kills open a slowing well at the corpse
+        parry: 0,          // Parry (b57, skill): stacks (max 2) — dashing shatters shots in reach (wider per level)
+        range: 0,          // Long Shot (b57, skill): stacks (max 2) — the farther a shot flies, the harder it hits
       },
     };
   }
@@ -306,9 +328,49 @@ export class Game {
 
     // Enemies
     for (const e of this.enemies) updateEnemy(e, this, dt);
-    this.updateLantern(dt);
+    this.updateWard(dt);
+    // Scorch (b57): the burn ticks in sim time — it freezes with the world,
+    // like everything. Kills credit normally (the burn IS your damage).
+    if (this.player.stats.scorch) {
+      for (const e of this.enemies) {
+        if (e.dead || e.burnT <= 0) continue;
+        e.burnT -= dt;
+        e.hp -= CFG.scorch.dps * this.player.stats.scorch * dt;
+        if (Math.random() < dt * 10) spawnParticle(this, e.x, e.y, '#ff9a3c', 2, 60, 0.3); // an ember
+        if (e.hp <= 0) this.killEnemy(e, true);
+      }
+    }
     this.handleContacts();
     this.updateShockwave(dt);
+    this.updateBombs(dt);
+    // Chain Arc: the zap lines fade in sim time (a zap is a hit, so it
+    // freezes with the world, like everything else).
+    for (let i = this.arcs.length - 1; i >= 0; i--) {
+      this.arcs[i].t -= dt;
+      if (this.arcs[i].t <= 0) this.arcs.splice(i, 1);
+    }
+    // Gravity Well: fresh wells linger at their corpse, then close.
+    for (let i = this.wells.length - 1; i >= 0; i--) {
+      this.wells[i].t -= dt;
+      if (this.wells[i].t <= 0) this.wells.splice(i, 1);
+    }
+    // Parry (b57, skill): a dash shatters enemy shots in reach. Commit
+    // through the rain and come out clean — and each shatter pays drive
+    // back (level 2: double, with a wider reach).
+    const pl = this.player;
+    if (pl.dashActive && pl.stats.parry) {
+      const n = pl.stats.parry;
+      const R = CFG.parry.radius + (n - 1) * CFG.parry.rStep + pl.radius;
+      for (const ep of this.enemyProjectiles) {
+        if (ep.dead) continue;
+        const dx = ep.x - pl.x, dy = ep.y - pl.y;
+        if (dx * dx + dy * dy < R * R) {
+          ep.dead = true;
+          this.gainGlow(n); // the deflection pays +1 drive (L2: +2)
+          spawnParticle(this, ep.x, ep.y, '#bfe8ff', 2, 120, 0.2);
+        }
+      }
+    }
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
     // Slow Light chain window ticks in sim time (the hitstop freeze pauses it).
     if (this.slowChainT > 0) {
@@ -391,10 +453,26 @@ export class Game {
       this.addShake(3);
       // Flare Dash: at 40+ glow the dash IS a flare (reuses the flare ring
       // visual). Burning 20 (FE b48: 30 made a stashed player eject out of
-      // BRIGHT — the old tripwire in new clothes): 80+ stays lit, spending
-      // near the notch still pays.
+      // OVERDRIVE — the old tripwire in new clothes): 80+ stays lit,
+      // spending near the notch still pays.
       p.dashBig = !!p.stats.dashFlare && this.glow >= 40;
       if (p.dashBig) { this.gainGlow(-20); this.flareRing = 0; }
+      // Delayed Fuse (b57 player idea): the dash leaves a bomb at its origin.
+      // You've already gone — the floor where you WERE is now live for 3s.
+      if (p.stats.dashBomb) {
+        const D = CFG.dashBomb, n = p.stats.dashBomb;
+        if (this.bombs.length >= D.maxLive) this.bombs.shift(); // the oldest burns out
+        this.bombs.push({
+          x: p.x, y: p.y, fuse: D.fuse,
+          radius: D.radius + (n - 1) * D.radiusStep,
+          dmg: D.dmg + (n - 1) * D.dmgStep,
+          kb: D.knockback,
+        });
+      }
+      // (b57 late cut: Phantom and Hunt Mark are retired — the player wanted
+      // the dash kept simple. It now owns exactly three effects: the dash
+      // itself (Flare Dash), the floor it arms (Delayed Fuse), and the
+      // defence it grants (Parry).)
     }
 
     let tvx, tvy;
@@ -444,31 +522,20 @@ export class Game {
     this.comboScore += this.streakMult * CFG.combo.scorePerSec * dt;
   }
 
-  // Glow: light is power (R48). Feed it with kills and motes; at brightAt
-  // and above you are BRIGHT — the lantern holds and your light hits +20%.
-  // Below: nothing. No heal, no lost-sight, no blind Warden, no state sound.
+  // Glow: light is power (R48). Feed it with kills and motes; at
+  // overdriveAt and above you are in OVERDRIVE and your light hits +20%.
+  // Below: nothing. No heal, no lost-sight, no blind Warden.
   updateGlow(dt) {
     const G = CFG.glow;
     // Hard Light (deep card): the light never fades — the economy stops being
     // a clock and becomes a ledger (bank it, spend it).
     this.glow = clamp(this.glow - (this.player.stats.hardlight ? 0 : G.decay) * dt, 0, G.max);
-    // Crossing INTO bright: the threshold is a payoff moment, not a recovery
-    // from a punishment. First Light flares and scatters what's close;
-    // everyone else gets the soft 'bright' tick (guarded against flapping).
-    const nowBright = this.glow >= G.brightAt;
-    this.flareCd = Math.max(0, this.flareCd - dt);
-    if (nowBright && !this.bright) {
-      // Anti-flap floor (QA b48): hovering the 60 line (decay + one mote)
-      // could not machine-gun a room-filling burst for the cost of a mote.
-      // The burst cools down; the tick still plays on every crossing.
-      if (this.player.stats.firstLight && this.flareCd <= 0) {
-        this.flare();
-        this.flareCd = G.flareCd;
-      } else {
-        this.audio.play('bright');
-      }
-    }
-    this.bright = nowBright;
+    // Crossing INTO overdrive: the threshold is a payoff moment — a soft tick
+    // on the way up (b57: First Light's crossing-burst is gone with the card;
+    // the state itself keeps its one honest sound).
+    const nowOD = this.glow >= G.overdriveAt;
+    if (nowOD && !this.overdrive) this.audio.play('overdrive');
+    this.overdrive = nowOD;
   }
   gainGlow(v) { this.glow = clamp(this.glow + v, 0, CFG.glow.max); }
   flare() {
@@ -499,11 +566,9 @@ export class Game {
     const p = this.player;
     if (!p.dashActive || !p.dashHit) return;
     const big = !!p.dashBig; // Flare Dash: wider reach, much harder hit
-    // Hollow Light (R48 rework, the dim is gone): while BRIGHT the dash IS
-    // the weapon — 40% wider reach, 1.5x cut. Brightness is a power state;
-    // this makes its teeth visible in the close game.
-    const brightVeil = !big && this.bright && !!p.stats.brightVeil;
-    const reach = p.radius + (big ? 58 : 18 * (brightVeil ? 1.4 : 1));
+    // (b57: Wide Cut's while-BRIGHT wider dash is gone with the card rework —
+    // the dash is its own tool again; Flare Dash owns the "big dash" lane.)
+    const reach = p.radius + (big ? 58 : 18);
     const kb = big ? 620 : CFG.dash.knockback;
     for (const e of this.enemies) {
       if (e.dead || p.dashHit.has(e)) continue;
@@ -511,7 +576,7 @@ export class Game {
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
         p.dashHit.add(e);
-        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5 * (brightVeil ? 1.5 : 1))); // scales with your weapon, so it never becomes the flat "safe" answer
+        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5)); // scales with your weapon, so it never becomes the flat "safe" answer
         const d = Math.hypot(dx, dy) || 1;
         e.kbx += (dx / d) * kb;
         e.kby += (dy / d) * kb;
@@ -521,27 +586,16 @@ export class Game {
     }
   }
 
-  // Lantern: banked light is a PRESENCE. Above the threshold the aura pushes
-  // the swarm back — full force at the core, zero at the rim. The Warden is
-  // immune (boss rule: the anchor isn't pushed, the swarm is). Below the
-  // threshold the aura collapses: spending your light shrinks your light.
-  updateLantern(dt) {
-    const n = this.player.stats.lantern;
-    if (!n || this.glow < CFG.lantern.glowAt) return;
-    const L = CFG.lantern;
-    const p = this.player;
-    const r = L.radius + (n - 1) * L.radiusStep;
-    const push = L.push + (n - 1) * L.pushStep;
-    for (const e of this.enemies) {
-      if (e.dead || e.boss) continue;
-      const dx = e.x - p.x, dy = e.y - p.y;
-      const d = Math.hypot(dx, dy);
-      const rim = r + e.radius;
-      if (d < rim && d > 0.001) {
-        const f = 1 - d / rim;
-        e.x += (dx / d) * push * f * dt;
-        e.y += (dy / d) * push * f * dt;
-      }
+  // Ward (b57 rework of Repulsor): a shield that absorbs the NEXT hit, then
+  // recharges. Defensive tempo, not an aura — the swarm still comes; you
+  // choose the moment you let it touch you.
+  updateWard(dt) {
+    const p = this.player, n = p.stats.ward;
+    if (!n || p.wardUp) return;
+    p.wardT -= dt;
+    if (p.wardT <= 0) {
+      p.wardUp = true;
+      this.audio.play('ward'); // the shield snaps back up — heard, not just seen
     }
   }
 
@@ -641,9 +695,8 @@ export class Game {
     const target = this.nearestTarget();
     if (!target) { this.fireT = 0; return; }
     this.fireT += dt;
-    // Re-light Fever rework (R48): the 2x window is gone with the re-light;
-    // the card is now a while-BRIGHT bonus — +15% pulse rate per level.
-    const interval = 1 / (p.stats.fireRate * (this.bright ? 1 + 0.15 * p.stats.brightPulse : 1));
+    // Fever: a while-OVERDRIVE bonus — +15% pulse rate per level.
+    const interval = 1 / (p.stats.fireRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;
@@ -669,7 +722,7 @@ export class Game {
     const p = this.player;
     const s = p.stats;
     const base = angleTo(p.x, p.y, target.x, target.y);
-    // Beacon power. The BRIGHT +20% is applied centrally in damageEnemy, so
+    // Beacon power. The OVERDRIVE +20% is applied centrally in damageEnemy, so
     // fire, dash, nova, flare and thorns all wear it (R48: one source of truth).
     const dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
     const n = s.projCount;
@@ -692,7 +745,7 @@ export class Game {
 
   // Crown of Light (deep card): the pulse that replaced the beam. Same light
   // per target as a base beam (2.4× at 1.0s), but it fills the room. Uses
-  // fireSalvo's boost chain (beacon); the BRIGHT +20% applies centrally in
+  // fireSalvo's boost chain (beacon); the OVERDRIVE +20% applies centrally in
   // damageEnemy like every other hit. No crit (a pulse, not a shot). A
   // phased Warden is a ghost: it passes through.
   novaBurst() {
@@ -723,8 +776,20 @@ export class Game {
       const rr = p.radius + e.radius;
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
-        this.damageEnemy(e, p.dmg * (p.crit ? pl.stats.critDmg : 1));
+        // Long Shot (b57, skill): distance is damage — the farther this shot
+        // has flown when it lands, the harder it hits. Point-blank is flat;
+        // 300px out is +100% per level. Kiting is a damage source.
+        let hit = p.dmg * (p.crit ? pl.stats.critDmg : 1);
+        if (pl.stats.range)
+          hit *= 1 + Math.min(1, p.travel / CFG.range.px) * CFG.range.mul * pl.stats.range;
+        this.damageEnemy(e, hit);
+        // Scorch (b57): your shots brand the hit — the burn runs 2s, refreshed
+        // on every new hit. Bosses don't burn (the Warden's a different fight).
+        if (pl.stats.scorch && !e.boss) e.burnT = Math.max(e.burnT || 0, CFG.scorch.dur);
         p.hit.add(e);
+        // Chain Arc (b57): the hit arcs onward to the nearest untouched
+        // creature. (Hops = card level: L1 arcs once, L2 arcs twice.)
+        if (pl.stats.arc) this.chainArc(p, e, pl, pl.stats.arc);
         p.pierce -= 1;
         spawnParticle(this, p.x, p.y, p.color, 2, 90, 0.25);
         if (p.pierce < 0) { p.dead = true; break; }
@@ -750,6 +815,73 @@ export class Game {
     if (sw.r > sw.max) this.shockwave = null;
   }
 
+  // Delayed Fuse (b57 player idea): the dash's bomb burns its fuse in sim
+  // time, then the floor where you WERE goes live. The blast is your damage
+  // (OVERDRIVE +20% and Finisher ride along), kills credit normally, and the
+  // knockback scatters the swarm off your old position.
+  updateBombs(dt) {
+    if (this.bombBlast) {
+      this.bombBlast.t += dt;
+      if (this.bombBlast.t > 0.4) this.bombBlast = null;
+    }
+    if (!this.bombs.length) return;
+    const D = CFG.dashBomb;
+    for (let i = this.bombs.length - 1; i >= 0; i--) {
+      const b = this.bombs[i];
+      b.fuse -= dt;
+      // Blink phase accumulates in sim time; the rate ramps up as the fuse
+      // runs out, so the charge visibly winds itself.
+      b.phase += dt * (5 + 15 * (1 - Math.max(0, b.fuse) / D.fuse));
+      if (b.fuse > 0) continue;
+      this.bombs.splice(i, 1);
+      this.detonateBomb(b);
+    }
+  }
+
+  detonateBomb(b) {
+    this.audio.play('bomb');
+    this.addShake(7);
+    this.bombBlast = { x: b.x, y: b.y, max: b.radius, t: 0 };
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU;
+      spawnParticle(this, b.x, b.y, '#ffb648', 3, b.radius / 0.35, 0.4, a, 0.05);
+    }
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const d = dist(b.x, b.y, e.x, e.y);
+      if (d < b.radius + e.radius) {
+        const nx = (e.x - b.x) / (d || 1), ny = (e.y - b.y) / (d || 1);
+        e.kbx += nx * b.kb; e.kby += ny * b.kb;
+        this.damageEnemy(e, b.dmg);
+      }
+    }
+  }
+
+  // Chain Arc (b57): a landed shot leaps to the nearest creature this shot
+  // hasn't touched yet, striking it for a fraction of the shot's own damage
+  // (beam, oversize, streak — everything that made the shot strong — rides
+  // along). Level 2: a bigger fraction, and the arc hops a second time.
+  chainArc(p, src, pl, hops) {
+    if (hops <= 0) return;
+    const A = CFG.arc;
+    let best = null, bestD = A.range * A.range;
+    for (const e of this.enemies) {
+      if (e.dead || e === src || p.hit.has(e)) continue;
+      if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost
+      const dx = e.x - src.x, dy = e.y - src.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD) { bestD = d2; best = e; }
+    }
+    if (!best) return;
+    const dmg = p.dmg * (p.crit ? pl.stats.critDmg : 1) * (A.mul + A.step * (pl.stats.arc - 1));
+    if (this.arcs.length < 40)
+      this.arcs.push({ x1: src.x, y1: src.y, x2: best.x, y2: best.y, t: 0.16 });
+    p.hit.add(best);
+    this.audio.play('arc');
+    this.damageEnemy(best, dmg);
+    this.chainArc(p, best, pl, hops - 1);
+  }
+
   handleContacts() {
     const pl = this.player;
     if (pl.invuln > 0 || pl.dashActive) return;
@@ -767,9 +899,13 @@ export class Game {
 
   damageEnemy(e, dmg, allowAoe = true) {
     if (e.dead) return;
-    // BRIGHT (R48): +20% to everything you deal — the single application
-    // point, so fire, dash, nova, flare and thorns all wear the bonus.
-    if (this.bright) dmg *= CFG.glow.brightDmgMul;
+    const S = this.player.stats;
+    // OVERDRIVE (R48, b57 rename): +20% to everything you deal — the single
+    // application point, so fire, dash, nova, flare and thorns all wear it.
+    if (this.overdrive) dmg *= CFG.glow.overdriveDmgMul;
+    // Finisher (b57): the killing blow — creatures below half vitality take
+    // +75% per level. Checked BEFORE the hit lands (wounded, not just-killed).
+    if (S.finisher && e.hp < e.maxHp * CFG.finisher.below) dmg *= 1 + CFG.finisher.mul * S.finisher;
     e.hp -= dmg;
     e.hitFlash = 1;
     if (this.player.stats.lifesteal > 0)
@@ -792,19 +928,31 @@ export class Game {
     this.kills++;
     this.streak++;
     this.streakT = 0;
-    // The deep feeds your light. Gilded Feast (R48 re-cut, FE: the old
-    // Black Feast paid you to be DARK — the last "darkness is a resource"
-    // card in a bright-is-power economy): while BRIGHT, every kill refunds
-    // 3 extra glow — the state that feeds the state.
+    // The deep feeds your light. Gilded Feast (b57: kept as one of the two
+    // OVERDRIVE-based cards): while OVERDRIVE, every kill refunds 3 extra
+    // glow — the state that feeds the state.
     // The Warden keeps its +80 dump: the built-in anti-snowball.
     const S = this.player.stats;
     // Hard Light: kills feed +2 instead of +8 (the pool is a bank, not a clock).
     const killBase = S.hardlight ? CFG.deep.hardlightKillGlow : CFG.glow.gainKill;
     let killGlow = e.boss ? CFG.glow.gainWarden : killBase;
-    if (!e.boss && S.blackFeast && this.bright) killGlow += CFG.glow.feastRefund;
+    if (!e.boss && S.blackFeast && this.overdrive) killGlow += CFG.glow.feastRefund;
     this.gainGlow(killGlow);
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
+    // Gravity Well (b57): the kill leaves a slowing well at the corpse — the
+    // rhythm beat, a pocket of quiet in the pressure. The Warden's death
+    // already ends the fight, so no well for it.
+    if (!e.boss && S.well) {
+      const W = CFG.well, n = S.well;
+      if (this.wells.length >= 5) this.wells.shift(); // the oldest closes
+      this.wells.push({
+        x: e.x, y: e.y, t: W.dur, max: W.dur,
+        r: W.radius + (n - 1) * W.rStep,
+        slow: W.slow + (n - 1) * W.sStep,
+      });
+      this.audio.play('well');
+    }
     // Slow Light: the kill is the beat. The first kill of a chain gets the
     // full hold; each chained kill (within 1.5s) holds half as much, so a
     // sustained spree settles back to the base hitstop and never stalls the
@@ -819,8 +967,8 @@ export class Game {
     } else {
       this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
     }
-    // (R48: First Light's kill-consumed 2x is gone with the re-light — the
-    // card now flares ON the bright crossing, in updateGlow.)
+    // (b57: First Light is gone entirely with the BRIGHT de-focus — its
+    // crossing-flare was a state-focused card; Scorch took its slot.)
     this.addShake(e.boss ? 18 : 2);
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
@@ -888,9 +1036,12 @@ export class Game {
   // from (src, bossHit, cause) — `cause` only disambiguates the two
   // src=null, bossHit=true paths (Warden spores vs the shockwave).
   causeOf(src, bossHit, cause) {
-    if (bossHit) return src ? 'the Warden' : (cause === 'shockwave' ? 'the Warden’s shockwave' : 'the Warden’s spores');
+    // b57 (device): this line was a hardcoded "the Warden's spores" — a shark
+    // world told you you died to "spores." Each world's Warden now names itself.
+    const noun = (this.theme && WARDEN_NOUN[this.theme]) || 'Warden';
+    if (bossHit) return src ? 'the ' + noun : (cause === 'shockwave' ? "the " + noun + "'s shockwave" : "the " + noun + "'s attack");
     if (src) return 'swarmed by the ' + src.kind + 's'; // "by the darts" reads as a swarm, not a board game (FE)
-    return 'eaten by spores';
+    return 'the swarm';
   }
 
   damagePlayer(amount, src, bossHit = false, cause) {
@@ -898,9 +1049,17 @@ export class Game {
     // Remembered: while absent the worm doesn't exist — nothing can hit it,
     // and a second shatter/true-death mid-absence is impossible by this gate.
     if (p.absentT > 0) return;
-    // (R41→R48: Hollow Light's contact-nullify is gone, and with the dim the
-    // card is now a BRIGHT bonus — while bright your dash cuts wider and
-    // harder. Nothing about the light state nullifies contact.)
+    // Ward (b57): the shield absorbs the next hit whole, then begins its
+    // recharge. A beat of invuln after the pop so the next contact has room.
+    if (p.stats.ward && p.wardUp) {
+      p.wardUp = false;
+      p.wardT = CFG.ward.recharge * (p.stats.ward >= 2 ? CFG.ward.fast : 1);
+      p.invuln = CFG.player.invuln;
+      this.audio.play('ward');
+      this.flash(0.1, '#8fd8ff');
+      burst(this, p.x, p.y, '#8fd8ff', 10, 160, 0.35);
+      return; // the hit never lands — no pain chain, no cause, no thorns
+    }
     // Chained-hurt pain (R32): hits landing inside the window escalate, so a
     // swarm closing in feels like a spiral, not uniform chip.
     p.hurtChain += 1;
@@ -922,7 +1081,7 @@ export class Game {
       if (p.stats.lastLight && !p.lastLightSpent && this.glow >= 50) {
         p.lastLightSpent = true;
         this.glow = 0;
-        // The nuke below reads `bright` for one frame (updateGlow can't
+        // The nuke below reads `overdrive` for one frame (updateGlow can't
         // reset it yet) — by design: the burn IS the light, spent at full
         // power (QA b48 NOTE 1, ruled: keep). Same for Remembered below.
         p.hp = Math.ceil(p.maxHp * 0.5);
@@ -998,7 +1157,7 @@ export class Game {
   // Inversion floor (FE R33): a HELD rule-inversion always telegraphs — the
   // ring is at least as cool as any one you carry (coolest wins). Without it
   // the dial lies about the exact builds it exists to celebrate (beam-6 +
-  // hollow-1 would read as plain gold). Only the four named max-1 inversions
+  // a held max-1 would read as plain gold). Only the named max-1 inversions
   // floor; defense/sustain can and should dominate on their own stacks.
   beaconTint() {
     let bestId = null, bestC = 0;
@@ -1013,7 +1172,9 @@ export class Game {
     let floor = null;
     // R37: the deep's cards are rule-inversions too — a held deep card always
     // telegraphs (band 316-344°), same as the pool inversions.
-    for (const id of ['hollow', 'blackfeast', 'flaredash', 'lastlight', 'crown', 'remembered', 'hardlight']) {
+    // (b57: hollow/Wide Cut is retired with the BRIGHT de-focus — the
+    // pool's max-1s are now blackfeast, flaredash, lastlight.)
+    for (const id of ['blackfeast', 'flaredash', 'lastlight', 'crown', 'remembered', 'hardlight']) {
       if ((this.mutCount[id] || 0) > 0) {
         const c = ALL_CARDS.find((c) => c.id === id);
         if (!floor || c.hue > floor.hue) floor = c;

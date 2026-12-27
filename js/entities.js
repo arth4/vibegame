@@ -22,7 +22,8 @@ export function makeEnemy(kind, x, y, scale = 1) {
     color: c.color,
     xp: c.xp,
     hitFlash: 0,
-    contactCd: 0,   // cooldown before this enemy can hurt the player again
+    burnT: 0,      // Scorch (b57): seconds of burn left (the game ticks it)
+    contactCd: 0,  // cooldown before this enemy can hurt the player again
     kbx: 0, kby: 0, // knockback velocity (from dashing through)
     t: rand(0, 6),  // personal clock for wobble/animation
     angle: 0,       // facing, for rendering
@@ -49,6 +50,16 @@ export function updateEnemy(e, game, dt) {
   if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
   if (e.contactCd > 0) e.contactCd -= dt;
 
+  // Gravity Well (b57): a fresh well under your feet slows the swarm
+  // (the Warden doesn't care). Computed once so every AI path wears it.
+  let speedMul = 1;
+  if (!e.boss && game.wells) {
+    for (const w of game.wells) {
+      const dx = e.x - w.x, dy = e.y - w.y;
+      if (dx * dx + dy * dy < w.r * w.r) { speedMul = 1 - w.slow; break; }
+    }
+  }
+
   const p = game.player;
   const ang = angleTo(e.x, e.y, p.x, p.y);
   e.angle = ang;
@@ -59,14 +70,14 @@ export function updateEnemy(e, game, dt) {
   switch (e.kind) {
     case 'mote':
     case 'husk':
-      moveToward(e, p, e.speed, dt);
+      moveToward(e, p, e.speed * speedMul, dt);
       break;
     case 'dart': {
       // fast + slightly weaving
       const wob = Math.sin(e.t * 6 + e.seed) * 0.6;
       const a = ang + wob;
-      e.x += Math.cos(a) * e.speed * dt;
-      e.y += Math.sin(a) * e.speed * dt;
+      e.x += Math.cos(a) * e.speed * speedMul * dt;
+      e.y += Math.sin(a) * e.speed * speedMul * dt;
       break;
     }
     case 'spitter': {
@@ -76,7 +87,7 @@ export function updateEnemy(e, game, dt) {
       if (d < want - 30) a = ang + Math.PI;      // too close, back off
       else if (d > want + 40) a = ang;            // far, approach
       else a = ang + Math.PI / 2 * Math.sign(Math.sin(e.t * 2 + e.seed)); // strafe
-      moveToward(e, p, e.speed, dt, a);
+      moveToward(e, p, e.speed * speedMul, dt, a);
       e.fireCd -= dt;
       if (e.fireCd <= 0 && d < 520) {
         e.fireCd = 1.8;
@@ -183,16 +194,27 @@ function updateWarden(e, game, dt, ang) {
   if (e.state === 'summon') {
     const n = CFG.warden.summon;
     const p = game.player;
+    const base = CFG.creatures.mote.speed;
     for (let i = 0; i < n; i++) {
       if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
-      // some drop near the player so you can't simply run and hide
+      // b57 (device): (a) the near-player drops were an unfair ambush at 90-190px —
+      // push them to a reactable 240-340px (you still can't fully hide); (b) every
+      // summon gets a VARIED speed + an outward scatter, so the batch SPREADS
+      // instead of all sharing one speed and riding behind the Warden as a clump.
+      let ex, ey, ox, oy;
       if (Math.random() < CFG.warden.summonAtPlayer) {
-        const pa = rand(0, TAU), pr = rand(90, 190);
-        game.enemies.push(makeEnemy('mote', p.x + Math.cos(pa) * pr, p.y + Math.sin(pa) * pr, game.depthScale.hp));
+        const pa = rand(0, TAU), pr = rand(240, 340);
+        ex = p.x + Math.cos(pa) * pr; ey = p.y + Math.sin(pa) * pr;
+        ox = Math.cos(pa); oy = Math.sin(pa); // scatter away from the player first
       } else {
-        const a = (i / n) * TAU;
-        game.enemies.push(makeEnemy('mote', e.x + Math.cos(a) * 60, e.y + Math.sin(a) * 60, game.depthScale.hp));
+        const a = (i / n) * TAU, rr = rand(50, 150); // wider ring (was a fixed 60)
+        ex = e.x + Math.cos(a) * rr; ey = e.y + Math.sin(a) * rr;
+        ox = Math.cos(a); oy = Math.sin(a); // scatter away from the Warden
       }
+      const me = makeEnemy('mote', ex, ey, game.depthScale.hp);
+      me.speed = base * rand(0.55, 1.5);              // varied speed → they disperse
+      me.kbx = ox * rand(90, 210); me.kby = oy * rand(90, 210); // outward burst (decays)
+      game.enemies.push(me);
     }
     game.audio.play('boss');
     e.state = 'chase';
@@ -245,10 +267,46 @@ export function makeProjectile(x, y, angle, s, crit) {
     seeker: false,
     angle,
     color: crit ? '#fff6d0' : CFG.palette.proj,
+    // Boomerang (b57): shots carry their own speed so the return leg can
+    // steer home at a constant pace. (Seeker bolts exempt — they already
+    // curve for a target.)
+    speed: s.projSpeed,
+    boomerang: s.boomerang ? 1 : 0,
+    returning: false,
+    travel: 0,
   };
 }
 
 export function updateProjectile(p, game, dt) {
+  // Long Shot (b57, skill): every shot logs the distance it has flown —
+  // kiting is a damage source, so the meter runs on all of them.
+  p.travel += Math.hypot(p.vx, p.vy) * dt;
+  // Boomerang (b57): a shot that has flown 45% of its range turns home.
+  // The return leg can strike again (the hit ledger clears) and, at level
+  // 2, hits harder. Seeker bolts are exempt — they already curve for a target.
+  if (p.boomerang && !p.seeker && !p.returning) {
+    if (p.travel >= p.speed * CFG.weapon.projLife * CFG.boomerang.turn) {
+      p.returning = true;
+      p.life = 2.0; // plenty of time to come home
+      p.color = '#fff6d0'; // the return leg reads as crit gold
+      if (game.player.stats.boomerang > 1) p.dmg *= CFG.boomerang.boost;
+      p.hit.clear();
+    }
+  }
+  if (p.returning) {
+    const pl = game.player;
+    const want = Math.atan2(pl.y - p.y, pl.x - p.x);
+    let cur = Math.atan2(p.vy, p.vx);
+    let d = want - cur;
+    while (d > Math.PI) d -= TAU;
+    while (d < -Math.PI) d += TAU;
+    cur += clamp(d, -6.5 * dt, 6.5 * dt);
+    p.vx = Math.cos(cur) * p.speed;
+    p.vy = Math.sin(cur) * p.speed;
+    // Arrived: the shot folds back into you.
+    const dx = pl.x - p.x, dy = pl.y - p.y;
+    if (dx * dx + dy * dy < (pl.radius + 8) * (pl.radius + 8)) p.dead = true;
+  }
   if (p.homing || p.seeker) {
     const t = nearestEnemy(game, p.x, p.y, p.vx, p.vy, 600);
     if (t) {

@@ -14,7 +14,7 @@ export function createUI(root, game) {
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
       <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
-      <div class="brightgtag hidden">BRIGHT — +20% damage</div>
+      <div class="odtag hidden">OVERDRIVE — +20% damage</div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
       <div class="beacon hidden">BEACON <span class="beacon-m"></span></div>
     </div>
@@ -41,18 +41,20 @@ export function createUI(root, game) {
   <div id="title" class="overlay">
     <!-- R46 identity: the campaign name is a two-line lockup — DEEP big,
          DIMENSIONS a wide-tracked subline. R47 PLAYER CALL (device): "the
-         title screen is messy, way too much text — we don't need to explain
-         the game idea, just let them play." The idea-explainer and the
-         keyboard card are GONE: name, tagline, best, one whisper line of
-         controls per input, descend. -->
-    <h1><span class="h1a">DEEP</span><span class="h1b">DIMENSIONS</span></h1>
-    <p class="tag">Twenty places &middot; one small light</p>
-    <div class="best-title">BEST <span class="tb"></span></div>
-    <p class="hint touch-only">drag to move &middot; tap right to dash</p>
-    <p class="hint hint-keys">WASD move &middot; SPACE dash</p>
-    <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
-    <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="build-tag">b47 · <span class="vinfo">–</span></div>
+         title screen is messy, way too much text." b57 PLAYER CALL (device):
+         the tagline and the debug line are gone, and the two groups spread
+         to opposite thirds (the .overlay auto-margin rule splits the free
+         space between them) instead of squashing in the middle. -->
+    <div class="t-top">
+      <h1><span class="h1a">DEEP</span><span class="h1b">DIMENSIONS</span></h1>
+      <div class="best-title">BEST <span class="tb"></span></div>
+    </div>
+    <div class="t-bottom">
+      <p class="hint touch-only">drag to move &middot; tap right to dash</p>
+      <p class="hint hint-keys">WASD move &middot; SPACE dash</p>
+      <div class="cta">CLICK or press <b>ENTER</b> to descend</div>
+      <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
+    </div>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -60,7 +62,6 @@ export function createUI(root, game) {
     <p class="lsub">P / Esc to resume &middot; M to mute</p>
     <p class="lsub touch-only">tap anywhere to resume</p>
     <button id="fs-btn-pause" class="fs-btn">&#9974; FULLSCREEN</button>
-    <div class="vinfo">–</div>
   </div>
 
   <div id="levelup" class="overlay hidden">
@@ -98,7 +99,7 @@ export function createUI(root, game) {
     bossbar: q('#bossbar'), bossfill: q('.bossfill'),
     pauseBtn: q('#pause-btn'),
     title: q('#title'), titleBest: q('.tb'),
-    glowfill: q('.glowfill'), glowtext: q('.glowtext'), brightgtag: q('.brightgtag'),
+    glowfill: q('.glowfill'), glowtext: q('.glowtext'), odtag: q('.odtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goDims: q('#go-dims'), goPath: q('#go-path'), stats: q('.stats'),
@@ -107,10 +108,10 @@ export function createUI(root, game) {
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
-  // b50 player directive: no mid-play text lessons. The first-BRIGHT-exit
+  // b50 player directive: no mid-play text lessons. The first-OVERDRIVE-exit
   // toast ("THE LIGHT FADED — …") fired as a 1.8 s flash during combat and
   // read as noise ("too fast to read"). The HUD carries the state instead:
-  // the glow bar + the BRIGHT tag already name the threshold and the bonus.
+  // the glow bar + the OVERDRIVE tag already name the threshold and the bonus.
 
   // Desktop-site-mode detector (playtest b17): a touch device whose browser
   // reports a DESKTOP user agent is in "Desktop site" mode — the page lays
@@ -167,18 +168,22 @@ export function createUI(root, game) {
     el.hpfill.style.width = (frac * 100) + '%';
     // Absent (shattered) reads steel, not alarm red — the round's "the dark
     // holds you" hue, not the "you are dying" one (R37 QA M2).
-    el.hpfill.style.background = p.absentT > 0 ? '#5b6b8c' : frac < 0.3 ? '#ff5252' : '#ffd36a';
+    // b57 device call: the HP bar is ALWAYS red (the player wanted it to
+    // stand out — amber read as decoration next to the drive bar). The
+    // low-HP signal moved off the bar entirely: below 10% the screen edges
+    // pulse in the Warden-warning language (render.drawForeground).
+    el.hpfill.style.background = p.absentT > 0 ? '#5b6b8c' : '#ff5252';
     el.hptext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
     // GLOW bar (R37, R48): the core resource has a readout, and the bar is
-    // the meter — gold when BRIGHT (60+), plain below. No dim state exists
+    // the meter — gold when OVERDRIVE (60+), plain below. No dim state exists
     // to bind to (R48: the pale dim fill + the DIM/RELIGHTED tags are gone;
     // the tag now names the bonus, not a penalty).
     const gf = Math.max(0, game.glow / CFG.glow.max);
     el.glowfill.style.width = (gf * 100) + '%';
     el.glowtext.textContent = String(Math.ceil(game.glow));
-    el.glowfill.classList.toggle('bright', game.bright);
-    el.brightgtag.classList.toggle('bright', game.bright);
-    el.brightgtag.classList.toggle('hidden', !game.bright);
+    el.glowfill.classList.toggle('overdrive', game.overdrive);
+    el.odtag.classList.toggle('overdrive', game.overdrive);
+    el.odtag.classList.toggle('hidden', !game.overdrive);
 
     el.lv.textContent = 'LV ' + p.level;
     el.xpb.textContent = `${Math.floor(p.xp)}/${p.xpNext}`;

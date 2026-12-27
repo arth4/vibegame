@@ -49,9 +49,13 @@ export const MUSIC_THEMES = {
 // Intensity tiers: how the 16-step bar is filled. calm ≈ 1 pluck/bar
 // (the old bed averaged 1 per ~6s); intense ≈ 2/bar + full pulse grid.
 const TIERS = {
-  calm:    { plucks: 4, pulse: [0, 8],        bpmMul: 1.0 },
-  active:  { plucks: 6, pulse: [0, 6, 8, 14], bpmMul: 1.08 },
-  intense: { plucks: 8, pulse: [0, 4, 8, 12], bpmMul: 1.16 },
+  // b57 (device): "still sparse, disconnect notes" — the calm tier was 4
+  // plucks per ~3.3s bar scattered across the bar (isolated beeps with
+  // silences between). Denser now (6/8/10) and buildBar pairs the plucks
+  // into legato phrases so the notes CONNECT instead of floating free.
+  calm:    { plucks: 6, pulse: [0, 8],        bpmMul: 1.0 },
+  active:  { plucks: 8, pulse: [0, 6, 8, 14], bpmMul: 1.08 },
+  intense: { plucks: 10, pulse: [0, 4, 8, 12], bpmMul: 1.16 },
   boss:    { plucks: 6, pulse: [0, 4, 8, 12], bpmMul: 1.3, staccato: true }, // the Warden drive
 };
 
@@ -84,7 +88,13 @@ export function buildBar(worldKey, tier, barNo = 0) {
   let guard = 0;
   while (used.size < T.plucks && guard++ < 200) {
     const s = rng() < 0.7 ? 1 + 2 * ((rng() * 8) | 0) : (rng() * 16) | 0; // off-beat bias
-    if (!used.has(s)) used.add(s);
+    if (used.has(s)) continue;
+    used.add(s);
+    // b57 (device): a 65% chance the note HOLDS into the next step — plucks
+    // read as short connected phrases, not scattered isolated beeps.
+    // (room check: `s` was just added, so a pair is allowed only while the
+    // bar can still absorb one more note within the tier's pluck cap)
+    if (used.size < T.plucks && rng() < 0.65 && s < 15 && !used.has(s + 1)) used.add(s + 1);
   }
   const nDeg = th.scale.length;
   let deg = (rng() * nDeg) | 0;
@@ -141,7 +151,7 @@ export class GameAudio {
     this._boss = false;   // a Warden is alive: slow heartbeat, plucks held
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
-    this._lastBright = -1;  // R48 bright-crossing chime: 1.2s floor against threshold flapping
+    this._lastOverdrive = -1; // OVERDRIVE-crossing chime (b57 rename): 1.2s floor against threshold flapping
     this._lastShock = -1;    // shockwave boom: one per ring
   }
 
@@ -219,16 +229,23 @@ export class GameAudio {
           [220, 277.18, 329.63].forEach((f, i) =>
             this._tone({ t: t + i * 0.09, type: 'triangle', f0: f, dur: 0.35, gain: 0.15, attack: 0.008 }));
           break;
-        case 'bright': {
-          // R48: crossing INTO bright (60+ glow) — the lantern lights and the
-          // +20% is on. A short warm two-note lift (C5–G5), soft: a reward
-          // tick, never a fanfare. Guarded so flapping around 60 can't
-          // machine-gun it (1.2s floor).
-          if (t - this._lastBright < 1.2) return;
-          this._lastBright = t;
+        case 'overdrive': {
+          // b57 (was 'bright'): crossing INTO OVERDRIVE (60+ glow) — the +20%
+          // is on. A short warm two-note lift (C5–G5), soft: a reward tick,
+          // never a fanfare. 1.2s floor so flapping around 60 can't
+          // machine-gun it.
+          if (t - this._lastOverdrive < 1.2) return;
+          this._lastOverdrive = t;
           this._tone({ t, type: 'triangle', f0: 523.25, dur: 0.22, gain: 0.10, attack: 0.008 });
           this._tone({ t: t + 0.09, type: 'triangle', f0: 783.99, dur: 0.34, gain: 0.10, attack: 0.008 });
           this._tone({ t: t + 0.09, type: 'sine', f0: 1567.98, dur: 0.3, gain: 0.03, attack: 0.01 });
+          break;
+        }
+        case 'ward': {
+          // b57 Ward: the shield — light hardening. A soft double-ping two
+          // tones up (the snap), quiet: protection is felt, not announced.
+          this._tone({ t, type: 'sine', f0: 988, f1: 1175, dur: 0.16, gain: 0.10, attack: 0.003 });
+          this._tone({ t: t + 0.07, type: 'sine', f0: 1319, dur: 0.22, gain: 0.06, attack: 0.004 });
           break;
         }
         case 'flare':
@@ -239,6 +256,38 @@ export class GameAudio {
           this._tone({ t: t + 0.08, type: 'sine', f0: 2093, dur: 0.45, gain: 0.09, attack: 0.004 });
           this._tone({ t: t + 0.16, type: 'sine', f0: 3136, dur: 0.5, gain: 0.04, attack: 0.01 });
           break;
+        case 'bomb': {
+          // Delayed Fuse (b57): the dash bomb detonates — a deep sub-heavy
+          // boom with a noise crack. Throttled: a dash burst must not stack
+          // four booms into one wall of sound.
+          if (t - this._lastBomb < 0.12 || this._bombLive >= 2) return;
+          this._lastBomb = t;
+          this._bombLive++;
+          setTimeout(() => { this._bombLive--; }, 150);
+          this._tone({ t, type: 'sine', f0: 150, f1: 38, dur: 0.5, gain: 0.42, attack: 0.003, filterFreq: 300, filterQ: 0.5 });
+          this._noiseHit({ t, dur: 0.3, gain: 0.22, type: 'lowpass', f0: 500, f1: 90 });
+          break;
+        }
+        case 'arc': {
+          // Chain Arc (b57): the zap leaps to the next creature — a short
+          // electric tick, high so it sits above the kill thocks. Throttled:
+          // a dense swarm must not turn the arcs into a buzz.
+          if (t - this._lastArc < 0.05 || this._arcLive >= 3) return;
+          this._lastArc = t;
+          this._arcLive++;
+          setTimeout(() => { this._arcLive--; }, 90);
+          this._tone({ t, type: 'square', f0: 1900, f1: 420, dur: 0.09, gain: 0.07, attack: 0.001 });
+          break;
+        }
+        case 'well': {
+          // Gravity Well (b57): a well opens at the corpse — a soft low suck
+          // into a hum. Quiet: it's terrain you made, not an attack.
+          if (t - this._lastWell < 0.1) return;
+          this._lastWell = t;
+          this._tone({ t, type: 'sine', f0: 220, f1: 74, dur: 0.5, gain: 0.12, attack: 0.06 });
+          this._tone({ t: t + 0.12, type: 'sine', f0: 110, dur: 0.7, gain: 0.05, attack: 0.2 });
+          break;
+        }
         case 'deep':
           // The deep speaks (R37's moment): a ~55Hz swell + one low bell — the
           // gift comes from the dark. Slow attack and low gain: it is an
@@ -458,8 +507,9 @@ export class GameAudio {
     try {
       const t = this._ctx.currentTime, th = MUSIC_THEMES[world], r = th.root;
       const third = th.third === 'M' ? 4 : th.third === 'm' ? 3 : 7;
-      const freqs = [r, r * 1.0045, r * 1.5, r * 2, r * 2 * Math.pow(2, third / 12)];
-      const waves = [th.pad, th.pad, th.pad, 'triangle', 'sine'];
+      const freqs = [r, r * 1.0045, r * 1.5, r * 2, r * 2 * Math.pow(2, third / 12),
+        r * 4, r * 4 * Math.pow(2, third / 12)]; // + the air (b57)
+      const waves = [th.pad, th.pad, th.pad, 'triangle', 'sine', 'sine', 'sine'];
       this._pad.oscs.forEach((o, i) => { o.type = waves[i]; o.frequency.setTargetAtTime(freqs[i], t, 0.5); });
       this._restartSeq();
     } catch (e) {}
@@ -571,6 +621,13 @@ export class GameAudio {
       [r * 1.5, th.pad, 0.3],                  // the fifth
       [r * 2, 'triangle', 0.26],               // the octave
       [r * 2 * Math.pow(2, third / 12), 'sine', 0.16], // the mode's colour note
+      // b57 (device): the AIR — the same chord up two octaves, in the
+      // ~150-650Hz band a phone speaker can actually render. The low chord
+      // is a sub the phone swallows (that's why the device heard "sparse
+      // disconnected notes" — only the plucks came through); the air is the
+      // continuous bed the plucks now lean on. Quiet: glue, not a voice.
+      [r * 4, 'sine', 0.10],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.08],
     ];
     const oscs = notes.map(([f, ty, gv]) => {
       const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f;
@@ -640,7 +697,9 @@ export class GameAudio {
         const base = th.root * (th.root < 61 ? 4 : 3);
         const f = base * Math.pow(2, th.scale[deg] / 12);
         const stacc = this._boss;
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.7, gain: stacc ? 0.14 : 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
+        // b57 (device): dur 0.7 → 0.9 — at calm tempo a step is ~210ms, so
+        // the note's release overlaps its neighbour and the phrase connects.
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : 0.9, gain: stacc ? 0.14 : 0.12, attack: 0.004, filterFreq: 2400, filterQ: 0.5 }, this._musicGain);
         if (!stacc && Math.random() < 0.5)
           this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.04, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo
       }

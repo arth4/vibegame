@@ -73,7 +73,10 @@ html, body {
   border-radius: 3px;
   overflow: hidden;
 }
-.hpfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.1s linear; }
+/* b57 device call: HP is red, always — the player wanted the bar to stand
+   out (amber read as decoration next to the drive bar). ui.js keeps the
+   inline colour; this is the pre-first-frame default. */
+.hpfill { height: 100%; width: 100%; background: var(--red); transition: width 0.1s linear; }
 .hptext {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: flex-end;
@@ -88,8 +91,8 @@ html, body {
 
 /* GLOW bar (R37: the player couldn't see the core resource — "it looked
    the same to me"). Same geometry family as .hpbar. R48: one notch at 60 —
-   the BRIGHT line (the old 25/40 dim hysteresis ticks are gone with the
-   dim). The fill lights up warm when BRIGHT: the bar shows the bonus. */
+   the OVERDRIVE line (the old 25/40 dim hysteresis ticks are gone with the
+   dim). The fill lights up warm when OVERDRIVE: the bar shows the bonus. */
 .glowbar {
   position: relative;
   width: max(80px, calc(240px * var(--us, 1))); height: max(8px, calc(16px * var(--us, 1)));
@@ -99,10 +102,10 @@ html, body {
   overflow: hidden;
 }
 .glowfill { height: 100%; width: 100%; background: var(--amber); transition: width 0.1s linear; }
-/* BRIGHT: the fill goes hot gold — the meter is the bonus. */
-.glowfill.bright { background: linear-gradient(90deg, #ffd36a, #fff3c4); box-shadow: 0 0 10px rgba(255,243,196,0.55); }
+/* OVERDRIVE: the fill goes hot gold — the meter is the bonus. */
+.glowfill.overdrive { background: linear-gradient(90deg, #ffd36a, #fff3c4); box-shadow: 0 0 10px rgba(255,243,196,0.55); }
 .glowbar::after {
-  /* BRIGHT notch: centered on CFG.glow.brightAt / CFG.glow.max (60/100) —
+  /* OVERDRIVE notch: centered on CFG.glow.overdriveAt / CFG.glow.max (60/100) —
      keep in sync if either constant is re-tuned (QA b48 NOTE 3). */
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background:
@@ -114,8 +117,8 @@ html, body {
   padding: 0 8px; font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.04em;
   color: #fff; text-shadow: 0 1px 2px #000;
 }
-/* The standing BRIGHT tag: warm gold (it names the bonus, never a penalty). */
-.brightgtag {
+/* The standing OVERDRIVE tag: warm gold (it names the bonus, never a penalty). */
+.odtag {
   font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.14em;
   color: var(--amber-soft); text-shadow: 0 0 10px rgba(255,211,106,0.55);
   animation: pulse 1.6s ease-in-out infinite;
@@ -229,7 +232,6 @@ h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 80
 /* R46: the campaign headline — "N DIMENSIONS DEEP" between cause and path. */
 .go-dims { margin: calc(-6px * var(--us, 1)) 0 0; font-size: max(11px, calc(17px * var(--us, 1))); font-weight: 700; letter-spacing: 0.3em; text-indent: 0.3em; color: var(--amber); }
 .go-path { margin: calc(-8px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(10px, calc(13.5px * var(--us, 1))); color: var(--amber-soft); opacity: 0.75; letter-spacing: 0.05em; }
-.tag { margin: 0; font-size: max(10px, calc(15px * var(--us, 1))); letter-spacing: 0.42em; color: var(--muted); text-transform: uppercase; }
 .lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: max(10px, calc(14px * var(--us, 1))); }
 .lsub .keys { color: var(--amber); }
 
@@ -262,8 +264,12 @@ body.touch .hint-keys { display: none; }
 .fs-btn.on { color: var(--ink); border-color: rgba(95,215,255,0.8); }
 @media (pointer: fine) { .fs-btn { display: none; } }
 
-/* Playtest build marker: which build is actually on the device. */
-.build-tag { font-size: 10px; letter-spacing: 0.24em; color: rgba(138,146,184,0.55); }
+/* b57 (device): the title spreads to two thirds. The .overlay auto-margin
+   rule (first-child top, last-child bottom) splits the free space BETWEEN
+   the groups: lockup+best in the upper third, controls+descend in the
+   lower third. On a too-short band the autos collapse and it scrolls from
+   the top, same as every other overlay. */
+.t-top, .t-bottom { display: flex; flex-direction: column; align-items: center; gap: calc(8px * var(--us, 1)); }
 
 /* Desktop-site-mode warning (shown by ui.js when a touch device presents a
    desktop user agent). */
@@ -272,8 +278,6 @@ body.touch .hint-keys { display: none; }
   border: 1px solid rgba(255,211,106,0.6); background: rgba(255,211,106,0.08);
   color: var(--amber-soft); font-size: 13px; line-height: 1.5;
 }
-/* Live viewport diagnostics (title + pause). */
-.vinfo { font-size: 11px; letter-spacing: 0.06em; color: rgba(138,146,184,0.6); font-variant-numeric: tabular-nums; }
 @keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 
 /* --------------------------------------------------------------- CARDS */

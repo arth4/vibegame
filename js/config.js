@@ -62,30 +62,50 @@ export const CFG = {
   // only feel like the game breaking. "No dim bonuses or weird enemy
   // interactions; only keep bonuses when you have +X glow.") The meter
   // stands: kills and motes feed it, it decays, the bar is on screen.
-  // At brightAt or above you are BRIGHT: the lantern holds (it keys its own
-  // glowAt, same 60) and your light hits +20%. Below: nothing. No penalty,
-  // no hidden state — glow 0 is simply "no bonus".
+  // At overdriveAt or above you are in OVERDRIVE: your light hits +20%.
+  // Below: nothing. No penalty, no hidden state — glow 0 is simply "no
+  // bonus". (b57 device rename: the state was BRIGHT — the player wanted a
+  // neutral name and the state pulled out of the mutation pool's focus.)
   glow: {
     max: 100, start: 100, decay: 5,
-    brightAt: 60,               // BRIGHT threshold (the lantern's glowAt matches)
-    brightDmgMul: 1.2,          // +20% damage while BRIGHT (player-confirmed)
-    flare: { radius: 180, knockback: 320, dmg: 12 }, // shatter nuke + First Light crossing
+    overdriveAt: 60,            // OVERDRIVE threshold
+    overdriveDmgMul: 1.2,       // +20% damage while OVERDRIVE (player-confirmed)
+    flare: { radius: 180, knockback: 320, dmg: 12 }, // shatter/re-light nuke
     gainMote: 1, gainKill: 8, gainWarden: 80,
-    feastRefund: 3,             // Gilded Feast: extra glow per kill while BRIGHT
-    flareCd: 2.5,               // First Light crossing burst cooldown (QA b48: the anti-flap floor)
+    feastRefund: 3,             // Gilded Feast: extra glow per kill while OVERDRIVE
   },
 
-  // Lantern (R41): the banked-light repel aura. A gentle push, not a
-  // vacuum: at level 3 (push 150) a husk (55) can't close in, a mote (94)
-  // barely can, a dart (172) still gets through — bright is a position,
-  // not a wall.
-  lantern: {
-    glowAt: 60,     // above this the light holds; below it the aura collapses
-    radius: 100,    // level 1 rim (plus the enemy's radius)
-    radiusStep: 40, // per extra level
-    push: 70,       // px/s at the core, level 1
-    pushStep: 40,   // per extra level
-  },
+  // b57 (device rework): the three BRIGHT-focused cards left the state's
+  // shadow for novel mechanics of their own.
+  finisher: { below: 0.5, mul: 0.75 }, // Finisher: +75%/level to creatures below half vitality
+  scorch: { dps: 4, dur: 2 },          // Scorch: shots apply a burn — 4 dps/level for 2s (no boss)
+  ward: { recharge: 8, fast: 0.6 },    // Ward: absorbs the next hit; level 2 recharges 60% faster
+  // Delayed Fuse (b57 player idea): dashing leaves a bomb at the dash
+  // origin — a short fuse, then a blast. Per level: more damage AND a wider
+  // ring. The ring is the telegraph: you can see where your floor is live.
+  dashBomb: { fuse: 3, dmg: 30, dmgStep: 15, radius: 90, radiusStep: 25, knockback: 260, maxLive: 4 },
+  // Chain Arc (b57): a landed shot arcs to the nearest OTHER creature,
+  // striking it for a fraction of the shot's own damage (so beam, oversize
+  // and the streak all ride along). Level 2: a higher fraction AND the arc
+  // itself hops a second time.
+  arc: { range: 160, mul: 0.5, step: 0.1 },
+  // Boomerang (b57): a shot that has flown 45% of its range turns home and
+  // can strike again on the way back. Level 2: the return leg hits ×1.5.
+  boomerang: { turn: 0.45, boost: 1.5 },
+  // Gravity Well (b57): a kill opens a well at the corpse that slows the
+  // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
+  // card — kills carve quiet pockets into the pressure.
+  well: { radius: 80, dur: 2.5, slow: 0.35, rStep: 25, sStep: 0.1 },
+  // Parry (b57, skill): while dashing, enemy shots within reach shatter.
+  // The deflection IS the card — dashing into the rain commits you through
+  // the spore screen and comes out the other side clean. Level 2: wider.
+  // (b57 late cut: the glow payoff is gone — the player wanted the dash
+  // kept simple, and a pure defensive read is cleaner than a resource.)
+  parry: { radius: 48, rStep: 24 },
+  // Long Shot (b57, skill): distance is damage — the farther a shot has
+  // flown when it lands, the harder it hits (+100% per level at 300px).
+  // Kiting stops being just survival; it's a damage source.
+  range: { px: 300, mul: 1.0 },
 
   // Kill streak -> "beacon": keeps good play feeling like power.
   combo: {
@@ -204,7 +224,7 @@ export const CFG = {
           { tile: 'emberCrack', alpha: 0.12, s: 640, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#ffb47a', alpha: 0.065 },
-        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [18, 7, 3], bandW: 13, // obsidian with dim magma cracks
           rim: '#4a8a94', rimA: 0.25, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -229,7 +249,7 @@ export const CFG = {
           { tile: 'iceLattice', alpha: 0.105, s: 560, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#cfe8ff', alpha: 0.065 },
-        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [12, 22, 40], bandW: 12, // a ring of ice pillars
           rim: '#cfe8ff', rimA: 0.12, rimW: 2.2, rimSide: 'inner', rimAdd: true,
@@ -257,7 +277,7 @@ export const CFG = {
           { tile: 'strata', alpha: 0.08, s: 400, z: 0.12, drift: [0, 0], add: true },
         ],
         dust: { color: '#6fd8c8', alpha: 0.06 },
-        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [1, 6, 7], bandW: 15, // pressure-dark; light bends around it
           rim: '#4fd2c0', rimA: 0.15, rimW: 2, rimSide: 'outer', rimAdd: true,
@@ -288,7 +308,7 @@ export const CFG = {
           { tile: 'inkBlots', alpha: 1.0, s: 1600, z: 0.10, drift: [0, 0], add: false, jit: 24, vflip: true },
         ],
         dust: { color: '#6a5a3a', alpha: 0.10 }, // dust on the page
-        near: { alpha: 0.12 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {
           band: [30, 22, 12], bandW: 12, // the study's dark frame
           rim: '#2e2a6e', rimA: 0.75, rimW: 1.8, rimSide: 'inner', rimAdd: false,
@@ -322,7 +342,7 @@ export const CFG = {
           { tile: 'sprinkles', alpha: 0.58, s: 420, z: 0.12, drift: [0, 0], add: false }, // solid jimmies (the fingerprint) — R56 device: 0.90 was distracting + flooded the pickup channel; quieter
         ],
         dust: { color: '#ffc8e0', alpha: 0.06 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the wrapper crimp — deep-berry band, crimped seam ticks, soft pink pulse
           band: [58, 16, 42], bandW: 12,
           rim: '#ff8ac0', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -347,7 +367,7 @@ export const CFG = {
           { tile: 'constellations', alpha: 0.16, s: 1150, z: 0.08, drift: [1, 0.6], add: true }, // thin lines + nodes
         ],
         dust: { color: '#c8d4ff', alpha: 0.055 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the horizon — deep-indigo band, soft aurora far-light ring
           band: [10, 12, 30], bandW: 14,
           rim: '#8fa8e0', rimA: 0.14, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -372,7 +392,7 @@ export const CFG = {
           { tile: 'traces', alpha: 0.85, s: 480, z: 0.12, drift: [0, 0], add: false }, // solid copper (the fingerprint)
         ],
         dust: { color: '#a8e8d8', alpha: 0.06 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the chip socket — dark solder-mask band, ring of gold pins, cyan clock pulse
           band: [8, 20, 16], bandW: 13,
           rim: '#d8b45a', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -398,7 +418,7 @@ export const CFG = {
           { tile: 'coral', alpha: 0.5, s: 900, z: 0.12, drift: [0, 0], add: false, jit: 20 },        // coral + kelp (fingerprint, tile > view width)
         ],
         dust: { color: '#8fd8e8', alpha: 0.05 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the waterline — deep band, bubble rim, light-shaft pulse
           band: [3, 14, 20], bandW: 14,
           rim: '#4ad0e0', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -421,7 +441,7 @@ export const CFG = {
           { tile: 'flowers', alpha: 0.48, s: 460, z: 0.12, drift: [0, 0], add: false },     // flowers + blades (fingerprint)
         ],
         dust: { color: '#b8e890', alpha: 0.055 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the garden edge — dark band, leaf rim, growth pulse
           band: [14, 26, 10], bandW: 13,
           rim: '#7ad848', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -443,7 +463,7 @@ export const CFG = {
           { tile: 'columns', alpha: 0.38, s: 900, z: 0.10, drift: [0, 0], add: false },    // marble columns (ghosts)
         ],
         dust: { color: '#e8d8a8', alpha: 0.05 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the temple ring — marble band, gold meander rim, gold pulse
           band: [40, 30, 18], bandW: 14,
           rim: '#e8c868', rimA: 0.20, rimW: 2.5, rimSide: 'inner', rimAdd: true,
@@ -467,7 +487,7 @@ export const CFG = {
           { tile: 'utensils', alpha: 0.5, s: 800, z: 0.11, drift: [0, 0], add: false, jit: 25 },    // plates + fork/knife (fingerprint)
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the table edge — wood band, warm rim, warm pulse
           band: [46, 28, 12], bandW: 14,
           rim: '#d89850', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -503,7 +523,7 @@ export const CFG = {
           { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 0.16, drift: [0.5, 0.25], add: false, noflip: true },
         ],
         dust: { color: '#cfe8d8', alpha: 0.04 },
-        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the board's wooden frame — dark band, chalk-dust rim, chalk pulse
           band: [8, 18, 14], bandW: 13,
           rim: '#cfe8d8', rimA: 0.16, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -535,7 +555,7 @@ export const CFG = {
           { tile: 'cacti', alpha: 0.55, s: 900, z: 0.11, drift: [0, 0], add: false, jit: 25 }, // saguaros (fingerprint)
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
-        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the dune ridge — sand band, warm rim, heat pulse
           band: [56, 36, 16], bandW: 14,
           rim: '#e8b060', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -555,7 +575,7 @@ export const CFG = {
           { tile: 'colonies', alpha: 0.55, s: 800, z: 0.11, drift: [0, 0], add: false },       // colony dot clusters (fingerprint)
         ],
         dust: { color: '#a8d890', alpha: 0.05 },
-        near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the dish rim — b44 FE fold #7: rust-brown → glassy
           // pale blue-white (a petri dish's edge is glass, not dirt)
           band: [24, 32, 30], bandW: 13,
@@ -578,7 +598,7 @@ export const CFG = {
           { tile: 'farPlanet', alpha: 0.4, s: 1440, z: 0.08, drift: [0, 0], add: false },     // one quiet gas giant (fingerprint; tile > phone viewport width)
         ],
         dust: { color: '#8898c8', alpha: 0.05 },
-        near: { alpha: 0.13 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the belt's edge — deep-space band, starlight far-light rim
           band: [8, 10, 26], bandW: 13,
           rim: '#98a8e8', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -605,7 +625,7 @@ export const CFG = {
           { tile: 'puddles', alpha: 0.4, s: 480, z: 0.12, drift: [0, 0], add: false, jit: 15 }, // rain puddles, bright rim (detail)
         ],
         dust: { color: '#c8d8f0', alpha: 0.04 },
-        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the storm's edge — dark cloud band, rain far-light rim, lightning pulse
           band: [10, 13, 19], bandW: 14,
           rim: '#8fa8c8', rimA: 0.14, rimW: 2, rimSide: 'outer', rimAdd: true,
@@ -631,7 +651,7 @@ export const CFG = {
           { tile: 'glowPool', alpha: 0.5, s: 900, z: 0.10, drift: [0, 0], add: true, jit: 20 }, // glow pools (detail)
         ],
         dust: { color: '#b8d890', alpha: 0.04 },
-        near: { alpha: 0.18 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.32 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the bank — dark mud band, moss rim, glow pulse
           band: [12, 16, 8], bandW: 14,
           rim: '#90b870', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -657,7 +677,7 @@ export const CFG = {
           { tile: 'geodeDots', alpha: 0.8, s: 480, z: 0.12, drift: [0, 0], add: false, jit: 15 }, // small geodes (detail)
         ],
         dust: { color: '#d0a8f0', alpha: 0.04 },
-        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the geode rim — dark violet band, amethyst rim, prismatic pulse
           band: [14, 8, 24], bandW: 14,
           rim: '#c090f0', rimA: 0.20, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -686,7 +706,7 @@ export const CFG = {
           { tile: 'oilStains', alpha: 0.45, s: 640, z: 0.12, drift: [0, 0], add: false, noflip: true }, // oil + rust (detail)
         ],
         dust: { color: '#e8c890', alpha: 0.04 },
-        near: { alpha: 0.15 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+        near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
         wall: {   // the foundry wall — dark steel band, rivet seams, amber warning pulse
           band: [18, 15, 12], bandW: 16,
           rim: '#8a7050', rimA: 0.20, rimW: 2.4, rimSide: 'inner', rimAdd: false,
@@ -710,7 +730,7 @@ export const CFG = {
         { tile: 'fracB', alpha: 0.30, s: 950, z: 0.12, drift: [0, 0], add: true },
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
-      near: { alpha: 0.14 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
+      near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
       wall: {
         band: [6, 9, 26], bandW: 12, // obsidian ring, cool seam
         rim: '#6f8fff', rimA: 0.18, rimW: 2, rimSide: 'inner', rimAdd: true,
@@ -769,7 +789,7 @@ export const CFG = {
     chargeSpeed: 520,
     radialShots: 18,
     summon: 6,
-    summonAtPlayer: 0.3, // chance a summon drops near the player (so you can't hide)
+    summonAtPlayer: 0.15, // b57 device: was 0.3 — ~2 of 6 dropped at 90-190px, an unfair ambush. Now ~half of summons drop ONE, at a reactable 240-340px (see entities.js)
     // (R48: blindSummon removed with the blind Warden — there is no dim.)
     // Archetype verbs: each depth band adds ONE verb to the shared pool (A1 d1-3 /
     // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the

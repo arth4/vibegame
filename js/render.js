@@ -2781,7 +2781,12 @@ export class Renderer {
         // b51: the world's FORM on your shot (player directive: glowing balls
         // are not the world). A solid in the world's material, in the
         // world's cut of your light, flying with a motion streak.
-        this.drawProjForm(pshpP.form, x, y, ang, Math.max(r * 4, 4.5) * (p.crit ? 1.18 : 1), projC);
+        // b57 (device): r*4 made the base shot (r=5 → 20) read BIGGER than
+        // the player's head (14) — "the character and enemies were very small
+        // while my projectiles were huge". r*2.8 (→14) keeps the form solid
+        // and legible but under the player; Heavy Shot (r up to ~20) still
+        // grows big, which is its whole fantasy.
+        this.drawProjForm(pshpP.form, x, y, ang, Math.max(r * 2.8, 4.5) * (p.crit ? 1.18 : 1), projC);
         continue;
       }
       const gs = glowSprite(projC || p.color);
@@ -2809,6 +2814,25 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(x, y, r * 0.45 * S, 0, TAU); ctx.fill();
     }
 
+    // Gravity Well (b57): a fresh kill leaves a slowing pool at the corpse.
+    // Warm amber with a dashed rim (a player-made thing, the same family as
+    // the flare) — the rim is the read, the fill the mood.
+    if (g.wells) for (const w of g.wells) {
+      if (!vis(w.x, w.y)) continue;
+      const k = w.t / w.max; // 1 → 0 over the life
+      const a = Math.min(1, (1 - k) / 0.08) * Math.min(1, k / 0.25); // snap in, fade out
+      const wx = sx(w.x), wy = sy(w.y), wr = w.r * S;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = withAlpha('#ffb648', 0.05 * a + 0.03);
+      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.fill();
+      ctx.strokeStyle = withAlpha('#ffb648', 0.10 + 0.28 * a);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 10]);
+      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
 
     // The fired shockwave is a WORLD hazard, not Warden art: it keeps
@@ -2822,6 +2846,48 @@ export class Renderer {
       ctx.strokeStyle = withAlpha('#ff5252', Math.max(0, 1 - 0.7 * sw.r / sw.max) * 0.8); // floor 0.24: a player at the zone edge must still see the wave arrive
       ctx.lineWidth = Math.max(2, 10 * S);
       ctx.beginPath(); ctx.arc(sx(sw.x), sy(sw.y), Math.max(1, sw.r * S), 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // Delayed Fuse (b57): your bomb burning its fuse. Amber — the Warden's
+    // telegraphs own red, so your armed floor reads as yours. The dashed
+    // ring is the live radius; the blink winds itself up as the fuse runs
+    // (phase accumulates in sim, so it freezes with the world).
+    if (g.bombs) for (const b of g.bombs) {
+      if (!vis(b.x, b.y)) continue;
+      const bx2 = sx(b.x), by2 = sy(b.y);
+      const blink = 0.5 + 0.5 * Math.sin(b.phase);
+      ctx.strokeStyle = withAlpha('#ffb648', 0.08 + 0.10 * blink);
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 7]);
+      ctx.beginPath(); ctx.arc(bx2, by2, b.radius * S, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = withAlpha('#ff9a3c', 0.3 + 0.45 * blink);
+      ctx.beginPath(); ctx.arc(bx2, by2, (3.5 + 2.5 * blink) * S, 0, TAU); ctx.fill();
+      ctx.fillStyle = withAlpha('#fff3c4', 0.4 + 0.6 * blink);
+      ctx.beginPath(); ctx.arc(bx2, by2, 2.2 * S, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // The detonation: one fast ring out to the live radius, then gone.
+    if (g.bombBlast) {
+      const bb = g.bombBlast, k = Math.min(1, bb.t / 0.4);
+      const bbx = sx(bb.x), bby = sy(bb.y);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#ffcf7a', (1 - k) * 0.8);
+      ctx.lineWidth = Math.max(2, 12 * (1 - k) * S);
+      ctx.beginPath(); ctx.arc(bbx, bby, Math.max(1, k * bb.max * S), 0, TAU); ctx.stroke();
+      ctx.fillStyle = withAlpha('#fff3c4', (1 - k) * 0.22);
+      ctx.beginPath(); ctx.arc(bbx, bby, Math.max(1, k * bb.max * 0.8 * S), 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // Chain Arc (b57): the zap lines, 0.16s of gold from shot to shot.
+    if (g.arcs) for (const a2 of g.arcs) {
+      const k2 = Math.max(0, a2.t / 0.16);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#ffe9a0', k2 * 0.7);
+      ctx.lineWidth = Math.max(1, 2.5 * k2 * S);
+      ctx.beginPath(); ctx.moveTo(sx(a2.x1), sy(a2.y1)); ctx.lineTo(sx(a2.x2), sy(a2.y2)); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -2862,37 +2928,19 @@ export class Renderer {
     for (const m of NEAR_DUST) {
       const px = ((m.x * W - camX * m.z) % W + W) % W;
       const py = ((m.y * H - camY * m.z) % H + H) % H;
-      const twk = 0.5 + 0.5 * Math.sin(this.bgTime * 1.4 + m.tw);
+      // b57 (device): the twinkle used to dip to 0 (mote vanishes for a beat —
+      // at 0.12 alpha it read as "nothing there"). Floor it at 0.2: it still
+      // breathes, but the reference layer never disappears.
+      const twk = 0.6 + 0.4 * Math.sin(this.bgTime * 1.4 + m.tw);
       this.glow(px, py, Math.max(m.r * 4.2, 3), nd.color, na * twk);
     }
 
-    // Warden pre-warning (R47 player call: "a warden suddenly appeared"): the
-    // last CFG.warden.warn seconds before the 90s mark — a red EDGE pulse that
-    // BUILDS (faster, brighter as it nears) + the audio rumble + tremor. The
-    // universal threat colour (#ff5252), so every world reads it the same.
-    // Four linear edge bands, not a radial: on the portrait phone the screen
-    // edges are only ~180px from centre, so a radial (inner 0.34·min) never
-    // reached the left/right bands — only the corners lit. Edge bands work at
-    // any aspect ratio. (4s window, 4 fillRects — cost is a non-issue.)
-    // QA R47 minor: the director halts on gameover/deepchoice, so without
-    // this mode check the pulse would keep pulsing over the death screen —
-    // "the Warden is coming" where no Warden is coming.
-    if (g.wardenWarn > 0 && g.mode === 'playing') {
-      const u = 1 - g.wardenWarn / CFG.warden.warn; // 0 → 1 as arrival nears
-      const pulse = 0.55 + 0.45 * Math.sin(this.bgTime * (3 + 5 * u));
-      const wa = (0.10 + 0.28 * u) * pulse;
-      const band = Math.min(W, H) * 0.26;
-      const eg = (x0, y0, x1, y1) => {
-        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
-        gr.addColorStop(0, `rgba(255,82,82,${wa.toFixed(3)})`);
-        gr.addColorStop(1, 'rgba(255,82,82,0)');
-        return gr;
-      };
-      ctx.fillStyle = eg(0, 0, band, 0);            ctx.fillRect(0, 0, band, H);       // left
-      ctx.fillStyle = eg(W, 0, W - band, 0);        ctx.fillRect(W - band, 0, band, H); // right
-      ctx.fillStyle = eg(0, 0, 0, band);            ctx.fillRect(0, 0, W, band);         // top
-      ctx.fillStyle = eg(0, H, 0, H - band);        ctx.fillRect(0, H - band, W, band);  // bottom
-    }
+    // (b57 device call: the Warden pre-warning's red EDGE bands are gone —
+    // the player read them as an attack telegraph and didn't like them.
+    // The herald keeps its sub-rumble + tremor (director/audio), and the
+    // boss's own in-world telegraph (ring/disc around the Warden) still
+    // marks its attacks. The red border is now RESERVED for low health —
+    // see drawForeground: red edges = "you are about to die", nothing else.)
 
     // Glow: as your light fails, the dark closes in — meter feedback, not a
     // state (R48: the dim breathing is gone with the dim; the fade is a
@@ -3877,6 +3925,16 @@ export class Renderer {
     const beacon = 1 + (streakMult || 0) * 0.95; // your glow swells as the streak builds
     const gl = 0.5 + 0.5 * glowFrac;              // the halo literally IS the meter
     const ga = 0.45 + 0.55 * glowFrac;            // and it dims as the fuel runs low
+    // b57 (device, player call): the meter goes nameless — the association is
+    // VISUAL, in two places at once. The bar turns white-hot gold at OVERDRIVE
+    // (.glowfill.overdrive); at that same threshold the player's own bloom
+    // (already "the meter") takes that exact white-hot color and breathes.
+    // Bar = player = +20% reads as one system with no word for the resource.
+    // (No ring: b53 retired rings from the protagonist — rings are the
+    // Warden's threat vocabulary. A bloom, not a circle.)
+    const od = glowFrac >= CFG.glow.overdriveAt / CFG.glow.max;
+    const odC = '#fff3c4'; // the bar's OVERDRIVE colour — the shared visual
+    const odPulse = od ? 1 + 0.10 * Math.sin(this.bgTime * 6) : 1;
     // (R48: the dim recede — the dark-steel ghost blend, the gutter flicker —
     // is gone with the dim state. The halo is the meter, in every state.)
     // Skinned palette (R39): the world's version of you.
@@ -3904,9 +3962,14 @@ export class Renderer {
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
     const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot', 'inkworm', 'angler', 'spark'].includes(pshp.segShape);
+    // b57 (device): the player MINIMUM size. At phone scale (ss≈0.36) the head
+    // draws at ~5-7 CSS px — a flat object shape that small is hard to track.
+    // Floor the head at 9 CSS px (object heads draw at 1.35×, neon at 1×).
+    // DRAW-only: the sim radius (and every hitbox) stays 14.
+    const pr = Math.max(p.radius, 9 / ((objSeg ? 1.35 : 1) * S));
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
-      this.glow(x, y, p.radius * (objSeg ? 1.4 : 3) * beacon * gl * tailMul, pBloom || bodyC,
+      this.glow(x, y, pr * (objSeg ? 1.4 : 3) * beacon * gl * tailMul * odPulse, od ? odC : (pBloom || bodyC),
         Math.max(0, t.life / 0.35) * (objSeg ? 0.3 : 0.5) * ga);
     }
     const x = sx(p.x), y = sy(p.y);
@@ -3925,7 +3988,7 @@ export class Renderer {
     // sense. The firefly IS light: its lantern casts a pool on the mud. The
     // pool is on the GROUND (under the beetle, additive) — never on the body,
     // so the silhouette stays a beetle, not a ball of light. It breathes on
-    // the lantern's phase and scales with the fuel (BRIGHT = wider pool —
+    // the lantern's phase and scales with the fuel (OVERDRIVE = wider pool —
     // the glow mechanic made visible in this one world).
     if (this.game.theme === 'swamp') {
       const lp = 0.6 + 0.4 * Math.sin(this.bgTime * 5 + 1);
@@ -3960,7 +4023,7 @@ export class Renderer {
     for (let i = seg.length - 1; i >= 0; i--) {
       const [off, sc] = seg[i];
       const bx = x - fx * off, by = y - fy * off;
-      const r = p.radius * sc;
+      const r = pr * sc; // b57: the minimum-size floor (hitbox untouched)
       // b45 BLOOM fold (FE R44 close: "a ball of light wearing a shape"):
       // the per-segment POINT halo (the 3.4× glow sprite) is gone — the
       // SILHOUETTE blooms instead: a zero-offset canvas shadow on the
@@ -3969,11 +4032,12 @@ export class Renderer {
       // with beacon × gl exactly like the old halo did. Fallback (no
       // shadowBlur — pre-2013 engines): the old point glow, as shipped.
       const segA = Math.min(1, bodyA * (0.9 - i * 0.16) + streakMult * 0.25) * (objSeg ? 0.5 : 1) * ga;
+      const segBloom = od ? odC : (pBloom || bodyC); // OVERDRIVE: the player blooms the bar's colour
       if (this.shadowOk) {
-        ctx.shadowColor = withAlpha(pBloom || bodyC, Math.min(1, segA / Math.max(0.001, bodyA)));
-        ctx.shadowBlur = r * S * (objSeg ? 1.7 : 3.0) * beacon * gl;
+        ctx.shadowColor = withAlpha(segBloom, Math.min(1, segA / Math.max(0.001, bodyA)));
+        ctx.shadowBlur = r * S * (objSeg ? 1.7 : 3.0) * beacon * gl * odPulse;
       } else {
-        this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl, pBloom || bodyC, segA);
+        this.glow(bx, by, r * (objSeg ? 1.7 : 3.4) * beacon * gl * odPulse, segBloom, segA);
       }
       ctx.globalAlpha = bodyA;
       // shape.player.segShape (R41): frost's worm is CRYSTALLINE — diamond
@@ -4018,16 +4082,16 @@ export class Renderer {
             fillPoly(ctx, st, withAlpha(bodyC, 0.5), 0.7);
             corePx(ctx, bx, by, rPx * 0.2, '#ffffff'); // tiny accent, not the body
           }
-        } else if (pshp.segShape === 'fish') {           // THE FISH — a fish body + tail fin, facing
+        } else if (pshp.segShape === 'fish') {           // THE FISH — b57 (device): a real fish
+          // silhouette. The v1 body was a round disc — "looked like a balloon"
+          // on the phone. Now: pointed snout, wide flank, forked tail. The
+          // snout leads, so the worm reads as swimming, not rolling.
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
-          const tx = bx - c * rPx * 1.1, ty = by - s * rPx * 1.1;
-          const fin = triPts([tx, ty],
-            [tx - c * rPx * 0.7 - s * rPx * 0.6, ty - s * rPx * 0.7 + c * rPx * 0.6],
-            [tx - c * rPx * 0.7 + s * rPx * 0.6, ty - s * rPx * 0.7 - c * rPx * 0.6]);
-          fillPoly(ctx, fin, bodyC, 0.95); strokePoly(ctx, fin, Math.max(0.75, 1.1 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
-          const body = discPts(bx, by, rPx * 1.2);
+          const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
+          const body = [P(1.35, 0), P(0.4, -0.72), P(-0.5, -0.52), P(-1.55, -0.68),
+            P(-0.9, -0.1), P(-1.55, 0.68), P(-0.5, 0.52), P(0.4, 0.72)].map(([px, py]) => [px * rPx, py * rPx]);
           fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
-          if (i === 0) corePx(ctx, bx + c * rPx * 0.5, by + s * rPx * 0.5, rPx * 0.24, '#ffffff'); // b45: accent
+          if (i === 0) corePx(ctx, bx + c * rPx * 0.6, by + s * rPx * 0.6, rPx * 0.2, '#ffffff'); // the eye
         } else if (pshp.segShape === 'ladybug') {        // THE LADYBUG — a spotted beetle
           const a = p.facing;
           const body = discPts(bx, by, rPx * 1.35);
@@ -4365,21 +4429,26 @@ export class Renderer {
       ctx.globalAlpha = 1;
       if (this.shadowOk) ctx.shadowBlur = 0; // the silhouette bloom is per-segment
     }
+    // b57 Ward: the shield is UP — a cool rim ring around the body. Cool
+    // cyan, off the warm player channel and the red hazard channel: it reads
+    // as "protected" at a glance, and it vanishes the moment it's spent.
+    if (p.stats.ward && p.wardUp) {
+      ctx.strokeStyle = withAlpha('#8fd8ff', 0.75);
+      ctx.lineWidth = Math.max(1.5, 2.5 * S);
+      ctx.beginPath(); ctx.arc(x, y, (pr + 7) * S, 0, TAU); ctx.stroke();
+      ctx.fillStyle = withAlpha('#8fd8ff', 0.07);
+      ctx.beginPath(); ctx.arc(x, y, (pr + 7) * S, 0, TAU); ctx.fill();
+    }
     // b45 bloom fold: the heart point-light shrinks to an inner accent —
     // the silhouette bloom above carries the body's glow now.
-    this.glow(x, y, p.radius * (objSeg ? 0.9 : 1.25) * beacon * gl, heartC, bodyA * (objSeg ? 0.4 : 0.6) * ga);
+    this.glow(x, y, pr * (objSeg ? 0.9 : 1.25) * beacon * gl, heartC, bodyA * (objSeg ? 0.4 : 0.6) * ga);
     ctx.globalAlpha = bodyA;
-    this.core(x + fx * p.radius * 0.4 * S, y + fy * p.radius * 0.4 * S, p.radius * 0.38, headC);
+    this.core(x + fx * pr * 0.4 * S, y + fy * pr * 0.4 * S, pr * 0.38, headC);
     ctx.globalAlpha = 1;
 
-    if (p.hp < p.maxHp) {
-      const frac = p.hp / p.maxHp;
-      ctx.strokeStyle = withAlpha('#ff2244', 0.75);
-      ctx.lineWidth = Math.max(1, 3 * S);
-      ctx.beginPath();
-      ctx.arc(x, y, (p.radius + 8) * S, -Math.PI / 2, -Math.PI / 2 + TAU * frac);
-      ctx.stroke();
-    }
+    // (b57 device call: the circular HP ring around the worm is gone — the
+    // player found it distracting. HP lives in the top bar now; below 10%
+    // the screen edges take over, in the Warden-warning language.)
   }
 
   drawEnemy(e, x, y, sx, sy) {
@@ -4793,25 +4862,26 @@ export class Renderer {
         corePx(ctx, mx, my, r * 0.18 * (0.8 + ready * 0.6), '#ffffff');
         break; }
       // ---- OCEAN (the SARDINE school) ----
-      case 'sardine': { // a small flat fish, facing its heading
+      // b57 (device): the old sardines were ROUND DISCS with a triangle
+      // stitched on behind — at phone scale a round thing + a small triangle
+      // reads "balloon", not "fish" (player: "looked like I and the enemies
+      // were balloons"). A real fish silhouette: pointed snout, wide flank,
+      // FORKED tail. The snout tip is the read — roundness is gone.
+      case 'sardine': {
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        const tx = x - c * r * 0.85, ty = y - s * r * 0.85;
-        fillPoly(ctx, triPts([tx, ty],
-          [tx - c * r * 0.6 - s * r * 0.5, ty - s * r * 0.6 + c * r * 0.5],
-          [tx - c * r * 0.6 + s * r * 0.5, ty - s * r * 0.6 - c * r * 0.5]), color, 0.9);
-        const body = discPts(x, y, r * 0.75);
+        const P = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
+        const body = [P(0.95, 0), P(0.3, -0.5), P(-0.4, -0.36), P(-1.15, -0.5),
+          P(-0.68, -0.08), P(-1.15, 0.5), P(-0.4, 0.36), P(0.3, 0.5)].map(([px, py]) => [px * r, py * r]);
         fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), edge);
-        corePx(ctx, x + c * r * 0.35, y + s * r * 0.35, r * 0.16, '#ffffff');
+        corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.15, '#ffffff'); // the eye
         break; }
-      case 'sardineDart': { // a slim fast fish, forked tail
+      case 'sardineDart': { // a slim fast fish — the dart reads by its long snout
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        const tx = x - c * r * 1.25, ty = y - s * r * 1.25;
-        fillPoly(ctx, triPts([tx, ty],
-          [tx - c * r * 0.7 - s * r * 0.55, ty - s * r * 0.7 + c * r * 0.55],
-          [tx - c * r * 0.35 + s * r * 0.2, ty - s * r * 0.35 - c * r * 0.2]), color, 0.9);
-        const body = discPts(x, y, r * 0.6);
+        const P = (lx, ly) => [x + lx * c - ly * s, y + lx * s + ly * c];
+        const body = [P(1.3, 0), P(0.35, -0.34), P(-0.5, -0.22), P(-1.45, -0.42),
+          P(-0.8, -0.06), P(-1.45, 0.42), P(-0.5, 0.22), P(0.35, 0.34)].map(([px, py]) => [px * r, py * r]);
         fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
-        corePx(ctx, x + c * r * 0.35, y + s * r * 0.35, r * 0.16, '#ffffff');
+        corePx(ctx, x + c * r * 0.6, y + s * r * 0.6, r * 0.14, '#ffffff');
         break; }
       case 'jelly': { // a jellyfish: a dome + 3 waving tentacles
         const body = discPts(x, y - r * 0.25, r * 0.9);
@@ -6069,16 +6139,40 @@ export class Renderer {
     }
 
     const frac = g.player.hp / g.player.maxHp;
-    // Not while absent (R37 QA M2): the shatter leaves hp ≤ 0 for 4s, and the
-    // red death-pulse is exactly the "about to die" language the shatter
-    // moment ("you shatter, not die") exists to replace.
-    if (g.mode === 'playing' && g.player.absentT <= 0 && frac < 0.4) {
+    // LOW HEALTH is below 25% (b57 device call: "25% should be classed as
+    // low health instead of 10"). Red border effects are RESERVED for this —
+    // the Warden pre-warning's red edge bands were removed the same call, so
+    // a red edge in this game now means exactly one thing: you are about to
+    // die. Not while absent (R37 QA M2): the shatter leaves hp ≤ 0 for 4s,
+    // and the red death-pulse is exactly the "about to die" language the
+    // shatter moment ("you shatter, not die") exists to replace.
+    if (g.mode === 'playing' && g.player.absentT <= 0 && frac < 0.25) {
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 300);
-      const a = (0.4 - frac) * (0.4 + 0.6 * pulse) * 0.9;
+      const a = (0.25 - frac) * (0.4 + 0.6 * pulse) * 1.44; // 1.44 = the old 0.4-scale peak, kept
       const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);
       grad.addColorStop(0, 'rgba(0,0,0,0)');
       grad.addColorStop(1, `rgba(255,34,68,${a})`);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    }
+    // The BORDER itself shades red — four linear edge bands (the Warden
+    // pre-warning's old language, now exclusive to low health): a pulse that
+    // BUILDS from 25% down to 0, faster and brighter as you empty. The
+    // circular HP ring is gone, so the border is the "about to die" signal.
+    if (g.mode === 'playing' && g.player.absentT <= 0 && frac < 0.25) {
+      const u = 1 - frac / 0.25; // 0 at 25% → 1 at 0%
+      const pulse = 0.55 + 0.45 * Math.sin(this.bgTime * (3 + 5 * u));
+      const wa = (0.12 + 0.30 * u) * pulse;
+      const band = Math.min(W, H) * 0.26;
+      const eg = (x0, y0, x1, y1) => {
+        const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, `rgba(255,82,82,${wa.toFixed(3)})`);
+        gr.addColorStop(1, 'rgba(255,82,82,0)');
+        return gr;
+      };
+      ctx.fillStyle = eg(0, 0, band, 0);            ctx.fillRect(0, 0, band, H);       // left
+      ctx.fillStyle = eg(W, 0, W - band, 0);        ctx.fillRect(W - band, 0, band, H); // right
+      ctx.fillStyle = eg(0, 0, 0, band);            ctx.fillRect(0, 0, W, band);         // top
+      ctx.fillStyle = eg(0, H, 0, H - band);        ctx.fillRect(0, H - band, W, band);  // bottom
     }
 
     if (g.flashA > 0.001) {
