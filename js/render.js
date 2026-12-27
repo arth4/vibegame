@@ -4208,15 +4208,43 @@ export class Renderer {
             P(-0.9, -0.1), P(-1.55, 0.68), P(-0.5, 0.52), P(0.4, 0.72)].map(([px, py]) => [px * RF, py * RF]);
           fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 1.6 * S), mixHex(bodyC, '#000000', 0.4), 0.95);
           if (i === 0) corePx(ctx, bx + c * RF * 0.6, by + s * RF * 0.6, rPx * 0.22, '#ffffff'); // the eye
-        } else if (pshp.segShape === 'ladybug') {        // THE LADYBUG — a spotted beetle
-          const a = p.facing;
-          const body = discPts(bx, by, rPx * 1.35);
-          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.3 * S), mixHex(bodyC, '#000000', 0.4), 0.9);
-          line(ctx, bx - Math.sin(a) * rPx * 1.2, by + Math.cos(a) * rPx * 1.2, bx + Math.sin(a) * rPx * 1.2, by - Math.cos(a) * rPx * 1.2, Math.max(0.7, 1.1 * S), mixHex(bodyC, '#000000', 0.4), 0.8);
-          const spot = mixHex(bodyC, '#000000', 0.55);
-          for (const [ox, oy] of [[-0.55, -0.45], [0.55, -0.45], [-0.6, 0.4], [0.6, 0.4]])
-            corePx(ctx, bx + ox * rPx, by + oy * rPx, rPx * 0.2, spot, 0.9);
-          corePx(ctx, bx + Math.cos(a) * rPx * 0.85, by + Math.sin(a) * rPx * 0.85, rPx * 0.22, segC, 0.95); // b45: accent
+        } else if (pshp.segShape === 'ladybug') {        // THE LADYBUG — R59.1 (device): "looked like a
+          // button, and three balls of light turned while I moved". The
+          // re-shoot found the real constraint: the trail segments are SMALL
+          // (sc 0.72/0.5, 3-6px behind) while the head is the BIG segment —
+          // a three-part beetle with a big elytra at the back can't exist.
+          // So the beetle wears its whole identity on the head segment: the
+          // big spotted ELYTRA with the dark head-cap + white eyes +
+          // antennae up front; the small trail segments sit hidden under the
+          // body and contribute only their trailing bloom (the light tail).
+          // One beetle, not three buttons.
+          const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const dark = mixHex(bodyC, '#000000', 0.6);
+          if (i === 0) {                                  // elytra + head-cap (the whole beetle)
+            const el = discPts(bx, by, rPx * 1.25);
+            fillPoly(ctx, el, bodyC); strokePoly(ctx, el, Math.max(0.9, 1.4 * S), mixHex(bodyC, '#000000', 0.45), 0.95);
+            // the wing seam, front to back
+            line(ctx, bx + c * rPx * 1.2, by + s * rPx * 1.2, bx - c * rPx * 1.2, by - s * rPx * 1.2,
+              Math.max(0.7, 1.1 * S), mixHex(bodyC, '#000000', 0.5), 0.85);
+            const spot = mixHex(bodyC, '#000000', 0.6);  // 4 spots off the suture
+            for (const [ax, lat] of [[-0.3, -0.8], [0.2, -0.55], [-0.6, 0.7], [0.05, 0.6]])
+              corePx(ctx, bx + c * rPx * ax - s * rPx * lat, by + s * rPx * ax + c * rPx * lat, rPx * 0.2, spot, 0.95);
+            // the head-cap: a dark disc at the front edge, white eyes, antennae
+            const hc = discPts(bx + c * rPx * 0.75, by + s * rPx * 0.75, rPx * 0.55);
+            fillPoly(ctx, hc, dark); strokePoly(ctx, hc, Math.max(0.6, 1.0 * S), mixHex(dark, '#000000', 0.4), 0.9);
+            for (const off of [-1, 1])
+              corePx(ctx, bx + c * rPx * 0.95 - s * off * rPx * 0.3, by + s * rPx * 0.95 + c * off * rPx * 0.3, rPx * 0.14, '#ffffff', 0.95);
+            for (const off of [-1, 1])
+              line(ctx, bx + c * rPx * 1.2 - s * off * rPx * 0.25, by + s * rPx * 1.2 + c * off * rPx * 0.25,
+                bx + c * rPx * 1.8 - s * off * rPx * 0.5, by + s * rPx * 1.8 + c * off * rPx * 0.5,
+                Math.max(0.5, 0.8 * S), dark, 0.9);
+          } else if (i === 1) {                           // rear collar — under the body, its bloom is the tail glow
+            const pr = discPts(bx, by, rPx * 1.2);
+            fillPoly(ctx, pr, dark);
+          } else {                                        // the tail tip
+            const tl = discPts(bx, by, rPx);
+            fillPoly(ctx, tl, withAlpha(bodyC, 0.85));
+          }
         } else if (pshp.segShape === 'hero') {           // THE HERO — a spear-bearing figure
           if (i === 0) {
             // R43 FE fold #1: the v1 (thin 1.3S spear + tiny torso + a white
