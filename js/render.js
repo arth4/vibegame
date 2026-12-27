@@ -257,7 +257,18 @@ const NEON_SKIN = {
   warden: { spore: '#8fb4ff', ring: '#0a0c18', void: '#05060e' },
   mote: '#a5ec82',
   relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
-  shape: { warden: { object: 'neonRing' } },
+  // R58.9 AC rework #3: the row was "blue dot, pink dot, green triangle,
+  // purple hexagon-with-a-pupil" — zero referents in a world made of
+  // tubes, and the hexagon read as a baby Warden. Now the row speaks
+  // BROKEN NEON, the Warden's own language: a bent tube, a zig-zag
+  // filament, a cracked ring (no pupil), a spiked node with a hot mouth.
+  shape: {
+    warden: { object: 'neonRing' },
+    mote: { tube: true, pulse: 0.2, noCore: true, tailN: 3, tailGap: 6, tailWig: 3 },
+    dart: { zig: true },
+    husk: { ringGap: 0.5, spin: 0.3, noCore: true, cracked: true },
+    spitter: { sides: 5, spikeLen: 0.5, mouthGlow: 1.3 },
+  },
 };
 const SKINS = {
   ember: {
@@ -266,7 +277,12 @@ const SKINS = {
     // the field's own orange and "what is hunting me" went soft. A ~130°
     // hue break off the field keeps the red hazard language while the
     // Warden (hue 0, size, telegraph) stays the loudest thing in the cave.
-    enemy: { mote: '#ff5a6a', dart: '#ff4457', husk: '#e03a52', spitter: '#ff7080' },
+    // R58.9 AC rework #4: the row was monochrome red (the Warden's own
+    // channel) — threat read by size alone. Three separable channels now,
+    // each a real referent: a WHITE-HOT spark (mote), the crimson dart +
+    // spitter (the fast ones keep the hazard hue), an ASH-GREY husk
+    // (the heavy cinder).
+    enemy: { mote: '#ffe9d2', dart: '#ff4457', husk: '#a89a8c', spitter: '#ff7080' },
     enemyGlow: 0.6, // R56 device fold: tighten the swarm bloom so the ANGULAR form reads (was a glowy-blob at 3.1×)
     // R40 Art fix: the R39 ring (hue 20°, L255 9.9) measured ΔL −1.3 vs the
     // Warden's own red glow — a band with no edge. Mineral-vein teal keeps
@@ -417,7 +433,7 @@ const SKINS = {
       mote: { object: 'gummy' },      dart: { object: 'candyArrow' },
       husk: { object: 'lollipop' },   spitter: { object: 'wrap' },
       warden: { object: 'candyStriped' },
-      player: { segShape: 'gummy', tailStretch: 1.1, tailWide: 1.1 },
+      player: { segShape: 'gummy', tailStretch: 1.1, tailWide: 1.1, bold: 1.3 },
       proj: { stretchMul: 1.15, wideMul: 1.1, form: 'gummyShot' },
       pickup: { object: 'wrapCandy', ring: true },  // R56 AC fold: confetti floods the pickup channel — a ring escapes it
       portal: { object: 'candyGate' },
@@ -501,7 +517,7 @@ const SKINS = {
       mote: { object: 'aphid' },      dart: { object: 'mite' },
       husk: { object: 'worm' },       spitter: { object: 'beetle' },
       warden: { object: 'hornet' },
-      player: { segShape: 'ladybug', tailStretch: 1.0 },
+      player: { segShape: 'ladybug', tailStretch: 1.0, bold: 1.3 },
       proj: { stretchMul: 1.1, wideMul: 1.1, form: 'seedShot' },
       pickup: { object: 'berry', ring: true },  // R56 AC fold: the pollen field floods the pickup channel (same as candy's confetti) — a ring escapes it
       portal: { object: 'flowerGate' },
@@ -541,7 +557,7 @@ const SKINS = {
       mote: { object: 'crumb' },      dart: { object: 'sugar' },
       husk: { object: 'cookie' },     spitter: { object: 'pepper' },
       warden: { object: 'spoon' },
-      player: { segShape: 'ant', tailStretch: 1.0 },
+      player: { segShape: 'ant', tailStretch: 1.0, bold: 1.35 },
       proj: { stretchMul: 1.1, wideMul: 1.1, form: 'cubeShot' },
       pickup: { object: 'sugarCube' },
       portal: { object: 'plateGate' },
@@ -712,7 +728,7 @@ const SKINS = {
       mote: { object: 'midge' },        dart: { object: 'mosquito' },
       husk: { object: 'gnat' },          spitter: { object: 'sporeMoth' },
       warden: { object: 'heron' },
-      player: { segShape: 'firefly', tailStretch: 0.9 },
+      player: { segShape: 'firefly', tailStretch: 0.9, bold: 1.3 },
       proj: { stretchMul: 1.0, wideMul: 1.0, form: 'sparkShot' },
       pickup: { object: 'glowMushroom' },
       portal: { object: 'lilyGate' },
@@ -737,7 +753,7 @@ const SKINS = {
       mote: { object: 'prism' },        dart: { object: 'shardDart' },
       husk: { object: 'geodeChunk' },    spitter: { object: 'crystalSpit' },
       warden: { object: 'gemCore' },
-      player: { segShape: 'shard', tailStretch: 1.1 },
+      player: { segShape: 'shard', tailStretch: 1.1, bold: 1.3 },
       proj: { stretchMul: 1.15, wideMul: 0.7, form: 'sliverShot' },
       pickup: { object: 'gemSliver' },
       portal: { object: 'geodeGate' },
@@ -4130,7 +4146,11 @@ export class Renderer {
         // R42 object player shapes — THE GUMMY / THE COMET / THE PACKET.
         // The head (i===0) wears the identity at 1.35× so its silhouette
         // reaches well past the tight 1.7× rim; the trail wears it smaller.
-        const rPx = r * S * (i === 0 ? 1.35 : 1);         // CSS px
+        // R58.9 AC rework #6 (the faint-protagonist sweep): per-skin `bold`
+        // lifts the HEAD only (the trail keeps its scale) so a washed-out
+        // world's player is a BODY you can follow. DRAW-only: the sim
+        // radius and every hitbox stay untouched.
+        const rPx = r * S * (i === 0 ? 1.35 * (pshp.bold ?? 1) : 1);         // CSS px
         const segC = i === 0 ? coreC : bodyC;
         const segEdge = mixHex(segC, '#000000', 0.35);
         const t = this.bgTime;
@@ -4167,12 +4187,17 @@ export class Renderer {
           // silhouette. The v1 body was a round disc — "looked like a balloon"
           // on the phone. Now: pointed snout, wide flank, forked tail. The
           // snout leads, so the worm reads as swimming, not rolling.
+          // R58.9 AC rework #2b: the faintest protagonist in the grid —
+          // "a faint pink wisp". The body was drawn at the segment radius;
+          // now at 1.3× (snout 1.35r → 1.75r) with a bolder edge, so the
+          // gold fish is a BODY you can track, not a wisp.
           const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+          const RF = rPx * 1.3;
           const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
           const body = [P(1.35, 0), P(0.4, -0.72), P(-0.5, -0.52), P(-1.55, -0.68),
-            P(-0.9, -0.1), P(-1.55, 0.68), P(-0.5, 0.52), P(0.4, 0.72)].map(([px, py]) => [px * rPx, py * rPx]);
-          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), mixHex(bodyC, '#000000', 0.35), 0.9);
-          if (i === 0) corePx(ctx, bx + c * rPx * 0.6, by + s * rPx * 0.6, rPx * 0.2, '#ffffff'); // the eye
+            P(-0.9, -0.1), P(-1.55, 0.68), P(-0.5, 0.52), P(0.4, 0.72)].map(([px, py]) => [px * RF, py * RF]);
+          fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 1.6 * S), mixHex(bodyC, '#000000', 0.4), 0.95);
+          if (i === 0) corePx(ctx, bx + c * RF * 0.6, by + s * RF * 0.6, rPx * 0.22, '#ffffff'); // the eye
         } else if (pshp.segShape === 'ladybug') {        // THE LADYBUG — a spotted beetle
           const a = p.facing;
           const body = discPts(bx, by, rPx * 1.35);
@@ -4591,9 +4616,22 @@ export class Renderer {
       case 'mote': {
         const shp = shape.mote || {};
         const pulse = 1 + (shp.pulse ?? 0.1) * Math.sin(e.t * (shp.pulseSpeed ?? 5));
-        if (shp.spikes) this.star(x, y, shp.spikes, r * 0.7 * pulse * (1 + shp.spikeLen), r * 0.5 * pulse, e.angle, color, 0.95);
-        else this.core(x, y, r * 0.7 * pulse, color);
-        this.core(x, y, r * 0.4, '#ffffff'); // the white anchor dot: universal enemy cue
+        if (shp.tube) { // R58.9 AC (neon): a BENT TUBE — the world's own
+          // material. The row was dots + a triangle: zero referents in a
+          // world made of tubes. The hot white TIPS carry the "alive" cue.
+          const a2 = e.angle + Math.sin(e.t * 1.7) * 0.25, c2 = Math.cos(a2), s2 = Math.sin(a2);
+          const q = (lx, ly) => [x + (lx * c2 - ly * s2) * r * S, y + (lx * s2 + ly * c2) * r * S];
+          const p0 = q(-1.15, 0), p1 = q(0.1, 0), p2 = q(0.45, -1.05);
+          ctx.strokeStyle = withAlpha(color, 0.95); ctx.lineCap = 'round';
+          ctx.lineWidth = Math.max(1.5, 3.4 * S * pulse);
+          ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.stroke();
+          this.core(p0[0], p0[1], r * 0.3 * pulse, '#ffffff');
+          this.core(p2[0], p2[1], r * 0.3 * pulse, '#ffffff');
+        } else {
+          if (shp.spikes) this.star(x, y, shp.spikes, r * 0.7 * pulse * (1 + shp.spikeLen), r * 0.5 * pulse, e.angle, color, 0.95);
+          else this.core(x, y, r * 0.7 * pulse, color);
+          if (!shp.noCore) this.core(x, y, r * 0.4, '#ffffff'); // the white anchor dot: universal enemy cue
+        }
         if (shp.blob) { // ink blotch: a drifting sub-dot (blotchy, not spiky)
           ctx.globalAlpha = 0.6;
           this.core(x + Math.cos(e.t * 1.3) * r * 0.5 * S, y + Math.sin(e.t * 1.3) * r * 0.5 * S, r * 0.42, color);
@@ -4620,6 +4658,20 @@ export class Renderer {
       }
       case 'dart': {
         const shp = shape.dart || {};
+        if (shp.zig) { // R58.9 AC (neon): ZIG-ZAG FILAMENT — a lightning
+          // bolt on the trace; the dart's triangle had no referent in a
+          // world of tubes. The leading tip carries the "alive" cue.
+          const c = Math.cos(e.angle), s = Math.sin(e.angle);
+          const q = (lx, ly) => [x + (lx * c - ly * s) * r * S, y + (lx * s + ly * c) * r * S];
+          const z = [q(-1.5, 0), q(-0.6, -0.55), q(0.3, 0.45), q(1.4, 0)];
+          ctx.strokeStyle = withAlpha(color, 0.95); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.lineWidth = Math.max(1.2, 2.6 * S);
+          ctx.beginPath(); ctx.moveTo(z[0][0], z[0][1]);
+          for (let i = 1; i < 4; i++) ctx.lineTo(z[i][0], z[i][1]);
+          ctx.stroke();
+          this.core(z[3][0], z[3][1], r * 0.35, '#ffffff');
+          break;
+        }
         const lenM = shp.dartLen ?? 1, widM = shp.dartWid ?? 1;
         ctx.save(); ctx.translate(x, y); ctx.rotate(e.angle);
         ctx.globalCompositeOperation = 'lighter'; // the body wears the world's skin
@@ -4653,7 +4705,7 @@ export class Renderer {
           ctx.lineWidth = Math.max(0.5, 1.4 * S);
           this.poly(x, y, r * 0.78, (shp.sides ?? 6) + 1, rot + 0.4); ctx.stroke();
         }
-        this.core(x, y, r * 0.7, '#ffffff');
+        if (!shp.noCore) this.core(x, y, r * 0.7, '#ffffff'); // R58.9: neon's cracked ring drops the pupil (it read as a baby Warden)
         if (shp.cracked !== false) { // cracked core (frost/abyss: no crack)
           const cc = mixHex(color, '#ffffff', 0.5);
           ctx.strokeStyle = withAlpha(cc, 0.6);
@@ -4849,15 +4901,27 @@ export class Renderer {
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.5 * S), edge);
         corePx(ctx, x + Math.cos(e.angle) * r * 1.2, y + Math.sin(e.angle) * r * 1.2, r * 0.25, '#ffffff');
         break; }
-      case 'lollipop': { // disc + 3-arc swirl + stick, slowly rotating
+      case 'lollipop': { // R58.9 AC rework #1: THREAT, NOT TREAT — the smooth
+        // disc + gloss sticker was the pickup's "food" language and the
+        // row's one-tap miscue. Now: a jagged hard edge (the smooth disc is
+        // the treat's tell), a DARK warning swirl (not the light decorative
+        // one), and EYES — the campaign's "eye = alive" grammar — where the
+        // gloss sticker was. The stick stays: lollipop is a good referent;
+        // "food" now belongs to the smooth, ringed, warm pickup alone.
         const rot = t * 0.22;
         line(ctx, x, y + r * 1.0, x, y + r * 1.8, Math.max(1, 2 * S), edge);
-        const body = discPts(x, y, r * 1.05);
-        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 2 * S), edge);
-        strokeArc(ctx, x, y, r * 0.68, rot, rot + 4.2, Math.max(1, 1.5 * S), light, 0.9, false);
-        strokeArc(ctx, x, y, r * 0.44, rot * 1.3 + 1, rot * 1.3 + 5.2, Math.max(1, 1.5 * S), light, 0.9, false);
-        strokeArc(ctx, x, y, r * 0.22, rot * 1.6 + 2, rot * 1.6 + 6.0, Math.max(1, 1.2 * S), light, 0.9, false);
-        corePx(ctx, x - r * 0.35, y - r * 0.4, r * 0.2, '#ffffff');
+        const jag = [];
+        for (let i = 0; i < 10; i++) {
+          const a = rot * 0.4 + (i / 10) * Math.PI * 2;
+          jag.push([x + Math.cos(a) * r * (i % 2 === 0 ? 1.12 : 0.84),
+                    y + Math.sin(a) * r * (i % 2 === 0 ? 1.12 : 0.84)]);
+        }
+        fillPoly(ctx, jag, color); strokePoly(ctx, jag, Math.max(0.75, 2 * S), edge);
+        strokeArc(ctx, x, y, r * 0.55, rot, rot + 4.2, Math.max(1, 1.5 * S), edge, 0.9, false);
+        corePx(ctx, x - r * 0.35, y - r * 0.12, r * 0.2, '#ffffff');
+        corePx(ctx, x - r * 0.35, y - r * 0.12, r * 0.09, edge);
+        corePx(ctx, x + r * 0.35, y - r * 0.12, r * 0.2, '#ffffff');
+        corePx(ctx, x + r * 0.35, y - r * 0.12, r * 0.09, edge);
         break; }
       case 'wrap': { // wrapped candy: twist end + body + mouth (white anchor)
         const a = e.angle, bx = x - Math.cos(a) * r * 0.8, by = y - Math.sin(a) * r * 0.8;
@@ -5024,16 +5088,27 @@ export class Renderer {
         corePx(ctx, x + c * r * 0.5, y + s * r * 0.5, r * 0.2, '#ffffff');
         break; }
       // ---- MYTH (the SHADOW harpies) ----
-      case 'shadow': { // a wisp of shadow: a teardrop with a trailing tail
+      case 'shadow': { // R58.9 AC rework #5: the small shadow DISC read as a
+        // blue blob — it gets the golem treatment the marble cube already
+        // had: a CHIPPED STONE body (irregular chipped pentagon) with an
+        // EYE (the "alive" cue), the wisp tail kept as a low-alpha trail.
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
         fillPoly(ctx, triPts([x - c * r * 1.3, y - s * r * 1.3],
           [x - c * r * 0.2 - s * r * 0.6, y - s * r * 0.2 + c * r * 0.6],
-          [x - c * r * 0.2 + s * r * 0.6, y - s * r * 0.2 - c * r * 0.6]), color, 0.5);
-        const body = discPts(x, y, r * 0.65);
-        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
-        corePx(ctx, x + c * r * 0.3, y + s * r * 0.3, r * 0.16, '#ffffff');
+          [x - c * r * 0.2 + s * r * 0.6, y - s * r * 0.2 - c * r * 0.6]), color, 0.4);
+        const pts = [];
+        for (let i = 0; i < 5; i++) {
+          const aa = a + i * TAU / 5;
+          pts.push([x + Math.cos(aa) * r * (0.72 + 0.3 * Math.abs(Math.sin(i * 2.7 + 1.3))),
+                    y + Math.sin(aa) * r * (0.72 + 0.3 * Math.abs(Math.sin(i * 2.7 + 1.3)))]);
+        }
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.4 * S), edge, 0.9);
+        corePx(ctx, x + c * r * 0.26, y + s * r * 0.26, r * 0.18, '#ffffff');
+        corePx(ctx, x + c * r * 0.26, y + s * r * 0.26, r * 0.08, mixHex(color, '#000000', 0.55));
         break; }
-      case 'harpy': { // a winged shadow: body + two wing triangles
+      case 'harpy': { // R58.9: the winged shadow's round body was the second
+        // blob — now a CHIPPED STONE with an eye under the flapping wings
+        // (the wings are the referent; the body says stone).
         const a = e.angle, c = Math.cos(a), s = Math.sin(a), flap = 0.5 + 0.5 * Math.sin(t * 9);
         for (const off of [-1, 1]) {
           const wx = x - s * off * r * 0.4, wy = y + c * off * r * 0.4;
@@ -5041,9 +5116,15 @@ export class Renderer {
             [wx - c * r * 0.9 - s * off * r * (0.5 + flap * 0.5), wy - s * r * 0.9 + c * off * r * (0.5 + flap * 0.5)],
             [wx - c * r * 0.4 + s * off * r * 0.3, wy - s * r * 0.4 - c * off * r * 0.3]), color, 0.8);
         }
-        const body = discPts(x, y, r * 0.55);
-        fillPoly(ctx, body, color); strokePoly(ctx, body, Math.max(0.75, 1.2 * S), edge);
-        corePx(ctx, x + c * r * 0.3, y + s * r * 0.3, r * 0.14, '#ffffff');
+        const pts = [];
+        for (let i = 0; i < 5; i++) {
+          const aa = a + i * TAU / 5;
+          pts.push([x + Math.cos(aa) * r * (0.66 + 0.26 * Math.abs(Math.sin(i * 2.4 + 0.7))),
+                    y + Math.sin(aa) * r * (0.66 + 0.26 * Math.abs(Math.sin(i * 2.4 + 0.7)))]);
+        }
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, 1.3 * S), edge, 0.9);
+        corePx(ctx, x + c * r * 0.28, y + s * r * 0.28, r * 0.16, '#ffffff');
+        corePx(ctx, x + c * r * 0.28, y + s * r * 0.28, r * 0.07, mixHex(color, '#000000', 0.55));
         break; }
       case 'golem': { // a blocky marble golem: a square body + a square head
         const rot = 0.12 * Math.sin(t * 0.6);
@@ -5054,14 +5135,22 @@ export class Renderer {
         corePx(ctx, x - r * 0.18, y - r * 0.78, r * 0.12, '#ffffff');
         corePx(ctx, x + r * 0.18, y - r * 0.78, r * 0.12, '#ffffff');
         break; }
-      case 'trident': { // a trident: a shaft + three prongs
+      case 'trident': { // R58.9 AC rework #5: the thin shaft + prongs read as
+        // "a bare line" — the line keeps its velocity but says what it is:
+        // a MARBLE SPEAR with a solid stone head, a thicker shaft, and
+        // fletch ticks at the tail.
         const a = e.angle, c = Math.cos(a), s = Math.sin(a);
-        line(ctx, x - c * r * 1.1, y - s * r * 1.1, x + c * r * 0.7, y + s * r * 0.7, Math.max(1, 2 * S), color, 0.9);
-        for (const off of [-1, 0, 1]) {
-          const px = x + c * r * 0.7 - s * off * r * 0.45, py = y + s * r * 0.7 + c * off * r * 0.45;
-          line(ctx, px, py, px + c * r * 0.5, py + s * r * 0.5, Math.max(1, 2 * S), light, 0.95);
+        const tip = [x + c * r * 1.5, y + s * r * 1.5];
+        const hb = [x + c * r * 0.35, y + s * r * 0.35];
+        const tail = [x - c * r * 1.2, y - s * r * 1.2];
+        line(ctx, tail[0], tail[1], hb[0], hb[1], Math.max(1.2, 2.6 * S), color, 0.95);
+        const head = triPts(tip, [hb[0] - s * r * 0.42, hb[1] + c * r * 0.42], [hb[0] + s * r * 0.42, hb[1] - c * r * 0.42]);
+        fillPoly(ctx, head, light, 0.95);
+        strokePoly(ctx, head, Math.max(0.75, 1.2 * S), edge, 0.9);
+        for (const off of [-1, 1]) { // the fletch
+          line(ctx, tail[0], tail[1], tail[0] - c * r * 0.4 - s * off * r * 0.35,
+            tail[1] - s * r * 0.4 + c * off * r * 0.35, Math.max(0.7, 1.2 * S), color, 0.8);
         }
-        corePx(ctx, x + c * r * 1.15, y + s * r * 1.15, r * 0.18, '#ffffff');
         break; }
       // ---- PANTRY (the CRUMB swarm) ----
       case 'crumb': { // a food crumb: a small irregular chunk
@@ -5729,18 +5818,33 @@ export class Renderer {
       fillPoly(ctx, roundedRectPts(x, y, r * 1.3, r * 0.3, r * 0.1), light, 0.9);
       fillPoly(ctx, roundedRectPts(x, y, r * 0.3, r * 1.3, r * 0.1), light, 0.9);
       corePx(ctx, x, y, r * 0.3, '#ffffff');
-    } else if (obj === 'shark') { // THE GREAT WHITE — a long shark, head toward you
+    } else if (obj === 'shark') { // THE GREAT WHITE — R58.9 AC rework #2:
+      // the straight shark silhouette always faced down the fight axis and
+      // stacked into a "hazard column" in every still. Now the bodyline
+      // ARCHES along its length (the leviathan's non-zero-arch principle):
+      // head straight, the curve grows toward the tail, a wobble breathes
+      // the depth — a shark in the still, alive in motion.
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
       const L = r * 1.5;
+      // The offset must beat the body's HALF-WIDTH (0.5r) mid-body or the
+      // curve is swallowed by the slab (re-shoot caught it) — 1.0r max.
+      const arch = (lx) => {
+        const u = lx / L; // 1.1 head → -1.4 tail
+        const f = Math.min(1.15, Math.max(0.15, (1.05 - u) / 2));
+        return Math.sin(0.85 + 0.75 * ((1.05 - u) / 2.15) + 0.35 * Math.sin(t * 1.6 - u * 0.9)) * r * 1.0 * f;
+      };
       const body = [[L * 1.1, 0], [L * 0.5, r * 0.5], [-L * 0.9, r * 0.32], [-L * 1.05, 0],
-                    [-L * 0.9, -r * 0.32], [L * 0.5, -r * 0.5]];
+                    [-L * 0.9, -r * 0.32], [L * 0.5, -r * 0.5]].map(([bx2, by2]) => [bx2, by2 + arch(bx2)]);
       fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(1, 2.5 * S), edgeC);
-      const dorsal = triPts([-L * 0.1, -r * 0.3], [L * 0.2, -r * 0.95], [L * 0.55, -r * 0.28]);
+      const dorsal = triPts([-L * 0.1, -r * 0.3 + arch(-L * 0.1)], [L * 0.2, -r * 0.95 + arch(L * 0.2)], [L * 0.55, -r * 0.28 + arch(L * 0.55)]);
       fillPoly(ctx, dorsal, bodyC); strokePoly(ctx, dorsal, Math.max(1, 2 * S), edgeC);
-      const tail = triPts([-L * 0.9, 0], [-L * 1.4, -r * 0.55], [-L * 1.4, r * 0.42]);
+      const tail = triPts([-L * 0.9, arch(-L * 0.9)], [-L * 1.4, -r * 0.55 + arch(-L * 1.4)], [-L * 1.4, r * 0.42 + arch(-L * 1.4)]);
       fillPoly(ctx, tail, bodyC); strokePoly(ctx, tail, Math.max(1, 2 * S), edgeC);
-      corePx(ctx, L * 0.7, -r * 0.16, r * 0.14, '#ffffff');
-      for (let i = 0; i < 3; i++) line(ctx, L * 0.2 - i * r * 0.2, -r * 0.3, L * 0.2 - i * r * 0.2, r * 0.2, Math.max(0.8, 1.2 * S), edgeC, 0.6);
+      corePx(ctx, L * 0.7, -r * 0.16 + arch(L * 0.7), r * 0.14, '#ffffff');
+      for (let i = 0; i < 3; i++) {
+        const gx = L * 0.2 - i * r * 0.2, ga = arch(gx);
+        line(ctx, gx, -r * 0.3 + ga, gx, r * 0.2 + ga, Math.max(0.8, 1.2 * S), edgeC, 0.6);
+      }
       ctx.restore();
     } else if (obj === 'hornet') { // THE HORNET — a big striped wasp, head toward you
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
@@ -5891,29 +5995,50 @@ export class Renderer {
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
       const und = t * 2.0;
       const sp = (skW && skW.spore) || '#7fe8d0';
-      // dorsal spikes (under the body): small, along the back
+      // R58.9 AC rework #2 + R59 re-shoot: the old tight wave stacked the
+      // 6 discs into a jagged PILLAR in any still — "a hazard totem, not a
+      // fish". Now a true arch: head runs straight (the maw leads), curve
+      // grows toward the tail. Two still-frame traps, both caught by
+      // re-shoots: (1) a pure-sin curve crosses flat twice per cycle —
+      // so a CONSTANT arch angle (1.25s + 0.9, sin always >= 0.78) with
+      // the wobble modulating depth (±0.55 rad) — it breathes, never
+      // straightens; (2) the arch must beat the disc radius or the S gets
+      // swallowed by the body width — hence the slim body (0.46r head)
+      // and amplitude 0.12r → 0.97r head-to-tail.
+      const curve = (s) => Math.sin(1.25 * s + 0.9 + 0.55 * Math.sin(und * 0.8 - s * 1.8)) * r * (0.12 + 0.85 * s);
+      // dorsal spikes (under the body): small, along the back — the base
+      // sits OUTSIDE the slimmed body edge so the tips still read (R59)
       for (let i = 1; i <= 4; i++) {
         const s = i / 5;
-        const bx = r * (0.55 - s * 1.75), by = Math.sin(und - s * 2.4) * r * 0.2 * s;
-        const h = r * (0.34 - s * 0.05), hb = by - r * 0.26 * s;
+        const bx = r * (0.55 - s * 1.75), by = curve(s);
+        const h = r * (0.34 - s * 0.05), hb = by - r * (0.4 + 0.18 * s);
         fillPoly(ctx, triPts([bx - r * 0.14, hb], [bx, hb - h], [bx + r * 0.14, hb]), sp, 0.85);
       }
-      // body: 6 discs, tail → head (so the head draws last, on top)
+      // body: 6 discs, tail → head (so the head draws last, on top).
+      // R59: slimmer (0.62 → 0.46 head) — a snake, not a pillar; the
+      // slimmer body lets the arch read as an S instead of a column.
       for (let i = 5; i >= 0; i--) {
         const s = i / 5;
-        const bx = r * (0.7 - s * 1.9), by = Math.sin(und - s * 2.4) * r * 0.2 * s;
-        const seg = discPts(bx, by, r * (0.62 - s * 0.09));
+        const bx = r * (0.7 - s * 1.9), by = curve(s);
+        const seg = discPts(bx, by, r * (0.46 - s * 0.09));
         fillPoly(ctx, seg, bodyC); strokePoly(ctx, seg, Math.max(1, 2.2 * S), edgeC);
       }
       // the tail fin — a broad wedge past the last segment
-      const tx = r * (0.7 - 1.9), ty = Math.sin(und - 2.4) * r * 0.2;
+      const tx = r * (0.7 - 1.9), ty = curve(1);
       const tail = triPts([tx, ty],
-        [tx - r * 0.55, ty - r * 0.5 + Math.cos(und - 2.4) * r * 0.25],
-        [tx - r * 0.55, ty + r * 0.5 + Math.cos(und - 2.4) * r * 0.25]);
+        [tx - r * 0.55, ty - r * 0.5 + Math.cos(und * 0.8 - 3.1) * r * 0.25],
+        [tx - r * 0.55, ty + r * 0.5 + Math.cos(und * 0.8 - 3.1) * r * 0.25]);
       fillPoly(ctx, tail, bodyC); strokePoly(ctx, tail, Math.max(1, 2 * S), edgeC);
-      // the maw (bright, forward) + the eye (white, up)
-      corePx(ctx, r * 0.98, r * 0.18, r * 0.16, light, 0.95);
-      corePx(ctx, r * 0.82, -r * 0.32, r * 0.11, '#ffffff');
+      // the maw (bright, forward) + the eye (white, up) + GILLS — three
+      // short slashes on the neck behind the eye: the b57 gill lines
+      // stayed, the silhouette now says fish first, hazard never.
+      // (R59: re-anchored to the slimmed head, 0.46r.)
+      corePx(ctx, r * 0.6, r * 0.12, r * 0.16, light, 0.95);
+      corePx(ctx, r * 0.42, -r * 0.26, r * 0.11, '#ffffff');
+      for (let i = 0; i < 3; i++) {
+        const gx = r * (0.14 + i * 0.13);
+        line(ctx, gx, -r * 0.15, gx + r * 0.05, r * 0.13, Math.max(1, 1.4 * S), edgeC, 0.85, false);
+      }
       ctx.restore();
     } else if (obj === 'glacier') { // THE GLACIER — a crown of jagged ice shards
       // b44 rep pass (Art Critic): the 12-spike orb read "a pink sun — the
