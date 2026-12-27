@@ -18,7 +18,7 @@ import { wardenPhasePlan } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
-import { SKINS, NEON_SKIN, BEATS, NEAR_DUST, BG_MOTES } from '../js/render.js';
+import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
 import { measureAll } from './size-probe.mjs';
 
@@ -1248,103 +1248,84 @@ function checkState(g) {
   console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params, enemy-size floor (hitbox + perceived, N.2) — all asserted`);
 }
 
-// Case O — the parallax reference (R54 PLAYER DIRECTIVE, device): "again
-// there is only one distant parallax background so there is no reference
-// frame, this has become a recurring error… there should always be a close
-// parallax layer to give the players movement a reference to compare to" +
-// "add a check for it and test all current and future themes."
-// The close reference is NEAR_DUST — the CLOSEST band, at exactly z = 1.0
-// (world speed — R59.8: the layer closest to 1 in every theme sits at 1,
-// the true 1:1 reference), above the far-dust 0.15-0.5 band, drawn in the
-// background (R59.8: "make it background"). R59.7 player directive (device):
-// "no parallax may move faster than the player relative to enemies —
-// parallax should only slow layers, never increase" — the R47 fly-past cue
-// (z > 1) is retired; 1.0 is the ceiling AND the near layer's place. It
-// must be VISIBLE per world: env.near.alpha, floor 0.28 (below that it is
-// sub-perception on the dark worlds). And a FAR band (ground z ≤ 0.12)
-// must exist to compare against: near only means something when far is
-// there.
+// Case O — the parallax reference (R54 PLAYER DIRECTIVE, device: "there
+// should always be a close parallax layer to give the players movement a
+// reference to compare to… add a check for it and test all current and
+// future themes"), now the SOLID FLOOR contract (b59.22 player directive:
+// the parallax solid-floor rework — R59.14's "the thing the player is
+// actually standing on" taken to its end). The close reference is no
+// longer a generic dust layer (NEAR_DUST + the env `near:` key are
+// deleted) — it is the GROUND ITSELF: the whole ground stack of every
+// world sits at exactly z = 1.0 (world speed). The player stands on the
+// floor, so the floor moves 1:1 with the world; that is the true
+// reference the eye measures its own speed against (R59.8's "a background
+// layer with z=1" — the ground is that background layer, in every theme,
+// whole stack, not just the topmost). The FAR band is BG_MOTES
+// (z 0.15-0.5, soft, env.dust) — near only reads against far. R59.7's
+// ceiling still holds: 1.0 is the ceiling AND the floor's place.
 {
-  assert(Array.isArray(NEAR_DUST) && NEAR_DUST.length >= 20, 'O: NEAR_DUST — the close parallax layer exists');
-  // R59.8 (device): "always make sure there is at least 1 background layer
-  // with z=1 so the player can get a true reference from that" → "just
-  // check each theme for the closest layer to 1 and set it to 1 (if
-  // multiple at same then do them both)". NEAR_DUST is the layer closest
-  // to 1 in every theme, so the WHOLE layer sits at exactly z = 1.0:
-  // world speed, the 1:1 reference. Without it the eye has nothing to
-  // measure its own speed against. (R59.7's ceiling still holds — 1.0 is
-  // the ceiling: parallax never speeds a layer UP, and 1.0 is the closest
-  // layer's place, not an overshoot.)
-  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z === 1.0,
-    `O: NEAR_DUST mote z ${m.z} === 1.0 — the near layer IS the world-speed reference`);
   for (const w of CFG.themes.active) {
     const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
-    // b57 (device): the 0.12-0.18 band proved sub-perception on a real phone
-    // ("wasn't a nearby parallax layer ... too subtle?"). New floor 0.28.
-    assert(tw && tw.near && Number.isFinite(tw.near.alpha) && tw.near.alpha >= 0.28,
-      `O: ${w} declares a VISIBLE close reference (env.near.alpha >= 0.28 — b57: 0.12 was sub-perception on device)`);
-    assert(Array.isArray(tw.ground) && tw.ground.some((L) => Number.isFinite(L.z) && L.z <= 0.12),
-      `O: ${w} has a far band (ground layer z <= 0.12) — near only reads against far`);
+    assert(tw && Array.isArray(tw.ground) && tw.ground.length > 0,
+      `O: ${w} declares a ground stack`);
+    // b59.22: the close reference is the floor — EVERY ground layer at
+    // exactly z = 1.0 (the stack locks into one solid 1:1 plane).
+    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z === 1.0,
+      `O: ${w} ground layer '${L.tile}' z === 1.0 — the solid floor moves at world speed (the 1:1 reference)`);
+    // b59.22 (QA NOTE N2): the floor must stay a STABLE 1:1 reference — the
+    // ambient drift is texture, not travel. |drift| is gated so a layer
+    // can't pass as "the floor" while streaking off at 1:1 + 1000 px/s.
+    // Current max in the file: 5.94 px/s (neon fracA); 10 leaves room.
+    for (const L of tw.ground) assert(Array.isArray(L.drift) && Math.abs(L.drift[0]) <= 10 && Math.abs(L.drift[1]) <= 10,
+      `O: ${w} ground layer '${L.tile}' drift stays ambient (|drift| <= 10 px/s): a streaking floor is not a 1:1 reference`);
+    // A far band must exist to compare against: the soft dust + env.dust.
+    assert(tw.dust && Number.isFinite(tw.dust.alpha) && tw.dust.alpha > 0,
+      `O: ${w} declares a far band (env.dust for BG_MOTES) — near only reads against far`);
+    // The generic near dust is gone: the floor replaced it. Guard against
+    // re-adding a env.near key without going through the committee.
+    assert(!('near' in tw),
+      `O: ${w} — no env.near key (b59.22: the solid floor is the close reference, the generic near dust is retired)`);
   }
-  console.log(`O parallax ref | ${CFG.themes.active.length} worlds × visible close reference + far band — all asserted`);
+  console.log(`O parallax ref | ${CFG.themes.active.length} worlds × solid 1:1 floor (the close reference) + far dust band — all asserted`);
 }
 
-// Case T — the parallax DEPTH RULE (R59.4 device): "the paralax is confusing
-// because you have fast moving blury transparent layer and slow moving dots.
-// Generally with parallax you would expect the slow moving further away
-// things to be more faded or blurry and the nearby fast moving things to be
-// more in focus. This design rule should be tested in all cases."
-// The contract per world — three ordered layers, ALL at or below world speed:
-//   ground tiles (z < 0.15, the deep floor) < far dust (z 0.15-0.5) < near dust (z = 1.0, the true reference)
-// and four monotone properties along that order:
-//   fade:    a faster layer must never be MORE faded than a slower one (near.alpha >= dust.alpha)
-//   budget:  the far dust stays in its fade budget (<= 0.10) — its job is depth, not decoration
-//   sight:   the near layer stays visible (>= 0.28, Case O's floor)
+// Case T — the parallax DEPTH RULE (R59.4 device: "with parallax you would
+// expect the slow moving further away things to be more faded or blurry and
+// the nearby fast moving things to be more in focus. This design rule should
+// be tested in all cases."), now the SOLID FLOOR contract (b59.22).
+// The contract per world — TWO ordered layers, ALL at or below world speed:
+//   far dust (BG_MOTES, z 0.15-0.5, soft + faded) < the GROUND (z = 1.0, the solid 1:1 floor)
+// and the monotone properties along that order:
+//   fade:    the far dust stays in its fade budget (<= 0.10) — its job is
+//            depth, not decoration (the floor is a SOLID tile bake, always
+//            the sharpest thing on screen — the focus half of R59.4 now
+//            holds by construction: the near layer is opaque ground, the
+//            far layer a soft glow)
 //   CEILING: R59.7 (device): "no parallax may move faster than the player
 //            relative to enemies — parallax should only SLOW layers, never
-//            increase." z=1.0 is world speed (what the player experiences
-//            relative to the enemies). NO parallax family may exceed it:
-//            ground, BG_MOTES and NEAR_DUST all gated z <= 1.0. (R47's
-//            fly-past cue, z > 1, is retired by this directive.)
+//            increase." z=1.0 is world speed. NO parallax family may exceed
+//            it: ground layers and BG_MOTES all gated z <= 1.0.
 //   REFERENCE: R59.8 (device): "always make sure there is at least 1
 //            background layer with z=1 so the player can get a true
-//            reference from that" → "check each theme for the closest
-//            layer to 1 and set it to 1 (if multiple at same then do them
-//            both)". Per theme, the highest-z parallax layer (ground
-//            layers + the near dust) must be EXACTLY 1.0: the 1:1 the eye
-//            measures its own speed against.
-// The FOCUS half (near sharp / far soft) is enforced in render.js: NEAR_DUST
-// draws a sharp core + tight halo (in focus), BG_MOTES keeps its soft glow
-// (out of focus). Before R59.4 it was the opposite — the near layer was a
-// single r*4.2 soft glow, i.e. the blurriest thing on screen.
+//            reference from that". b59.22's whole-stack reading: the GROUND
+//            STACK (every layer, not just the topmost — the layers lock
+//            into one solid plane the player stands on) sits at EXACTLY
+//            1.0 in every theme.
 {
   for (const w of CFG.themes.active) {
     const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
-    assert(tw && tw.dust && tw.near, `T: ${w} declares both parallax dust layers`);
-    assert(tw.near.alpha >= tw.dust.alpha,
-      `T: ${w} — the near (fast) layer (${tw.near.alpha}) is not more faded than the far (slow) dust (${tw.dust.alpha}): the closer layer owns the focus`);
+    assert(tw && tw.dust, `T: ${w} declares the far dust band (env.dust)`);
     assert(tw.dust.alpha <= 0.10,
       `T: ${w} — the far dust stays faded (alpha ${tw.dust.alpha} <= 0.10): fade is the far layer's job`);
-    assert(tw.near.alpha >= 0.28,
-      `T: ${w} — the near layer stays visible (alpha ${tw.near.alpha} >= 0.28, Case O floor)`);
-    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z < 0.15,
-      `T: ${w} — ground layer '${L.tile}' (z ${L.z}) stays deeper than the far-dust band (z 0.15-0.5): speed order is the depth order`);
-    // R59.8 (device): the true-reference rule — each theme's layer CLOSEST
-    // to world speed must be at EXACTLY z=1.0 (if several share the top
-    // band, they all sit at 1). The ground is < 0.15 and the near dust is
-    // the top band, so this is: the near dust of this theme reads at 1.0.
-    const topZ = Math.max(...tw.ground.map((L) => L.z), ...NEAR_DUST.map((m) => m.z));
-    assert(topZ === 1.0,
-      `T: ${w} — the layer closest to world speed sits at EXACTLY z=1.0 (the true 1:1 reference; got ${topZ})`);
+    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z === 1.0,
+      `T: ${w} — ground layer '${L.tile}' (z ${L.z}) sits at world speed: the floor is the close reference, not a slow wall`);
   }
   // R59.7 (device): the global speed ceiling — parallax SLOWS layers, never
   // speeds them up. z=1.0 is the speed the player moves relative to the
   // enemies (world speed); no parallax family may exceed it.
-  for (const m of BG_MOTES) assert(Number.isFinite(m.z) && m.z <= 1.0,
-    `T: BG_MOTE z ${m.z} <= 1.0 — parallax never moves a layer faster than the world`);
-  for (const m of NEAR_DUST) assert(Number.isFinite(m.z) && m.z <= 1.0,
-    `T: NEAR_DUST z ${m.z} <= 1.0 — parallax never moves a layer faster than the world`);
-  console.log(`T parallax rule | ${CFG.themes.active.length} worlds × depth contract (far = faded+soft, near = sharp+visible, nothing faster than the world) — all asserted`);
+  for (const m of BG_MOTES) assert(Number.isFinite(m.z) && m.z <= 1.0 && m.z > 0,
+    `T: BG_MOTE z ${m.z} in (0, 1.0] — the far band stays far, and parallax never moves a layer faster than the world`);
+  console.log(`T parallax rule | ${CFG.themes.active.length} worlds × depth contract (far = faded+soft, floor = solid 1:1, nothing faster than the world) — all asserted`);
 }
 
 // Case P — the music bed (b55, R55 PLAYER FEEDBACK: "literally one single
