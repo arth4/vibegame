@@ -1038,7 +1038,9 @@ function checkState(g) {
     // b46 (inkwell v2)
     'inkworm',
     // b49 (the shapeless weakest tier got a form: abyss's angler, ember's spark)
-    'angler', 'spark']);
+    'angler', 'spark',
+    // R59.16 (frost's splinter: the AC fold that killed the last Frost↔Starlight rhyme)
+    'splinter']);
   // b51 (the world's form on YOUR shot: shape.proj.form → a real draw case)
   const PROJ_FORM = new Set(['inkShot', 'gummyShot', 'starShot', 'packetShot', 'pearlShot', 'seedShot',
     'arrowShot', 'cubeShot', 'chalkShot', 'stoneShot', 'cellShot', 'shardShot',

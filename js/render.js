@@ -367,7 +367,7 @@ const SKINS = {
       // THE GLACIER — a crown of jagged ice shards (object Warden; the
       // enemies keep the world's glow language).
       warden: { object: 'glacier' },
-      player: { segShape: 'diamond', tailStretch: 1.1 },
+      player: { segShape: 'splinter', tailStretch: 1.1 }, // R59.16 (AC fold): the diamond borrowed the star world's silhouette — frost gets its own broken-ice form
       proj: { stretchMul: 1.3 },
       pickup: { haloMul: 1.2 },
     },
@@ -4310,6 +4310,27 @@ export class Renderer {
       // (R41 FE): at 1/3 scale 0.95r read as the same white glow — the
       // points must stick out past the halo to say "diamond" in 5 seconds.
       if (pshp.segShape === 'diamond') this.star(bx, by, 4, r * 1.5, r * 0.8, this.bgTime * 0.6, i === 0 ? coreC : bodyC, bodyA);
+      else if (pshp.segShape === 'splinter') {
+        // R59.16 (AC fold): the last Frost↔Starlight rhyme axis was the
+        // PLAYER — both wore the star world's symmetric silhouette (frost's
+        // 4-point diamond vs starlight's 5-point star). Now frost's player
+        // is FROST'S OWN form: a broken ice splinter — sharp leading tip,
+        // a notched shatter tail. The warm "you" light stays (the hue
+        // grammar is campaign-wide); only the form turns cold.
+        const a = p.facing, c = Math.cos(a), s = Math.sin(a);
+        const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
+        const k = r * (i === 0 ? 1.1 : 0.8);
+        const sc = i === 0 ? coreC : bodyC;
+        const pts = [[1.6, 0], [0.7, 0.5], [-0.35, 0.38], [-1.05, 0.6], [-0.9, 0.05], [-1.45, -0.5], [-0.35, -0.42], [0.85, -0.34]]
+          .map(([lx, ly]) => P(lx * k, ly * k));
+        fillPoly(ctx, pts, sc, bodyA);
+        strokePoly(ctx, pts, Math.max(0.75, 1.1 * S), mixHex(sc, '#000000', 0.3), 0.85 * bodyA);
+        // the bright leading facet (the light runs the front face)
+        const fac = [[1.6, 0], [0.7, 0.5], [0.25, 0.18], [0.5, -0.22]].map(([lx, ly]) => P(lx * k, ly * k));
+        fillPoly(ctx, fac, mixHex(sc, '#ffffff', 0.4), 0.8 * bodyA);
+        if (i === 0) { const [fx0, fy0] = P(0.5 * k, 0); corePx(ctx, fx0, fy0, r * 0.22, '#ffffff'); }
+        else corePx(ctx, bx - c * r * 0.3, by - s * r * 0.3, r * 0.15, sc, 0.7 * bodyA);
+      }
       else if (objSeg) {
         // R42 object player shapes — THE GUMMY / THE COMET / THE PACKET.
         // The head (i===0) wears the identity at 1.35× so its silhouette
