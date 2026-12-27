@@ -3708,8 +3708,10 @@ export class Renderer {
     for (const L of env.ground) {
       const tile = this.tileFor(L.tile);
       const s = L.s * bs;
-      const ox = (((camX * L.z + this.bgTime * L.drift[0]) % s) + s) % s;
-      const oy = (((camY * L.z + this.bgTime * L.drift[1]) % s) + s) % s;
+      const tx = camX * L.z + this.bgTime * L.drift[0];
+      const ty = camY * L.z + this.bgTime * L.drift[1];
+      const ox = ((tx % s) + s) % s;
+      const oy = ((ty % s) + s) % s;
       ctx.globalCompositeOperation = L.add ? 'lighter' : 'source-over';
       // Clamp: the canvas spec IGNORES a globalAlpha set outside [0,1] (the
       // attribute keeps its PREVIOUS value) — on the phone vis=1.5 pushed the
@@ -3720,11 +3722,19 @@ export class Renderer {
       // b44 player fold: the repeated tile read as a VISIBLE GRID (the same
       // gas giant / cactus pair / equation on an exact lattice). Each world
       // tile cell gets a deterministic variant — up to 4 flips about its
-      // centre — so no two neighbours show the same arrangement. Stable
-      // across camera motion: the world-tile index (ix + floor(-ox/s))
-      // changes exactly when the content slides a whole tile, so the flip
-      // travels with the content, no popping.
-      const wx = Math.floor(-ox / s), wy = Math.floor(-oy / s);
+      // centre — so no two neighbours show the same arrangement.
+      // R59.1 (device: "the tile flipping bug — tiles should never flip
+      // while onscreen"): the flip is pinned to the WORLD cell, and cell ix
+      // always shows world tile ix + floor(tx/s) (its left edge sits exactly
+      // on that tile boundary, for every camera position). The b44 index
+      // (ix + floor(-ox/s)) was the sub-tile BORROW — 0 or -1 — with the
+      // tile COUNT missing: the hash drifted by one every time the content
+      // slid a whole tile, so every visible tile snapped to a new mirror
+      // state mid-screen (the garden's flower field shuffled in view every
+      // ~6s of descent). floor(tx/s) makes the index constant per content
+      // region across all camera positions: a tile's flip never changes
+      // while it is on screen.
+      const wx = Math.floor(tx / s), wy = Math.floor(ty / s);
       for (let ix = 0; ix < nx; ix++) {
         for (let iy = 0; iy < ny; iy++) {
           const h = (ix + wx) * 374761393 + (iy + wy) * 668265263 + L.z * 1013904223;
