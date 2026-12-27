@@ -79,30 +79,46 @@ export function mulberry32(seed) {
 // One 16-step bar for (world, tier, barNo). PURE — the same inputs give the
 // same bar, so a world's music is a fixed composition with 4-bar variation,
 // never a coin flip. pluck[step] = scale-degree or null (rest).
+// R58.4: hand-placed rhythm grids per tier. No clumps, no gap > 4 steps —
+// the old "random step + 65% pair" placement is exactly what read as
+// "a run of 3 quick notes, a sparse gap, 3-4 more random notes".
+const RHYTHMS = {
+  calm:    [[0, 2, 4, 6, 8, 12], [0, 3, 5, 7, 10, 14], [0, 2, 5, 8, 10, 13]],
+  active:  [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 5, 8, 10, 12, 14], [0, 3, 4, 6, 8, 11, 12, 14]],
+  intense: [[0, 2, 3, 4, 6, 8, 10, 12, 13, 14], [0, 2, 4, 6, 7, 8, 10, 12, 14, 15]],
+  boss:    [[0, 4, 6, 8, 12, 14]],
+};
+
 export function buildBar(worldKey, tier, barNo = 0) {
   const th = MUSIC_THEMES[worldKey] || MUSIC_THEMES.neon;
   const T = TIERS[tier] || TIERS.calm;
-  const rng = mulberry32(hashSeed(worldKey + ':' + tier + ':' + (barNo >>> 0)));
-  const pluck = new Array(16).fill(null);
-  const used = new Set();
-  let guard = 0;
-  while (used.size < T.plucks && guard++ < 200) {
-    const s = rng() < 0.7 ? 1 + 2 * ((rng() * 8) | 0) : (rng() * 16) | 0; // off-beat bias
-    if (used.has(s)) continue;
-    used.add(s);
-    // b57 (device): a 65% chance the note HOLDS into the next step — plucks
-    // read as short connected phrases, not scattered isolated beeps.
-    // (room check: `s` was just added, so a pair is allowed only while the
-    // bar can still absorb one more note within the tier's pluck cap)
-    if (used.size < T.plucks && rng() < 0.65 && s < 15 && !used.has(s + 1)) used.add(s + 1);
-  }
+  // R58.4 player call (device): "a run of 3 quick notes, a sparse gap, then
+  // 3-4 more random notes" — the old builder re-rolled a FRESH random
+  // cluster every bar, so the ear never had a tune to lock onto. Now a
+  // world's TUNE is composed once per (world, tier): a hand-placed rhythm
+  // grid + a small-step melodic contour that lands on the root — and every
+  // bar plays that SAME phrase. barNo only varies it: bars 0-2 the phrase,
+  // bar 3 the answer (a step up, cadence held) — variation the ear reads
+  // as music, not randomness. Determinism is preserved (pure in the seed).
+  const rng = mulberry32(hashSeed(worldKey + ':' + tier)); // the tune: no barNo
   const nDeg = th.scale.length;
+  const grids = RHYTHMS[tier] || RHYTHMS.calm;
+  const steps = grids[rng() * grids.length | 0];
+  const n = steps.length;
+  const STEP = [-2, -1, -1, 1, 1, 2]; // small steps: in-key by construction
   let deg = (rng() * nDeg) | 0;
-  for (const s of [...used].sort((a, b) => a - b)) {
-    const jump = (1 + ((rng() * 2) | 0)) * (rng() < 0.5 ? 1 : -1); // walk the scale
-    deg = ((deg + jump) % nDeg + nDeg) % nDeg;
-    if (rng() < 0.15) deg = (rng() * nDeg) | 0; // an occasional leap
-    pluck[s] = deg;
+  const motif = new Array(n);
+  for (let i = 0; i < n; i++) {
+    if (i === n - 1) deg = 0; // the phrase lands on the root (the cadence)
+    else deg = ((deg + STEP[(rng() * STEP.length) | 0]) % nDeg + nDeg) % nDeg;
+    motif[i] = deg;
+  }
+  const answer = (barNo >>> 0) % 4 === 3;
+  const pluck = new Array(16).fill(null);
+  for (let i = 0; i < n; i++) {
+    let d = motif[i];
+    if (answer && i < n - 1) d = (d + 1) % nDeg; // the answer, a step up…
+    pluck[steps[i]] = d; // …cadence holds the root
   }
   const pulse = new Array(16).fill(false);
   for (const s of T.pulse) pulse[s] = true;
@@ -536,7 +552,11 @@ export class GameAudio {
     // this node) instead of touching ~20 tuned per-effect gains: the
     // relative SFX balance is preserved, the music keeps its fader.
     this._sfxGain = ctx.createGain();
-    this._sfxGain.gain.value = 0.5;
+    // R58.4 (device): 0.5 → 0.35 — after the halving the SFX were "still
+    // very prominent". SFX are transients in the phone's most-efficient
+    // band (1.5-3kHz); the continuous music needs to outweigh them, not
+    // merely match them.
+    this._sfxGain.gain.value = 0.35;
     this._sfxGain.connect(this._master);
     const comp = ctx.createDynamicsCompressor(); // keeps stacked voices from clipping
     comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 4;
@@ -642,9 +662,12 @@ export class GameAudio {
       // air. The air is now a TRIAD (root / third / fifth, 147-786Hz — the
       // chord you actually hear on a phone) on its own UNFILTERED path to
       // the music bus: sines are pure, the lowpass would only darken them.
-      [r * 4, 'sine', 0.16],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.12],
-      [r * 6, 'sine', 0.10],                   // the fifth, up two octaves
+      // R58.4 (device): "still didn't really hear the chords" — triad up
+      // ~40%: the chord must OUT-WEIGH the SFX transients, which sit at
+      // 1.5-3kHz, exactly where a phone speaker is most efficient.
+      [r * 4, 'sine', 0.22],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.16],
+      [r * 6, 'sine', 0.13],                   // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
