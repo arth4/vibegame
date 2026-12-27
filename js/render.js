@@ -91,6 +91,31 @@ for (let i = 0; i < 26; i++) {
   NEAR_DUST.push({ x: rand(0, 1), y: rand(0, 1), z: 1.0, r: rand(2.2, 4.6), tw: rand(0, TAU) });
 }
 
+// R59.14 (player): "I don't think I like that the closest background
+// elements is always those random dots. I would rather it was one of the
+// actual background layers unique to the theme, the thing the players is
+// actually standing on. Maybe remove those dots if not needed in general
+// (still nice on some themes where relevant — should not be the sole z=1
+// true background element)." The SEEDS above are unchanged (26, z=1.0 —
+// Case O/T keep gating them); what changes is the FORM: a dot only where
+// the dot IS the theme's own particle (abyss marine snow, inkwell ink specks,
+// ocean plankton, garden pollen, myth dust-in-the-light, pantry crumbs,
+// numbers chalk dust, desert sand, space stardust, storm mist, swamp spores).
+// Every other world gets a small SOLID fragment of its own material —
+// 2-5 px, background alpha, solid fill (a solid world never borrows a halo,
+// B42 rule), static per-seed orientation (m.tw), never pickup-shaped.
+const NEAR_FORMS = {
+  neon: 'trace',      // the cave's own circuitry: a short glowing trace + node
+  ember: 'cinder',    // a coal chip: an angular dark-orange flake
+  frost: 'iceHex',    // a micro ice crystal: a tiny hexagon
+  candy: 'sprinkle',  // sugar: a capsule
+  starlight: 'star',  // the starfield world: a micro 4-pt star
+  circuit: 'pad',     // a solder pad with a trace stub on the board
+  microbe: 'spore',   // a microbe: a cell with a nucleus
+  crystal: 'shard',   // a micro geode shard: a solid triangle (not the glint star)
+  mecha: 'filing',    // a metal shaving: a thin sliver
+};
+
 // Signature beats (R40; alphas re-derived R41): one ambient motion per
 // world — the thing that makes a world a PLACE (FE: "no beat, no ship").
 // Screen-space like BG_MOTES: seeded once per theme at load, position a
@@ -685,19 +710,25 @@ const SKINS = {
     // THE WISP — a small wind vortex: 2-3 tapering arcs sweeping back from a
     // bright gold head (warm = you).
     player: { body: '#ffd84d', core: '#fff2c0', heart: '#fffbe8', head: '#fffef4' },
-    // pale rain drops — the threat is the weather itself
+    // pale rain drops — the threat is the weather itself (COLD + POINTED:
+    // the enemy channel. The pickup must never share this channel — R59.14.)
     enemy: { mote: '#c8e0e8', dart: '#d8ecf2', husk: '#a8c8d8', spitter: '#e0f0f8' },
     warden: { spore: '#8a92a8', ring: '#1c2030', void: '#12141c' },
     proj: '#cfe8f0',
-    mote: '#e8f4f8',
+    // R59.14 (device): "hard to tell the difference between enemies and
+    // pickups — same colour and similar shape." The pickup was #e8f4f8 (the
+    // palest cool blue in the file — the enemy's own colour) as a teardrop
+    // (the enemy raindrop's own shape). WARM WANT (R41) + a ROUND glossy
+    // drop: two axes of separation at once.
+    mote: '#ffc860',
     relight: { color: '#f4feff', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
-      mote: { object: 'raindrop' },     dart: { object: 'rainStreak', mass: 0.5 },
+      mote: { object: 'raindrop' },     dart: { object: 'rainStreak', mass: 0.7 }, // R59.14 (device): the streak is line-only — the ink capsule IS its body; 0.5 → 0.7 so the body alone clears the size floor at the new 1.1 scale
       husk: { object: 'hail' },          spitter: { object: 'cloudSpit' }, // b49: the 3rd rain-drop → a faceted HAILSTONE
       warden: { object: 'thunderbird' },
       player: { segShape: 'wisp', tailStretch: 1.2 },
       proj: { stretchMul: 1.0, wideMul: 0.8, form: 'boltShot' },
-      pickup: { object: 'stormDrop' },
+      pickup: { object: 'pearl' },      // R59.14: a round glossy drop — not a teardrop (that shape belongs to the rain)
       portal: { object: 'stormEye' },
     },
   },
@@ -3816,6 +3847,7 @@ export class Renderer {
       const ndEnv = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
       const nd = (ndEnv && ndEnv.dust) || { color: '#ffffff', alpha: 0.06 };
       const na = (ndEnv && ndEnv.near && ndEnv.near.alpha) || 0.14;
+      const nform = NEAR_FORMS[g.theme] || 'dust'; // R59.14: the theme's own near form
       for (const m of NEAR_DUST) {
         const px = ((m.x * W - camX * m.z) % W + W) % W;
         const py = ((m.y * H - camY * m.z) % H + H) % H;
@@ -3824,11 +3856,59 @@ export class Renderer {
         // the reference layer breathes but never disappears.
         const twk = 0.6 + 0.4 * Math.sin(this.bgTime * 1.4 + m.tw);
         const na2 = na * twk;
-        this.glow(px, py, Math.max(m.r * 2.2 * bs, 2), nd.color, na2 * 0.8 * vis); // tight halo
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = withAlpha(nd.color, na2 * vis);
-        ctx.beginPath(); ctx.arc(px, py, Math.max(m.r * 0.7 * bs, 0.9), 0, TAU); ctx.fill(); // the sharp core
-        ctx.restore();
+        const s = m.r * bs; // 2-5 px: a fragment of the ground, not an object
+        const a = m.tw;     // static per-seed orientation — it is GROUND, not confetti
+        const cA = withAlpha(nd.color, na2 * vis);
+        if (nform === 'dust') {
+          this.glow(px, py, Math.max(s * 2.2, 2), nd.color, na2 * 0.8 * vis); // tight halo
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = cA;
+          ctx.beginPath(); ctx.arc(px, py, Math.max(s * 0.7, 0.9), 0, TAU); ctx.fill(); // the sharp core
+          ctx.restore();
+        } else {
+          // R59.14: the theme's own fragment — SOLID (a solid world never
+          // borrows a halo), small, background-alpha, in the world's dust
+          // colour (its own material, tinted by the world).
+          if (nform === 'trace' || nform === 'filing') {
+            // neon: a trace bar + a node at its end; mecha: a thin sliver
+            const L = nform === 'filing' ? 1.2 : 1.3, tW = nform === 'filing' ? 0.36 : 0.3;
+            ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+            ctx.fillStyle = cA;
+            ctx.fillRect(-s * L, -Math.max(0.4, s * tW * 0.5), s * 2 * L, Math.max(0.8, s * tW));
+            if (nform === 'trace') ctx.fillRect(s * L, -s * 0.5, s, s); // the node
+            ctx.restore();
+          } else if (nform === 'cinder' || nform === 'shard') {
+            // ember: a 4-pt angular flake; crystal: a 3-pt micro shard
+            const n = nform === 'shard' ? 3 : 4;
+            fillPoly(ctx, [0, 1, 2, 3].slice(0, n).map((k) => {
+              const aa = a + k * (TAU / n) * (n === 3 ? 1.05 : 0.85);
+              const rr = s * (0.7 + 0.45 * Math.abs(Math.sin(m.tw * 3 + k * 1.7)));
+              return [px + Math.cos(aa) * rr, py + Math.sin(aa) * rr];
+            }), nd.color, na2 * vis);
+          } else if (nform === 'iceHex') {
+            fillPoly(ctx, [0, 1, 2, 3, 4, 5].map((k) =>
+              [px + Math.cos(a + k * TAU / 6) * s * 0.9, py + Math.sin(a + k * TAU / 6) * s * 0.9]
+            ), nd.color, na2 * vis);
+            strokePoly(ctx, [0, 1, 2, 3, 4, 5].map((k) =>
+              [px + Math.cos(a + k * TAU / 6) * s * 0.9, py + Math.sin(a + k * TAU / 6) * s * 0.9]
+            ), Math.max(0.5, s * 0.14), withAlpha(mixHex(nd.color, '#ffffff', 0.6), na2 * vis));
+          } else if (nform === 'sprinkle') {
+            fillPoly(ctx, roundedRectPts(px, py, s * 1.7, s * 0.8, s * 0.4, a), nd.color, na2 * vis);
+          } else if (nform === 'star') {
+            fillPoly(ctx, starPts(px, py, 4, s, s * 0.35, a), nd.color, na2 * vis);
+          } else if (nform === 'pad') {
+            ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+            ctx.fillStyle = cA;
+            ctx.fillRect(-s * 0.55, -s * 0.55, s * 1.1, s * 1.1); // the pad
+            ctx.fillRect(s * 0.55, -Math.max(0.4, s * 0.18), s * 1.3, Math.max(0.8, s * 0.36)); // the stub
+            ctx.restore();
+          } else if (nform === 'spore') {
+            ctx.fillStyle = cA;
+            ctx.beginPath(); ctx.arc(px, py, Math.max(s * 0.75, 1.2), 0, TAU); ctx.fill();
+            ctx.fillStyle = withAlpha(mixHex(nd.color, '#ffffff', 0.6), na2 * vis);
+            ctx.beginPath(); ctx.arc(px + s * 0.25, py - s * 0.2, Math.max(s * 0.28, 0.6), 0, TAU); ctx.fill(); // the nucleus
+          }
+        }
       }
     }
     ctx.globalCompositeOperation = 'source-over';

@@ -626,7 +626,7 @@ export const CFG = {
       // DENSE and FAST (the opposite knob from ocean/space's roomy).
       storm: {
         bg0: '#120f1a', bg1: '#262036', hue: 255, vign: '#06050a',
-        tune: { spawn: 1.2, scale: 0.9, verbs: { charge: 1.6 } },   // R58.8: the tempest RUSHES (driving charge accent)
+        tune: { spawn: 1.2, scale: 1.1, verbs: { charge: 1.6 } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" — 0.9 → 1.1 (bigger + tougher + slower, balanced by construction — the bog's R59.4 precedent)
         ground: [
           // continuous mottle = the noflip class (the flip would fold a
           // smooth field into seam lines); torus-safe pnoise, no period.
