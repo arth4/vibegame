@@ -2988,7 +2988,18 @@ export class Renderer {
       // at 0.12 alpha it read as "nothing there"). Floor it at 0.2: it still
       // breathes, but the reference layer never disappears.
       const twk = 0.6 + 0.4 * Math.sin(this.bgTime * 1.4 + m.tw);
-      this.glow(px, py, Math.max(m.r * 4.2, 3), nd.color, na * twk);
+      const na2 = na * twk;
+      // R59.4 (device): the parallax focus rule — the NEAR layer (the only
+      // one faster than the camera) must read IN FOCUS: a sharp core + a
+      // tight halo. The old single r*4.2 soft glow made the fastest layer
+      // the blurriest, the exact opposite of how depth reads (far = faded
+      // and soft, near = sharp). The FAR dust (BG_MOTES) keeps its soft
+      // glow — being out of focus is its job.
+      this.glow(px, py, Math.max(m.r * 2.2, 2), nd.color, na2 * 0.8); // tight halo
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = withAlpha(nd.color, na2);
+      ctx.beginPath(); ctx.arc(px, py, Math.max(m.r * 0.7, 0.9), 0, TAU); ctx.fill(); // the sharp core
+      ctx.restore();
     }
 
     // (b57 device call: the Warden pre-warning's red EDGE bands are gone —

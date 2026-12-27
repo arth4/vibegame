@@ -1162,6 +1162,37 @@ function checkState(g) {
   console.log(`O parallax ref | ${CFG.themes.active.length} worlds × visible close reference + far band — all asserted`);
 }
 
+// Case T — the parallax DEPTH RULE (R59.4 device): "the paralax is confusing
+// because you have fast moving blury transparent layer and slow moving dots.
+// Generally with parallax you would expect the slow moving further away
+// things to be more faded or blurry and the nearby fast moving things to be
+// more in focus. This design rule should be tested in all cases."
+// The contract per world — three ordered layers:
+//   ground tiles (z < 0.15, the deep floor) < far dust (z 0.15-0.5) < near dust (z >= 1.02)
+// and two monotone properties along that order:
+//   fade:    a faster layer must never be MORE faded than a slower one (near.alpha >= dust.alpha)
+//   budget:  the far dust stays in its fade budget (<= 0.10) — its job is depth, not decoration
+//   sight:   the near layer stays visible (>= 0.28, Case O's floor)
+// The FOCUS half (near sharp / far soft) is enforced in render.js: NEAR_DUST
+// draws a sharp core + tight halo (in focus), BG_MOTES keeps its soft glow
+// (out of focus). Before R59.4 it was the opposite — the fastest layer was a
+// single r*4.2 soft glow, i.e. the blurriest thing on screen.
+{
+  for (const w of CFG.themes.active) {
+    const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
+    assert(tw && tw.dust && tw.near, `T: ${w} declares both parallax dust layers`);
+    assert(tw.near.alpha >= tw.dust.alpha,
+      `T: ${w} — the near (fast) layer (${tw.near.alpha}) is not more faded than the far (slow) dust (${tw.dust.alpha}): the closer layer owns the focus`);
+    assert(tw.dust.alpha <= 0.10,
+      `T: ${w} — the far dust stays faded (alpha ${tw.dust.alpha} <= 0.10): fade is the far layer's job`);
+    assert(tw.near.alpha >= 0.28,
+      `T: ${w} — the near layer stays visible (alpha ${tw.near.alpha} >= 0.28, Case O floor)`);
+    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z < 0.15,
+      `T: ${w} — ground layer '${L.tile}' (z ${L.z}) stays deeper than the far-dust band (z 0.15-0.5): speed order is the depth order`);
+  }
+  console.log(`T parallax rule | ${CFG.themes.active.length} worlds × depth contract (far = faded+soft, near = sharp+visible) — all asserted`);
+}
+
 // Case P — the music bed (b55, R55 PLAYER FEEDBACK: "literally one single
 // note every 10 seconds, too spread out and random sounding"). The fix is
 // structural, so assert the structure: every world has a musical identity,

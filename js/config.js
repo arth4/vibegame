@@ -527,7 +527,7 @@ export const CFG = {
           // reference the board was missing. Broad formless eraser sweeps,
           // aperiodic + torus-exact; s 2000 = oversized (no in-frame
           // repeat at phone or desktop width).
-          { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 0.16, drift: [0.5, 0.25], add: false, noflip: true },
+          { tile: 'chalkSmears', alpha: 0.20, s: 2000, z: 0.14, drift: [0.5, 0.25], add: false, noflip: true }, // R59.4: 0.16 → 0.14 — Case T: ground stays deeper than the far-dust band (z 0.15+)
         ],
         dust: { color: '#cfe8d8', alpha: 0.04 },
         near: { alpha: 0.28 }, // R54: the CLOSE parallax reference (NEAR_DUST fly-past cue) — Case O floor 0.12
