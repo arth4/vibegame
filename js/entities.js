@@ -135,25 +135,34 @@ function updateWarden(e, game, dt, ang) {
     // Kiting is still self-defeating (R48): no kills -> no glow -> no BRIGHT.
     moveToward(e, p, e.speed * (far ? 2.8 : 1), dt);
     if (e.stateT <= 0) {
-      // Verb pool by archetype: A1 = today's Warden; A2 adds shockwave; A3 adds
-      // phase. Weights per arch: A2 0.30/0.25/0.20/0.25,
-      // A3 0.25/0.20/0.15/0.20/0.20 (charge/radial/phase/shockwave/summon).
-      const roll = Math.random();
-      if (e.arch >= 3) {
-        if (roll < 0.15) { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
-        else if (roll < 0.40) { e.state = 'telegraph'; e.stateT = 0.7; }
-        else if (roll < 0.60) { e.state = 'radial'; e.stateT = 0.2; }
-        else if (roll < 0.80) { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }
-        else { e.state = 'summon'; e.stateT = 0.3; }
-      } else if (e.arch === 2) {
-        if (roll < 0.30) { e.state = 'telegraph'; e.stateT = 0.7; }
-        else if (roll < 0.55) { e.state = 'radial'; e.stateT = 0.2; }
-        else if (roll < 0.75) { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }
-        else { e.state = 'summon'; e.stateT = 0.3; }
-      } else {
-        if (roll < 0.4) { e.state = 'telegraph'; e.stateT = 0.7; }
-        else if (roll < 0.7) { e.state = 'radial'; e.stateT = 0.2; }
-        else { e.state = 'summon'; e.stateT = 0.3; }
+      // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave; A3
+      // adds phase. R58.8 (FE variety pass: "the moveset is world-invariant
+      // — one choreography in 20 bodies"): the base weights are the old
+      // chains EXACTLY (A1 charge .40 / radial .30 / summon .30; A2 .30/.25/
+      // .20/.25; A3 phase .15 / charge .25 / radial .20 / shock .20 / summon
+      // .20), but each world's tune.verbs multiplies the verbs its character
+      // owns — the Tempest charges, the Open Water summons the shoal, the
+      // Foundry slams, the peppermint spins — then the roll normalizes.
+      // Same machine, twenty accents.
+      const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
+      const acc = (tw && tw.tune && tw.tune.verbs) || {};
+      const W = e.arch >= 3
+        ? { phase: 0.15, charge: 0.25, radial: 0.20, shock: 0.20, summon: 0.20 }
+        : e.arch === 2
+          ? { charge: 0.30, radial: 0.25, shock: 0.20, summon: 0.25 }
+          : { charge: 0.40, radial: 0.30, summon: 0.30 };
+      let sum = 0;
+      for (const k in W) sum += W[k] * (acc[k] || 1);
+      let r = Math.random() * sum;
+      for (const k in W) {
+        r -= W[k] * (acc[k] || 1);
+        if (r > 0) continue;
+        if (k === 'charge') { e.state = 'telegraph'; e.stateT = 0.7; }
+        else if (k === 'radial') { e.state = 'radial'; e.stateT = 0.2; }
+        else if (k === 'shock') { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }
+        else if (k === 'summon') { e.state = 'summon'; e.stateT = 0.3; }
+        else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
+        break;
       }
     }
     return;

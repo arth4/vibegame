@@ -216,7 +216,7 @@ export const CFG = {
     worlds: {
       ember: {
         bg0: '#3a1a08', bg1: '#7a3610', hue: 20, vign: '#120400',
-        tune: { spawn: 1.10, scale: 0.88 },   // R56 FE fold: hot embers: more, smaller, faster — a frantic opening pace
+        tune: { spawn: 1.10, scale: 0.88, verbs: { charge: 1.3 } },   // R56: frantic pace; R58.8: the embers LUNGE (frantic)
         // Ground layers: the tile bake (render.js makeTiles) owns the color —
         // it is baked into the canvas pixels; the table carries layout only.
         ground: [
@@ -234,7 +234,7 @@ export const CFG = {
       },
       frost: {
         bg0: '#16233c', bg1: '#3a5c8c', hue: 215, vign: '#050a12',
-        tune: { spawn: 0.70, scale: 1.15 },   // R56 FE fold: cold and sparse: fewer, bigger, slower — a deliberate freeze
+        tune: { spawn: 0.70, scale: 1.15, verbs: { shock: 1.3, summon: 0.7 } },   // R56: deliberate freeze; R58.8: cold HEAVY freeze-rings, little spawning
         ground: [
           // R41 FE: the geode pockets are the farthest, biggest layer — the
           // non-repeating anchors that break the lattice's wallpaper grid.
@@ -268,7 +268,7 @@ export const CFG = {
       },
       abyss: {
         bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
-        tune: { spawn: 0.80, scale: 1.25 },   // R56 FE fold: the deep: fewer, bigger, slower deep-dwellers
+        tune: { spawn: 0.80, scale: 1.25, verbs: { phase: 1.5 } },   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent)
         ground: [
           // re-shoot catch: like duneRipples, the flip mirrored the soft
           // blob field between cells (faint but visible density patch) —
@@ -293,7 +293,7 @@ export const CFG = {
       // contrast: dark things on a light ground, legible at a glance.
       inkwell: {
         bg0: '#cfc3a6', bg1: '#e8dfc8', hue: 42, vign: '#544628',
-        tune: { spawn: 0.85, scale: 1.15 },   // R56 FE fold: ink: fewer, heavier, slower blots on the page
+        tune: { spawn: 0.85, scale: 1.15, verbs: { radial: 1.3 } },   // R56: heavy blots; R58.8: the nib SPLASHES (radial)
         ground: [
           // oversized like the blots (clears the 1440 roster width): a
           // 700px mottle lattice on BRIGHT paper would be the next
@@ -323,7 +323,7 @@ export const CFG = {
       // white-hot charging body + striped FORM do the rest).
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
-        tune: { spawn: 1.25, scale: 0.80 },   // R56 FE fold: sweets: more, smaller, faster — a bouncy pace
+        tune: { spawn: 1.25, scale: 0.80, verbs: { radial: 1.6 } },   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel)
         ground: [
           // R46 re-shoot: the per-cell FLIP on a tile whose cells are
           // dome-dominated left a lockable tone step at the cell boundary
@@ -405,7 +405,7 @@ export const CFG = {
       // is bigger, slower and FEWER (a fish in the open, not a bug in a cave).
       ocean: {
         bg0: '#04141c', bg1: '#0d4250', hue: 195, vign: '#01080b',
-        tune: { spawn: 0.7, scale: 1.4 },   // R43: fewer, bigger, slower
+        tune: { spawn: 0.7, scale: 1.4, verbs: { summon: 1.6 } },   // R43: fewer, bigger, slower; R58.8: the leviathan CALLS THE SHOAL
         ground: [
           // 0.16 → 0.20 (R43 FE fold #5): ocean-plain was the murkiest empty
           // world — the shafts carry "open water," so a touch more contrast.
@@ -453,7 +453,7 @@ export const CFG = {
       // meander with column anchors. Warm stone + gold: classical, sculpted.
       myth: {
         bg0: '#1c1510', bg1: '#4a3a28', hue: 36, vign: '#0a0604',
-        tune: { spawn: 0.65, scale: 1.40 },   // R56 FE fold: statuary: few, very big, slow marble sentinels
+        tune: { spawn: 0.65, scale: 1.40, verbs: { charge: 1.4, summon: 0.6 } },   // R56: statuary; R58.8: the sentinel COMMITS (long lunge), it does not spawn
         ground: [
           // b43 self-review hierarchy: the MARBLE is the floor (v1 buried it
           // under bright column bars + gold dashed rails); the key is a faint
@@ -505,7 +505,7 @@ export const CFG = {
         // itself disappeared. Now dark slate (abyss-adjacent, the dark end
         // of the band) with the chalk layer pushed to real contrast.
         bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
-        tune: { spawn: 1.05, scale: 0.90 },   // R56 FE fold: chalk: a quick, steady scrawl
+        tune: { spawn: 1.05, scale: 0.90, verbs: { charge: 1.4 } },   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges)
         ground: [
           // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
           // the phone viewport in BOTH directions (1440 was still 2.2
@@ -568,7 +568,7 @@ export const CFG = {
       // green agar; the Warden is a spiked virus.
       microbe: {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
-        tune: { spawn: 1.50, scale: 0.70 },   // R56 FE fold: the petri dish: a dense swarm of the tiny
+        tune: { spawn: 1.50, scale: 0.70, verbs: { summon: 1.6 } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent)
         ground: [
           { tile: 'agarBase', alpha: 0.30, s: 700, z: 0.05, drift: [0.4, 0.3], add: false, noflip: true }, // agar gel mottle (anchor)
           { tile: 'agarRings', alpha: 0.12, s: 900, z: 0.07, drift: [0, 0], add: false },      // growth rings (faint)
@@ -591,7 +591,7 @@ export const CFG = {
       // cave swarm (the red giant included).
       space: {
         bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
-        tune: { spawn: 0.8, scale: 1.3 },   // R44: the belt is roomier; rocks + giant run bigger/slower
+        tune: { spawn: 0.8, scale: 1.3, verbs: { phase: 1.3 } },   // R44: roomier belt; R58.8: adrift — the giant DRIFTS (A3 phase accent)
         ground: [
           { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 0.04, drift: [0.8, 0.3], add: true },   // stars + dust (anchor, additive)
           { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 0.05, drift: [0.3, 0.1], add: true }, // milky haze (additive)
@@ -613,7 +613,7 @@ export const CFG = {
       // DENSE and FAST (the opposite knob from ocean/space's roomy).
       storm: {
         bg0: '#120f1a', bg1: '#262036', hue: 255, vign: '#06050a',
-        tune: { spawn: 1.2, scale: 0.9 },
+        tune: { spawn: 1.2, scale: 0.9, verbs: { charge: 1.6 } },   // R58.8: the tempest RUSHES (driving charge accent)
         ground: [
           // continuous mottle = the noflip class (the flip would fold a
           // smooth field into seam lines); torus-safe pnoise, no period.
@@ -640,7 +640,7 @@ export const CFG = {
       // (AC directive: flat dark circles = a form the batch hasn't had).
       swamp: {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
-        tune: { spawn: 0.85, scale: 1.10 },   // R56 FE fold: the bog: fewer, slower things that drift
+        tune: { spawn: 0.85, scale: 1.10, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS (mosquito summon accent)
         ground: [
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 0.05, drift: [0.8, 0.4], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
@@ -666,7 +666,7 @@ export const CFG = {
       // (crystal growth is aperiodic — the R44 trap).
       crystal: {
         bg0: '#100a1c', bg1: '#2a1844', hue: 275, vign: '#050310',
-        tune: { spawn: 0.90, scale: 1.05 },   // R56 FE fold: the geode: a measured, resonant pace
+        tune: { spawn: 0.90, scale: 1.05, verbs: { shock: 1.3 } },   // R56: resonant; R58.8: the geode RESONATES (shockwave accent)
         ground: [
           // pnoise QUANTISED to 4 flat levels = angular facets; aperiodic
           // noise, no lockable period. noflip: a quantised field is the
@@ -692,7 +692,7 @@ export const CFG = {
       // oil stains. The only boxy Warden in the campaign.
       mecha: {
         bg0: '#141210', bg1: '#2e2822', hue: 35, vign: '#070505',
-        tune: { spawn: 0.75, scale: 1.30 },   // R56 FE fold: the foundry: big, slow, deliberate gear-bots
+        tune: { spawn: 0.75, scale: 1.30, verbs: { shock: 1.6 } },   // R56: deliberate; R58.8: the foundry SLAMS (shockwave press)
         ground: [
           // BIG plates: 2-3px seams + rivets, the seam layout mirrors per
           // cell (flip) so no two neighbours match. Full-tile opaque: no
