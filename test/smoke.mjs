@@ -1150,7 +1150,11 @@ function checkState(g) {
     assert(m, `P: ${w} has a musical identity (MUSIC_THEMES entry)`);
     assert(Number.isFinite(m.root) && m.root >= 30 && m.root <= 220, `P: ${w} root in [30, 220] Hz`);
     assert(Array.isArray(m.scale) && m.scale.length >= 3 && m.scale.every((s) => Number.isInteger(s) && s >= 0 && s <= 11), `P: ${w} scale is 3+ integer semitones`);
-    assert((m.pad === 'sine' || m.pad === 'triangle') && (m.pluck === 'sine' || m.pluck === 'triangle'), `P: ${w} pad/pluck are real oscillator waves`);
+    // b59: sawtooth + square joined the pluck family as theme timbre (the
+    // circuit/storm buzz, the candy/mecha bite) — all four standard waves
+    // are real oscillator waves, so the gate is the full set.
+    const WAVE = ['sine', 'square', 'sawtooth', 'triangle'];
+    assert(WAVE.includes(m.pad) && WAVE.includes(m.pluck), `P: ${w} pad/pluck are real oscillator waves`);
     assert(Number.isFinite(m.bpm) && m.bpm >= 55 && m.bpm <= 100, `P: ${w} base bpm in [55, 100]`);
     assert(Number.isFinite(m.bright) && m.bright >= 200 && m.bright <= 900, `P: ${w} filter brightness in [200, 900]`);
   }
@@ -1247,8 +1251,10 @@ function checkState(g) {
       g.update(dt);
     }
     assert(g.bombs.length === 0, 'R: delayed fuse — the bomb burns out');
-    assert(Math.abs(bm.hp - (1e4 - 30)) < 1e-6,
-      `R: delayed fuse — the L1 blast does flat 30 (${bm.hp})`);
+    // R59: the base blast is 10x the base projectile (device) — the assert
+    // tracks the config, not a literal.
+    assert(Math.abs(bm.hp - (1e4 - CFG.dashBomb.dmg)) < 1e-6,
+      `R: delayed fuse — the L1 blast does flat ${CFG.dashBomb.dmg} (${bm.hp})`);
     // Level scaling + the live cap (the oldest bomb burns out).
     p.stats.dashBomb = 3;
     p.dashCd = 0; p.dashActive = false;
