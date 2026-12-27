@@ -769,9 +769,12 @@ export class GameAudio {
       // most-efficient band, and continuous tones need to sit well below
       // transient ones at the same gain to feel "background". Plucks
       // (0.24) are the foreground; the chord is the room, not the voice.
-      [r * 4, 'sine', 0.065 * triMul],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.045 * triMul],
-      [r * 6, 'sine', 0.035 * triMul],         // the fifth, up two octaves
+      // R59.6 (device, b59.5 playtest): "reduce the pluck volume a bit and
+      // increase the chord volume" — the room got TOO quiet with the voice
+      // still full: back to ~3/5 of the pre-b59.4 level (0.10/0.07/0.05).
+      [r * 4, 'sine', 0.10 * triMul],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.07 * triMul],
+      [r * 6, 'sine', 0.05 * triMul],         // the fifth, up two octaves
     ];
     const airGain = ctx.createGain(); airGain.gain.value = 1.0;
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
@@ -905,7 +908,10 @@ export class GameAudio {
         // R59.3 (device): "still a bit ... quiet" — 0.19 → 0.24: the pluck
         // is the foreground and it has to sit on top of the triad, not next
         // to it. The filter stays coloured by the world's own `bright`.
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.16 : 0.24, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
+        // R59.6 (device): "reduce the pluck volume a bit" — 0.24 → 0.21
+        // (staccato 0.16 → 0.14, same ratio): the voice stays in front, but
+        // stops pressing.
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: stacc ? 0.14 : 0.21, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
         // the cavern echo: per-world probability (th.echo) — circuit and
         // mecha are dry rooms, crystal and space ring far.
         const echoP = th.echo != null ? th.echo : 0.5;
