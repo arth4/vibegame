@@ -466,7 +466,7 @@ export const CFG = {
       // meander with column anchors. Warm stone + gold: classical, sculpted.
       myth: {
         bg0: '#1c1510', bg1: '#4a3a28', hue: 36, vign: '#0a0604',
-        tune: { spawn: 0.65, scale: 1.40, verbs: { charge: 1.4, summon: 0.6 } },   // R56: statuary; R58.8: the sentinel COMMITS (long lunge), it does not spawn
+        tune: { spawn: 0.65, scale: 1.40, verbs: { charge: 1.4, summon: 0.6 }, acts: { 1: { verb: 'summon', twist: 'statues' } } },   // R56: statuary; R58.8: the sentinel COMMITS (long lunge), it does not spawn; R59.20 (FE): from phase 1 its summon CONSCRIPTS THE STATUES — two giant slow sentinels instead of the mote ring
         ground: [
           // b43 self-review hierarchy: the MARBLE is the floor (v1 buried it
           // under bright column bars + gold dashed rails); the key is a faint
@@ -488,7 +488,7 @@ export const CFG = {
       // with plate/utensil anchors. Warm wood: domestic, every-day objects.
       pantry: {
         bg0: '#241408', bg1: '#5e3a1a', hue: 28, vign: '#0c0502',
-        tune: { spawn: 0.90, scale: 1.10 },   // R56 FE fold: the larder: fewer, chunkier, slower
+        tune: { spawn: 0.90, scale: 1.10, acts: { 1: { verb: 'charge', twist: 'scoop' } } },   // R56 FE fold: the larder: fewer, chunkier, slower; R59.20 (FE): from phase 1 the Spoon SCOOPS — the lunge becomes a slow wide ladle
         ground: [
           // b43 self-review: the cloth is the SURFACE (v1's 8-cell 0.16/0.5
           // grid read as a giant chessboard); crumbs rise to the mid layer;
@@ -626,7 +626,7 @@ export const CFG = {
       // DENSE and FAST (the opposite knob from ocean/space's roomy).
       storm: {
         bg0: '#120f1a', bg1: '#262036', hue: 255, vign: '#06050a',
-        tune: { spawn: 1.0, scale: 1.1, verbs: { charge: 1.6 } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" - 0.9 → 1.1 (bigger + tougher + slower, balanced by construction - the bog's R59.4 precedent); R59.15 (FE after device "too many enemies in level 2"): density 1.2 → 1.0 — the tempest's identity is SPEED + lightning + weather volume, not raw count (1.0 is still among the denser worlds)
+        tune: { spawn: 1.0, scale: 1.1, verbs: { charge: 1.6 }, acts: { 2: { verb: 'strike' } } },   // R58.8: the tempest RUSHES (driving charge accent); R59.14 (device): "the enemies seem very small" - 0.9 → 1.1 (bigger + tougher + slower, balanced by construction - the bog's R59.4 precedent); R59.15 (FE after device "too many enemies in level 2"): density 1.2 → 1.0 - the tempest's identity is SPEED + lightning + weather volume, not raw count (1.0 is still among the denser worlds); R59.20 (FE): from phase 2 it CALLS THE WEATHER (the strike — the first verb that rewards position history)
         ground: [
           // continuous mottle = the noflip class (the flip would fold a
           // smooth field into seam lines); torus-safe pnoise, no period.
@@ -834,6 +834,15 @@ export const CFG = {
         { tempo: 0.72, dmg: 1.25, speed: 1.08, rest: 0.75 }, // phase 2 — it hunts
         { tempo: 0.58, dmg: 1.40, speed: 1.12, rest: 0.6 },  // phase 3 — it is desperate
       ],
+    },
+    // R59.20 (FE theme acts): the mechanics of the per-world ACTS. A world
+    // CLAIMS an act in its tune (`acts: { <minPhase>: { verb, twist? } }`);
+    // this table is what the act DOES. Named verbs join the roll's weighted
+    // pool at their phase (weight); twists modify a shared verb in place.
+    acts: {
+      strike: { weight: 0.22, windup: 0.8, width: 46, dmgMul: 1.5 }, // storm: the Tempest CALLS THE WEATHER — a channel through your LAST position; cross it in the 0.8s or eat it (dmg rides the Warden's tier)
+      statues: { n: 2, scale: 2.2, speedMul: 1 / 3, hpMul: 1.6, dmgMul: 1.2 }, // myth: the temple CONSCRIPTS ITS OWN STATUES — two GIANT slow sentinels (husk 20 → 44: a full size class above the world's own 1.4-scaled husks at 28, a step under the Warden's 56) instead of the mote ring
+      scoop: { telegraph: 1.0, speedMul: 0.65, radiusMul: 1.35 }, // pantry: the Spoon SCOOPS — same lunge, longer windup, slower sweep, wider ladle
     },
     warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
                       // suddenly appeared" — the last 4s before the 90s mark carry a

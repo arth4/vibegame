@@ -3007,6 +3007,37 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // R59.20 FE fold: the bolt's IMPACT — a white-blue jagged flash, the one
+    // moment in the campaign that looks like lightning. A WORLD hazard draw
+    // like the shockwave (survives the caster's death), 0.18s, the jag is
+    // seeded at creation so it doesn't shimmer between frames.
+    const fx = g.strikeFX;
+    if (fx) {
+      const k = Math.max(0, fx.t) / 0.18;
+      let sd = (Math.floor(fx.seed * 1e6) % 2147483647) || 1;
+      const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+      const ca = Math.cos(fx.ang), sa = Math.sin(fx.ang);
+      const Lw = Math.hypot(W, H) / (2 * vs) + 300; // corner to corner
+      const N = 22, pts = [];
+      for (let i = 0; i < N; i++) {
+        const f = i / (N - 1) - 0.5;
+        const off = (i === 0 || i === N - 1) ? 0 : (rnd() - 0.5) * 46; // inside the 46-wide band
+        pts.push([sx(fx.x + ca * f * 2 * Lw - sa * off), sy(fx.y + sa * f * 2 * Lw + ca * off)]);
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#7fd4ff', 0.5 * k);
+      ctx.lineWidth = Math.max(2, 10 * S);
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < N; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+      ctx.strokeStyle = withAlpha('#eaf6ff', 0.9 * k);
+      ctx.lineWidth = Math.max(1, 3 * S);
+      ctx.stroke();
+      ctx.fillStyle = withAlpha('#dff4ff', 0.7 * k);
+      ctx.beginPath(); ctx.arc(sx(fx.x), sy(fx.y), 39 * S * (0.6 + 0.4 * k), 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
     // Delayed Fuse (b57): your bomb burning its fuse. R59 (device): "the
     // bombs need a more unique look to set them apart, and the countdown
     // shown visually (not a literal number or bar)". Now a DARK MINE BODY
@@ -5084,6 +5115,44 @@ export class Renderer {
           ctx.lineWidth = Math.max(1, 5 * S);
           ctx.beginPath(); ctx.arc(x, y, CFG.warden.shockwave.radius * S, 0, TAU); ctx.stroke();
         }
+        // R59.20 (FE): the Tempest's STRIKE — the locked channel. A random
+        // angle through the player's LAST position (the ring marks where
+        // you WERE); the 0.8s windup is the CROSS window, so the universal
+        // red hazard code carries it (a Warden telegraph is always red).
+        if (e.state === 'strike') {
+          const st = CFG.warden.acts.strike;
+          const swT = 1 - Math.max(0, e.stateT) / st.windup; // 0 → 1 as it charges
+          const tx = x + (e.strikeX - e.x) * S, ty = y + (e.strikeY - e.y) * S;
+          const ca = Math.cos(e.strikeAng), sa = Math.sin(e.strikeAng);
+          // QA b59.20 fold: a constant 1500 left the tip visible mid-air on
+          // ≥1440p windows — cover the view half-diagonal + the player's
+          // windup displacement (~232 units), so the band always runs
+          // corner to corner.
+          const L = (Math.hypot(this.game.viewW, this.game.viewH) / (2 * this.vs) + 300) * S;
+          // R59.20 FE fold: in the final 0.3s the sky CHARGES — the band
+          // brightens hard and the core runs white-blue. Red = hazard
+          // (the cross window); the impact is lightning (identity).
+          const ch = Math.max(0, (swT - 0.625) / 0.375);
+          // the marked spot: the danger zone where the player WAS
+          ctx.fillStyle = withAlpha('#ff5252', (0.05 + 0.10 * swT) * ph);
+          ctx.beginPath(); ctx.arc(tx, ty, (st.width / 2 + 16) * S, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#ff5252', (0.25 + 0.45 * swT) * ph);
+          ctx.lineWidth = Math.max(1, 3 * S);
+          ctx.beginPath(); ctx.arc(tx, ty, (st.width / 2 + 16) * S, 0, TAU); ctx.stroke();
+          // the channel itself: a wide faint band + a bright core, charging up
+          ctx.strokeStyle = withAlpha('#ff5252', (0.10 + 0.22 * swT + 0.28 * ch) * ph);
+          ctx.lineWidth = Math.max(2, st.width * S);
+          ctx.beginPath();
+          ctx.moveTo(tx - ca * L, ty - sa * L);
+          ctx.lineTo(tx + ca * L, ty + sa * L);
+          ctx.stroke();
+          ctx.strokeStyle = withAlpha(mixHex('#ffd7d7', '#dff4ff', ch), (0.30 + 0.45 * swT + 0.25 * ch) * ph);
+          ctx.lineWidth = Math.max(1, 3 * S);
+          ctx.beginPath();
+          ctx.moveTo(tx - ca * L, ty - sa * L);
+          ctx.lineTo(tx + ca * L, ty + sa * L);
+          ctx.stroke();
+        }
         const pp = this.game.player;
         // wind-up: a dashed line that tracks you, so the charge is dodgeable
         if (e.state === 'telegraph') {
@@ -5091,7 +5160,7 @@ export class Renderer {
           ctx.save();
           ctx.setLineDash([12 * S, 9 * S]);
           ctx.strokeStyle = withAlpha('#ff5252', 0.7);
-          ctx.lineWidth = Math.max(1, 5 * S);
+          ctx.lineWidth = Math.max(1, 5 * S * (e.scoop ? CFG.warden.acts.scoop.radiusMul : 1)); // R59.20: the ladle is WIDE
           ctx.beginPath();
           ctx.moveTo(x + Math.cos(a) * (r + 6) * S, y + Math.sin(a) * (r + 6) * S);
           ctx.lineTo(x + Math.cos(a) * (r + 156) * S, y + Math.sin(a) * (r + 156) * S);
@@ -5100,10 +5169,10 @@ export class Renderer {
         }
         // charge: the full lunge path
         if (e.state === 'charge') {
-          const len = CFG.warden.chargeSpeed * 0.55 * S;
+          const len = CFG.warden.chargeSpeed * (e.scoop ? CFG.warden.acts.scoop.speedMul : 1) * 0.55 * S; // R59.20: the scoop's slow sweep
           ctx.globalCompositeOperation = 'lighter';
           ctx.strokeStyle = withAlpha('#ff5252', 0.7);
-          ctx.lineWidth = Math.max(1, 5 * S);
+          ctx.lineWidth = Math.max(1, 5 * S * (e.scoop ? CFG.warden.acts.scoop.radiusMul : 1));
           ctx.beginPath();
           ctx.moveTo(x, y);
           ctx.lineTo(x + Math.cos(e.charge) * len, y + Math.sin(e.charge) * len);

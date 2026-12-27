@@ -102,6 +102,44 @@ skill still matters (kiting, saving the dash, baiting packs).
   longer (more thresholds to read) and more powerful (its final phase
   hits +40% and hunts 42% faster). Theme verb accents (`tune.verbs`) are
   orthogonal and stack on top.
+- **Warden theme acts** (R59.20, the "different in different themes" half
+  of the directive — FE's three extremes first, the rest as data lines
+  after): a world may own ACTS — behaviours its Warden alone has, keyed to
+  the phase spine. Data lives in the world's `tune`:
+  `acts: { <minPhase>: { verb: '<name>' } }` (a NEW named verb — its own
+  state in the Warden's machine) or
+  `acts: { <minPhase>: { verb: '<shared>', twist: '<name>' } }` (a phase
+  TWIST on a shared verb — a modifier inside that verb's state). Rules:
+  keys are MINIMUM phases (0 never appears — a new move is never part of
+  the phase-0 read; the learnability contract), the named verb joins the
+  roll's weighted pool at its phase (the same mechanism `tune.verbs`
+  multiplies), the verb mechanics live in `CFG.warden.acts` and the
+  world's claim lives in `tune` — one line of data per world, one small
+  implementation per act. The first three:
+  - **STORM — the Thunderbird calls `strike` (phase 2+):** a channel
+    through the player's LAST position at a random angle, telegraphed for
+    0.8 s (the universal red hazard line + a ground ring at the marked
+    spot), then it lands — an instant damage band the player must have
+    CROSSED during the windup. The first verb that rewards position
+    history: the ring marks where you were, staying still is the kill.
+    Identity fold (FE b59.20): in the final 0.3 s the band brightens
+    hard and runs white-blue (the sky is CHARGING — red is the hazard
+    read, the landing is the identity read), and the impact lands as a
+    white-blue jagged bolt flash, the one moment in the campaign that
+    looks like lightning. The channel is drawn corner-to-corner (view
+    half-diagonal + windup displacement, not a constant) so the
+    telegraph never visibly stops short of the screen.
+  - **MYTH — the temple conscripts `statues` (phase 1+ twist on summon):**
+    the Warden's summon drops two GIANT slow marble sentinels (husks
+    scaled 2.2× — a full size class above the world's own husks, a step
+    under the Warden — at ⅓ speed) instead of six motes — the arena
+    fills with slow giants as the temple weakens.
+  - **PANTRY — the Spoon `scoop`s (phase 1+ twist on charge):** the same
+    telegraphed lunge, but a LONGER windup (1.0 s vs 0.7), a SLOWER sweep
+    (×0.65), and a WIDER ladle (hitbox ×1.35) — it doesn't chase, it
+    ladles.
+  After these three prove the hook, the remaining worlds land as pure
+  data lines (their own verb/twist names, same shape).
 - **The brightness doctrine** (R41 dim-deficit, superseded by the R48
   player directive — light is pure power): there is no dim, so there is no
   deficit to game. Every glow-keyed card rewards being BRIGHT (60+):

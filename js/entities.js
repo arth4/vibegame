@@ -107,6 +107,29 @@ function moveToward(e, p, speed, dt, aOverride) {
   e.y += Math.sin(a) * speed * dt;
 }
 
+// ---------------------------------------------------------------------------
+// Warden theme acts (R59.20, FE): the world's per-phase behaviours.
+// A world CLAIMS an act in its tune — `acts: { <minPhase>: { verb, twist? } }`
+// — and the mechanics live in CFG.warden.acts. `verb` alone = a NEW named
+// verb (its own state, joined to the roll's pool at its phase);
+// `verb + twist` = a phase twist ON a shared verb (a modifier inside that
+// verb's state). Keys are MINIMUM phases — 0 never appears: a new move is
+// never part of the phase-0 read (the learnability contract, FE b59.15).
+// ---------------------------------------------------------------------------
+export function wardenActs(game) {
+  const tw = CFG.themes.worlds[game.theme] || {};
+  return (tw.tune && tw.tune.acts) || {};
+}
+export function actAvailable(game, e, verb, twist) {
+  const acts = wardenActs(game);
+  const ph = e.phase || 0;
+  for (const key in acts) {
+    const a = acts[key];
+    if (a && a.verb === verb && (twist ? a.twist === twist : !a.twist) && ph >= +key) return true;
+  }
+  return false;
+}
+
 // --- Warden boss: telegraphed, readable patterns --------------------------
 // R48: the BLIND WARDEN is gone with the dim. The old "hunts by light" state
 // (orbit the last-sighted spot, spore the orbit centre, the swallow-blend,
@@ -161,16 +184,40 @@ function updateWarden(e, game, dt, ang) {
         : e.arch === 2
           ? { charge: 0.30, radial: 0.25, shock: 0.20, summon: 0.25 }
           : { charge: 0.40, radial: 0.30, summon: 0.30 };
+      // R59.20 (FE theme acts): the world's named verbs join the pool at
+      // their phase — the same weighted mechanism the accents use.
+      const acts = wardenActs(game);
+      for (const key in acts) {
+        const a = acts[key];
+        if (a && !a.twist && (e.phase || 0) >= +key && W[a.verb] === undefined && CFG.warden.acts[a.verb]) {
+          W[a.verb] = CFG.warden.acts[a.verb].weight;
+        }
+      }
       let sum = 0;
       for (const k in W) sum += W[k] * (acc[k] || 1);
       let r = Math.random() * sum;
       for (const k in W) {
         r -= W[k] * (acc[k] || 1);
         if (r > 0) continue;
-        if (k === 'charge') { e.state = 'telegraph'; e.stateT = 0.7; }
+        if (k === 'charge') {
+          // R59.20: the Spoon's ladle — set at the READ so the windup can
+          // wear it (longer telegraph; the body widens when the charge starts).
+          e.scoop = actAvailable(game, e, 'charge', 'scoop');
+          e.state = 'telegraph';
+          e.stateT = e.scoop ? CFG.warden.acts.scoop.telegraph : 0.7;
+        }
         else if (k === 'radial') { e.state = 'radial'; e.stateT = 0.2; }
         else if (k === 'shock') { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }
         else if (k === 'summon') { e.state = 'summon'; e.stateT = 0.3; }
+        else if (k === 'strike') {
+          // R59.20: the Tempest CALLS THE WEATHER — a channel through the
+          // player's LAST position at a random angle; the 0.8s windup is the
+          // CROSS window. The first verb that rewards position history.
+          e.state = 'strike'; e.stateT = CFG.warden.acts.strike.windup;
+          e.strikeX = p.x; e.strikeY = p.y;
+          e.strikeAng = rand(0, TAU);
+          game.audio.play('shockwaveTelegraph');
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -184,15 +231,23 @@ function updateWarden(e, game, dt, ang) {
       e.state = 'charge';
       e.stateT = 0.55;
       e.charge = angleTo(e.x, e.y, p.x, p.y);
+      if (e.scoop) { // R59.20: the ladle WIDENS — body and hitbox grow together
+        if (!e.radius0) e.radius0 = e.radius;
+        e.radius = e.radius0 * CFG.warden.acts.scoop.radiusMul;
+      }
     }
     return;
   }
 
   if (e.state === 'charge') {
-    e.x += Math.cos(e.charge) * CFG.warden.chargeSpeed * dt;
-    e.y += Math.sin(e.charge) * CFG.warden.chargeSpeed * dt;
+    const cs = e.scoop ? CFG.warden.acts.scoop.speedMul : 1; // R59.20: the scoop is a SLOW sweep
+    e.x += Math.cos(e.charge) * CFG.warden.chargeSpeed * cs * dt;
+    e.y += Math.sin(e.charge) * CFG.warden.chargeSpeed * cs * dt;
     if (chance(dt * 40)) spawnParticle(game, e.x, e.y, e.color, 2, 40, 0.5);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo; }
+    if (e.stateT <= 0) {
+      if (e.scoop && e.radius0) { e.radius = e.radius0; e.scoop = false; }
+      e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo;
+    }
     return;
   }
 
@@ -211,6 +266,30 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'summon') {
+    if (actAvailable(game, e, 'summon', 'statues')) {
+      // R59.20 (FE): the temple CONSCRIPTS ITS OWN STATUES — the summon drops
+      // two GIANT slow sentinels (husks at the world's scale) instead of the
+      // mote ring. The arena fills with slow giants as the temple weakens.
+      const st = CFG.warden.acts.statues;
+      const hc = CFG.creatures.husk;
+      for (let i = 0; i < st.n; i++) {
+        if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
+        const a = (i / st.n) * TAU + rand(-0.5, 0.5);
+        const rr = rand(90, 170);
+        const s = makeEnemy('husk', e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, game.depthScale.hp);
+        s.speed = hc.speed * game.depthScale.speed * st.speedMul; // ⅓ — the sentinel SHUFFLES
+        s.dmg = hc.dmg * game.depthScale.dmg * st.dmgMul;
+        s.radius = hc.radius * st.scale;                          // giant vs the mob
+        s.hp = hc.hp * game.depthScale.hp * st.hpMul * st.scale;  // giant + the world's thickness
+        s.maxHp = s.hp;
+        s.kbx = Math.cos(a) * rand(40, 90); s.kby = Math.sin(a) * rand(40, 90); // a slow settle, not a clump
+        game.enemies.push(s);
+      }
+      game.audio.play('boss');
+      e.state = 'chase';
+      e.stateT = rand(2, 3) * tempo;
+      return;
+    }
     const n = CFG.warden.summon;
     const p = game.player;
     const base = CFG.creatures.mote.speed;
@@ -251,6 +330,33 @@ function updateWarden(e, game, dt, ang) {
       game.addShake(6);
       e.state = 'chase';
       e.stateT = rand(1.6, 2.6) * tempo;
+    }
+    return;
+  }
+
+  if (e.state === 'strike') {
+    // R59.20 (FE): the Tempest CALLS THE WEATHER. The channel locked at
+    // declaration (a random angle through the player's LAST position) and
+    // the windup is the CROSS window — it lands as an instant damage band
+    // you cannot out-run. The first verb in the campaign that rewards
+    // position history: the ring marks where you WERE, staying still is
+    // the kill.
+    if (e.stateT <= 0) {
+      const st = CFG.warden.acts.strike;
+      const pl = game.player;
+      const dx = pl.x - e.strikeX, dy = pl.y - e.strikeY;
+      const nx = -Math.sin(e.strikeAng), ny = Math.cos(e.strikeAng); // the line's normal
+      if (Math.abs(dx * nx + dy * ny) < pl.radius + st.width / 2 && pl.invuln <= 0 && !pl.dashActive) {
+        game.damagePlayer(e.dmg * st.dmgMul, null, true, 'strike'); // rides the Warden's tier dmg
+      }
+      game.audio.play('shockwave');
+      game.addShake(10);
+      game.strikeFX = { x: e.strikeX, y: e.strikeY, ang: e.strikeAng, t: 0.18, seed: rand(0, 1e6) }; // R59.20 FE fold: the impact is LIGHTNING (white-blue), not red
+      for (let i = -6; i <= 6; i++) { // the bolt's afterglow down the channel
+        spawnParticle(game, e.strikeX + Math.cos(e.strikeAng) * i * 70, e.strikeY + Math.sin(e.strikeAng) * i * 70, '#dff4ff', 2, 70, 0.4);
+      }
+      e.state = 'chase';
+      e.stateT = rand(1.6, 2.4) * tempo;
     }
     return;
   }

@@ -162,6 +162,7 @@ export class Game {
     this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
     this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
+    this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
     this.slowChain = 0;   // Slow Light: kills already landed in the current chain
     this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
     // (R48: firstLightArmed/feverT removed with the re-light; b57: First
@@ -346,6 +347,7 @@ export class Game {
     }
     this.handleContacts();
     this.updateShockwave(dt);
+    if (this.strikeFX) { this.strikeFX.t -= dt; if (this.strikeFX.t <= 0) this.strikeFX = null; }
     this.updateBombs(dt);
     // Chain Arc: the zap lines fade in sim time (a zap is a hit, so it
     // freezes with the world, like everything else).

@@ -13,7 +13,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj } from '../js/entities.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable } from '../js/entities.js';
 import { wardenPhasePlan } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
@@ -1698,6 +1698,115 @@ function checkState(g) {
   }
 
   console.log('R new mechanics| fuse, arc, boomerang, well, parry, long shot — all asserted');
+}
+
+// --- S: theme acts (R59.20) — each act fires at its phase, never at phase 0 ---
+// FE's three extremes: the storm's STRIKE (a phase-2+ verb of its own), the
+// myth's STATUES (a phase-1+ twist on summon), the pantry's SCOOP (a
+// phase-1+ twist on charge). Uniform per act: a gate assert (its phase,
+// never phase 0, never another world) + a forced-state assert (the act
+// actually does what it claims).
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  const gate = (theme, phase, verb, twist) => {
+    g.theme = theme;
+    return actAvailable(g, { phase, kind: 'warden' }, verb, twist);
+  };
+  // the gates themselves — the learnability contract + world ownership
+  assert(!gate('storm', 0, 'strike') && !gate('storm', 1, 'strike'), 'S: the strike is never in the phase-0/1 read');
+  assert(gate('storm', 2, 'strike') && gate('storm', 3, 'strike'), 'S: the Tempest owns the strike from phase 2');
+  assert(!gate('neon', 3, 'strike') && !gate('garden', 3, 'strike'), 'S: acts are world-owned — no other world gets the strike');
+  assert(!gate('myth', 0, 'summon', 'statues') && gate('myth', 1, 'summon', 'statues'), 'S: statues from phase 1, never at 0');
+  assert(!gate('pantry', 0, 'charge', 'scoop') && gate('pantry', 1, 'charge', 'scoop'), 'S: the scoop from phase 1, never at 0');
+
+  // the strike: a channel through the player's LAST position — on the line
+  // it lands, off the line it doesn't (the CROSS window is the read).
+  g.theme = 'storm';
+  {
+    const w = makeEnemy('warden', p.x + 500, p.y, 1);
+    w.maxHp = 1e9; w.hp = 1e9;
+    w.state = 'strike'; w.stateT = 0.05;
+    w.strikeX = p.x; w.strikeY = p.y; w.strikeAng = 0; // a horizontal line through the player
+    g.enemies.push(w);
+    const hp0 = p.hp;
+    let guard = 0;
+    while (w.state === 'strike' && guard++ < 10) g.update(1 / 60); // the windup expires, the bolt lands
+    assert(w.state === 'chase', `S: the strike lands and returns to the hunt (${w.state})`);
+    const dmg = hp0 - p.hp;
+    assert(Math.abs(dmg - w.dmg * CFG.warden.acts.strike.dmgMul) < 1, `S: on the channel — the strike rides the Warden's tier dmg (${dmg.toFixed(1)})`);
+    // off the line: safe (the player crossed during the windup)
+    p.invuln = 0;
+    p.y = p.y + 200; // the line runs along the old y
+    const hp1 = p.hp;
+    w.state = 'strike'; w.stateT = 0.05;
+    guard = 0;
+    while (w.state === 'strike' && guard++ < 10) g.update(1 / 60); // the bolt lands OFF the line
+    assert(p.hp === hp1, 'S: off the channel — crossed, safe');
+    // QA gap fold: the math is rotation-invariant and the band is INFINITE —
+    // a vertical line lands at the same damage, and being far down the line
+    // is no escape (the only outs are crossing, i-frames, or dash).
+    // (hurtChain reset: the chained-hurt spiral would escalate the second
+    // hit ×1.15 — the strike must be judged at its own damage, like the
+    // first block.)
+    p.invuln = 0; p.hurtChain = 0;
+    w.state = 'strike'; w.stateT = 0.05;
+    w.strikeX = p.x; w.strikeY = p.y; w.strikeAng = Math.PI / 2;
+    const hp2 = p.hp;
+    let guard2 = 0;
+    while (w.state === 'strike' && guard2++ < 10) g.update(1 / 60);
+    const dmg2 = hp2 - p.hp;
+    assert(Math.abs(dmg2 - w.dmg * CFG.warden.acts.strike.dmgMul) < 1, `S: vertical channel — same math at any angle (${dmg2.toFixed(1)})`);
+    p.invuln = 0; p.hurtChain = 0;
+    p.y += 900; // far DOWN the vertical line — still on it
+    const hp3 = p.hp;
+    w.state = 'strike'; w.stateT = 0.05;
+    guard2 = 0;
+    while (w.state === 'strike' && guard2++ < 10) g.update(1 / 60);
+    const dmg3 = hp3 - p.hp;
+    assert(Math.abs(dmg3 - w.dmg * CFG.warden.acts.strike.dmgMul) < 1, 'S: along the channel — the band is infinite, you cannot out-run it');
+  }
+  // the statues: a phase-1 summon conscripts the sentinels, phase 0 does not
+  g.theme = 'myth';
+  {
+    const w = makeEnemy('warden', p.x, p.y - 400, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    w.state = 'summon'; w.stateT = 0.05;
+    g.enemies.push(w);
+    const husk0 = g.enemies.filter((e) => e.kind === 'husk').length;
+    g.update(1 / 60);
+    const husks = g.enemies.filter((e) => e.kind === 'husk');
+    assert(husks.length === husk0 + 2, `S: the temple conscripts 2 sentinels (${husks.length - husk0})`);
+    const s = husks[husks.length - 1];
+    assert(s.radius >= 27, `S: the sentinels are GIANTS (radius ${s.radius.toFixed(1)} vs the husk's 20)`);
+    assert(s.speed < 25, `S: the sentinels SHUFFLE (speed ${s.speed.toFixed(1)})`);
+    // phase 0: the plain shared verb — no statues
+    const w0 = makeEnemy('warden', p.x, p.y - 400, 1);
+    w0.maxHp = 1e9; w0.hp = 1e9; w0.phase = 0;
+    w0.state = 'summon'; w0.stateT = 0.05;
+    g.enemies.push(w0);
+    const husk1 = g.enemies.filter((e) => e.kind === 'husk').length;
+    g.update(1 / 60);
+    assert(g.enemies.filter((e) => e.kind === 'husk').length === husk1, 'S: phase 0 summons no statues (the shared verb stays shared)');
+  }
+  // the scoop: the Spoon's lunge — long windup, wide ladle
+  g.theme = 'pantry';
+  {
+    const w = makeEnemy('warden', p.x - 500, p.y, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    w.scoop = gate('pantry', 1, 'charge', 'scoop');
+    w.state = 'telegraph';
+    w.stateT = w.scoop ? CFG.warden.acts.scoop.telegraph : 0.7; // what the roll would set
+    assert(w.scoop && w.stateT === 1.0, 'S: the Spoon windup is the long ladle (1.0s)');
+    g.enemies.push(w);
+    for (let i = 0; i < 70; i++) g.update(1 / 60); // 1.17s: windup done, mid-scoop
+    assert(w.state === 'charge', `S: the long windup resolves into the scoop (${w.state})`);
+    assert(w.radius > w.radius0 * 1.3, `S: the ladle is WIDE (radius ${w.radius.toFixed(1)} vs ${w.radius0.toFixed(1)})`);
+  }
+  checkState(g);
+  console.log('S theme acts  | strike / statues / scoop — phase-gated, world-owned, all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
