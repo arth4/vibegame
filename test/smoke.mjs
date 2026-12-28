@@ -16,7 +16,7 @@ import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle } from '../js/entities.js';
 import { wardenPhasePlan, spawnBatch, depthScale } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
-import { MUTATIONS, rollOptions } from '../js/mutations.js';
+import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
@@ -104,7 +104,7 @@ function pickMutation(g) {
   const opts = g.levelUpOptions;
   const ok = [];
   for (let i = 0; i < opts.length; i++) if (!GLOW_COST.has(opts[i].id)) ok.push(i);
-  if (ok.length) { g.chooseMutation(ok[(Math.random() * ok.length) | 0]); return; }
+  if (ok.length) { g.chooseMutation(ok[(Math.random() * ok.length) | 0]); if (g.mode === 'apex') g.chooseApex((Math.random() * 3) | 0); return; } // b59.31: the 10th pick opens the branch — resolve it
   // Forced to take the glow-cost card (rare: all 3 options are). A real
   // player takes the survivable one. (R48: the old Black Feast exclusion is
   // gone — the re-cut Gilded Feast refunds glow while OVERDRIVE and never
@@ -119,6 +119,7 @@ function pickMutation(g) {
   for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'flaredash') safe.push(i);
   const pool = safe.length ? safe : opts.map((o, i) => i);
   g.chooseMutation(pool[(Math.random() * pool.length) | 0]);
+  if (g.mode === 'apex') g.chooseApex((Math.random() * 3) | 0); // b59.31
 }
 
 function checkState(g) {
@@ -161,10 +162,11 @@ function checkState(g) {
   Object.assign(p.stats, { damage: 8000, fireRate: 12, projCount: 10, pierce: 5, speed: 500, dashCdMax: 0.1, aoeRadius: 120, aoeDmg: 500 });
   const dt = 1 / 60;
   let t = 0;
-  for (let i = 0; i < 170 * 60; i++) { if (!towardWarden(g, p) && !towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); }
-  let guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+  const pickAny = (gg) => { gg.chooseMutation((Math.random() * gg.levelUpOptions.length) | 0); if (gg.mode === 'apex') gg.chooseApex((Math.random() * 3) | 0); }; // b59.31: never stall in the apex branch
+  for (let i = 0; i < 170 * 60; i++) { if (!towardWarden(g, p) && !towardPortal(g, p)) scriptedInput(g, i, t); g.update(dt); t += dt; p.hp = p.maxHp; if (g.mode === 'levelup') pickAny(g); }
+  let guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) pickAny(g);
   for (let i = 0; i < 120; i++) g.update(dt);
-  guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0); // settle can trigger fresh level-ups (magnet)
+  guardB = 0; while (g.mode === 'levelup' && guardB++ < 60) pickAny(g); // settle can trigger fresh level-ups (magnet)
   checkState(g);
   assert(g.depth >= 2, `B: crossed into depth 2+ (depth ${g.depth})`);
   // The world-path line's data: one entry per depth, neon first (R41 FE).
@@ -549,7 +551,8 @@ function checkState(g) {
   p.wardUp = true; p.invuln = 0; p.hurtChain = 0;
   p.stats.ward = 2;
   g.damagePlayer(20, null);
-  assert(p.wardT > 4.7 && p.wardT <= 4.8, `F: ward — level 2 recharges at 8×0.6 (${p.wardT})`);
+  // b59.31: max 10 — recharge 8s − 0.6s per level (old: L2 = 8×0.6).
+  assert(p.wardT > 7.3 && p.wardT <= 7.4, `F: ward — level 2 recharges at 8 − 0.6 (${p.wardT})`);
   p.stats.ward = 0; p.wardUp = false; p.wardT = 0;
 
   // Scorch (b57 rework of Breakthrough — the state-crossing card is gone):
@@ -696,7 +699,7 @@ function checkState(g) {
   // (highest count, tie -> most recently picked); no build = classic gold.
   const { g: g2 } = makeGame();
   g2.start();
-  const tint = (id) => MUTATIONS.find((m) => m.id === id).tint;
+  const tint = (id) => (MUTATIONS.find((m) => m.id === id) || DEEP_CARDS.find((m) => m.id === id)).tint;
   assert(g2.beaconTint() === null, 'H: beacon — no build = no tint (classic gold)');
   g2.mutCount.beam = 2; g2.lastMut = 'beam';
   assert(g2.beaconTint() === tint('beam'), 'H: beacon — the dominant stack tints the ring');
@@ -704,67 +707,116 @@ function checkState(g) {
   assert(g2.beaconTint() === tint('rapid'), 'H: beacon — a tie goes to the most recent pick');
   g2.mutCount.rapid = 3; g2.lastMut = 'beam';
   assert(g2.beaconTint() === tint('rapid'), 'H: beacon — the higher stack wins, even if not last picked');
-  // Inversion floor (FE R33): a held max-1 rule-inversion always telegraphs.
+  // Inversion floor (FE R33, b59.31: deep cards only — the pool's old max-1s
+  // are max-10 now, so a held 1 is an early pick, not an identity).
   g2.mutCount.beam = 6; g2.lastMut = 'beam';
-  g2.mutCount.blackfeast = 1;
-  assert(g2.beaconTint() === tint('blackfeast'), 'H: beacon — a held max-1 floors the ring under beam-6');
-  g2.mutCount.flaredash = 1;
-  assert(g2.beaconTint() === tint('flaredash'), 'H: beacon — the coolest held inversion wins');
-  delete g2.mutCount.blackfeast; delete g2.mutCount.flaredash;
+  g2.mutCount.crown = 1;
+  assert(g2.beaconTint() === tint('crown'), 'H: beacon — a held deep card floors the ring under beam-6');
+  g2.mutCount.remembered = 1;
+  assert(g2.beaconTint() === tint('remembered'), 'H: beacon — the coolest held inversion wins');
+  delete g2.mutCount.crown; delete g2.mutCount.remembered;
   assert(g2.beaconTint() === tint('beam'), 'H: beacon — no inversion held = the dominant stack again');
-  g2.mutCount.bulwark = 1;
-  assert(g2.beaconTint() === tint('beam'), 'H: beacon — non-inversions do not floor');
+  g2.mutCount.blackfeast = 1;
+  assert(g2.beaconTint() === tint('beam'), 'H: beacon — pool cards no longer floor (all max 10, b59.31)');
+  delete g2.mutCount.blackfeast;
   console.log('H fold-ins   | beacon tint (dominant + inversion floor) — all asserted');
 }
 
-// --- I: the deck (R36) — 26 cards, no gate, weighted toward owned paths ---
+// --- I: the deck (b59.31) — 36 cards, all max 10, universal mechanical
+//     text, a 3-way APEX branch at the 10th pick, weighted toward owned ---
 {
   const { g } = makeGame();
   g.start();
-  // The deck: 26 cards (b57: +6 real-mechanic cards — Delayed Fuse, Chain
-  // Arc, Boomerang, Gravity Well, and the skill set Parry / Long Shot), no
-  // cost fields (the Lumen gate is gone), no unlock gate (the "same
-  // mutations" report was the 5-card starter pool, not RNG).
-  assert(MUTATIONS.length === 26, `I: the deck is 26 cards (${MUTATIONS.length})`);
+  // The deck: 36 cards — the original 26 + the 10-lane expansion (economy,
+  // sustain, mobility, shot tempo, crit power, reduction, XP, meter fuel,
+  // control, kill rhythm). No cost fields (the Lumen gate is gone), no
+  // unlock gate.
+  assert(MUTATIONS.length === 36, `I: the deck is 36 cards (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
-  for (const id of ['slowlight', 'finisher', 'scorch', 'ward', 'dashbomb', 'arc', 'boomerang', 'well', 'slipstream', 'range'])
+  for (const id of ['motecall', 'mending', 'stride', 'hyper', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
-  // b57 late cut: Phantom and Hunt Mark are retired (dash overload).
+  // b57 late cut: retired cards stay retired.
   assert(!MUTATIONS.some((m) => m.id === 'decoy'), 'I: Phantom retired (dash kept to three effects)');
   assert(!MUTATIONS.some((m) => m.id === 'tag'), 'I: Hunt Mark retired (it was a damage buff)');
   assert(!MUTATIONS.some((m) => m.id === 'darkdrink'), 'I: Dark Drink retired (it paid for being dim)');
+  assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
+  // b59.31: EVERY card runs to level 10 with universal mechanical text and
+  // exactly THREE apexes (the Level-10 branch). Apex ids are unique per card
+  // (the sim keys its hooks on them).
+  assert(MUTATIONS.every((m) => m.max === 10), 'I: every card is max 10');
+  assert(MUTATIONS.every((m) => typeof m.desc === 'string' && m.desc.length > 0), 'I: every card carries universal desc');
+  assert(MUTATIONS.every((m) => typeof m.up === 'string' && m.up.length > 0), 'I: every card carries universal up');
+  for (const m of MUTATIONS) {
+    assert(Array.isArray(m.apex) && m.apex.length === 3, `I: ${m.id} has exactly 3 apexes`);
+    const ids = m.apex.map((a) => a.id);
+    assert(new Set(ids).size === 3, `I: ${m.id} apex ids are unique`);
+    for (const a of m.apex)
+      assert(typeof a.name === 'string' && typeof a.desc === 'string' && typeof a.apply === 'function', `I: ${m.id}/${a.id} is a full apex entry`);
+  }
   // R41: the per-world flavor table (theme engine) — every set covers the
-  // full deck + the Radiance fallback, references no ghost ids, and actually
-  // renames (a set matching the base names is a no-op skin, not a world's
-  // vocabulary). Effect text stays mechanical; the nouns carry the theme.
+  // full 36-card deck + the Radiance fallback, references no ghost ids, and
+  // actually renames (a set matching the base names is a no-op skin, not a
+  // world's vocabulary). b59.31: only the NAME is themed — the body text is
+  // universal in mutations.js (the old per-world desc is retired).
   const allIds = [...MUTATIONS.map((m) => m.id), 'radiance'];
   const baseName = (id) => { const m = MUTATIONS.find((x) => x.id === id); return m ? m.name : 'Radiance'; };
   for (const [theme, set] of Object.entries(CARD_FLAVOR)) {
     for (const id of allIds)
-      assert(set[id] && set[id].name && set[id].desc, `I: flavor — ${theme} covers ${id}`);
+      assert(set[id] && typeof set[id].name === 'string', `I: flavor — ${theme} covers ${id}`);
     for (const id of Object.keys(set))
       assert(allIds.includes(id), `I: flavor — ${theme} references a real card (${id})`);
     for (const id of allIds)
       assert(set[id].name !== baseName(id) && set[id].name.length <= 20, `I: flavor — ${theme}/${id} is actually renamed`);
   }
-  assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
-  // Maxed cards leave the pool (unchanged rule).
-  g.mutCount.beam = 8; // Focal Beam max
+  // Maxed cards leave the pool (now: max is 10).
+  g.mutCount.beam = 10; // Focal Beam maxed (via its apex)
   for (let r = 0; r < 200; r++)
     assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: a maxed card never rolls');
   delete g.mutCount.beam;
-  // The 1.5x stack weight, measured: with beam owned (1/8, 26-card pool),
-  // beam appears in ~16.6% of rolls vs 11.5% uniform (3/26). 2000 rolls:
-  // weighted mean ~333 (sigma ~17), uniform ~231. The band [282, 392] is the
-  // weighted mean ±3 sigma: a green run flakes in ~1 run in 300 (the old
-  // ±2.3 sigma band flaked ~1% of runs, b59.28), and a regression to plain
-  // shuffle (231, 3.6 sigma outside) still fails it.
+  // The 1.5x stack weight, measured: with beam owned (1/10, 36-card pool),
+  // beam lands in ~12.3% of 3-draw rolls (weighted) vs 8.3% uniform.
+  // 2000 rolls: weighted mean ~247 (sigma ~14.7); the band [204, 289] is
+  // ±~2.9 sigma — a green run flakes in ~1 run in 500, and a regression to
+  // plain shuffle (mean ~167, 5.4 sigma out) still fails it.
   g.mutCount.beam = 1;
   let beamRolls = 0;
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
-  assert(beamRolls >= 282 && beamRolls <= 392,
-    `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~333, uniform would be ~231)`);
-  console.log(`I deck        | 26 cards, gateless, weighted (${beamRolls}/2000) — all asserted`);
+  assert(beamRolls >= 204 && beamRolls <= 289,
+    `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~247, uniform would be ~167)`);
+  // The APEX FLOW, headless: at count 9 the pick does NOT apply a 10th
+  // increment — it opens the branch. The apex pick IS level 10: the card
+  // maxes, leaves the pool, and the level-up chain resumes.
+  g.mutCount.beam = 9;
+  g.pendingLevels = 1;
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'beam')];
+  g.mode = 'levelup';
+  g.chooseMutation(0);
+  assert(g.mode === 'apex', 'I: the 10th pick opens the apex screen (mode "apex")');
+  assert(g.mutCount.beam === 9, 'I: the apex screen does NOT apply a 10th increment');
+  g.chooseApex(0);
+  assert(g.mutCount.beam === 10, 'I: choosing the apex maxes the card at 10');
+  assert(g.apexChosen.beam === 'surge', 'I: the chosen apex is recorded');
+  assert(g.mode === 'playing', 'I: the chain resumes after a single pending level');
+  for (let r = 0; r < 100; r++)
+    assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: an apexed card never rolls again');
+  // A second pending level: the apex returns to the level-up screen.
+  g.mutCount.rapid = 9;
+  g.pendingLevels = 1;
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'rapid')];
+  g.mode = 'levelup';
+  g.chooseMutation(0);
+  assert(g.mode === 'apex', 'I: apex again for rapid');
+  g.chooseApex(2);
+  assert(g.apexChosen.rapid === 'heat', 'I: the third apex is reachable');
+  assert(g.mode === 'playing', 'I: the chain resumes');
+  // A card below 9 still applies normally (no false apex).
+  g.mutCount.rapid = 3;
+  g.pendingLevels = 1;
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'rapid')];
+  g.mode = 'levelup';
+  g.chooseMutation(0);
+  assert(g.mode === 'playing' && g.mutCount.rapid === 4, 'I: picks below 10 apply the increment');
+  console.log(`I deck        | 36 cards, all max 10, 3-way apexes, weighted (${beamRolls}/2000) — all asserted`);
 }
 
 // --- J: THE DEEP OFFERS (R37) — the 5th Warden kill, once per run ---------
@@ -1640,7 +1692,8 @@ function checkState(g) {
     assert(aC.hp === 1e4, 'R: arc — out-of-range is untouched');
     assert(g.arcs.length >= 1, 'R: arc — the zap telegraphs');
     const L2 = shotArc(2);
-    assert(Math.abs(L2.aB - (1e4 - 12)) < 1e-6, `R: arc — level 2 hits harder (${L2.aB})`);
+    // b59.31: max 10 — the hop grows 50% + 5%/level (L2 = 55%).
+    assert(Math.abs(L2.aB - (1e4 - 11)) < 1e-6, `R: arc — level 2 hits harder (55%, ${L2.aB})`);
     p.stats.arc = 0;
   }
 
@@ -1759,7 +1812,8 @@ function checkState(g) {
     p.stats.slipstream = 1;
     g.input.up = g.input.down = g.input.left = g.input.right = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(p.slipT > CFG.slipstream.dur[0] - dt * 2 && p.slipT <= CFG.slipstream.dur[0],
+    // b59.31: max 10 — the wake is 1.2s + 0.1s/level (old: [1.2, 1.8]).
+    assert(p.slipT > CFG.slipstream.durBase - dt * 2 && p.slipT <= CFG.slipstream.durBase,
       `R: slipstream — the dash arms the wake (slipT ${p.slipT.toFixed(2)})`);
     g.input.up = true;
     let guard = 0;
@@ -1776,7 +1830,7 @@ function checkState(g) {
     p.stats.slipstream = 2;
     p.dashCd = 0; p.dashActive = false; p.slipT = 0;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(p.slipT > CFG.slipstream.dur[1] - dt * 2 && p.slipT <= CFG.slipstream.dur[1],
+    assert(p.slipT > (CFG.slipstream.durBase + CFG.slipstream.durStep) - dt * 2 && p.slipT <= CFG.slipstream.durBase + CFG.slipstream.durStep,
       `R: slipstream — level 2's wake is longer (slipT ${p.slipT.toFixed(2)})`);
   }
 

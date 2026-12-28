@@ -254,30 +254,52 @@ skill still matters (kiting, saving the dash, baiting packs).
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your
   weapon damage), so dashing is a tool, not just an escape.
-- **The Deck**: 20 mutation cards, all available from run 1 (R36 removed
-  the Lumen gate that had locked 13 of them — the "always the same cards"
-  report was the 5-card starter pool, not broken RNG). Level-up offers 3;
-  a card you already own rolls at 1.5×, so a build leans toward coherence
-  without railroading. Several cards invert the rules (the glow economy,
-  the kill as a beat, death as a resource) rather than scale stats — the
-  fork is the fun. Radiance pads a roll when most paths are maxed.
+- **The Deck** (b59.31): 36 mutation cards, all available from run 1 (R36
+  removed the Lumen gate that had locked 13 of them — the "always the same
+  cards" report was the 5-card starter pool, not broken RNG). Level-up
+  offers 3; a card you already own rolls at 1.5×, so a build leans toward
+  coherence without railroading. Several cards invert the rules (the glow
+  economy, the kill as a beat, death as a resource) rather than scale
+  stats — the fork is the fun. Radiance pads a roll when most paths are
+  maxed.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
-- **Mutations** (20): damage, fire rate, +projectile, pierce, projectile
-  size, dash cooldown, max HP, lifesteal, crit, homing bolts, aoe-on-kill,
-  thorns — and the novel set: bright-veil (Blinding Pass: while BRIGHT the
-  dash IS the weapon), flare dash, kill-hitstop rhythm (Slow Light), the
-  light's repel (Lantern), the bright-crossing flare (First Light),
-  the bright-kill refund (Gilded Feast), one-shot revive (Last Light), bright
-  fever (while BRIGHT, +15% pulse rate per level). Dark Drink is retired
-  (R41: it paid for being dim); the rest of the dim family was recut to
-  BRIGHT with the R48 overhaul.
-- **Card flavor** (R41): every card speaks the world's vocabulary. The same
-  20 effects, the same math — but the card you're offered in the Ember world
-  is "Molten Core", in the Frost world "Glacier Vein" (js/flavor.js; the
-  neon cave IS the base vocabulary, so it has no table). Content-only: the
-  sim never reads it, the UI falls back to the base names, and Case I gates
-  completeness (every set covers all 20 + Radiance, references no ghost ids,
-  actually renames). Scaling to 20 worlds = adding a row, not code.
+- **Every card runs to level 10, and level 10 is a BRANCH** (b59.31,
+  player directive). Levels 1–9 are the card's normal scaling. The 10th
+  pick does not apply a 10th increment — it opens the **apex screen**
+  (mode `apex`, the EVOLVE frame renamed ASCEND): three mutually-exclusive
+  upgrades for that one card, each designed for SYNERGY with the other
+  cards (a dash build reads differently from a kiting build from an
+  OVERDRIVE build). Picking one IS the level-10 upgrade: the card maxes,
+  leaves the pool, and the level-up chain resumes. 36 × 3 = 108 designed
+  apexes; the sim keys each one on its id (`game.apexChosen[cardId]`).
+  The deep's three cards are untouched (max-1 rule-inversions, never in
+  the pool).
+- **The card text is universal** (b59.31, player directive): the themed
+  NAME is the only per-world bit (js/flavor.js); the body text is the SAME
+  in every world and states what the card DOES mechanically — "+30% shot
+  damage", "Dash cooldown −15%", "Regenerate +1 HP/s" — never assuming the
+  player knows the card from its title. The old per-world `desc` fields
+  are retired.
+- **Mutations** (36): the core stat lanes (damage, fire rate,
+  +projectile, pierce, projectile size, dash cooldown, max HP, lifesteal,
+  crit, homing bolts, aoe-on-kill, thorns) — the novel mechanics (Flare
+  Dash, Slow Time, Scorch, Gilded Feast, Second Wind, Ward, Fever,
+  Delayed Fuse, Chain Arc, Boomerang, Gravity Well, Slipstream, Long
+  Shot, Finisher) — and the b59.31 ten-lane expansion: Mote Call (economy:
+  pull range), Slow Mending (sustain: HP/s), Swift Stride (mobility: move
+  speed), Hyper Rounds (shot tempo: projectile speed), Executioner (crit
+  power: crit damage), Ablative Plating (damage reduction), Knowledge
+  Hoard (meta: XP), Glow Capacitor (meter fuel: glow per kill), Repulsor
+  Rounds (control: shot knockback), Kill Momentum (rhythm: damage per
+  kill-streak stack). Full spec + all 108 apexes: `docs/design-cards.md`.
+- **Card flavor** (R41, b59.31): every card speaks the world's vocabulary.
+  The same 36 effects, the same math — but the card you're offered in the
+  Ember world is "Molten Core", in the Frost world "Glacier Vein"
+  (js/flavor.js; the neon cave IS the base vocabulary, so it has no
+  table). Content-only: the sim never reads it, the UI falls back to the
+  base names, and Case I gates completeness (every set covers all 36 +
+  Radiance, references no ghost ids, actually renames, ≤ 20 chars).
+  Scaling to 20 worlds = adding a row, not code.
 - **The Deep's Offer** (once per run, at the 5th Warden kill — counted kills,
   not spawns): a 0.7 s dark breath, a new SFX, and three cards from the deep
   (never in the level-up pool) + a decline slot:
