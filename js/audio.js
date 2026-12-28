@@ -1225,13 +1225,24 @@ export class GameAudio {
         // the PULSE steps (so it breathes with the intensity tier: calm
         // 2/bar → intense 4/bar; the boss keeps every step at full
         // level) and the hat keeping the offbeat.
-        const pm = this._boss ? 1 : 0.7;
+        // b59.49 (device, in the Warden fight): "bass notes are too loud" —
+        // the drive's pluck lands on EVERY step at full level (the normal
+        // game lands it on pulse steps only), so the fight's bass read as a
+        // wall. Boss ×0.5 (0.58 → 0.29); the normal level is untouched.
+        const pm = this._boss ? 0.5 : 0.7;
         const ch = this._chordIdx != null ? th.scale[this._chordIdx % th.scale.length] : 0;
         const bf = th.root * 2 * Math.pow(2, ch / 12) * wr;
         if (this._boss || bar.pulse[idx])
-          this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.58 * pm, attack: 0.003 }, this._musicGain); // R59.9 ×2: 0.22 → 0.44; b59.43 ×1.31: 0.44 → 0.58
-        if (idx % 4 === 2) // the HAT on the offbeat ("and"): 7kHz, dry, tight
-          this._noiseHit({ t, dur: 0.045, gain: 0.16 * pm, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 ×2: 0.06 → 0.12; b59.43 ×1.33: 0.12 → 0.16
+          this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.58 * pm, attack: 0.003 }, this._musicGain); // R59.9 ×2: 0.22 → 0.44; b59.43 ×1.31: 0.44 → 0.58; b59.49: boss 0.29
+        if (idx % 4 === 2) // the HAT on the offbeat ("and"): 7kHz, dry, tight — the "tick" the device already hears, so its level stays put
+          this._noiseHit({ t, dur: 0.045, gain: 0.16 * (this._boss ? 1 : 0.7), type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 ×2: 0.06 → 0.12; b59.43 ×1.33: 0.12 → 0.16
+        // b59.49 (device): "I can't hear any drums other than the ticking
+        // (maybe hi hat or snare?)" — the drive was kick + tick: there was
+        // no SNARE in the kit at all. Backbeat snare (2.2kHz bandpass, dry,
+        // tight) on beats 2 and 4: the kit now has three voices — kick
+        // (eighths) / snare (backbeat) / hat (offbeats).
+        if (this._boss && idx % 8 === 4)
+          this._noiseHit({ t, dur: 0.1, gain: 0.3, type: 'bandpass', f0: 2200, q: 0.9 }, this._musicGain);
       }
       const deg = bar.pluck[idx];
       if (deg != null && deg < th.scale.length) {

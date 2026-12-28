@@ -610,7 +610,7 @@ export const CFG = {
           { tile: 'sandCracks', alpha: 0.35, s: 600, z: 1.0, drift: [0, 0], add: false },     // dry-mud cracks (source-over)
           // FE flag: the cactus PAIR mirrored onto the same pair — a mirror
           // can't break a 2-object lattice; the per-cell offset can.
-          { tile: 'cacti', alpha: 0.55, s: 900, z: 1.0, drift: [0, 0], add: false, jit: 25 }, // saguaros (fingerprint)
+          { tile: 'cacti', alpha: 0.55, s: 900, z: 1.0, drift: [0, 0], add: false, jit: 25, mflip: true }, // saguaros (fingerprint). b59.49 (device: "the cactuses sometimes are upside down"): the arm tips point UP, so a vertical flip / 180° rotation drew them head-down — mflip keeps the horizontal mirror (a mirrored saguaro still reads as a saguaro, and the mirror still breaks the pair lattice) and pins the vertical axis
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
         wall: {   // the dune ridge — sand band, warm rim, heat pulse
@@ -1002,7 +1002,7 @@ export const CFG = {
       // nearby… the player is kiting at maximum range") — the ROOM-VERBS:
       // three moves that land on you from anywhere in the arena. None of
       // them care how far you stand; all of them are told from frame one.
-      seam:  { weight: 0.16, minPhase: 1, mark: 1.0, flash: 0.35, width: 60, dmgMul: 1.3 }, // THE CAVE CUTS — a full-arena line locks at YOUR position (perpendicular to the room-center→you axis: the cross is a run toward or away from the center). 1.0s tell, then the seam flashes 0.35s. Kiting at max range, it still lands on you. b59.45 (device: "telegraph the full AoE clearer, and wider"): width 34 → 60 — the band is the hazard, and at phone scale 34 world-px was a ~12px smudge the eye read as the dashed centreline's glow
+      seam:  { weight: 0.16, minPhase: 1, mark: 1.0, flash: 0.35, width: 120, dmgMul: 1.3 }, // THE CAVE CUTS — a full-arena line locks at YOUR position (perpendicular to the room-center→you axis: the cross is a run toward or away from the center). 1.0s tell, then the seam flashes 0.35s. Kiting at max range, it still lands on you. b59.45 (device: "telegraph the full AoE clearer, and wider"): width 34 → 60 — the band is the hazard, and at phone scale 34 world-px was a ~12px smudge the eye read as the dashed centreline's glow. b59.49 (player: "double the width of the aoe"): 60 → 120 — the hit test and the drawn band both read this one value, so the hazard and its picture stay 1:1
       pursuit: { weight: 0.16, minPhase: 1, n: 3, stagger: 0.35, speed: 195, turn: 2.4, life: 6.0, radius: 18, dmgMul: 0.9 }, // THE CAVE SENDS HUNTERS — three slow homing orbs leave the Warden and chase YOU. 195px/s against your 290 — outrunnable in a straight line, but they turn (2.4 rad/s) and the arena rim is a wall, so a long kite gets caught. 6s life: the hunters fade if you never turn
       heart: { weight: 0.14, minPhase: 2, mark: 1.4, speed: 420, dmgMul: 1.4 }, // THE HEARTBEAT — a 1.4s ring grows on the room's CENTER, then a mega-shockwave expands out (radius past the rim). Standing in the middle of the fight is the trap: the answer is to be on the rim when it beats
       // --- b59.38 (player: "all wardens should have their own move unique to

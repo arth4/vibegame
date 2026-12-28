@@ -4113,6 +4113,12 @@ export class Renderer {
           const v = (Math.imul(h ^ (h >>> 13), 1274126177) ^ (h >>> 16)) >>> 0;
           const fx = (v & 1) ? -1 : 1;
           let fy = ((v >>> 1) & 1) ? -1 : 1;
+          // b59.49 (device: "the cactuses sometimes are upside down"): the
+          // saguaro's arm tips point UP, so a vertical flip or 180° rotation
+          // drew it head-down. `mflip` layers keep the horizontal mirror and
+          // pin fy = 1. The cacti field stays un-locked: the mirror moves the
+          // pair to a new arrangement, and the per-cell `jit` keeps varying.
+          if (L.mflip) fy = 1;
           // R46 vflip (numbers equations + inkwell blots, AC b45 fold): the
           // hash roll gave the two visible rows the SAME flip, so the frame
           // showed the same arrangement a tile-height apart — a lockable
@@ -7277,7 +7283,12 @@ export class Renderer {
       // 0.95× and sat at 1.46× the lizard. A draw-only ×1.08 (hitbox r40
       // untouched — the R59.15 thunderbird precedent) restores the boss's
       // place as the biggest thing in the waste.
-      ctx.save(); ctx.translate(x, y); ctx.scale(1.08, 1.08); ctx.rotate(ang);
+      // b59.49 (player: "the scorpion warden should be twice as big"): the
+      // draw-only ×1.08 (R59.21) becomes ×2.16 — double the perceived body,
+      // hitbox r38 untouched (the fight is tuned — "the boss fight there is
+      // really good now" — and the thunderbird precedent, R59.15: a boss's
+      // PLACE in the waste is a draw call, not a balance change).
+      ctx.save(); ctx.translate(x, y); ctx.scale(2.16, 2.16); ctx.rotate(ang);
       const sway = Math.sin(t * 2.2) * r * 0.08;
       // legs: 3 per side, splayed under the carapace (the creature read)
       for (const off of [-1, 1]) {
