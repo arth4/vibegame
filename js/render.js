@@ -3140,13 +3140,10 @@ export class Renderer {
 
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
     // b59.52 (device: "the white circle contracted around it but didn't
-    // seem to do anything"): THE STILLNESS is a FREEZE — the sim was right
-    // (game.frozenT locks the swarm, Case X pins it) but the effect had no
-    // visible body on it. Now the freeze is legible at a glance: every
-    // non-boss body wears an ice coat while the room is locked, and a frost
-    // veil breathes over the whole screen for the hold (in over the first
-    // 15%, out over the last 25%). The Warden itself stays crisp — it is
-    // the still point the cold grows from; the fast lunge is the tax.
+    // seem to do anything") + b59.53 (player: the freeze must bite the
+    // PLAYER, and the floor turns slippery): every non-boss body wears an
+    // ice coat while the room is LOCKED (the hold) — the read that time
+    // stopped. The Warden itself stays crisp — the still point.
     if (g.frozenT > 0) {
       const st = CFG.warden.acts.stillness;
       const u = 1 - Math.min(1, g.frozenT / st.hold); // 0→1 across the hold
@@ -3157,8 +3154,37 @@ export class Renderer {
           ctx.fillStyle = withAlpha('#bfe6ff', 0.20 * ve);
           ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), (e.radius * 1.2 + 4) * S, 0, TAU); ctx.fill();
         }
-        ctx.fillStyle = withAlpha('#cfeaff', 0.10 * ve);
-        ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
+      }
+    }
+    // b59.53 (player: "make the floor visually and physically slippery
+    // for a short time"): THE STILLNESS' ICE, drawn — a sheen breathes in
+    // over the first 0.4s of the 5s, holds, fades over the last 0.8s,
+    // with two slow diagonal gleams sweeping across (the specular read:
+    // THIS FLOOR DOES NOT GRIP). The coats mark the hold; the sheen marks
+    // the RINK — it outlives the lunge, so the tail of the move is the
+    // ice wearing off under your feet.
+    if (g.iceT > 0) {
+      const iceDur = CFG.warden.acts.stillness.ice;
+      const u = 1 - Math.min(1, g.iceT / iceDur); // 0→1 across the ice
+      const ve = Math.min(1, u / 0.08, (1 - u) / 0.16);
+      if (ve > 0.01) {
+        const vw = this.canvas.width / this.dpr, vh = this.canvas.height / this.dpr;
+        ctx.fillStyle = withAlpha('#dceeff', 0.07 * ve);
+        ctx.fillRect(0, 0, vw, vh);
+        const t = this.bgTime;
+        for (let k = 0; k < 2; k++) {
+          const off = ((t * 120 + k * (vw + 700)) % (vw + 700)) - 350;
+          ctx.save();
+          ctx.translate(off, vh / 2);
+          ctx.rotate(-0.45);
+          const gr = ctx.createLinearGradient(-130, 0, 130, 0);
+          gr.addColorStop(0, 'rgba(225,240,255,0)');
+          gr.addColorStop(0.5, `rgba(225,240,255,${(0.055 * ve).toFixed(3)})`);
+          gr.addColorStop(1, 'rgba(225,240,255,0)');
+          ctx.fillStyle = gr;
+          ctx.fillRect(-130, -vh * 1.5, 260, vh * 3);
+          ctx.restore();
+        }
       }
     }
 

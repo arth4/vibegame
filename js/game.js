@@ -402,6 +402,10 @@ export class Game {
     // itself keeps running its state machine — it is the stillness).
     const frozen = this.frozenT > 0;
     if (frozen) this.frozenT -= dt;
+    // b59.53 (player): THE STILLNESS turns the floor to ICE for `ice`
+    // seconds — armed at the dispatch with the hold (entities.js), it
+    // outlives the lunge, so the rink is the whole move's floor.
+    if (this.iceT > 0) this.iceT -= dt;
     for (const e of this.enemies) {
       if (frozen && !e.boss) continue;
       updateEnemy(e, this, dt);
@@ -795,8 +799,17 @@ export class Game {
     }
     // R46 PLAYER CALL: the ramp into speed felt floaty on the device —
     // rate 16 → 22 (95% of target in ~140ms instead of ~190ms).
-    p.vx = damp(p.vx, tvx, 22, dt);
-    p.vy = damp(p.vy, tvy, 22, dt);
+    // b59.53 (player: "make the floor visually and physically slippery"):
+    // on the Stillness' ICE the grip goes — the approach to your target
+    // velocity slows to iceDamp (95% in ~750ms instead of ~140ms): you
+    // GLIDE, you overshoot, you can't stop on a dime. The DASH keeps its
+    // commitment (the counter stays crisp — the cost is the dash you
+    // already pay, same grammar as the Glacier patches and the well).
+    // (undefined-safe: a fresh game never initializes iceT, and
+    // `undefined <= 0` is false — that would glide the WHOLE campaign)
+    const grip = (p.dashActive || !(this.iceT > 0)) ? 22 : CFG.warden.acts.stillness.iceDamp;
+    p.vx = damp(p.vx, tvx, grip, dt);
+    p.vy = damp(p.vy, tvy, grip, dt);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     // b59.25 (FE act): THE STAR FALLS — the well bends YOU. A weak, slow

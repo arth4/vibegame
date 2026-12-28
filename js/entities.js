@@ -677,12 +677,16 @@ function updateWarden(e, game, dt, ang) {
           e.stateT = su.telegraph;
         }
         else if (k === 'stillness') {
-          // THE STILLNESS — the room holds its breath: the whole
-          // swarm FREEZES (game.frozenT — the enemies' loop skips
-          // non-boss bodies), the Warden stands still in the quiet,
-          // then the fast lunge. The calm is the setup.
+          // THE STILLNESS — the room FREEZES: the swarm locks
+          // (game.frozenT — the enemies' loop skips non-boss bodies)
+          // and the floor turns to ICE (game.iceT — b59.53, player:
+          // "make the floor slippery for a short time": the grip goes
+          // for `ice` seconds, longer than the hold, so the lunge lands
+          // on a rink), the Warden stands still in the quiet, then the
+          // fast lunge. The calm is the setup.
           const st = CFG.warden.acts.stillness;
           game.frozenT = Math.max(game.frozenT || 0, st.hold);
+          game.iceT = Math.max(game.iceT || 0, st.ice);
           e.state = 'stillness';
           e.stateT = st.hold;
           game.audio.play('phase');

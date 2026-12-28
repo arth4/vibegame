@@ -3363,12 +3363,32 @@ function checkState(g) {
     const mx = m1.x, my = m1.y;
     step();
     assert(m1.x === mx && m1.y === my, 'X: stillness — the whole swarm FREEZES (the room holds its breath)');
+    // b59.53 (player: "make the floor visually and physically slippery
+    // for a short time"): the floor turns to ICE — the grip goes, so a
+    // released player GLIDES (damp 22 → iceDamp 4). Off the ice the grip
+    // returns. (The dash keeps its own commitment — the rate branch.)
+    // The Warden is PARKED in the stillness (stateT 1e9) while the
+    // coasting steps run, so they can't carry the state machine past
+    // the lunge the asserts below are about.
+    w.stateT = 1e9;
+    g.iceT = CFG.warden.acts.stillness.ice; // what the dispatch arms
+    g.input.ax = 0; g.input.ay = 0; g.input.left = false; g.input.right = false;
+    g.player.vx = 200; g.player.vy = 0;
+    for (let i = 0; i < 30; i++) step();
+    assert(g.player.vx > 15,
+      `X: stillness — the ice is SLIPPERY: a released player glides (${g.player.vx.toFixed(1)} px/s after 0.5s on ice)`);
+    g.iceT = 0;
+    g.player.vx = 200;
+    for (let i = 0; i < 30; i++) step();
+    assert(g.player.vx < 5,
+      `X: stillness — off the ice the grip returns (${g.player.vx.toFixed(1)} px/s after 0.5s)`);
+    w.stateT = 0.3; // re-arm the hold's tail: let the calm resolve into the lunge
     run(w, 'stillness', 30);
     assert(w.state === 'telegraph' && w.stillLunge, `X: stillness — the calm resolves into the fast lunge (${w.state})`);
     run(w, 'telegraph', 40);
     assert(w.state === 'charge' && Math.abs(w.stateT - CFG.warden.acts.stillness.dur) < 1 / 60,
       `X: stillness — the lunge is the ${CFG.warden.acts.stillness.dur}s one at ${CFG.warden.acts.stillness.speedMul}×`);
-    g.frozenT = 0;
+    g.frozenT = 0; g.iceT = 0;
   }
 
   // --- abyss: THE CLOAK — it vanishes and reappears behind you --------
