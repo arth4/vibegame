@@ -139,7 +139,7 @@ function checkState(g) {
   const { g, ev } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 15; p.hp = 15; p.stats.regen = 0; p.xpNext = 1e9; // no upgrades, no regen, doesn't move
+  p.maxHp = 15; p.hp = 15; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9; // no upgrades, no regen, doesn't move
   const dt = 1 / 60;
   let t = 0;
   for (let i = 0; i < 180 * 60; i++) {
@@ -195,7 +195,7 @@ function checkState(g) {
   // wardensDown=4, t≈507-575s — pre-existing, not the deep rework). A skilled
   // player has more headroom than a smoke bot: 900 makes the gate robust
   // without changing what the case measures (horde shape, level-ups, fights).
-  p.maxHp = 900; p.hp = 900; p.stats.regen = 15;
+  p.maxHp = 900; p.hp = 900; p.stats.moteHeal = 2; // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
 
   let bossSpawnAt = -1;
   const fights = [];
@@ -358,7 +358,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const w = makeEnemy('warden', p.x + 120, p.y, 1);
   w.arch = 2;                      // A2 owns the shockwave verb
   w.state = 'shockwave';           // force the wind-up (stateT 0.05 -> fires in ~3 frames)
@@ -452,7 +452,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9; // no level-ups, no heal
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9; // no level-ups, no heal
   const dt = 1 / 60;
 
   // Finisher (b57 rework of Wide Cut — the state-focused card is gone):
@@ -514,37 +514,121 @@ function checkState(g) {
   assert(p.dashBig === false, 'F: flare dash — dashBig clears when the dash ends');
 
   // Hermetic window (QA b42 — Case F flaked ~5%): the deterministic checks
-  // below can't survive a stray kill. A director-spawned stray killed by
-  // auto-fire inside the chain window resets slowChain (the s3 kill then
-  // reads k=3, hitstop 0.04 ≠ 0.11), and a stray on the re-light frame is
-  // slain by the re-light flare, which consumes the first-light arm the
-  // same frame it's asserted. Stand the director down (the case runs ~4s
-  // of sim — a Warden at the 90s mark can't arrive anyway) and pin every
-  // existing stray to invulnerable hp; the enemies this case pushes after
-  // this line are deliberately killable.
+  // below can't survive a stray kill. A director-spawned stray slain by
+  // auto-fire feeds the meter (+8 glow — a beam's payable/broke verdict
+  // could flip mid-check) and resets the streak; and a stray on the
+  // re-light frame is slain by the re-light flare, which consumes the
+  // first-light arm the same frame it's asserted. Stand the director down
+  // (the case runs ~4s of sim — a Warden at the 90s mark can't arrive
+  // anyway) and pin every existing stray to invulnerable hp; the enemies
+  // this case pushes after this line are deliberately killable.
   g.director.timer = 1e9; g.director.sieged = true;
   for (const e of g.enemies) { e.hp = 1e4; e.maxHp = 1e4; }
 
-  // Slow Light: the kill is the beat. First kill of a chain = full hold
-  // (base 0.03 + 0.08), a chained kill holds half (0.03 + 0.04), and a
-  // fresh chain (window 1.5s expired) starts back at the full hold — so a
-  // sustained spree settles to base and never stalls the world.
-  p.stats.slowLight = 1;
-  g.glow = 30;
-  const s1 = makeEnemy('mote', p.x + 10, p.y, 1);
-  g.enemies.push(s1);
-  g.damageEnemy(s1, 1e9);
-  assert(Math.abs(g.hitstop - 0.11) < 1e-9, `F: slow light — first kill of a chain holds 0.11s (${g.hitstop})`);
-  for (let i = 0; i < 10; i++) g.update(dt); // let the freeze run out (chain window still open)
-  const s2 = makeEnemy('mote', p.x + 20, p.y, 1);
-  g.enemies.push(s2);
-  g.damageEnemy(s2, 1e9);
-  assert(Math.abs(g.hitstop - 0.07) < 1e-9, `F: slow light — a chained kill holds 0.07s (${g.hitstop})`);
-  for (let i = 0; i < 100; i++) g.update(dt); // let the 1.5s chain window expire
-  const s3 = makeEnemy('mote', p.x + 30, p.y, 1);
-  g.enemies.push(s3);
-  g.damageEnemy(s3, 1e9);
-  assert(Math.abs(g.hitstop - 0.11) < 1e-9, `F: slow light — a fresh chain starts back at the full hold (${g.hitstop})`);
+  // b59.44 Overload (replaces Deep Charge): the meter-gated big swing —
+  // the 9th shot becomes a beam when you can pay for it: 3× shot damage
+  // through the whole arena, 20 drive (−1/level). Hermetic: a fresh game,
+  // no auto-fire, a row of pinned motes, fireSalvo by hand.
+  {
+    const { g: go } = makeGame();
+    go.start();
+    const po = go.player;
+    po.maxHp = 1e6; po.hp = 1e6; po.xpNext = 1e9;
+    go.glow = 30; // payable (≥ 20) but under OVERDRIVE (60): the read is the beam alone
+    po.stats.fireRate = 0; // hermetic: no auto-fire
+    go.director.timer = 1e9;
+    po.stats.overload = 1;
+    go.update(dt); // settle: the overdrive flag still reads the constructor's start-100 glow
+    const row = [];
+    for (let i = 1; i <= 6; i++) {
+      const t = makeEnemy('mote', po.x + i * 60, po.y, 1);
+      t.speed = 0; t.hp = 1e4; t.maxHp = 1e4;
+      go.enemies.push(t); row.push(t);
+    }
+    const beamFire = () => {
+      for (const t of row) t.hp = 1e4;
+      go.projectiles.length = 0;
+      go.shotN = 8; // the next shot is the 9th
+      go.fireSalvo(row[0]); // aims at the leftmost: the line runs through the row
+      return go.projectiles.length;
+    };
+    const want = po.stats.damage * 3;
+    assert(beamFire() === 0, 'F: overload — the 9th shot is a beam, not a projectile');
+    const d0 = 1e4 - row[0].hp, d5 = 1e4 - row[5].hp;
+    assert(Math.abs(d0 - want) < 1 && Math.abs(d5 - want) < 1,
+      `F: overload — the beam runs the line: both ends take 3× shot (${d0.toFixed(1)}, ${d5.toFixed(1)} vs ${want.toFixed(1)})`);
+    assert(Math.abs(go.glow - 10) < 1, `F: overload — the beam costs 20 drive (30 -> ${go.glow.toFixed(0)})`);
+    // broke: the 9th shot goes out plain
+    go.glow = 10;
+    assert(beamFire() === 1, 'F: overload — broke, the 9th shot is a normal shot');
+    // cost scaling: level 10 pays 11 (20 − 9)
+    po.stats.overload = 10;
+    go.glow = 11;
+    assert(beamFire() === 0, 'F: overload — level 10 pays 11 drive (cost −1/level)');
+    // Freeburn: while OVERDRIVE the beam costs nothing
+    go.apexChosen.overload = 'freeburn';
+    go.glow = 70;
+    go.update(dt); // settle the overdrive verdict at 60+
+    assert(beamFire() === 0 && go.glow > 60, `F: overload/freeburn — OVERDRIVE beams cost no drive (${go.glow.toFixed(0)})`);
+    // Latch: the beam pins the creatures it crosses
+    go.apexChosen.overload = 'latch';
+    beamFire();
+    assert(row[2].stunT > 0.35, `F: overload/latch — the beam stuns the creatures it crosses (${row[2].stunT.toFixed(2)}s)`);
+    // Afterburn: every beam armed is +5% damage for 4s (5 stacks).
+    // Hermetic shot probe at one armed stack: 20 → 21.
+    go.apexChosen.overload = 'afterburn';
+    po.afterburnN = 1; po.afterburnT = CFG.overload.abDur;
+    go.glow = 10; // under OVERDRIVE, so the arm is the only multiplier
+    const ta = makeEnemy('mote', po.x + 10, po.y, 1);
+    ta.speed = 0; ta.hp = 1e4; ta.maxHp = 1e4;
+    go.enemies.length = 0; go.enemies.push(ta);
+    const sa = makeProjectile(ta.x, ta.y, 0, po.stats, false);
+    sa.dmg = 20;
+    go.projectiles.push(sa);
+    go.update(dt); // settles the overdrive verdict off, the shot lands
+    const ab = 1e4 - ta.hp;
+    assert(Math.abs(ab - 21) < 0.5, `F: overload/afterburn — one armed beam is +5% (${ab.toFixed(1)} vs 21)`);
+  }
+
+  // b59.44 Presence (replaces Burrow): the proximity field — creatures
+  // within range take +12%/level from you. A field, not a shot: it applies
+  // centrally in damageEnemy, so Warden included from level 1. Hermetic
+  // shot probe (the Deep Charge case's shape): a projectile spawned ON the
+  // target lands in one frame, so the damage read is exact.
+  {
+    const { g: gp } = makeGame();
+    gp.start();
+    const pp = gp.player;
+    pp.maxHp = 1e6; pp.hp = 1e6; pp.xpNext = 1e9;
+    gp.glow = 10; // under OVERDRIVE: the field is the only multiplier live
+    pp.stats.fireRate = 0; pp.stats.damage = 0;
+    gp.director.timer = 1e9;
+    pp.stats.presence = 3; // level 3 → +36% in range
+    const probe = (dx) => {
+      const t = makeEnemy('mote', pp.x + dx, pp.y, 1);
+      t.speed = 0; t.hp = 1e4; t.maxHp = 1e4;
+      gp.enemies.length = 0; gp.enemies.push(t);
+      const s = makeProjectile(t.x, t.y, 0, pp.stats, false);
+      s.dmg = 20;
+      gp.projectiles.push(s);
+      gp.update(dt);
+      return 1e4 - t.hp;
+    };
+    const near = probe(50);
+    assert(Math.abs(near - 27.2) < 0.5, `F: presence — in range (50px), a level-3 field hits ×1.36 (${near.toFixed(1)} vs 27.2)`);
+    const far = probe(300);
+    assert(Math.abs(far - 20) < 0.5, `F: presence — out of range (300px) the field adds nothing (${far.toFixed(1)} vs 20)`);
+    // Halo apex: the field grows to 220px
+    gp.apexChosen.presence = 'halo';
+    const h200 = probe(200);
+    assert(Math.abs(h200 - 27.2) < 0.5, `F: presence/halo — the field reaches 220px (200px in range, ${h200.toFixed(1)} vs 27.2)`);
+    // Conduct apex: a shot that lands on an in-range creature feeds the meter
+    gp.apexChosen.presence = 'conduct';
+    const g0 = gp.glow;
+    probe(50);
+    assert(gp.glow > g0 + 0.5 && gp.glow < g0 + 1.2,
+      `F: presence/conduct — a landed in-range shot feeds +1 drive (${g0.toFixed(2)} -> ${gp.glow.toFixed(2)})`);
+  }
 
   // Ward (b57 rework of Repulsor — the state-adjacent aura is gone): a
   // shield absorbs the next hit whole, then recharges (8s; level 2: 5s).
@@ -574,7 +658,8 @@ function checkState(g) {
   // normally (score, motes, all of it).
   p.stats.scorch = 1;
   p.stats.fireRate = 0; // hermetic: no auto-fire inside the burn window
-  for (let i = 0; i < 12 && g.hitstop > 0; i++) g.update(dt); // drain the kill freeze (the Slow Light kills above)
+  for (let i = 0; i < 12 && g.hitstop > 0; i++) g.update(dt); // drain the kill freeze
+  g.enemies.length = 0; // b59.44: clear the invulnerable background strays — the single shot must land on `sc`, not a wanderer that happens to be mid-field
   const sc = makeEnemy('mote', p.x + 5, p.y, 1);
   sc.hp = 1e4; sc.maxHp = 1e4;
   g.enemies.push(sc);
@@ -627,7 +712,11 @@ function checkState(g) {
   ft.hp = 1e9; ft.maxHp = 1e9;
   g.enemies.push(ft);
   const fireWindow = (glow0, frames) => {
-    p.fireT = 0; shots.n = 0;
+    // b59.44 QA: the pulse timer is the GAME's (updateFiring's this.fireT),
+    // not the player's — the old p.fireT reset was a phantom and the window
+    // inherited whatever residual the previous section left (it flaked the
+    // moment case F's section order changed).
+    g.fireT = 0; p.fireT = 0; shots.n = 0;
     g.glow = glow0;
     for (let i = 0; i < frames; i++) { ft.x = p.x + 300; ft.y = p.y; g.update(dt); }
     return shots.n;
@@ -648,7 +737,7 @@ function checkState(g) {
   g.damagePlayer(5, null);
   assert(g.mode === 'gameover', 'F: last light — the second death is a real death');
   checkState(g);
-  console.log('F novel cards| finisher, flare dash, slow light, ward, scorch, feast, fever, last light — all asserted');
+  console.log('F novel cards| finisher, flare dash, overload, presence, ward, scorch, feast, fever, last light — all asserted');
 }
 
 // --- G: death means something (R32) — chained-hurt pain + cause of death ----
@@ -656,7 +745,7 @@ function checkState(g) {
   const { g, ev } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9; // no level-ups, no heal
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9; // no level-ups, no heal
   const dt = 1 / 60;
   const wait = (frames) => { for (let k = 0; k < frames; k++) g.update(dt); }; // real sim time (update clamps dt to 1/30)
 
@@ -750,7 +839,7 @@ function checkState(g) {
   // No cost fields (the Lumen gate is gone), no unlock gate.
   assert(MUTATIONS.length === 38, `I: the deck is 38 cards (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
-  for (const id of ['seismic', 'furnace', 'coolant', 'motecall', 'mending', 'stride', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
+  for (const id of ['seismic', 'furnace', 'coolant', 'motecall', 'overload', 'presence', 'stride', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
   assert(!MUTATIONS.some((m) => m.id === 'hyper'), 'I: Hyper Rounds retired (FE cut)');
   // b57 late cut: retired cards stay retired.
@@ -915,7 +1004,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const dt = 1 / 60;
 
   // Trigger: the 4th Warden KILL (not the 3rd, not a spawn) queues the
@@ -947,7 +1036,7 @@ function checkState(g) {
     const { g: g6 } = makeGame();
     g6.start();
     const p6 = g6.player;
-    p6.maxHp = 1e6; p6.hp = 1e6; p6.stats.regen = 0; p6.xpNext = 1e9;
+    p6.maxHp = 1e6; p6.hp = 1e6; p6.stats.presence = 0; p6.stats.overload = 0; p6.xpNext = 1e9;
     g6.wardensDown = 7;
     const w8 = makeEnemy('warden', p6.x + 100, p6.y, 1);
     g6.enemies.push(w8);
@@ -1023,7 +1112,7 @@ function checkState(g) {
   const { g: g4 } = makeGame();
   g4.start();
   const p4 = g4.player;
-  p4.maxHp = 1e6; p4.hp = 1e6; p4.stats.regen = 0; p4.xpNext = 1e9; p4.stats.damage = 0; // no kills
+  p4.maxHp = 1e6; p4.hp = 1e6; p4.stats.presence = 0; p4.stats.overload = 0; p4.xpNext = 1e9; p4.stats.damage = 0; // no kills
   p4.stats.hardlight = 1;
   g4.glow = 100;
   for (let i = 0; i < 600; i++) g4.update(dt); // 10s, zero kills
@@ -1040,7 +1129,7 @@ function checkState(g) {
     const { g: g5 } = makeGame();
     g5.start();
     const p5 = g5.player;
-    p5.maxHp = 1e6; p5.hp = 1e6; p5.stats.regen = 0; p5.xpNext = 1e9; p5.stats.damage = 10;
+    p5.maxHp = 1e6; p5.hp = 1e6; p5.stats.presence = 0; p5.stats.overload = 0; p5.xpNext = 1e9; p5.stats.damage = 10;
     g5.glow = 50; g5.motes.length = 0; // 50 = NOT overdrive: the 6× baseline stays clean (R48)
     p5.stats.novaStep = 1;
     const mk5 = (dx) => { const m = makeEnemy('mote', p5.x + dx, p5.y, 1); m.hp = m.maxHp = 1e4; g5.enemies.push(m); return m; };
@@ -1068,7 +1157,7 @@ function checkState(g) {
     const { g: g7 } = makeGame();
     g7.start();
     const p7 = g7.player;
-    p7.maxHp = 1e6; p7.hp = 1e6; p7.stats.regen = 0; p7.xpNext = 1e9; p7.stats.damage = 10;
+    p7.maxHp = 1e6; p7.hp = 1e6; p7.stats.presence = 0; p7.stats.overload = 0; p7.xpNext = 1e9; p7.stats.damage = 10;
     g7.glow = 50; g7.motes.length = 0; // 50 = NOT overdrive
     g7.update(dt); // settle frame: the game boots at glow 100 (OD) — let the flag recompute
     // Deadfall: a kill detonates — 2× shot within 80px.
@@ -1134,7 +1223,7 @@ function checkState(g) {
     const { g: g8 } = makeGame();
     g8.start();
     const p8 = g8.player;
-    p8.maxHp = 100; p8.hp = 100; p8.stats.regen = 0; p8.xpNext = 1e9;
+    p8.maxHp = 100; p8.hp = 100; p8.stats.presence = 0; p8.stats.overload = 0; p8.xpNext = 1e9;
     g8.glow = 50; g8.motes.length = 0; g8.update(dt); // settle: boots at glow 100 (OD)
     DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8);
     assert(p8.maxHp === 50 && p8.echo && p8.echo.maxHp === 50, `J: simulacrum — the pool splits (${p8.maxHp} + ${p8.echo && p8.echo.maxHp})`);
@@ -1193,7 +1282,7 @@ function checkState(g) {
     const { g: g8b } = makeGame();
     g8b.start();
     const p8b = g8b.player;
-    p8b.maxHp = 100; p8b.hp = 100; p8b.stats.regen = 0; p8b.xpNext = 1e9;
+    p8b.maxHp = 100; p8b.hp = 100; p8b.stats.presence = 0; p8b.stats.overload = 0; p8b.xpNext = 1e9;
     g8b.glow = 50; g8b.motes.length = 0; g8b.update(dt);
     DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8b);
     p8b.echo.hp = 1; p8b.echo.invuln = 0;
@@ -1206,7 +1295,7 @@ function checkState(g) {
     const { g: g8c } = makeGame();
     g8c.start();
     const p8c = g8c.player;
-    p8c.maxHp = 100; p8c.hp = 100; p8c.stats.regen = 0; p8c.xpNext = 1e9;
+    p8c.maxHp = 100; p8c.hp = 100; p8c.stats.presence = 0; p8c.stats.overload = 0; p8c.xpNext = 1e9;
     DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8c);
     const ecMax = p8c.echo.maxHp;
     DEEP_CARDS.find((c) => c.id === 'bargain').apply(g8c);
@@ -1217,7 +1306,7 @@ function checkState(g) {
     const { g: g8d } = makeGame();
     g8d.start();
     const p8d = g8d.player;
-    p8d.maxHp = 100; p8d.hp = 1; p8d.stats.regen = 0; p8d.xpNext = 1e9;
+    p8d.maxHp = 100; p8d.hp = 1; p8d.stats.presence = 0; p8d.stats.overload = 0; p8d.xpNext = 1e9;
     DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8d);
     assert(p8d.maxHp === 50 && p8d.hp === 1 && p8d.echo && p8d.echo.hp === 0 && p8d.echo.alive === false,
       'J: simulacrum — a 1-HP pick births no body (the remainder is 0)');
@@ -1228,7 +1317,7 @@ function checkState(g) {
     const { g: g9 } = makeGame();
     g9.start();
     const p9 = g9.player;
-    p9.maxHp = 1e6; p9.hp = 1e6; p9.stats.regen = 0; p9.xpNext = 1e9;
+    p9.maxHp = 1e6; p9.hp = 1e6; p9.stats.presence = 0; p9.stats.overload = 0; p9.xpNext = 1e9;
     g9.glow = 50; g9.motes.length = 0;
     DEEP_CARDS.find((c) => c.id === 'afterstep').apply(g9);
     assert(p9.stats.afterstep === 1, 'J: afterstep — the card is held');
@@ -1259,7 +1348,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.presence = 0; p.stats.overload = 0;
   const dt = 1 / 60;
   const m = makeMote(p.x + CFG.xp.magnetBase - 20, p.y, 1, CFG.palette.mote); // well inside the magnet pull
   g.motes.push(m);
@@ -1284,7 +1373,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0; p.stats.damage = 1e6; // one-shot Warden
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.presence = 0; p.stats.overload = 0; p.stats.damage = 1e6; // one-shot Warden
   const dt = 1 / 60;
   // Wait for the Warden (depth 1: it arrives at the 90s mark).
   while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
@@ -1362,7 +1451,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.regen = 0; p.stats.damage = 1e6;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.presence = 0; p.stats.overload = 0; p.stats.damage = 1e6;
   const dt = 1 / 60;
   assert(!g.arena, 'M: no arena before the Warden arrives');
   const w = makeEnemy('warden', p.x + 300, p.y, 1);
@@ -2291,7 +2380,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const gate = (theme, phase, verb, twist) => {
     g.theme = theme;
     return actAvailable(g, { phase, kind: 'warden' }, verb, twist);
@@ -2669,7 +2758,7 @@ function checkState(g) {
   const { g: gb } = makeGame();
   gb.start();
   const pb = gb.player;
-  pb.maxHp = 1e6; pb.hp = 1e6; pb.stats.damage = 0; pb.stats.regen = 0; pb.xpNext = 1e9;
+  pb.maxHp = 1e6; pb.hp = 1e6; pb.stats.damage = 0; pb.stats.presence = 0; pb.stats.overload = 0; pb.xpNext = 1e9;
   const gateB = (theme, phase, verb, twist) => {
     gb.theme = theme;
     return actAvailable(gb, { phase, kind: 'warden' }, verb, twist);
@@ -2697,7 +2786,7 @@ function checkState(g) {
     const { g: gmx } = makeGame();
     gmx.start();
     const pm = gmx.player;
-    pm.maxHp = 1e6; pm.hp = 1e6; pm.stats.damage = 0; pm.stats.regen = 0; pm.xpNext = 1e9;
+    pm.maxHp = 1e6; pm.hp = 1e6; pm.stats.damage = 0; pm.stats.presence = 0; pm.stats.overload = 0; pm.xpNext = 1e9;
     const px0 = pm.x, py0 = pm.y;
     const w = makeEnemy('warden', px0 + 500, py0, 1);
     w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
@@ -2775,7 +2864,7 @@ function checkState(g) {
     const { g: gcy } = makeGame();
     gcy.start();
     const py2 = gcy.player;
-    py2.maxHp = 1e6; py2.hp = 1e6; py2.stats.damage = 0; py2.stats.regen = 0; py2.xpNext = 1e9;
+    py2.maxHp = 1e6; py2.hp = 1e6; py2.stats.damage = 0; py2.stats.presence = 0; py2.stats.overload = 0; py2.xpNext = 1e9;
     gcy.theme = 'crystal';
     gcy.enemies.length = 0; gcy.enemyProjectiles.length = 0;
     const w = makeEnemy('warden', py2.x + 400, py2.y, 2);
@@ -2893,7 +2982,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const ax = p.x, ay = p.y;
   g.arena = { x: ax, y: ay, r: 900, t: 0 };
   const ster = () => { for (const e of g.enemies) if (!e.boss) e.dead = true; }; // the asserts are about the verb, not the swarm
@@ -3076,7 +3165,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const px = p.x, py = p.y;
   const gx = () => {
     for (const e of g.enemies) e.dead = true;
@@ -3439,7 +3528,7 @@ function checkState(g) {
   const { g } = makeGame();
   g.start();
   const p = g.player;
-  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const px = p.x, py = p.y;
   g.arena = { x: px, y: py, r: 900, t: 0 };
   const gx = () => {

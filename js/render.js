@@ -3214,6 +3214,16 @@ export class Renderer {
       ctx.beginPath(); ctx.moveTo(sx(a2.x1), sy(a2.y1)); ctx.lineTo(sx(a2.x2), sy(a2.y2)); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
+    // Overload (b59.44): the beam — a white-hot line through the arena,
+    // 0.25s of light. The big swing has to read LOUD at phone scale.
+    if (g.beams) for (const bm of g.beams) {
+      const k2 = Math.max(0, bm.t / 0.25);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#fff6d8', k2 * 0.9);
+      ctx.lineWidth = Math.max(2, 7 * k2 * S);
+      ctx.beginPath(); ctx.moveTo(sx(bm.x1), sy(bm.y1)); ctx.lineTo(sx(bm.x2), sy(bm.y2)); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     // THE DESCENT (R41; R57 forked): the fourth universal legibility cue.
     // Opened on a Warden's death — a gate, not a pickup. Theme-neutral cool

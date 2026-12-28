@@ -99,6 +99,19 @@ export function updateEnemy(e, game, dt) {
   // b59.31 Seismic Dash: the shockwave's timed slow field (the Warden doesn't
   // care either); markT is the Tremor apex's "takes +10% from you" clock.
   if (!e.boss && e.slowT > 0) { e.slowT -= dt; speedMul = Math.min(speedMul, 1 - e.slowF); }
+  // b59.44 Presence/Haze apex: the field drags the swarm it holds. The
+  // Warden runs its own movement (updateWarden) and is not slowed — the
+  // deck's slow convention (Gravity Well and Seismic both exclude the
+  // boss). Read from both bodies.
+  if (game.player.stats.presence > 0 && game.apexChosen.presence === 'haze') {
+    const p0 = game.player;
+    const pr = CFG.presence.radius + (game.apexChosen.presence === 'halo' ? CFG.presence.halo - CFG.presence.radius : 0);
+    const rr = (pr + e.radius) ** 2;
+    let inR = (e.x - p0.x) ** 2 + (e.y - p0.y) ** 2 <= rr;
+    const ec0 = p0.echo;
+    if (!inR && ec0 && ec0.alive) inR = (e.x - ec0.x) ** 2 + (e.y - ec0.y) ** 2 <= rr;
+    if (inR) speedMul = Math.min(speedMul, 1 - CFG.presence.hazeSlow);
+  }
   if ((e.markT || 0) > 0) { e.markT -= dt; if (e.markT <= 0) e.tremorN = 0; }
 
   const p = game.player;

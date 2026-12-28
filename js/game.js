@@ -174,8 +174,8 @@ export class Game {
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
-    this.slowChain = 0;   // Slow Light: kills already landed in the current chain
-    this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
+    this.shotN = 0;       // b59.44 Overload: shots fired this run (the 9th is the beam)
+    this.beams = [];      // b59.44 Overload: live beam lines (the render fades them)
     // (R48: firstLightArmed/feverT removed with the re-light; b57: First
     // Light's crossing-burst is gone with the card — the crossing now only
     // ticks, Fever is a while-OVERDRIVE bonus.)
@@ -223,7 +223,7 @@ export class Game {
         pierce: 0,
         speed: CFG.player.speed,
         magnet: CFG.xp.magnetBase,
-        regen: 0,
+        presence: 0,    // Presence (b59.44, replaces Burrow): stacks — creatures in range take +12%/level from you
         moteHeal: 0,   // b59.41 Sap (rework of lifesteal): HP healed per mote collected
         crit: 0,
         critDmg: 2,
@@ -237,7 +237,7 @@ export class Game {
         thorns: 0,
         finisher: 0,   // Finisher (b57 rework of Wide Cut): stacks — +75%/lvl to creatures below half vitality
         dashFlare: 0,  // Flare Dash: 1 = 40+ glow dashes burn 20 for a wide hit
-        slowLight: 0,  // Slow Light: stacks (kill hold = base + (0.08/0.12) * 0.5^chain)
+        overload: 0,   // Overload (b59.44, replaces Deep Charge): stacks — the 9th shot becomes a meter-gated beam
         ward: 0,       // Ward (b57 rework of Repulsor): stacks (max 2) — a shield absorbs the next hit, then recharges
         scorch: 0,     // Scorch (b57 rework of Breakthrough): stacks (max 2) — shots apply a burn
         nova: 0,       // Crown of Light (deep card): 1 = the worm IS the weapon
@@ -266,7 +266,7 @@ export class Game {
         glowMult: 1,       // Glow Capacitor: multiplies glow gained from kills
         knockback: 0,      // Repulsor Rounds: px/s push a landed shot applies
         momentum: 0,       // Kill Momentum: card level — +4% dmg per live stack
-        killHeal: 0,       // b59.31 apex: instant HP per kill (Mending/Feast, and apexes elsewhere)
+
         seismic: 0,        // Seismic Dash (b59.31): stacks — the dash sends a ground shockwave
         furnace: 0,        // Bloodfurnace (b59.31): stacks — below half HP, damage scales with missing HP
       },
@@ -492,10 +492,15 @@ export class Game {
     // projectiles, it's not as valuable". Its slot takes Slipstream, a
     // movement-timing card that pays in every fight, not just the boss one.)
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
-    // Slow Light chain window ticks in sim time (the hitstop freeze pauses it).
-    if (this.slowChainT > 0) {
-      this.slowChainT -= dt;
-      if (this.slowChainT <= 0) this.slowChain = 0;
+    // b59.44 Overload/Afterburn: the window refreshes on every beam and laps
+    // (stacks fall) 4s after the last one; beam lines fade in sim time.
+    if (this.player.afterburnT > 0) {
+      this.player.afterburnT -= dt;
+      if (this.player.afterburnT <= 0) this.player.afterburnN = 0;
+    }
+    if (this.beams.length) {
+      for (const b of this.beams) b.t -= dt;
+      this.beams = this.beams.filter((b) => b.t > 0);
     }
     // Player projectiles
     for (const p of this.projectiles) {
@@ -807,14 +812,6 @@ export class Game {
           burst(this, p.x, p.y, '#ffd9a0', 10, 240, 0.35);
         }
       }
-    }
-    // b59.31 Slow Mending apexes: Battlefield Mending doubles regen while
-    // OVERDRIVE; Last Ditch triples it below 30% HP.
-    if (p.stats.regen > 0) {
-      let rg = p.stats.regen;
-      if (this.apexChosen.mending === 'overdrive' && this.overdrive) rg *= 2;
-      if (this.apexChosen.mending === 'lastditch' && p.hp < p.maxHp * 0.3) rg *= 3;
-      p.hp = Math.min(p.maxHp, p.hp + rg * dt);
     }
   }
 
@@ -1162,8 +1159,22 @@ export class Game {
     // b59.31 Split/Volley Focus apex: the volley's size IS its power — each
     // projectile carries +5% per extra projectile in the same volley.
     if (this.apex('split') === 'tight') dmgBoost *= 1 + 0.05 * (n - 1);
+    // b59.44 Overload: the 9th shot is a BEAM — when you can pay for it.
+    // The counter is game-level: the Simulacrum's second gun feeds the same
+    // pool (one worm, one pulse). If the meter can't pay, the shot goes
+    // out plain — the cost is the card (feed the meter, the beat comes).
+    let beamAt = -1;
+    if (s.overload > 0) {
+      const cost = CFG.overload.cost - (s.overload - 1) * CFG.overload.costStep;
+      const free = this.overdrive && this.apex('overload') === 'freeburn';
+      if (free || this.glow >= cost) {
+        for (let k = 0; k < n + s.seeker; k++)
+          if ((this.shotN + k) % CFG.overload.every === CFG.overload.every - 1) { beamAt = k; break; }
+      }
+    }
     const from = this.projectiles.length;
     for (let i = 0; i < n; i++) {
+      if (beamAt === i) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); this.shotN++; continue; }
       // b59.31 Split/Tight Apex: the fan closes to 40% width.
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
       // b59.31 Executioner/Overclock apex: +15% crit chance while OVERDRIVE.
@@ -1171,18 +1182,60 @@ export class Game {
       const pr = makeProjectile(fx, fy, base + off, s, crit);
       pr.dmg = s.damage * dmgBoost;
       this.projectiles.push(pr);
+      this.shotN++;
     }
     for (let i = 0; i < s.seeker; i++) {
+      if (beamAt === n + i) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); this.shotN++; continue; }
       const pr = makeProjectile(fx, fy, base + rand(-0.5, 0.5), s, false);
       pr.seeker = true;
       // b59.31 Seeker/Hunter apex: homing bolts deal double.
       pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 2 : 1);
       this.projectiles.push(pr);
+      this.shotN++;
     }
     // b59.31 Long Shot/Long Fuse apex: every shot lives 35% longer.
     if (this.apex('range') === 'longfuse') for (let i = from; i < this.projectiles.length; i++) this.projectiles[i].life *= 1.35;
     if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
-    this.audio.play('shoot');
+    if (beamAt < 0) this.audio.play('shoot'); // the beam has its own voice (fireBeam)
+  }
+
+  // b59.44 Overload: the meter-gated big swing. A line through the whole
+  // arena from the firing body — everything on the line takes 3× shot
+  // damage (+0.25×/level). Costs 20 drive (−1/level) unless Freeburn
+  // carries it while OVERDRIVE. A phased/cloaked Warden is a ghost: a beam
+  // is a shot, and shots pass through (the Presence field is the designed
+  // exception — a field is not a shot).
+  fireBeam(fx, fy, ang, dmg) {
+    const p = this.player, s = p.stats, O = CFG.overload;
+    const free = this.overdrive && this.apex('overload') === 'freeburn';
+    const mul = O.dmgMul + (s.overload - 1) * O.dmgStep;
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    const x2 = fx + dx * O.len, y2 = fy + dy * O.len;
+    let hits = 0;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // a ghost: shots pass through
+      const rx = e.x - fx, ry = e.y - fy;
+      const along = rx * dx + ry * dy;
+      if (along < -e.radius || along > O.len + e.radius) continue;
+      if (Math.abs(rx * dy - ry * dx) <= O.halfW + e.radius) {
+        this.damageEnemy(e, dmg * mul);
+        // b59.44 Latch: the beam pins the creatures it cross (the Warden
+        // keeps moving — a stunned boss is a dead fight).
+        if (this.apex('overload') === 'latch' && !e.boss) e.stunT = Math.max(e.stunT || 0, O.stun);
+        hits++;
+      }
+    }
+    if (!free) this.gainGlow(-(O.cost - (s.overload - 1) * O.costStep)); // gainGlow clamps at 0
+    // b59.44 Afterburn: every beam armed is +5% for 4s (stacks to 5).
+    if (this.apex('overload') === 'afterburn') {
+      p.afterburnN = Math.min(O.abMax, (p.afterburnN || 0) + 1);
+      p.afterburnT = O.abDur;
+    }
+    this.beams.push({ x1: fx, y1: fy, x2, y2, t: O.life });
+    this.flash(0.08, '#fff3c4');
+    this.addShake(hits ? 5 : 2);
+    this.audio.play('flare');
   }
 
   // Crown of Light (deep card): the pulse that replaced the beam. Same light
@@ -1242,6 +1295,15 @@ export class Game {
         // after; Sniper (Long Shot apex) adds +300%. Kiting compounds.
         if (pl.stats.range)
           hit *= 1 + Math.min(1, p.travel / CFG.range.px) * (1 + 0.75 * (pl.stats.range - 1) + (this.apex('range') === 'sniper' ? 2 : 0));
+        // b59.44 Presence/Conduct apex: a shot that lands on a creature in
+        // your range feeds the meter — staying close pays in drive, not
+        // just damage. (Range includes the Halo extension.)
+        if (pl.stats.presence > 0 && this.apex('presence') === 'conduct') {
+          const pr = CFG.presence.radius + (this.apexChosen.presence === 'halo' ? CFG.presence.halo - CFG.presence.radius : 0);
+          const inR = dist2(pl.x, pl.y, e.x, e.y) <= (pr + e.radius) ** 2
+            || (pl.echo && pl.echo.alive && dist2(pl.echo.x, pl.echo.y, e.x, e.y) <= (pr + e.radius) ** 2);
+          if (inR) this.gainGlow(1);
+        }
         // b59.31 Pierce/Keelhaul apex: a piercing shot hits each successive
         // creature 30% harder than the last.
         if (this.apex('pierce') === 'keelhaul') hit *= 1 + 0.3 * p.hit.size;
@@ -1592,6 +1654,25 @@ export class Game {
     // empty.
     if (S.furnace > 0 && this.player.hp < this.player.maxHp * 0.5)
       dmg *= 1 + 0.12 * S.furnace * (1 - this.player.hp / this.player.maxHp);
+    // b59.44 Presence: the proximity field — everything within range takes
+    // +12% per level from you. Applied centrally like every other
+    // "damage you deal" multiplier: shots, dashes, arcs, novas and thorns
+    // all wear it, and it reaches the Warden from level 1 (no card in the
+    // deck special-cases the boss — standing next to it is the price: its
+    // body bites 26 on the 0.6s contact cadence). The field is read from
+    // BOTH bodies: with Simulacrum you are two, and the light stands in
+    // two places.
+    if (S.presence > 0) {
+      const pr = CFG.presence.radius + (this.apex('presence') === 'halo' ? CFG.presence.halo - CFG.presence.radius : 0);
+      const rr = (pr + e.radius) ** 2;
+      let inR = dist2(this.player.x, this.player.y, e.x, e.y) <= rr;
+      const ec = this.player.echo;
+      if (!inR && ec && ec.alive) inR = dist2(ec.x, ec.y, e.x, e.y) <= rr;
+      if (inR) dmg *= 1 + CFG.presence.step * S.presence;
+    }
+    // b59.44 Overload/Afterburn: every beam fired arms +5% for 4s (5 stacks).
+    if (this.apex('overload') === 'afterburn' && this.player.afterburnN > 0)
+      dmg *= 1 + CFG.overload.abMul * this.player.afterburnN;
     // b59.31 Seismic/Tremor apex: marked creatures take +10% PER STACK
     // (max 3 wave hits) from you.
     if ((e.markT || 0) > 0 && this.apex('seismic') === 'tremor') dmg *= 1 + 0.1 * (e.tremorN || 1);
@@ -1708,11 +1789,11 @@ export class Game {
       }
     }
     this.dropMotes(e);
-    // b59.31 kill-side hooks: Mending/Feast heals, Momentum stacks (+ its
-    // apex windows at max), Repulsor/Riot, Deadfall's detonation.
+    // b59.31 kill-side hooks: Momentum stacks (+ its apex windows at max),
+    // Repulsor/Riot, Deadfall's detonation. (b59.44: Mending/Feast's
+    // per-kill heal left with the card — Burrow mends off the stillness.)
     if (!e.boss) {
       const p = this.player;
-      if (S.killHeal) p.hp = Math.min(p.maxHp, p.hp + S.killHeal);
       if (S.momentum > 0) {
         const wasMax = p.momentumN >= CFG.momentum.maxStacks;
         p.momentumN = Math.min(CFG.momentum.maxStacks, p.momentumN + 1);
@@ -1766,23 +1847,9 @@ export class Game {
         if (dist2(e.x, e.y, o.x, o.y) <= 140 * 140) { o.burnT = Math.max(o.burnT || 0, CFG.scorch.dur); jumped++; }
       }
     }
-    // Slow Light: the kill is the beat. The first kill of a chain gets the
-    // full hold; each chained kill (within 1.5s) holds half as much, so a
-    // sustained spree settles back to the base hitstop and never stalls the
-    // world. Boss kills keep their 0.35s (set below; Math.max dominates).
-    if (!e.boss && S.slowLight > 0) {
-      const k = this.slowChain;
-      // b59.31 Slow Time is max 10: first-kill hold 0.08s + 0.02s per level.
-      // Apexes: Timekeeper +0.1s hold; Spree doubles the chain window
-      // (1.5s → 3s); Deep Hold decays the chain slower (0.65^k, not 0.5^k).
-      let bonus = (0.08 + 0.02 * (S.slowLight - 1) + (this.apex('slowlight') === 'keeper' ? 0.1 : 0)) * Math.pow(this.apex('slowlight') === 'deephold' ? 0.65 : 0.5, k);
-      if (bonus <= 0.005) bonus = 0;
-      this.slowChain = this.slowChainT > 0 ? k + 1 : 1;
-      this.slowChainT = this.apex('slowlight') === 'spree' ? 3 : 1.5;
-      this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop + bonus);
-    } else {
-      this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
-    }
+    // (b59.44: Slow Time is retired — the kill keeps its base FX hitstop
+    // only; the beat now lives in the hit itself.)
+    this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
     // (b57: First Light is gone entirely with the BRIGHT de-focus — its
     // crossing-flare was a state-focused card; Scorch took its slot.)
     this.addShake(e.boss ? 18 : 2);

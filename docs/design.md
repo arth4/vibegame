@@ -75,7 +75,7 @@ skill still matters (kiting, saving the dash, baiting packs).
      title.
 
 ## Systems
-- **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
+- **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, Presence's proximity field (b59.44 — creatures in range take +12%/level from you; the flat-regen lane is gone with Slow Mending, the rejected pair's healing was the death of it).
 - **Glow — the power** (R48 overhaul; the old dim state is GONE): your light
   is a POWER, not a survival chore. It decays constantly; kills, motes, and
   Warden kills feed it. At **60+ you are BRIGHT**: your light hits +20% and
@@ -463,8 +463,8 @@ skill still matters (kiting, saving the dash, baiting packs).
   at your feet), Bloodfurnace (HP as a fuel gauge: below half HP, damage
   scales with how low you are), and Blade Dash (the dash as a commit:
   the dash itself hits harder, +20%/level — the old Swift Phase's
-  cooldown lane moved to the Coolant passive). Mote Call, Slow Mending,
-  Swift Stride, and Coolant are the passive-tier stat lanes. Hyper
+  cooldown lane moved to the Coolant passive). Mote Call,
+  Swift Stride, and Coolant are the passive-tier stat lanes. b59.44 (player: "I don't like either of these cards" — rejected both first drafts, picked two from a nine-option menu): Slow Time is replaced by Overload (the BIG-SWING lane — every 9th shot becomes a beam through the whole arena, 3× shot damage, when you can pay 20 drive (−1/level); broke, it fires plain) and Slow Mending by Presence (the PROXIMITY lane — creatures within 140px take +12%/level from you, Warden included: standing close is the cost). Hyper
   Rounds is retired (FE cut: shot speed is unfeelable in an auto-aim
   game). Full spec + all 99 apexes: `docs/design-cards.md`.
 - **Card flavor** (R41, b59.31): every card speaks the world's vocabulary.

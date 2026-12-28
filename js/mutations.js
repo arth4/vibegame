@@ -204,16 +204,21 @@ export const MUTATIONS = [
     ],
   },
   {
-    // R36: the kill is the beat. b59.31 max 10: first-kill hold 0.08s +
-    // 0.02s/level, halved per chained kill (1.5s window).
-    id: 'slowlight', name: 'Slow Time', icon: '✱', max: 10, tint: '#d6fbb6', hue: 196,
-    desc: 'Every kill holds the world for 0.08s (+0.02s per level); chained kills hold less.',
-    up: 'Kills hold 0.02s longer.',
-    apply: (g) => { g.player.stats.slowLight += 1; },
+    // b59.44 (player: "maybe overload costs drive?") — the BIG SWING. Every
+    // 9th shot becomes a beam that runs the whole arena for 3×+ shot damage,
+    // but only when you can pay for it: 20 drive (−1/level). The cost is
+    // the card — keep the meter fed with kills and motes and the beat keeps
+    // coming; let it run dry and the 9th shot goes out plain. The same
+    // spend grammar as Flare Dash (with 40+... costs 20), so the rule is
+    // one the deck already knows.
+    id: 'overload', name: 'Overload', icon: '⋔', max: 10, tint: '#fff0b6', hue: 48,
+    desc: 'Every 9th shot: if you have 20+ drive, it becomes a beam — it pierces the whole arena for 3× shot damage. Costs 20 drive.',
+    up: 'Beam +0.25× damage, cost −1.',
+    apply: (g) => { g.player.stats.overload += 1; },
     apex: [
-      { id: 'keeper', name: 'Timekeeper', desc: 'Kills hold the world 0.1s longer.', apply: () => {} },
-      { id: 'spree', name: 'Spree', desc: 'Your kill chain lasts 3s instead of 1.5s.', apply: () => {} },
-      { id: 'deephold', name: 'Deep Hold', desc: 'Chained kills fade more slowly.', apply: () => {} },
+      { id: 'freeburn', name: 'Freeburn', desc: 'While OVERDRIVE: beams cost no drive.', apply: () => {} },
+      { id: 'latch', name: 'Latch', desc: 'Your beam stuns the creatures it crosses for 0.4s.', apply: () => {} },
+      { id: 'afterburn', name: 'Afterburn', desc: 'Each beam you fire: +5% damage for 4s (max 5 stacks).', apply: () => {} },
     ],
   },
   {
@@ -366,15 +371,22 @@ export const MUTATIONS = [
     passive: true,
   },
   {
-    // Sustain: the flat HP clock the sim always had, now a lane.
-    id: 'mending', name: 'Slow Mending', icon: '✚', max: 10, tint: '#c9fbd9', hue: 140,
-    desc: 'Regenerate +1 HP/s.',
-    up: '+1 HP/s.',
-    apply: (g) => { g.player.stats.regen += 1; },
+    // b59.44 — replaces Slow Mending (the flat-regen card, which clashed
+    // with Sap). The PROXIMITY lane: the anti-Long-Shot. The deck rewards
+    // distance and kill-streaks; this rewards letting the swarm come to
+    // you. It is a FIELD, not a shot: it applies to everything you deal
+    // within range, from level 1, Warden included — the Warden is a
+    // contact creature you brawl up close, so the field already covers it
+    // and there is no reason to special-case the boss. No card text names
+    // the Warden (the desc is the universal mechanical line).
+    id: 'presence', name: 'Presence', icon: '❍', max: 10, tint: '#c9fbd9', hue: 140,
+    desc: 'Creatures within 140px of you take +12% damage from you.',
+    up: '+12% to creatures in range.',
+    apply: (g) => { g.player.stats.presence += 1; },
     apex: [
-      { id: 'overdrive', name: 'Battlefield Mending', desc: 'While OVERDRIVE: you regenerate twice as fast.', apply: () => {} },
-      { id: 'feast', name: 'Feast', desc: 'Kills heal you 5 HP instantly.', apply: (g) => { g.player.stats.killHeal += 5; } },
-      { id: 'lastditch', name: 'Last Ditch', desc: 'Below 30% HP: you regenerate 3× faster.', apply: () => {} },
+      { id: 'haze', name: 'Haze', desc: 'Creatures in range are also slowed 10%.', apply: () => {} },
+      { id: 'conduct', name: 'Conduct', desc: 'Your shots on creatures in range feed +1 drive.', apply: () => {} },
+      { id: 'halo', name: 'Halo', desc: 'Your range grows to 220px.', apply: () => {} },
     ],
   },
   {

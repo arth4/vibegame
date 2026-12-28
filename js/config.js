@@ -124,6 +124,16 @@ export const CFG = {
   // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
   // card — kills carve quiet pockets into the pressure.
   well: { radius: 80, dur: 2.5, slow: 0.35, rStep: 25, sStep: 0.1 },
+  // b59.44 (player: "maybe overload costs drive?"): the meter-gated big
+  // swing. Every 9th shot becomes a beam when you can PAY — the cost is the
+  // card: feed the meter and the beat keeps coming, run it dry and it goes
+  // quiet. Cost rides the Flare Dash shape (20, −1/level).
+  overload: { every: 9, cost: 20, costStep: 1, dmgMul: 3, dmgStep: 0.25, halfW: 14, len: 900, stun: 0.4, life: 0.25, abMul: 0.05, abMax: 5, abDur: 4 },
+  // b59.44 Presence: the proximity field — everything in range takes
+  // +12%/level from you. A field, not a shot: it reaches the Warden from
+  // level 1 (standing next to it is the cost — its body bites 26 on the
+  // 0.6s contact cadence). No card in the deck special-cases the boss.
+  presence: { radius: 140, step: 0.12, halo: 220, hazeSlow: 0.10 },
   // b59.28 (player: "only the Warden does projectiles, it's not as
   // valuable") — Parry retired; Slipstream takes its slot: dashing leaves a
   // wake, +30% move speed. b59.31 (max 10): wake 1.3× + 0.02/level,
