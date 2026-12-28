@@ -201,11 +201,13 @@ export class Game {
       xpNext: CFG.xp.basePerLevel,
       invuln: 0,
       hurtChain: 0, hurtChainT: 0, // chained-hurt pain (R32)
+      hurtT: 0, // b59.33: the split HP bar — the main's half flashes white when ITS pool pays
       lastLightSpent: false,
       absentT: 0, absentX: 0, absentY: 0, // Remembered: seconds of absence + re-form spot
       wardUp: false, wardT: 0,            // Ward (b57): shield up? + seconds to the next charge
       shattersLeft: 0,                    // Remembered: shatters left this run
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
+      dashChainT: 0, dashChainPending: false, // b59.33 Afterstep: the follow-up window (+ armed, opens at dash end)
       echo: null, // b59.32 Simulacrum: the second body (null until the card is held)
       slipT: 0, // b59.28 Slipstream: time left on the dash's wake (replaces parrySnd)
       facing: 0,
@@ -547,12 +549,22 @@ export class Game {
     if (moving) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
 
     // Dash trigger
-    if (inp.dash && p.dashCd <= 0 && !p.dashActive) {
+    // b59.33 Afterstep: the follow-up dash (dashChainT > 0) is allowed even
+    // while the normal cooldown still runs — that IS the free second phase.
+    const chainReady = p.dashChainT > 0;
+    if (inp.dash && (p.dashCd <= 0 || chainReady) && !p.dashActive) {
       p.dashActive = true;
       p.dashT = CFG.dash.time;
       p.dashCd = p.stats.dashCdMax;
       p.dashHit = new Set(); // creatures already hit by this dash
       p.novaFired = false;   // b59.31: the Nova Step burst is ONCE per dash (dashHit ticks every frame)
+      // b59.33 Afterstep: a NORMAL dash arms the follow-up window (it opens
+      // when this burst ends); a CHAIN dash consumes it — one follow-up per
+      // dash, never an infinite chain.
+      if (p.stats.afterstep) {
+        if (chainReady) p.dashChainT = 0;
+        else p.dashChainPending = true;
+      }
       // b59.28 Slipstream (replaces Parry): the dash leaves its wake —
       // +30% move speed for a while. The dash itself is unchanged (it has
       // its own speedMul); the wake is what the NEXT seconds inherit.
@@ -641,7 +653,12 @@ export class Game {
       tvy = p.dashDir.y * p.stats.speed * CFG.dash.speedMul;
       p.trailT -= dt;
       if (p.trailT <= 0) { p.trailT = CFG.dash.trailEvery; p.trail.push({ x: p.x, y: p.y, life: 0.35 }); }
-      if (p.dashT <= 0) { p.dashActive = false; p.dashBig = false; }
+      if (p.dashT <= 0) {
+        p.dashActive = false; p.dashBig = false;
+        // b59.33 Afterstep: the armed window OPENS when the burst ends —
+        // "after you dash, you have 1 second to dash again."
+        if (p.dashChainPending) { p.dashChainPending = false; p.dashChainT = CFG.afterstep.window; }
+      }
     } else {
       // Slipstream (b59.28): while the wake lives, plain movement runs at
       // 1.3× — the dash's payoff is the seconds AFTER it.
@@ -694,12 +711,14 @@ export class Game {
     // were skipped during a Crown-dash, leaving the echo 100px behind for
     // the dash's duration.
     this.syncEcho();
-    if (p.echo && p.echo.alive && p.echo.hurtT > 0) p.echo.hurtT -= dt; // the echo bar's hurt flash (FE P1-1)
+    if (p.hurtT > 0) p.hurtT -= dt; // b59.33: the main's half of the split bar
+    if (p.echo && p.echo.alive && p.echo.hurtT > 0) p.echo.hurtT -= dt; // the echo's half
     if (moving) p.facing = Math.atan2(my, mx);
     for (const g of p.trail) g.life -= dt;
     p.trail = p.trail.filter((g) => g.life > 0);
 
     if (p.dashCd > 0) p.dashCd -= dt;
+    if (p.dashChainT > 0) p.dashChainT -= dt; // b59.33 Afterstep: the follow-up window
     if (p.slipT > 0) p.slipT -= dt;
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtChainT > 0) { p.hurtChainT -= dt; if (p.hurtChainT <= 0) p.hurtChain = 0; }
@@ -1902,7 +1921,7 @@ export class Game {
     this.lastCause = this.causeOf(src, bossHit, cause);
     const wasSafe = b.hp >= b.maxHp * 0.5;
     b.hp -= amount * pain;
-    if (b !== p) b.hurtT = 0.25; // b59.32 FE P1-1: the HUD's echo bar flashes — "that was the other one"
+    b.hurtT = 0.25; // b59.33: the split HP bar — the wounded HALF flashes white (either body)
     // b59.31 Bloodfurnace/Last Flame apex: crossing below half HP IS the
     // moment — a burst of 1× shot damage within 100px, 2 glow refunded.
     if (wasSafe && b.hp < b.maxHp * 0.5 && this.apex('furnace') === 'lastflame') {

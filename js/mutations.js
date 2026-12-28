@@ -603,6 +603,15 @@ export const DEEP_CARDS = [
       g.audio.play('deep');
     },
   },
+  {
+    // b59.33 (player): the ELEVENTH deep card. A dash leaves a 1-second
+    // window to dash again — a free second phase. The cooldown runs normally
+    // during the window (skipping it costs nothing); chaining it restarts the
+    // cooldown. One follow-up per dash — no infinite chaining.
+    id: 'afterstep', name: 'Afterstep', icon: '≫', hue: 321, tint: '#b3fbc9',
+    desc: 'A dash leaves 1 second to dash again — a free second phase. Chaining it restarts your cooldown.',
+    apply: (g) => { g.player.stats.afterstep = 1; },
+  },
 ];
 
 // Always-available fallback so a run can never dead-end.

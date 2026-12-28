@@ -45,6 +45,10 @@ export const CFG = {
     // dash damage scales with your weapon (set in game.dashHit), not a flat number
     knockback: 340,      // initial knockback velocity (px/sec)
   },
+  // b59.33 (player): Afterstep — the follow-up dash window. A dash leaves this
+  // long to dash again (a free second phase). The cooldown runs normally
+  // during the window (skipping it costs nothing); chaining it restarts it.
+  afterstep: { window: 1.0 },
 
   weapon: {
     fireRate: 2.4,
@@ -937,14 +941,23 @@ export const CFG = {
   deep: {
     offerEvery: 4,        // an offer every 4th Warden kill (4, 8, 12…)
     // Simulacrum: the second body's fixed offset beside the main. 60, not
-    // 26 (FE P0-1, b59.32): at phone scale (vs ≈ 0.36) 26px was 9px
+    // 26 → 60 (FE P0-1, b59.32): at phone scale (vs ≈ 0.36) 26px was 9px
     // centre-to-centre — sub-body-width, so the echo fused into the main's
-    // silhouette and "two bodies" was unseeable. 60px ≈ 2× the neon head
-    // width: the pair separates, and the sacrifice decision (which body
-    // feeds the hazard) becomes aimable. tint: the echo wears the card's
-    // mint (hue does the separation an alpha can't — same-hue-15%-dimmer
-    // is invisible at 9px).
-    simulacrum: { offset: 60, tint: '#b8fbc6' },
+    // silhouette. → 112 (b59.33, PLAYER CALL): "a big enough gap that the two
+    // don't overlap." The binding body is the WIDEST solid disc, not the neon
+    // circle: the garden LADYBUG's elytra draw at 21·1.35·1.15·1.25 = 40.75
+    // world-px radius (the ant's head disc is ~40.2), so two beetles need
+    // centres ≥ 81.5 apart just to avoid overlap — 60 merged them by ~21. The
+    // gap must also survive PHONE scale (ss ≈ 0.36): 96 left a 14.5px gap at
+    // ss=1 but only ~5px on device (the glow bloom bridges that and they read
+    // as touching). 112 = 2×40.75 + 30.5: a clearly-separate meadow gap on
+    // phone (~11px), and a plainly-two read in the narrow worlds. tint:
+    // b59.33 PLAYER CALL — the echo BODY is now the same warm-gold as the main
+    // (no tint; the 112 gap says "two", not the colour). `tint` survives ONLY
+    // as the echo's EVENT identity: the mint death-shatter + pick beat
+    // (game.js/mutations.js) and the HUD echo bar — the "that's the echo, not
+    // you" channel, never the body itself.
+    simulacrum: { offset: 112, tint: '#b8fbc6' },
     shatters: 3,          // Remembered: shatters per run
     shatterGlow: 20,      // Remembered: minimum drive to shatter (not die)
     shatterGap: 4,        // Remembered: seconds of absence

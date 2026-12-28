@@ -141,11 +141,12 @@ the index past the end.
   shorter fuse. Reaches the Simulacrum's echo too (both pools halve).
 - **Simulacrum ⧉** (`simulacrum`, b59.32, player) — *you are two.* The pick
   splits the max-HP pool (ceil/floor, total preserved; current HP splits as
-  the remainder) and spawns `player.echo` at a fixed 60px offset
-  (`CFG.deep.simulacrum.offset` — 60, not 26: FE P0-1, at phone scale 26px
-  was sub-body-width and the echo fused into the main's silhouette; 60px
-  is the "stand beside you, not inside you" distance, and it makes the
-  sacrifice decision — which body feeds a hazard — aimable). The echo
+  the remainder) and spawns `player.echo` at a fixed 112px offset (b59.33;
+  `CFG.deep.simulacrum.offset` — b59.32's 60 let the glow bloom bridge the
+  gap on phone; the widest solid body is the garden ladybug's 40.75px
+  elytra, so 112 leaves a clear meadow gap — ~30px at harness scale, ~11px
+  on a phone — the "stand beside you, not inside you" distance that makes
+  the sacrifice decision — which body feeds a hazard — aimable). The echo
   mirrors the main every frame (`syncEcho`); it has its OWN trigger and
   aims at its OWN nearest threat (`nearestTarget(ox, oy)`, own `fireT` —
   roughly double the fire rate, same cards); `fireSalvo(target, ox, oy)`
@@ -156,21 +157,24 @@ the index past the end.
   point-on-line, ball centre, eproj impact, spore puff). `damagePlayer` is
   a wrapper over `damageBody(b, …)` (per-body: hp/invuln/absence; shared:
   Ward shield — the pop i-frames BOTH bodies, hurt chain, beacon,
-  plating/berserk/wake). Death: main falls → the echo is promoted to "you"
+  plating/berserk/wake). Death: a body falls → the survivor carries on as "you"
   (keeps its OWN pool — player call, no regrow — + a re-forming i-frame
-  beat, marked by the deep's voice); echo falls → it's gone, a big mint
+  beat, marked by the deep's voice); the fallen one shatters — a big mint
   shatter + deep's voice (FE P1-2: a permanent −50% to the run's texture
   can't be the smallest beat on screen); both fall → the normal
   Last Light → Remembered → die gates (they fire only for the LAST body —
   a main-fall with a living echo is a promotion, not a revival). The
   **shared beacon is deliberate** (FE P2-2): a hit on EITHER body breaks
   the run's streak — one build, one run; the echo stays on your pressure
-  gauge. Render: the echo draws through the same `drawPlayer` wearing the
-  card's MINT (`CFG.deep.simulacrum.tint`, `mixHex` 0.7 over the world
-  skin — the hue does the separation an alpha can't) with the dash trail
-  offset; the HUD **bar splits** — a thin mint bar under the HP bar carries
-  the echo's pool and flashes white on the frames ITS pool paid
-  (`ec.hurtT`). The pick is a beat (deep's voice + flash + a burst per
+  gauge. b59.33 (player reframe, "both equally real"): the second body draws
+  through the same `drawPlayer` in the SAME warm gold (the card's mint
+  `CFG.deep.simulacrum.tint` is now event identity only — the shatter burst
+  + the screen flash), with the dash trail offset; the camera CENTERS ON
+  THE GAP MIDPOINT (neither body is "the" player the view follows — each
+  sits equidistant either side of centre; when one falls the view re-centers
+  on the survivor); the HP bar SPLITS IN TWO — the left half is the left
+  body, the right half the right, both the same red, and the wounded half
+  flashes white on the frames ITS pool paid (`p.hurtT` / `ec.hurtT`). The pick is a beat (deep's voice + flash + a burst per
   body), not a silent frame. Inter-deep: **Crown of Light** — the nova
   replaces both pulses, the echo becomes a body, not a gun (its radius
   covers the offset); **Remembered** — while the main is absent the echo
@@ -179,6 +183,20 @@ the index past the end.
   "a run that doesn't end" build — known, not an exploit). The dash phases
   both bodies; motes/magnet stay main-anchored; the Bargain reaches the
   echo too.
+
+  - **Afterstep ≫** (`afterstep`, b59.33, player) — the dash echoes: for
+  1 second after you dash you can dash AGAIN — a free second phase. A
+  normal dash ARMS the window (`dashChainPending`); it OPENS
+  (`dashChainT = CFG.afterstep.window` = 1.0) when the burst ends. While
+  open, the trigger allows a second dash even with `dashCd > 0`; that chain
+  dash CONSUMES the window (`dashChainT = 0`) and restarts the cooldown
+  (the standard `dashCd = dashCdMax`) — one follow-up per dash, no infinite
+  chaining. The cooldown ticks normally during the window (skipping the
+  follow-up costs nothing — the card is never worse than not having it).
+  It is a full dash (i-frames, wake, seismic, flare, nova, bomb all
+  inherited) and works with both Simulacrum bodies. HUD: the PHASE bar/pad
+  go warm-gold (`.dashfill.chain`) while the window is open, so the free
+  dash reads at a glance.
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives
@@ -195,11 +213,11 @@ the index past the end.
 - The ASCEND screen: permanence said out loud ("final: this card won't be
   offered again"), the deep's dark breath as the beat (`audio 'deep'`), not the
   routine level-up chime.
-- The deep's ten cards were never in the level-up pool and keep their max-1
+- The deep's eleven cards were never in the level-up pool and keep their max-1
   rule-inversion identity (they are the only rule-inversions left — the pool's
   old max-1s are max-10 now). b59.31 (player): the offer recurs at every 4th
   Warden kill, three of the not-yet-held cards + decline; b59.32 added the
-  tenth (Simulacrum).
+  tenth (Simulacrum); b59.33 the eleventh (Afterstep).
 
 ## Part 3 — FE/QA convergence (b59.31)
 

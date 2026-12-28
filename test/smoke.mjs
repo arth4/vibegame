@@ -923,7 +923,7 @@ function checkState(g) {
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
   // Decline is a real branch (index 3: 3 offered cards + decline).
-  assert(DEEP_CARDS.length === 10, `J: the deep holds ten cards (${DEEP_CARDS.length})`);
+  assert(DEEP_CARDS.length === 11, `J: the deep holds eleven cards (${DEEP_CARDS.length})`);
   assert(g.deepOffer.length === 3, `J: the offer draws three (${g.deepOffer.map((c) => c.id).join('/')})`);
   // QA BUG 1 guard: every offered slot is a real card (the NaN-shuffle left
   // undefined slots behind once 6+ deep cards were held).
@@ -1216,8 +1216,37 @@ function checkState(g) {
     DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8d);
     assert(p8d.maxHp === 50 && p8d.hp === 1 && p8d.echo && p8d.echo.hp === 0 && p8d.echo.alive === false,
       'J: simulacrum — a 1-HP pick births no body (the remainder is 0)');
+    // b59.33 (player): Afterstep — the ELEVENTH deep card. A dash leaves a
+    // 1-second window to dash again (a free second phase). The cooldown runs
+    // normally during the window (no penalty for skipping); chaining it
+    // restarts the cooldown. One follow-up per dash — no infinite chain.
+    const { g: g9 } = makeGame();
+    g9.start();
+    const p9 = g9.player;
+    p9.maxHp = 1e6; p9.hp = 1e6; p9.stats.regen = 0; p9.xpNext = 1e9;
+    g9.glow = 50; g9.motes.length = 0;
+    DEEP_CARDS.find((c) => c.id === 'afterstep').apply(g9);
+    assert(p9.stats.afterstep === 1, 'J: afterstep — the card is held');
+    // A normal dash ARMS the follow-up window (it opens when the burst ends).
+    p9.dashCd = 0; p9.dashActive = false;
+    g9.input.dash = true; g9.update(dt); g9.input.dash = false;
+    assert(p9.dashActive && p9.dashChainPending,
+      `J: afterstep — a normal dash arms the window (pending=${p9.dashChainPending})`);
+    assert(p9.dashCd > p9.stats.dashCdMax * 0.9, 'J: afterstep — the dash starts its normal cooldown');
+    // The burst ends -> the window opens; the cooldown kept running (no freeze).
+    for (let i = 0; i < 12 && p9.dashActive; i++) g9.update(dt);
+    assert(!p9.dashActive && p9.dashChainT > 0,
+      `J: afterstep — the window opens when the dash ends (${p9.dashChainT.toFixed(3)})`);
+    assert(p9.dashCd < p9.stats.dashCdMax,
+      `J: afterstep — the cooldown ran during the window, no penalty (${p9.dashCd.toFixed(3)})`);
+    // A chain dash within the window: allowed even though the cooldown runs.
+    g9.input.dash = true; g9.update(dt); g9.input.dash = false;
+    assert(p9.dashActive, 'J: afterstep — the chain dash fires while the cooldown still runs');
+    assert(p9.dashCd > p9.stats.dashCdMax * 0.9,
+      `J: afterstep — chaining restarts the cooldown (${p9.dashCd.toFixed(3)})`);
+    assert(p9.dashChainT === 0, 'J: afterstep — the chain consumes the window (no re-open)');
   }
-  console.log('J deep offers | every 4th Warden kill, 10 cards, 3+decline, owned leaves pool, simulacrum — all asserted');
+  console.log('J deep offers | every 4th Warden kill, 11 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------

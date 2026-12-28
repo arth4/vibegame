@@ -12,11 +12,14 @@ export function createUI(root, game) {
   <div id="bossbar" class="hidden"><div class="bosslabel">WARDEN</div><div class="bosstrack"><div class="bossfill"></div></div></div>
   <div id="hud" class="hidden">
     <div class="hud-left">
-      <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
-      <!-- b59.32 Simulacrum (FE P0-2): the bar SPLIT — the echo's own pool
-           in its own mint, under yours. The split bar IS the "you are two"
-           read, on every screen. -->
-      <div class="echarbar hidden"><div class="echafill"></div></div>
+      <!-- b59.33 Simulacrum (PLAYER CALL): the bar splits in TWO — the left
+           half is the LEFT body's pool, the right half the RIGHT body's. Both
+           the same red (equally real — no "real" vs "echo"); the wounded half
+           flashes white. No second body: one full half, exactly the old bar. -->
+      <div class="hpbar">
+        <div class="hp-half hpl"><div class="hplfill"></div><span class="hpltext"></span></div>
+        <div class="hp-half hpr hidden"><div class="hprfill"></div><span class="hprtext"></span></div>
+      </div>
       <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
       <div class="odtag hidden">OVERDRIVE — +20% damage</div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
@@ -61,7 +64,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.32</div>
+      <div class="build-tag">b59.33</div>
     </div>
   </div>
 
@@ -100,8 +103,10 @@ export function createUI(root, game) {
 
   const q = (s) => root.querySelector(s);
   const el = {
-    hud: q('#hud'), hpfill: q('.hpfill'), hptext: q('.hptext'),
-    echarbar: q('.echarbar'), echafill: q('.echafill'), // b59.32 Simulacrum
+    hud: q('#hud'),
+    // b59.33 Simulacrum: the split HP bar — left half (hpl) / right half (hpr)
+    hpl: q('.hpl'), hplfill: q('.hplfill'), hpltext: q('.hpltext'),
+    hpr: q('.hpr'), hprfill: q('.hprfill'), hprtext: q('.hprtext'),
     lv: q('.lv'), xpb: q('.xpb'), beacon: q('.beacon'), beaconM: q('.beacon-m'),
     time: q('.time'), score: q('.score'),
     best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
@@ -175,25 +180,27 @@ export function createUI(root, game) {
 
   function updateHud() {
     const p = game.player;
-    const frac = Math.max(0, p.hp / p.maxHp);
-    el.hpfill.style.width = (frac * 100) + '%';
-    // Absent (shattered) reads steel, not alarm red — the round's "the dark
-    // holds you" hue, not the "you are dying" one (R37 QA M2).
-    // b57 device call: the HP bar is ALWAYS red (the player wanted it to
-    // stand out — amber read as decoration next to the drive bar). The
-    // low-HP signal moved off the bar entirely: below 10% the screen edges
-    // pulse in the Warden-warning language (render.drawForeground).
-    el.hpfill.style.background = p.absentT > 0 ? '#5b6b8c' : '#ff5252';
-    el.hptext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
-    // b59.32 Simulacrum (FE P1-1): while the echo lives, the second bar
-    // carries its pool and flashes white on the frames ITS pool paid —
-    // the feedback that makes "feed the hazard to the echo" learnable.
     const ec = p.echo;
-    if (ec && ec.alive) {
-      show(el.echarbar, true);
-      el.echafill.style.width = (Math.max(0, ec.hp / ec.maxHp) * 100) + '%';
-      el.echarbar.classList.toggle('hurt', ec.hurtT > 0);
-    } else show(el.echarbar, false);
+    const split = !!(ec && ec.alive);
+    // b59.33 Simulacrum (PLAYER CALL): the HP bar splits in two — the left
+    // half is the LEFT body, the right half the RIGHT body. Same red for both
+    // (equally real — no "real" vs "echo"); the wounded half flashes white.
+    // No second body: the right half hides and the left half takes the full
+    // bar (exactly the old single-bar look).
+    const mFrac = Math.max(0, p.hp / p.maxHp);
+    el.hplfill.style.width = (mFrac * 100) + '%';
+    // Absent (shattered) reads steel, not alarm red (R37 QA M2). b57 device
+    // call: HP is ALWAYS red — the low-HP signal moved to the screen-edge pulse.
+    el.hplfill.style.background = p.absentT > 0 ? '#5b6b8c' : '#ff5252';
+    el.hplfill.classList.toggle('hurt', p.hurtT > 0);
+    el.hpltext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
+    if (split) {
+      show(el.hpr, true);
+      el.hprfill.style.width = (Math.max(0, ec.hp / ec.maxHp) * 100) + '%';
+      el.hprfill.style.background = '#ff5252';
+      el.hprfill.classList.toggle('hurt', ec.hurtT > 0);
+      el.hprtext.textContent = `${Math.ceil(Math.max(0, ec.hp))}/${ec.maxHp}`;
+    } else show(el.hpr, false);
     // GLOW bar (R37, R48): the core resource has a readout, and the bar is
     // the meter — gold when OVERDRIVE (60+), plain below. No dim state exists
     // to bind to (R48: the pale dim fill + the DIM/RELIGHTED tags are gone;
@@ -234,15 +241,22 @@ export function createUI(root, game) {
 
   function updateDash() {
     const p = game.player;
-    const ready = 1 - Math.max(0, p.dashCd) / p.stats.dashCdMax;
+    // b59.33 Afterstep: while the follow-up window is open the dash is
+    // available NOW (even though the normal cooldown still runs) — the bar and
+    // pad wear a distinct gold so the free second phase reads at a glance.
+    const chain = p.dashChainT > 0;
+    const ready = chain ? 1 : 1 - Math.max(0, p.dashCd) / p.stats.dashCdMax;
     el.dashfill.style.width = (Math.max(0, Math.min(1, ready)) * 100) + '%';
-    el.dashfill.classList.toggle('ready', ready >= 1);
+    el.dashfill.classList.toggle('ready', !chain && ready >= 1);
+    el.dashfill.classList.toggle('chain', chain);
     // The dash zone has no chrome: the ring is invisible when ready and a
-    // faint arc only while the cooldown runs.
+    // faint arc only while the cooldown runs (a full gold ring while chained).
     const pad = document.querySelector('.dash-btn');
-    if (pad) pad.style.background = ready >= 1
-      ? 'transparent'
-      : `conic-gradient(rgba(95,215,255,0.4) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.08) 0)`;
+    if (pad) pad.style.background = chain
+      ? 'conic-gradient(rgba(255,209,102,0.55) 360deg, rgba(255,209,102,0.12) 0)'
+      : (ready >= 1
+        ? 'transparent'
+        : `conic-gradient(rgba(95,215,255,0.4) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.08) 0)`);
   }
 
   function setMuted(m) { el.muteTag.classList.toggle('hidden', !m); }

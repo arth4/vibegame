@@ -2816,7 +2816,16 @@ export class Renderer {
     this.skin = SKINS[g.theme] || NEON_SKIN;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
-    const camX = g.player.x, camY = g.player.y;
+    // b59.33 (PLAYER CALL): with Simulacrum the screen centers on the
+    // MIDPOINT of the pair — the middle of the gap — not on one body. The two
+    // are equally real, so neither is "the" player the view follows; each sits
+    // equidistant either side of centre. The offset eases (not snaps) so the
+    // echo's spawn/death doesn't lurch the view, and with no echo it returns
+    // to the single body (simCam → 0).
+    const simGap = (g.player.echo && g.player.echo.alive) ? CFG.deep.simulacrum.offset / 2 : 0;
+    this.simCam = (this.simCam || 0) + (simGap - (this.simCam || 0)) * Math.min(1, dt * 10);
+    if (Math.abs(this.simCam - simGap) < 0.05) this.simCam = simGap; // settle
+    const camX = g.player.x + this.simCam, camY = g.player.y;
     let shx = 0, shy = 0;
     if (g.shake > 0.2) { shx = rand(-1, 1) * g.shake * this.ss; shy = rand(-1, 1) * g.shake * this.ss; }
     const vs = this.vs || 1;
@@ -3188,15 +3197,21 @@ export class Renderer {
     // b59.31: the meter's fullness is measured against the CAP (the Bank
     // apex grows it), and the OVERDRIVE flag is the sim's own verdict.
     this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive);
-    // b59.32 Simulacrum (deep, FE P0-1 fold): the second you — the same
-    // worm beside you at the widened offset, its own pool, wearing the
-    // card's mint so the pair reads as two bodies, not one fat one.
+    // b59.32 Simulacrum (deep): the second you — the same worm beside you at
+    // the widened offset, its own pool. b59.33 (PLAYER CALL): the echo wears
+    // NO tint — it is the same warm-gold "you" as the main body. The mint was
+    // a crutch for the b59.32 overlap (two same-colour worms fused at 60px);
+    // at offset 112 the GAP is what says "two bodies," so the colour returns
+    // to one. The echo's IDENTITY now lives only in its events (the mint
+    // death-shatter / pick beat in game.js) and the HUD echo bar — never the
+    // body. FE P0-1's legibility risk (same-colour reads as one fat worm) is
+    // retired by the 112 gap, verified on the roster frame.
     const ec = g.player.echo;
     if (ec && ec.alive) {
       const off = CFG.deep.simulacrum.offset;
       this.drawPlayer({ ...g.player, x: ec.x, y: ec.y, hp: ec.hp, maxHp: ec.maxHp, absentT: 0,
         trail: g.player.trail.map((t) => ({ x: t.x + off, y: t.y, life: t.life })) },
-        sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive, CFG.deep.simulacrum.tint);
+        sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive, null);
     }
 
     for (const pt of g.particles) {

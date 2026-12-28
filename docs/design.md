@@ -326,10 +326,10 @@ skill still matters (kiting, saving the dash, baiting packs).
   kill, 4, 8, 12…; counted kills, not spawns — the 4, not the 5, is the
   player's call against FE's P1 that a normal run never met the 5th): a
   0.7 s dark breath, a new SFX, and **three of the not-yet-held deep cards**
-  (never in the level-up pool) + a decline slot. Ten cards total (b59.32
-  added the tenth — Simulacrum); a taken card leaves the pool, and when all
-  ten are held the deep falls silent (which effectively never happens — a
-  long run's three offers show nine of the ten: the set keeps a secret).
+  (never in the level-up pool) + a decline slot. Eleven cards total (b59.32
+  added the tenth — Simulacrum; b59.33 the eleventh — Afterstep); a taken card leaves the pool, and when all
+  eleven are held the deep falls silent (which effectively never happens — a
+  long run's three offers show nine of the eleven: the set keeps a secret).
   The deep is the run's slow meta-curve.
   - **Nova Crown ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
     damage to everything within 160 px, no projectiles. The worm *is* the
@@ -370,19 +370,33 @@ skill still matters (kiting, saving the dash, baiting packs).
     is a shorter fuse.
   - **Simulacrum ⧉** (b59.32, player) — *you are two.* A second body stands
     beside you at a fixed offset: the max-HP pool splits on the pick (total
-    preserved), each body has its own trigger — the echo aims at its OWN
+    preserved), each body has its own trigger — the second body aims at its OWN
     nearest threat while you aim yours (roughly double fire rate) — and its
     own wounds (a hit lands on the body it threatens; i-frames are
-    per-body). When a body falls, the other lives on: the main falls → the
-    echo is promoted to *you* (it keeps its own pool — a body lost is
-    toughness lost, player call: keep the half); the echo falls → it's
-    gone. Both fall → the run ends (Last Light / Remembered still gate the
+    per-body). When a body falls, the survivor carries on as *you*, keeping its own pool
+    (a body lost is toughness lost, player call: keep the half). Both fall → the run ends (Last Light / Remembered still gate the
     last body). The shared Ward shield answers for both (the pop i-frames
     both); the dash phases both; the beacon is shared by design (a hit on
     either body breaks the streak — one build, one run). The Bargain
-    reaches the echo too. The pair reads as two at phone scale: 60px apart
-    (FE P0-1: 26px fused), the echo in the card's mint, and the HUD bar
-    splits — a thin mint bar under yours, flashing when its pool pays.
+    reaches the second body too. b59.33 (player reframe, "both equally real"): the pair is the SAME warm
+    gold (the card's mint is now event identity only — the shatter burst +
+    the screen flash), 112px apart (b59.32's 60 let the glow bloom bridge
+    the gap on phone; 112 leaves a clear meadow gap), the camera CENTERS ON
+    THE GAP MIDPOINT (neither body is "the" player the view follows — each
+    sits equidistant either side of centre; when one falls the view
+    re-centers on the survivor), and the HP bar SPLITS IN TWO — the left
+    half is the left body, the right half the right, both the same red
+    (equally real, no "real" vs "echo"); the wounded half flashes white on
+    the frames its pool paid.
+  - **Afterstep ≫** (b59.33, player) — the dash echoes: for 1 second after
+    you dash you can dash AGAIN — a free second phase. The cooldown runs
+    normally during the window (skipping it costs nothing — the card is
+    never worse than not having it); chaining it restarts the cooldown. One
+    follow-up per dash (the window opens when the burst ends; the chain
+    consumes it — no infinite chaining). It's a full dash (i-frames, wake,
+    seismic, flare, nova, bomb all inherited) and works with both Simulacrum
+    bodies. The PHASE bar/pad go warm-gold while the window is open, so the
+    free dash reads at a glance.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.
