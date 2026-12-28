@@ -46,12 +46,14 @@ export function depthScale(depth) {
     // same fight at minute 3 or minute 20.
     speed: 1 + (depth - 1) * 0.06,
     dmg: 1 + (depth - 1) * 0.3,
-    // b59.27/b59.30 (player, device): the per-depth rate step was quartered
-    // twice (0.45 → 0.35 → 0.0875) — a descent must not read as "more
-    // things". The +0.5/min arrival ramp that did the within-level work is
-    // gone too (b59.41, same call): the rhythm envelope (quiet/surge/
-    // siege/hold) + the 50-body cap now own the pressure shape.
-    rate: 1 + (depth - 1) * 0.0875,
+    // b59.54 (player: "increase the coefficient on the depth but also
+    // lerp it"): this is the level's t=0 BASELINE — directorUpdate rewrites
+    // .rate every frame with t = depthTimer/90, so the rate ramps within
+    // the level from 1 + (depth−1)×0.2 (the door) to 1 + depth×0.2 (the
+    // Warden mark — bossEvery 1, every level ends at the tick), and the
+    // next level opens exactly where this one ended: a continuous descent,
+    // no per-level step. (Replaces the flat 0.0875 step of b59.27/b59.30.)
+    rate: 1 + (depth - 1) * 0.2,
   };
 }
 
@@ -95,6 +97,13 @@ export function directorUpdate(d, game, dt) {
     game.depthTimer -= CFG.depth.every;
     if (game.depth % CFG.depth.bossEvery === 0 && !game.bossAlive()) spawnWarden(game);
   }
+  // b59.54 (player: "t starts at 0 every level and linearly increases
+  // such that it hits 1 exactly as the warden spawns, smoothly lerping
+  // the rates"): the live rate. t = depthTimer/90 (0 at the level's door,
+  // 1 at the tick — the Warden, since bossEvery is 1). The ramp is
+  // 1 + (depth−1)×0.2 → 1 + depth×0.2 across the level; the portal
+  // handoff is step-free because depth d+1's door is depth d's mark.
+  game.depthScale.rate = 1 + (game.depth - 1 + game.depthTimer / CFG.depth.every) * 0.2;
 
   // Timestamp the Warden's death (depthTimer space). Must run BEFORE the
   // calm/boss early-returns: on the first frame after a kill, calmT>0 and the
@@ -150,6 +159,9 @@ export function directorUpdate(d, game, dt) {
     // b59.27 (player, device): stepped 1→2→3→4 — the old 1→3 jump fired
     // at the exact moment the 1→2 descent shortened the interval, which
     // is why level 2 read as "a wall of enemies" (a ~4× arrival cliff).
+    // b59.54: the live lerp walks the steps WITHIN levels — rate > 2 at
+    // d6's door, > 3 at d11's door, > 4.5 at d18's mid: waves 1 → 2 → 3
+    // → 4 across the run, each step a gradual thickening, not a cliff.
     const batch = spawnBatch(ds.rate);
     for (let i = 0; i < batch && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d);
   }
