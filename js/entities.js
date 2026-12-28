@@ -75,6 +75,9 @@ export function updateEnemy(e, game, dt) {
   // clock is the tell (render reads e.fadeT; a mote at 0.6s is 15% visible,
   // a mote at 0 is solid).
   if (e.fadeT > 0) e.fadeT = Math.max(0, e.fadeT - dt);
+  // b59.31 Executioner/Stun apex: a crit pins the creature in place (its
+  // knockback lunge still decays; its AI simply doesn't run).
+  if (e.stunT > 0) { e.stunT -= dt; return; }
 
   // Gravity Well (b57): a fresh well under your feet slows the swarm
   // (the Warden doesn't care). Computed once so every AI path wears it.
@@ -1029,11 +1032,17 @@ export function updateProjectile(p, game, dt) {
   // re-struck the boss and never came home. Now the ledger persists: a
   // boomerang shot can't hit the same enemy twice.
   if (p.boomerang && !p.seeker && !p.returning) {
-    if (p.travel >= p.speed * CFG.weapon.projLife * CFG.boomerang.turn) {
+    // b59.31 Boomerang/Twist apex: shots turn home early (25% of range).
+    if (p.travel >= p.speed * CFG.weapon.projLife * CFG.boomerang.turn * (game.apex('boomerang') === 'twist' ? 0.5 : 1)) {
       p.returning = true;
       p.life = 2.0; // plenty of time to come home
       p.color = '#fff6d0'; // the return leg reads as crit gold
-      if (game.player.stats.boomerang > 1) p.dmg *= CFG.boomerang.boost;
+      // b59.31 Boomerang/Hurricane apex: the return leg flies 50% faster.
+      if (game.apex('boomerang') === 'hurricane') p.speed *= 1.5;
+      // b59.31: max 10 — the return leg grows from ×1.5 (L1) to ×2.3 (L9);
+      // the Return Fire apex doubles the whole return-leg table.
+      if (game.player.stats.boomerang > 0)
+        p.dmg *= (1.5 + 0.1 * (game.player.stats.boomerang - 1)) * (game.apex('boomerang') === 'returnfire' ? 2 : 1);
     }
   }
   if (p.returning) {
@@ -1051,7 +1060,8 @@ export function updateProjectile(p, game, dt) {
     if (dx * dx + dy * dy < (pl.radius + 8) * (pl.radius + 8)) p.dead = true;
   }
   if (p.homing || p.seeker) {
-    const t = nearestEnemy(game, p.x, p.y, p.vx, p.vy, 600);
+    // b59.31 Seeker/Lock On apex: homing bolts acquire at double range.
+    const t = nearestEnemy(game, p.x, p.y, p.vx, p.vy, (p.seeker && game.apex('seeker') === 'lockon') ? 1200 : 600);
     if (t) {
       const want = angleTo(p.x, p.y, t.x, t.y);
       let cur = p.angle;
@@ -1193,8 +1203,19 @@ export function updateMote(m, game, dt) {
 
   if (d < p.radius + m.radius + 3) {
     m.dead = true;
-    game.gainXp(m.value);
-    game.gainGlow(CFG.glow.gainMote); // eating light feeds the glow
+    // b59.31 Mote Call apexes: Vacuum — every mote is worth +25% XP;
+    // Harvest — a PULLED mote (the magnet did the work) feeds +1 more glow;
+    // Streak Magnet — chained pickups within 1s widen the pull range for good.
+    let xv = m.value;
+    if (game.apexChosen.motecall === 'vacuum') xv *= 1.25;
+    if (m.locked) {
+      if (game.apexChosen.motecall === 'harvest') game.gainGlow(1);
+      if (game.apexChosen.motecall === 'streak' && game.time - p.lastMoteT < 1) p.stats.magnet += 15;
+    }
+    p.lastMoteT = game.time;
+    game.gainXp(xv);
+    // b59.31 Gilded Feast/Gold Vein apex: motes feed +1 extra glow while OVERDRIVE.
+    game.gainGlow(CFG.glow.gainMote + (game.overdrive && game.apex('blackfeast') === 'goldvein' ? 1 : 0)); // eating light feeds the glow
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
     // Motes still collect during THE DEEP OFFERS (pending level-ups queue
     // behind the moment) — but the pickup blip is sonic clutter over the

@@ -92,7 +92,11 @@ export const CFG = {
   // shadow for novel mechanics of their own.
   finisher: { below: 0.5, mul: 0.75 }, // Finisher: +75%/level to creatures below half vitality
   scorch: { dps: 4, dur: 2 },          // Scorch: shots apply a burn — 4 dps/level for 2s (no boss)
-  ward: { recharge: 8, fast: 0.6 },    // Ward: absorbs the next hit; level 2 recharges 60% faster
+  // b59.31: Ward is max 10 now — recharge 8s at L1, −0.6s per level (floor 2.5s).
+  ward: { recharge: 8, rechargeStep: 0.6, minRecharge: 2.5 },
+  // b59.31 Flare Dash is max 10 now: per level the glow cost drops (20 → 12),
+  // the burn reach grows, and the burn hits harder.
+  flareDash: { baseCost: 20, costStep: 1, minCost: 10, baseReach: 58, reachStep: 4, baseDmg: 4, dmgStep: 0.25 },
   // Delayed Fuse (b57 player idea): dashing leaves a bomb at the dash
   // origin — a short fuse, then a blast. Per level: more damage AND a wider
   // ring. The ring is the telegraph: you can see where your floor is live.
@@ -113,11 +117,18 @@ export const CFG = {
   // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
   // card — kills carve quiet pockets into the pressure.
   well: { radius: 80, dur: 2.5, slow: 0.35, rStep: 25, sStep: 0.1 },
-  slipstream: { speedMul: 1.3, dur: [1.2, 1.8] }, // b59.28 (player: "only the Warden does projectiles, it's not as valuable") — Parry retired; Slipstream takes its slot: dashing leaves a wake, +30% move speed, L2 longer
+  // b59.28 (player: "only the Warden does projectiles, it's not as
+  // valuable") — Parry retired; Slipstream takes its slot: dashing leaves a
+  // wake, +30% move speed. b59.31 (max 10): wake 1.3× + 0.02/level,
+  // duration 1.2s + 0.1s/level.
+  slipstream: { speedBase: 1.3, speedStep: 0.02, durBase: 1.2, durStep: 0.1 },
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.
   range: { px: 300, mul: 1.0 },
+  // b59.31 Kill Momentum: +4% damage per live stack per card level; a stack
+  // expires 2s after the last kill; max 10 stacks.
+  momentum: { stackDmg: 0.04, maxStacks: 10, decay: 2 },
 
   // Kill streak -> "beacon": keeps good play feeling like power.
   combo: {

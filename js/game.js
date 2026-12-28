@@ -133,6 +133,10 @@ export class Game {
     this.fireT = 0;
     this.pendingLevels = 0;
     this.levelUpOptions = null;
+    // b59.31: the Level-10 branch. apexChosen[cardId] = the apex id picked;
+    // apexCard is the card whose 3-way branch is currently on screen.
+    this.apexChosen = {};
+    this.apexCard = null;
     this.shake = 0;
     this.hitstop = 0;
     this.flashA = 0;
@@ -211,6 +215,7 @@ export class Game {
         projCount: CFG.weapon.projCount,
         pierce: 0,
         speed: CFG.player.speed,
+        speedBase: CFG.player.speed, // b59.31: Stride apexes need the un-boosted base to double the bonus
         magnet: CFG.xp.magnetBase,
         regen: 0,
         lifesteal: 0,
@@ -238,7 +243,25 @@ export class Game {
         well: 0,           // Gravity Well (b57): stacks (max 2) — kills open a slowing well at the corpse
         slipstream: 0,    // Slipstream (b59.28, replaces Parry): stacks (max 2) — dashing leaves a wake: +30% move speed for 1.2s / 1.8s (L2)
         range: 0,          // Long Shot (b57, skill): stacks (max 2) — the farther a shot flies, the harder it hits
+        // --- b59.31 (player): the 10-card expansion — every stat a new card
+        // scales. All cards are now max 10 with a 3-way apex branch at L10.
+        armor: 0,          // Ablative Plating: flat % damage reduction (cap 80%)
+        xpMult: 1,         // Knowledge Hoard: multiplies all XP gained
+        glowMult: 1,       // Glow Capacitor: multiplies glow gained from kills
+        knockback: 0,      // Repulsor Rounds: px/s push a landed shot applies
+        momentum: 0,       // Kill Momentum: card level — +4% dmg per live stack
+        killHeal: 0,       // b59.31 apex: instant HP per kill (Mending/Feast, and apexes elsewhere)
       },
+      // b59.31 transient combat state (kill-rhythm cards):
+      momentumN: 0, momentumT: 0, // Kill Momentum: live stacks + time to next expiry
+      frenzyT: 0,                 // Executioner/Frenzy apex: +25% fire rate window
+      berserkT: 0,                // Momentum/Berserk apex: -20% dmg taken window
+      riotT: 0,                   // Repulsor/Riot apex: x3 knockback window
+      afterT: 0,                  // Stride/Afterburner apex: +50% speed window
+      sprintT: 0,                 // Hyper/Sprint Shot apex: +100% shot speed window
+      xpEchoT: 0,                 // Hoard/Echo apex: x3 XP window after a level-up
+      danger: false,              // Stride/Danger Speed: a creature is within 60px
+      lastMoteT: 0,               // Mote Call/Streak Magnet: time since last pickup
     };
   }
 
@@ -276,7 +299,7 @@ export class Game {
 
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
 
-    if (this.mode === 'gameover' || this.mode === 'levelup' || this.mode === 'deepchoice') {
+    if (this.mode === 'gameover' || this.mode === 'levelup' || this.mode === 'deepchoice' || this.mode === 'apex') {
       // Let the last moment settle: particles + motes keep drifting. In
       // deepchoice the cleared field's light settles around you while the
       // deep speaks (motes still collect, so pending level-ups queue behind).
@@ -338,6 +361,18 @@ export class Game {
 
     // Enemies
     for (const e of this.enemies) updateEnemy(e, this, dt);
+    // b59.31 Gravity Well/Tidal Force apex: the well PULLS — creatures drift
+    // toward the corpse at its centre (the slow still applies inside).
+    if (this.apex('well') === 'tidal' && this.wells.length) {
+      for (const e of this.enemies) {
+        if (e.dead || e.boss) continue;
+        for (const w of this.wells) {
+          const dx = w.x - e.x, dy = w.y - e.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < w.r * w.r && d2 > 1) { const d = Math.sqrt(d2); e.x += (dx / d) * 70 * dt; e.y += (dy / d) * 70 * dt; break; }
+        }
+      }
+    }
     this.updateWard(dt);
     // b59.25 (FE act): THE STAR FALLS — this frame's well source. During
     // the swell + hold the star's pull bends the player, the motes and
@@ -362,11 +397,16 @@ export class Game {
     this.audio.setBall(!!bs && bs.state === 'ballClose');
     // Scorch (b57): the burn ticks in sim time — it freezes with the world,
     // like everything. Kills credit normally (the burn IS your damage).
-    if (this.player.stats.scorch) {
+    // b59.31: the burn table also serves the Plating/Molten Core apex (which
+    // brands attackers even without the Scorch card), so tick when EITHER
+    // source is live.
+    const burnDps = CFG.scorch.dps * (this.apex('scorch') === 'inferno' ? 2 : 1) * this.player.stats.scorch
+      + (this.apexChosen.plating === 'molten' && this.player.hp < this.player.maxHp * 0.25 ? CFG.scorch.dps : 0);
+    if (burnDps > 0) {
       for (const e of this.enemies) {
         if (e.dead || e.burnT <= 0) continue;
         e.burnT -= dt;
-        e.hp -= CFG.scorch.dps * this.player.stats.scorch * dt;
+        e.hp -= burnDps * dt;
         if (Math.random() < dt * 10) spawnParticle(this, e.x, e.y, '#ff9a3c', 2, 60, 0.3); // an ember
         if (e.hp <= 0) this.killEnemy(e, true);
       }
@@ -496,27 +536,43 @@ export class Game {
       // b59.28 Slipstream (replaces Parry): the dash leaves its wake —
       // +30% move speed for a while. The dash itself is unchanged (it has
       // its own speedMul); the wake is what the NEXT seconds inherit.
-      p.slipT = p.stats.slipstream ? CFG.slipstream.dur[p.stats.slipstream - 1] : 0;
+      // b59.31: the wake is per-level (1.2s + 0.1s/level); the Sprint Shot
+      // apex (Hyper Rounds) arms a 1s +100%-shot-speed window on every dash.
+      // b59.31 Slipstream/Slip Gate apex: the wake lasts a full second longer.
+      p.slipT = p.stats.slipstream ? CFG.slipstream.durBase + (p.stats.slipstream - 1) * CFG.slipstream.durStep + (this.apex('slipstream') === 'slipgate' ? 1 : 0) : 0;
+      if (this.apexChosen.hyper === 'sprint') p.sprintT = 1;
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
-      p.invuln = Math.max(p.invuln, CFG.dash.invuln);
+      // b59.31 Swift Phase/Rephase apex: a dash phases you through for 0.4s.
+      p.invuln = Math.max(p.invuln, this.apex('phase') === 'rephase' ? 0.4 : CFG.dash.invuln);
       this.audio.play('dash');
       this.addShake(3);
       // Flare Dash: at 40+ glow the dash IS a flare (reuses the flare ring
       // visual). Burning 20 (FE b48: 30 made a stashed player eject out of
       // OVERDRIVE — the old tripwire in new clothes): 80+ stays lit,
       // spending near the notch still pays.
-      p.dashBig = !!p.stats.dashFlare && this.glow >= 40;
-      if (p.dashBig) { this.gainGlow(-20); this.flareRing = 0; }
+      // b59.31 Flare Dash/Kindle apex: every dash is a flare, free of glow.
+      p.dashBig = !!p.stats.dashFlare && (this.apex('flaredash') === 'kindle' || this.glow >= 40);
+      if (p.dashBig) {
+        // b59.31: max 10 — the glow cost drops 20 → 12 across the levels.
+        const F = CFG.flareDash;
+        const cost = this.apex('flaredash') === 'kindle' ? 0 : Math.max(F.minCost, F.baseCost - (p.stats.dashFlare - 1) * F.costStep);
+        this.gainGlow(-cost);
+        this.flareRing = 0;
+      }
       // Delayed Fuse (b57 player idea): the dash leaves a bomb at its origin.
       // You've already gone — the floor where you WERE is now live for 3s.
       if (p.stats.dashBomb) {
         const D = CFG.dashBomb, n = p.stats.dashBomb;
+        // b59.31 Delayed Fuse apexes: Artillery (+200 dmg, +100 radius),
+        // Shrapnel (×2 scatter), Timed Fuse (half the fuse).
+        const AB = this.apex('dashbomb');
+        const fuse = D.fuse * (AB === 'timedfuse' ? 0.5 : 1);
         if (this.bombs.length >= D.maxLive) this.bombs.shift(); // the oldest burns out
         this.bombs.push({
-          x: p.x, y: p.y, fuse: D.fuse, fuseMax: D.fuse, // fuseMax: the render's countdown (R59)
-          radius: D.radius + (n - 1) * D.radiusStep,
-          dmg: D.dmg + (n - 1) * D.dmgStep,
-          kb: D.knockback,
+          x: p.x, y: p.y, fuse, fuseMax: fuse, // fuseMax: the render's countdown (R59)
+          radius: D.radius + (n - 1) * D.radiusStep + (AB === 'artillery' ? 100 : 0),
+          dmg: D.dmg + (n - 1) * D.dmgStep + (AB === 'artillery' ? 200 : 0),
+          kb: D.knockback * (AB === 'shrapnel' ? 2 : 1),
         });
       }
       // (b57 late cut: Phantom and Hunt Mark are retired — the player wanted
@@ -540,7 +596,15 @@ export class Game {
       // movement inside one runs at slowMul (0.55). No damage (the room
       // remembers, it does not bite); DASHING stays free — the counter
       // costs the dash you already pay.
-      const sp = p.stats.speed * (p.slipT > 0 ? CFG.slipstream.speedMul : 1) * this.chillFactor(p);
+      // b59.31 Swift Stride apexes: Weave doubles the Stride bonus inside a
+      // Slipstream wake; Danger Speed doubles it while a creature is within
+      // 60px; Afterburner adds a flat +50% window after every kill.
+      let sp = p.stats.speed;
+      const stride = sp - p.stats.speedBase;
+      if (stride > 0 && p.slipT > 0 && this.apexChosen.stride === 'weave') sp = p.stats.speedBase + stride * 2;
+      else if (stride > 0 && p.danger && this.apexChosen.stride === 'danger') sp = p.stats.speedBase + stride * 2;
+      if (p.afterT > 0) sp += p.stats.speedBase * 0.5;
+      sp *= (p.slipT > 0 ? CFG.slipstream.speedBase + (p.stats.slipstream - 1) * CFG.slipstream.speedStep : 1) * this.chillFactor(p);
       tvx = mx * sp;
       tvy = my * sp;
     }
@@ -586,7 +650,44 @@ export class Game {
     if (p.slipT > 0) p.slipT -= dt;
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtChainT > 0) { p.hurtChainT -= dt; if (p.hurtChainT <= 0) p.hurtChain = 0; }
-    if (p.stats.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * dt);
+    // b59.31 transient windows: frenzy / berserk / riot / afterburn /
+    // sprint-shot / xp-echo all burn down here.
+    if (p.frenzyT > 0) p.frenzyT -= dt;
+    if (p.berserkT > 0) p.berserkT -= dt;
+    if (p.riotT > 0) p.riotT -= dt;
+    if (p.afterT > 0) p.afterT -= dt;
+    if (p.sprintT > 0) p.sprintT -= dt;
+    if (p.xpEchoT > 0) p.xpEchoT -= dt;
+    // b59.31 Kill Momentum: one stack expires every 2s after the last kill
+    // (the streak cools, it doesn't cliff). The Echo Kill apex detonates the
+    // lost stacks in a ring as they fall.
+    if (p.momentumN > 0) {
+      p.momentumT -= dt;
+      if (p.momentumT <= 0) {
+        p.momentumT = 2;
+        p.momentumN--;
+        if (this.apexChosen.momentum === 'echo' && p.stats.momentum > 0) {
+          // one stack is falling — the ring carries that one stack's worth
+          // of bonus damage (stackDmg × level, on base weapon damage).
+          const R = 120, D = p.stats.damage * CFG.momentum.stackDmg * p.stats.momentum;
+          for (const o of this.enemies) {
+            if (o.dead) continue;
+            const dx = o.x - p.x, dy = o.y - p.y;
+            if (dx * dx + dy * dy <= (R + o.radius) ** 2) this.damageEnemy(o, D, false);
+          }
+          this.flash(0.08, '#ffd9a0');
+          burst(this, p.x, p.y, '#ffd9a0', 10, 240, 0.35);
+        }
+      }
+    }
+    // b59.31 Slow Mending apexes: Battlefield Mending doubles regen while
+    // OVERDRIVE; Last Ditch triples it below 30% HP.
+    if (p.stats.regen > 0) {
+      let rg = p.stats.regen;
+      if (this.apexChosen.mending === 'overdrive' && this.overdrive) rg *= 2;
+      if (this.apexChosen.mending === 'lastditch' && p.hp < p.maxHp * 0.3) rg *= 3;
+      p.hp = Math.min(p.maxHp, p.hp + rg * dt);
+    }
   }
 
   // The "beacon": a rolling kill streak that makes good play feel like power.
@@ -602,11 +703,20 @@ export class Game {
   // Glow: light is power (R48). Feed it with kills and motes; at
   // overdriveAt and above you are in OVERDRIVE and your light hits +20%.
   // Below: nothing. No heal, no lost-sight, no blind Warden.
+  // b59.31 Glow Capacitor/Bank apex: the meter's cap grows by 20.
+  glowCap() { return CFG.glow.max + (this.apexChosen.capacitor === 'bank' ? 20 : 0); }
+  // b59.31: which apex (if any) was chosen for a card. `null` = none yet.
+  apex(cardId) { return this.apexChosen[cardId] || null; }
   updateGlow(dt) {
     const G = CFG.glow;
     // Hard Light (deep card): the light never fades — the economy stops being
     // a clock and becomes a ledger (bank it, spend it).
-    this.glow = clamp(this.glow - (this.player.stats.hardlight ? 0 : G.decay) * dt, 0, G.max);
+    // b59.31 Fever/Sustained apex: while OVERDRIVE the meter burns half as fast.
+    const decay = (this.player.stats.hardlight ? 0 : G.decay) * (this.overdrive && this.apex('fever') === 'sustained' ? 0.5 : 1);
+    this.glow = clamp(this.glow - decay * dt, 0, this.glowCap());
+    // b59.31 Capacitor/Feed apex: while OVERDRIVE, the banked light mends.
+    if (this.overdrive && this.apexChosen.capacitor === 'feed')
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1 * dt);
     // Crossing INTO overdrive: the threshold is a payoff moment — a soft tick
     // on the way up (b57: First Light's crossing-burst is gone with the card;
     // the state itself keeps its one honest sound).
@@ -614,10 +724,12 @@ export class Game {
     if (nowOD && !this.overdrive) this.audio.play('overdrive');
     this.overdrive = nowOD;
   }
-  gainGlow(v) { this.glow = clamp(this.glow + v, 0, CFG.glow.max); }
+  gainGlow(v) { this.glow = clamp(this.glow + v, 0, this.glowCap()); }
   flare() {
     const F = CFG.glow.flare;
     const p = this.player;
+    // b59.31 Second Wind/Phoenix Flare apex: the re-light nuke reaches ×2.
+    const R = F.radius * (this.apex('lastlight') === 'phoenix' ? 2 : 1);
     this.flash(0.22, '#fff3c4');
     this.addShake(6);
     this.hitstop = Math.max(this.hitstop, 0.09); // the burst holds a beat
@@ -630,7 +742,7 @@ export class Game {
     for (const e of this.enemies) {
       if (e.dead) continue;
       const d = dist(e.x, e.y, p.x, p.y);
-      if (d < F.radius + e.radius) {
+      if (d < R + e.radius) {
         const nx = (e.x - p.x) / (d || 1), ny = (e.y - p.y) / (d || 1);
         e.kbx += nx * F.knockback; e.kby += ny * F.knockback;
         this.damageEnemy(e, F.dmg);
@@ -645,7 +757,9 @@ export class Game {
     const big = !!p.dashBig; // Flare Dash: wider reach, much harder hit
     // (b57: Wide Cut's while-BRIGHT wider dash is gone with the card rework —
     // the dash is its own tool again; Flare Dash owns the "big dash" lane.)
-    const reach = p.radius + (big ? 58 : 18);
+    // b59.31: max 10 — the flare's reach and damage grow per level.
+    const F = CFG.flareDash;
+    const reach = p.radius + (big ? F.baseReach + (p.stats.dashFlare - 1) * F.reachStep : 18);
     const kb = big ? 620 : CFG.dash.knockback;
     for (const e of this.enemies) {
       if (e.dead || p.dashHit.has(e)) continue;
@@ -653,7 +767,7 @@ export class Game {
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
         p.dashHit.add(e);
-        this.damageEnemy(e, p.stats.damage * (big ? 4 : 1.5)); // scales with your weapon, so it never becomes the flat "safe" answer
+        this.damageEnemy(e, p.stats.damage * (big ? CFG.flareDash.baseDmg + (p.stats.dashFlare - 1) * CFG.flareDash.dmgStep : 1.5)); // scales with your weapon, so it never becomes the flat "safe" answer
         const d = Math.hypot(dx, dy) || 1;
         e.kbx += (dx / d) * kb;
         e.kby += (dy / d) * kb;
@@ -672,6 +786,8 @@ export class Game {
     p.wardT -= dt;
     if (p.wardT <= 0) {
       p.wardUp = true;
+      // b59.31 Ward/Bastion apex: the shield takes TWO hits before it pops.
+      p.wardHitsLeft = (this.apexChosen.ward === 'bastion') ? 2 : 1;
       this.audio.play('ward'); // the shield snaps back up — heard, not just seen
     }
   }
@@ -779,7 +895,21 @@ export class Game {
     if (!target) { this.fireT = 0; return; }
     this.fireT += dt;
     // Fever: a while-OVERDRIVE bonus — +15% pulse rate per level.
-    const interval = 1 / (p.stats.fireRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
+    // b59.31 Momentum/Frenzy apex: at max stacks, +25% fire rate for 3s.
+    const frenzy = p.frenzyT > 0 && this.apexChosen.momentum === 'frenzy' ? 1.25 : 1;
+    // b59.31 fire-rate apexes: Rapid/Heat ×2 while OVERDRIVE; Fever/Fevered
+    // +30% while OVERDRIVE; Gilded Feast/Feast Frenzy +25% while OVERDRIVE;
+    // Slipstream/Wake Field +15% inside a dash wake; Long Shot/Overwatch
+    // +20% always (the kiting build fires fast).
+    let odRate = 1;
+    if (this.overdrive) {
+      if (this.apex('rapid') === 'heat') odRate *= 2;
+      if (this.apex('fever') === 'fevered') odRate *= 1.3;
+      if (this.apex('blackfeast') === 'feastfrenzy') odRate *= 1.25;
+    }
+    const wakeRate = p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 1.15 : 1;
+    const overRate = this.apex('range') === 'overwatch' ? 1.2 : 1;
+    const interval = 1 / (p.stats.fireRate * frenzy * odRate * wakeRate * overRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;
@@ -809,9 +939,15 @@ export class Game {
     // fire, dash, nova, flare and thorns all wear it (R48: one source of truth).
     const dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
     const n = s.projCount;
+    // b59.31 Hyper Rounds/Sprint Shot apex: for 1s after a dash, this volley
+    // leaves at +100% speed (the boomerang's turn distance follows `speed`).
+    const sprint = p.sprintT > 0 && this.apexChosen.hyper === 'sprint';
+    const from = this.projectiles.length;
     for (let i = 0; i < n; i++) {
-      const off = (i - (n - 1) / 2) * CFG.weapon.spread;
-      const crit = chance(s.crit);
+      // b59.31 Split/Tight Apex: the fan closes to 40% width.
+      const off = (i - (n - 1) / 2) * (this.apex('split') === 'tight' ? CFG.weapon.spread * 0.4 : CFG.weapon.spread);
+      // b59.31 Executioner/Overclock apex: +15% crit chance while OVERDRIVE.
+      const crit = chance(s.crit + (this.overdrive && this.apexChosen.executioner === 'overclock' ? 0.15 : 0));
       const pr = makeProjectile(p.x, p.y, base + off, s, crit);
       pr.dmg = s.damage * dmgBoost;
       this.projectiles.push(pr);
@@ -819,9 +955,16 @@ export class Game {
     for (let i = 0; i < s.seeker; i++) {
       const pr = makeProjectile(p.x, p.y, base + rand(-0.5, 0.5), s, false);
       pr.seeker = true;
-      pr.dmg = s.damage * dmgBoost;
+      // b59.31 Seeker/Hunter apex: homing bolts deal double.
+      pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 2 : 1);
       this.projectiles.push(pr);
     }
+    if (sprint) for (let i = from; i < this.projectiles.length; i++) {
+      const pr = this.projectiles[i];
+      pr.vx *= 2; pr.vy *= 2; pr.speed *= 2;
+    }
+    // b59.31 Long Shot/Long Fuse apex: every shot lives 35% longer.
+    if (this.apex('range') === 'longfuse') for (let i = from; i < this.projectiles.length; i++) this.projectiles[i].life *= 1.35;
     if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
     this.audio.play('shoot');
   }
@@ -863,16 +1006,54 @@ export class Game {
         // has flown when it lands, the harder it hits. Point-blank is flat;
         // 300px out is +100% per level. Kiting is a damage source.
         let hit = p.dmg * (p.crit ? pl.stats.critDmg : 1);
+        // b59.31: Long Shot per-level — +100% at 300px for L1, +75% per level
+        // after; Sniper (Long Shot apex) adds +300%; Longshot Feed (Hyper
+        // apex) doubles the whole scaling — fast shots fly far, they compound.
         if (pl.stats.range)
-          hit *= 1 + Math.min(1, p.travel / CFG.range.px) * CFG.range.mul * pl.stats.range;
-        this.damageEnemy(e, hit);
+          hit *= 1 + Math.min(1, p.travel / CFG.range.px) * (1 + 0.75 * (pl.stats.range - 1) + (this.apex('range') === 'sniper' ? 2 : 0)) * (this.apex('hyper') === 'longshot' ? 2 : 1);
+        // b59.31 Pierce/Keelhaul apex: a piercing shot hits each successive
+        // creature 30% harder than the last.
+        if (this.apex('pierce') === 'keelhaul') hit *= 1 + 0.3 * p.hit.size;
+        this.damageEnemy(e, hit, true, p.crit);
+        // b59.31 Critical Flash/Lucky Shot apex: a landed crit readies your dash.
+        if (p.crit && this.apex('crit') === 'luckyshot') pl.dashCd = 0;
+        // b59.31 Heavy Shot/Quake apex: big shots shove the creature back.
+        if (this.apex('oversize') === 'quake' && !e.boss) {
+          const d = Math.hypot(dx, dy) || 1;
+          const q = 50 * (pl.stats.projRadius / 5);
+          e.kbx += (dx / d) * q; e.kby += (dy / d) * q;
+        }
         // Scorch (b57): your shots brand the hit — the burn runs 2s, refreshed
         // on every new hit. Bosses don't burn (the Warden's a different fight).
-        if (pl.stats.scorch && !e.boss) e.burnT = Math.max(e.burnT || 0, CFG.scorch.dur);
+        // b59.31 Scorch/Smoulder apex: the burn runs twice as long.
+        if (pl.stats.scorch && !e.boss) e.burnT = Math.max(e.burnT || 0, CFG.scorch.dur * (this.apex('scorch') === 'smoulder' ? 2 : 1));
+        // b59.31 Repulsor Rounds: a landed shot PUSHES the creature back.
+        // Apexes: Bulldoze ×2 on husks; Riot ×3 inside the 0.5s post-kill
+        // window; Skitter — a push at the arena rim slams the creature into
+        // the wall for splash damage on the packed.
+        if (pl.stats.knockback > 0 && !e.boss) {
+          let kb = pl.stats.knockback;
+          if (this.apexChosen.repulse === 'bulldoze' && e.kind === 'husk') kb *= 2;
+          if (this.apexChosen.repulse === 'riot' && pl.riotT > 0) kb *= 3;
+          const d = Math.hypot(dx, dy) || 1;
+          e.kbx += (dx / d) * kb; e.kby += (dy / d) * kb;
+          if (this.apexChosen.repulse === 'skitter' && this.arena) {
+            const ax = e.x - this.arena.x, ay = e.y - this.arena.y;
+            if (ax * ax + ay * ay > (this.arena.r - e.radius - 12) ** 2)
+              for (const o of this.enemies) {
+                if (o.dead || o === e) continue;
+                if (dist2(e.x, e.y, o.x, o.y) <= (60 + o.radius) ** 2) this.damageEnemy(o, 12, false);
+              }
+          }
+        }
+        // b59.31 Executioner/Stun apex: a crit pins the target for a beat.
+        if (p.crit && this.apexChosen.executioner === 'stun' && !e.boss) e.stunT = 0.3;
         p.hit.add(e);
         // Chain Arc (b57): the hit arcs onward to the nearest untouched
         // creature. (Hops = card level: L1 arcs once, L2 arcs twice.)
-        if (pl.stats.arc) this.chainArc(p, e, pl, pl.stats.arc);
+        // b59.31: max 10 — the arc hops a second time at L4 and a third at L7.
+        // b59.31 Chain Arc/Storm apex: one more hop.
+        if (pl.stats.arc) this.chainArc(p, e, pl, 1 + Math.floor((pl.stats.arc - 1) / 3) + (this.apex('arc') === 'storm' ? 1 : 0));
         p.pierce -= 1;
         spawnParticle(this, p.x, p.y, p.color, 2, 90, 0.25);
         if (p.pierce < 0) { p.dead = true; break; }
@@ -1070,7 +1251,9 @@ export class Game {
   chainArc(p, src, pl, hops) {
     if (hops <= 0) return;
     const A = CFG.arc;
-    let best = null, bestD = A.range * A.range;
+    // b59.31 Chain Arc/Wide Arc apex: the leap reaches 280px instead of 160.
+    const arcR = this.apex('arc') === 'widearc' ? 280 : A.range;
+    let best = null, bestD = arcR * arcR;
     for (const e of this.enemies) {
       if (e.dead || e === src || p.hit.has(e)) continue;
       if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost
@@ -1079,7 +1262,9 @@ export class Game {
       if (d2 < bestD) { bestD = d2; best = e; }
     }
     if (!best) return;
-    const dmg = p.dmg * (p.crit ? pl.stats.critDmg : 1) * (A.mul + A.step * (pl.stats.arc - 1));
+    // b59.31: max 10 — the hop damage grows 50% → 90% across the levels;
+    // the Chain Lightning apex adds a flat +40% to every hop.
+    const dmg = p.dmg * (p.crit ? pl.stats.critDmg : 1) * (A.mul + 0.05 * (pl.stats.arc - 1) + (this.apex('arc') === 'chainlightning' ? 0.4 : 0));
     if (this.arcs.length < 40)
       this.arcs.push({ x1: src.x, y1: src.y, x2: best.x, y2: best.y, t: 0.16 });
     p.hit.add(best);
@@ -1090,6 +1275,14 @@ export class Game {
 
   handleContacts() {
     const pl = this.player;
+    // b59.31 Stride/Danger Speed apex: any creature within 60px arms the
+    // doubled Stride bonus (checked every frame, contact or not).
+    pl.danger = false;
+    for (const e of this.enemies) {
+      if (e.dead) continue;
+      const dx = e.x - pl.x, dy = e.y - pl.y;
+      if (dx * dx + dy * dy <= (e.radius + 60) ** 2) { pl.danger = true; break; }
+    }
     if (pl.invuln > 0 || pl.dashActive) return;
     for (const e of this.enemies) {
       if (e.dead || e.contactCd > 0) continue;
@@ -1103,15 +1296,31 @@ export class Game {
     }
   }
 
-  damageEnemy(e, dmg, allowAoe = true) {
+  damageEnemy(e, dmg, allowAoe = true, crit = false) {
     if (e.dead) return;
     const S = this.player.stats;
     // OVERDRIVE (R48, b57 rename): +20% to everything you deal — the single
     // application point, so fire, dash, nova, flare and thorns all wear it.
-    if (this.overdrive) dmg *= CFG.glow.overdriveDmgMul;
+    if (this.overdrive) {
+      dmg *= CFG.glow.overdriveDmgMul;
+      // b59.31 apexes that ride the state: Beam/Overcharge +50%,
+      // Fever/Tempstorm +40% — the state makes the card hit harder.
+      if (this.apex('beam') === 'overcharge') dmg *= 1.5;
+      if (this.apex('fever') === 'tempstorm') dmg *= 1.4;
+    }
+    // b59.31 Kill Momentum: every live stack is +4% damage per card level,
+    // applied centrally so shots, dashes, bombs and splashes all ride it.
+    if (S.momentum > 0 && this.player.momentumN > 0)
+      dmg *= 1 + CFG.momentum.stackDmg * S.momentum * this.player.momentumN;
     // Finisher (b57): the killing blow — creatures below half vitality take
     // +75% per level. Checked BEFORE the hit lands (wounded, not just-killed).
-    if (S.finisher && e.hp < e.maxHp * CFG.finisher.below) dmg *= 1 + CFG.finisher.mul * S.finisher;
+    // b59.31 Finisher/Hunger apex: the wounded band widens to 75%.
+    const finBelow = this.apex('finisher') === 'hunger' ? 0.75 : CFG.finisher.below;
+    if (S.finisher && e.hp < e.maxHp * finBelow) dmg *= 1 + CFG.finisher.mul * S.finisher;
+    // b59.31 Executioner/Reaper apex: a CRIT applies the Finisher bonus
+    // again — crits on wounded targets become the run's loudest number.
+    if (crit && S.finisher && this.apexChosen.executioner === 'reaper' && e.hp < e.maxHp * finBelow)
+      dmg *= 1 + CFG.finisher.mul * S.finisher;
     // b59.28 (FE act): THE GEODE RAISES THE FACET WARD — while the ward
     // lives, damage taken drops to dmgMul; each hit counts FULL against
     // the ward's own hp, so a focused burst BREAKS it early (the shield
@@ -1123,8 +1332,13 @@ export class Game {
     }
     e.hp -= dmg;
     e.hitFlash = 1;
-    if (this.player.stats.lifesteal > 0)
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * this.player.stats.lifesteal);
+    if (this.player.stats.lifesteal > 0) {
+      // b59.31 Leech/Thirst apex: the further from full you are, the deeper
+      // you drain (up to ×4 at empty) — lifesteal that scales with need.
+      let ls = this.player.stats.lifesteal;
+      if (this.apex('leech') === 'thirst') ls *= 1 + (1 - this.player.hp / this.player.maxHp) * 3;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * ls);
+    }
     // Warden weight: a beat (brief freeze + shake + flash) each time it weakens past 75/50/25%.
     if (e.boss && e.hp > 0) {
       const frac = e.hp / e.maxHp;
@@ -1173,9 +1387,36 @@ export class Game {
     // Hard Light: kills feed +2 instead of +8 (the pool is a bank, not a clock).
     const killBase = S.hardlight ? CFG.deep.hardlightKillGlow : CFG.glow.gainKill;
     let killGlow = e.boss ? CFG.glow.gainWarden : killBase;
-    if (!e.boss && S.blackFeast && this.overdrive) killGlow += CFG.glow.feastRefund;
+    // b59.31 Glow Capacitor: the kill's glow wears the card multiplier; the
+    // Supercharge apex doubles it while OVERDRIVE. The Warden's +80 dump is
+    // untouched (the built-in anti-snowball).
+    if (!e.boss) {
+      let g = killGlow * S.glowMult;
+      if (this.apexChosen.capacitor === 'supercharge' && this.overdrive) g *= 2;
+      killGlow = g;
+    }
+    // b59.31 Gilded Feast is max 10: the refund grows +3 → +11 across the
+    // levels; the Gorged apex adds another +6.
+    if (!e.boss && S.blackFeast && this.overdrive) killGlow += CFG.glow.feastRefund + (S.blackFeast - 1) + (this.apex('blackfeast') === 'gorged' ? 6 : 0);
     this.gainGlow(killGlow);
     this.dropMotes(e);
+    // b59.31 kill-side hooks: Mending/Feast heals, Momentum stacks (+ its
+    // apex windows at max), Stride/Afterburner, Repulsor/Riot.
+    if (!e.boss) {
+      const p = this.player;
+      if (S.killHeal) p.hp = Math.min(p.maxHp, p.hp + S.killHeal);
+      if (S.momentum > 0) {
+        const wasMax = p.momentumN >= 10;
+        p.momentumN = Math.min(10, p.momentumN + 1);
+        p.momentumT = 2; // each stack expires 2s after the last kill
+        if (!wasMax && p.momentumN >= 10) {
+          if (this.apexChosen.momentum === 'frenzy') p.frenzyT = 3;
+          if (this.apexChosen.momentum === 'berserk') p.berserkT = 3;
+        }
+      }
+      if (this.apexChosen.stride === 'afterburn') p.afterT = 0.5;
+      if (this.apexChosen.repulse === 'riot') p.riotT = 0.5;
+    }
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
     // b59.28 (FE act): THE DISH FISSIONS — a phage-SUMMONED cell that dies
     // splits into two daughters (hpMul of the line, ONE generation — the
@@ -1200,10 +1441,21 @@ export class Game {
       if (this.wells.length >= 5) this.wells.shift(); // the oldest closes
       this.wells.push({
         x: e.x, y: e.y, t: W.dur, max: W.dur,
-        r: W.radius + (n - 1) * W.rStep,
-        slow: W.slow + (n - 1) * W.sStep,
+        // b59.31: max 10 — the slow caps at 85% (a well pins, it never
+        // freezes); Singularity apex +150 radius, Deep Well apex caps at 95%.
+        r: W.radius + (n - 1) * W.rStep + (this.apex('well') === 'singularity' ? 150 : 0),
+        slow: Math.min(this.apex('well') === 'deepwell' ? 0.95 : 0.85, W.slow + (n - 1) * W.sStep),
       });
       this.audio.play('well');
+    }
+    // b59.31 Scorch/Spread Flame apex: a creature that dies while burning
+    // passes the brand to up to three near neighbours.
+    if (!e.boss && this.apex('scorch') === 'spread' && (e.burnT || 0) > 0) {
+      let jumped = 0;
+      for (const o of this.enemies) {
+        if (o.dead || o === e || o.boss || jumped >= 3) continue;
+        if (dist2(e.x, e.y, o.x, o.y) <= 140 * 140) { o.burnT = Math.max(o.burnT || 0, CFG.scorch.dur); jumped++; }
+      }
     }
     // Slow Light: the kill is the beat. The first kill of a chain gets the
     // full hold; each chained kill (within 1.5s) holds half as much, so a
@@ -1211,10 +1463,13 @@ export class Game {
     // world. Boss kills keep their 0.35s (set below; Math.max dominates).
     if (!e.boss && S.slowLight > 0) {
       const k = this.slowChain;
-      let bonus = (S.slowLight >= 2 ? 0.12 : 0.08) * Math.pow(0.5, k);
+      // b59.31 Slow Time is max 10: first-kill hold 0.08s + 0.02s per level.
+      // Apexes: Timekeeper +0.1s hold; Spree doubles the chain window
+      // (1.5s → 3s); Deep Hold decays the chain slower (0.65^k, not 0.5^k).
+      let bonus = (0.08 + 0.02 * (S.slowLight - 1) + (this.apex('slowlight') === 'keeper' ? 0.1 : 0)) * Math.pow(this.apex('slowlight') === 'deephold' ? 0.65 : 0.5, k);
       if (bonus <= 0.005) bonus = 0;
       this.slowChain = this.slowChainT > 0 ? k + 1 : 1;
-      this.slowChainT = 1.5;
+      this.slowChainT = this.apex('slowlight') === 'spree' ? 3 : 1.5;
       this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop + bonus);
     } else {
       this.hitstop = Math.max(this.hitstop, CFG.fx.hitStop);
@@ -1342,7 +1597,15 @@ export class Game {
       for (const o of this.enemies) {
         if (o.dead || o === e) continue;
         const dx = o.x - e.x, dy = o.y - e.y;
-        if (dx * dx + dy * dy <= R * R) this.damageEnemy(o, D, false); // no chain-aoe, prevents recursive explosions
+        if (dx * dx + dy * dy <= R * R) {
+          // b59.31 Detonator apexes: Cascade lets a blast's kills detonate on
+          // (the usual no-chain-aoe rule lifts); Shock Ring scatters the ring.
+          this.damageEnemy(o, D, this.apex('aoe') === 'cascade');
+          if (this.apex('aoe') === 'shockring' && !o.boss) {
+            const dd = Math.hypot(dx, dy) || 1;
+            o.kbx += (dx / dd) * 240; o.kby += (dy / dd) * 240;
+          }
+        }
       }
       burst(this, e.x, e.y, '#ffffff', 8, 320, 0.3);
     }
@@ -1372,14 +1635,42 @@ export class Game {
     // Ward (b57): the shield absorbs the next hit whole, then begins its
     // recharge. A beat of invuln after the pop so the next contact has room.
     if (p.stats.ward && p.wardUp) {
-      p.wardUp = false;
-      p.wardT = CFG.ward.recharge * (p.stats.ward >= 2 ? CFG.ward.fast : 1);
-      p.invuln = CFG.player.invuln;
+      // b59.31 Ward/Bastion apex: the shield takes TWO hits before it pops.
+      p.wardHitsLeft = (p.wardHitsLeft || 0) - 1;
+      const popped = p.wardHitsLeft <= 0;
+      if (popped) {
+        p.wardUp = false;
+        // max 10: 8s − 0.6s/level; the Ward/Aegis apex runs the clock at half.
+        p.wardT = Math.max(CFG.ward.minRecharge, (CFG.ward.recharge - (p.stats.ward - 1) * CFG.ward.rechargeStep) * (this.apex('ward') === 'aegis' ? 0.5 : 1));
+        p.invuln = CFG.player.invuln;
+      }
+      // b59.31 Ward/Mirror apex: the blocked hit comes straight back.
+      if (src && this.apex('ward') === 'mirror') this.damageEnemy(src, amount);
       this.audio.play('ward');
       this.flash(0.1, '#8fd8ff');
       burst(this, p.x, p.y, '#8fd8ff', 10, 160, 0.35);
       return; // the hit never lands — no pain chain, no cause, no thorns
     }
+    // b59.31 Slipstream/Long Wake apex: the wake also blunts incoming hits.
+    if (p.slipT > 0 && this.apex('slipstream') === 'longwake') amount *= 0.9;
+    // b59.31 Ablative Plating: flat % damage reduction, cap 80%. Apexes:
+    // Shard reflects 20% of the absorbed damage back; Second Skin doubles
+    // the plating while a Ward is up; Molten Core adds +15% below 25% HP
+    // and scorches the attacker (the burn tick wears the same dps table).
+    let armor = p.stats.armor;
+    if (armor > 0) {
+      if (this.apexChosen.plating === 'secondskin' && p.wardUp) armor *= 2;
+      if (this.apexChosen.plating === 'molten' && p.hp < p.maxHp * 0.25) {
+        armor += 0.15;
+        if (src && !src.boss) src.burnT = Math.max(src.burnT || 0, CFG.scorch.dur);
+      }
+      armor = Math.min(0.8, armor);
+      const before = amount;
+      amount *= 1 - armor;
+      if (src && this.apexChosen.plating === 'shard') this.damageEnemy(src, (before - amount) * 0.2);
+    }
+    // Momentum/Berserk apex: at max stacks, take 20% less damage for 3s.
+    if (p.berserkT > 0) amount *= 0.8;
     // Chained-hurt pain (R32): hits landing inside the window escalate, so a
     // swarm closing in feels like a spiral, not uniform chip.
     p.hurtChain += 1;
@@ -1394,17 +1685,25 @@ export class Game {
     this.flash(0.12 + (pain - 1) * 0.1, '#ff4d6d');
     burst(this, p.x, p.y, '#ff6b81', 12, 200, 0.4);
     this.audio.play('hurt');
-    if (src && p.stats.thorns > 0) this.damageEnemy(src, amount * p.stats.thorns);
+    if (src && p.stats.thorns > 0) {
+      this.damageEnemy(src, amount * p.stats.thorns);
+      // b59.31 Thorns/Barbs apex: a quarter of what you reflect comes back as HP.
+      if (this.apex('thorns') === 'barbs') p.hp = Math.min(p.maxHp, p.hp + amount * p.stats.thorns * 0.25);
+    }
     if (p.hp <= 0) {
       // Last Light: once per run, dying at 50+ glow burns it all and re-lights you.
       // Gate order (FE R37): Last Light (50+) first, then Remembered (20+).
-      if (p.stats.lastLight && !p.lastLightSpent && this.glow >= 50) {
-        p.lastLightSpent = true;
+      // b59.31 Second Wind is max 10: each level revives you fuller
+      // (50% + 5%/level); the Second Chance apex grants a second revival.
+      const llUses = this.apex('lastlight') === 'secondchance' ? 2 : 1;
+      if (p.stats.lastLight && (p.lastLightUses || 0) < llUses && this.glow >= 50) {
+        p.lastLightUses = (p.lastLightUses || 0) + 1;
+        p.lastLightSpent = p.lastLightUses >= llUses;
         this.glow = 0;
         // The nuke below reads `overdrive` for one frame (updateGlow can't
         // reset it yet) — by design: the burn IS the light, spent at full
         // power (QA b48 NOTE 1, ruled: keep). Same for Remembered below.
-        p.hp = Math.ceil(p.maxHp * 0.5);
+        p.hp = Math.ceil(p.maxHp * Math.min(1, 0.5 + 0.05 * (p.stats.lastLight - 1) + (this.apex('lastlight') === 'rekindle' ? 0.25 : 0)));
         p.invuln = 3;
         this.flare(); // the re-light nuke: flash, ring, knockback, burst
       } else if (p.stats.remembered && p.shattersLeft > 0 && this.glow >= CFG.deep.shatterGlow) {
@@ -1440,7 +1739,14 @@ export class Game {
   }
 
   gainXp(v) {
-    this.player.xp += v;
+    // b59.31 Knowledge Hoard: xpMult is the card level scaling; the apexes
+    // layer on — Overstudy: +25% while OVERDRIVE; Echo: x3 for 5s after a
+    // level-up.
+    const p = this.player;
+    let mult = p.stats.xpMult;
+    if (this.apexChosen.hoard === 'overstudy' && this.overdrive) mult *= 1.25;
+    if (this.apexChosen.hoard === 'echo' && p.xpEchoT > 0) mult *= 3;
+    p.xp += v * mult;
   }
 
   dropMotes(e) {
@@ -1461,6 +1767,10 @@ export class Game {
       p.level++;
       p.xpNext = Math.floor(CFG.xp.basePerLevel * Math.pow(CFG.xp.growth, p.level - 1));
       this.pendingLevels++;
+      // b59.31 Hoard apexes: Compound banks +2% XP per level taken; Echo
+      // opens the x3 window (each new level refreshes it).
+      if (this.apexChosen.hoard === 'compound') p.stats.xpMult += 0.02;
+      if (this.apexChosen.hoard === 'echo') p.xpEchoT = 5;
     }
     if (this.pendingLevels > 0 && this.mode === 'playing') {
       this.levelUpOptions = rollOptions(this);
@@ -1490,11 +1800,11 @@ export class Game {
       if (t) m = t;
     }
     let floor = null;
-    // R37: the deep's cards are rule-inversions too — a held deep card always
-    // telegraphs (band 316-344°), same as the pool inversions.
-    // (b57: hollow/Wide Cut is retired with the BRIGHT de-focus — the
-    // pool's max-1s are now blackfeast, flaredash, lastlight.)
-    for (const id of ['blackfeast', 'flaredash', 'lastlight', 'crown', 'remembered', 'hardlight']) {
+    // R37: the deep's cards are rule-inversions — a held deep card always
+    // telegraphs (band 316-344°). (b59.31: the pool's old max-1s —
+    // blackfeast, flaredash, lastlight — are max-10 now, so a held 1 is an
+    // early pick, not an identity; only the deep's three still floor.)
+    for (const id of ['crown', 'remembered', 'hardlight']) {
       if ((this.mutCount[id] || 0) > 0) {
         const c = ALL_CARDS.find((c) => c.id === id);
         if (!floor || c.hue > floor.hue) floor = c;
@@ -1508,11 +1818,47 @@ export class Game {
   chooseMutation(i) {
     if (this.mode !== 'levelup' || !this.levelUpOptions) return;
     const m = this.levelUpOptions[i];
+    // b59.31 (player): the 10th pick is the BRANCH. The card sits at level 9;
+    // instead of applying a 10th increment, open the 3-way apex screen — the
+    // player's pick there IS the level-10 upgrade.
+    if (m.max === 10 && (this.mutCount[m.id] || 0) === 9) {
+      this.apexCard = m;
+      this.mode = 'apex';
+      this.audio.play('levelup');
+      this.emit('apex', m);
+      return;
+    }
     applyMutation(this, m);
     this.pendingLevels--;
     if (this.pendingLevels > 0) {
       this.levelUpOptions = rollOptions(this);
       this.levelRing = 0;
+      this.emit('levelup', this.levelUpOptions);
+    } else {
+      this.levelUpOptions = null;
+      this.mode = 'playing';
+    }
+  }
+
+  // b59.31: pick ONE of the card's three mutually-exclusive apex upgrades.
+  // The card maxes at 10 and leaves the pool; the choice is recorded for the
+  // sim (apexChosen) and the run's story.
+  chooseApex(i) {
+    if (this.mode !== 'apex' || !this.apexCard) return;
+    const m = this.apexCard;
+    const a = m.apex[i];
+    if (!a) return;
+    this.mutCount[m.id] = 10;
+    this.apexChosen[m.id] = a.id;
+    this.lastMut = m.id;
+    a.apply(this);
+    this.audio.play('upgrade');
+    this.pendingLevels--;
+    this.apexCard = null;
+    if (this.pendingLevels > 0) {
+      this.levelUpOptions = rollOptions(this);
+      this.levelRing = 0;
+      this.mode = 'levelup';
       this.emit('levelup', this.levelUpOptions);
     } else {
       this.levelUpOptions = null;
