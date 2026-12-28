@@ -103,7 +103,7 @@ export function updateEnemy(e, game, dt) {
   // Warden runs its own movement (updateWarden) and is not slowed — the
   // deck's slow convention (Gravity Well and Seismic both exclude the
   // boss). Read from both bodies.
-  if (game.player.stats.presence > 0 && game.apexChosen.presence === 'haze') {
+  if (!e.boss && game.player.stats.presence > 0 && game.apexChosen.presence === 'haze') {
     const p0 = game.player;
     const pr = CFG.presence.radius + (game.apexChosen.presence === 'halo' ? CFG.presence.halo - CFG.presence.radius : 0);
     const rr = (pr + e.radius) ** 2;

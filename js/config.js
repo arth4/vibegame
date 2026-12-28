@@ -128,7 +128,7 @@ export const CFG = {
   // swing. Every 9th shot becomes a beam when you can PAY — the cost is the
   // card: feed the meter and the beat keeps coming, run it dry and it goes
   // quiet. Cost rides the Flare Dash shape (20, −1/level).
-  overload: { every: 9, cost: 20, costStep: 1, dmgMul: 3, dmgStep: 0.25, halfW: 14, len: 900, stun: 0.4, life: 0.25, abMul: 0.05, abMax: 5, abDur: 4 },
+  overload: { every: 9, cost: 20, costStep: 1, dmgMul: 3, dmgStep: 0.25, halfW: 14, len: 900, stun: 0.4, life: 0.25, alDur: 3.5, alDps: 6, alHalfW: 8 }, // b59.44 (FE sign-off): Afterlight — the beam's light lingers: a 3.5s burning cut, 6 dps to anything crossing it (the Warden included). The cut is the rule, the 6 is garnish (FE: if it were a damage engine the floor would out-shine the gong)
   // b59.44 Presence: the proximity field — everything in range takes
   // +12%/level from you. A field, not a shot: it reaches the Warden from
   // level 1 (standing next to it is the cost — its body bites 26 on the
@@ -1002,7 +1002,7 @@ export const CFG = {
       // nearby… the player is kiting at maximum range") — the ROOM-VERBS:
       // three moves that land on you from anywhere in the arena. None of
       // them care how far you stand; all of them are told from frame one.
-      seam:  { weight: 0.16, minPhase: 1, mark: 1.0, flash: 0.35, width: 34, dmgMul: 1.3 }, // THE CAVE CUTS — a full-arena line locks at YOUR position (perpendicular to the room-center→you axis: the cross is a run toward or away from the center). 1.0s tell, then the seam flashes 0.35s. Kiting at max range, it still lands on you
+      seam:  { weight: 0.16, minPhase: 1, mark: 1.0, flash: 0.35, width: 60, dmgMul: 1.3 }, // THE CAVE CUTS — a full-arena line locks at YOUR position (perpendicular to the room-center→you axis: the cross is a run toward or away from the center). 1.0s tell, then the seam flashes 0.35s. Kiting at max range, it still lands on you. b59.45 (device: "telegraph the full AoE clearer, and wider"): width 34 → 60 — the band is the hazard, and at phone scale 34 world-px was a ~12px smudge the eye read as the dashed centreline's glow
       pursuit: { weight: 0.16, minPhase: 1, n: 3, stagger: 0.35, speed: 195, turn: 2.4, life: 6.0, radius: 18, dmgMul: 0.9 }, // THE CAVE SENDS HUNTERS — three slow homing orbs leave the Warden and chase YOU. 195px/s against your 290 — outrunnable in a straight line, but they turn (2.4 rad/s) and the arena rim is a wall, so a long kite gets caught. 6s life: the hunters fade if you never turn
       heart: { weight: 0.14, minPhase: 2, mark: 1.4, speed: 420, dmgMul: 1.4 }, // THE HEARTBEAT — a 1.4s ring grows on the room's CENTER, then a mega-shockwave expands out (radius past the rim). Standing in the middle of the fight is the trap: the answer is to be on the rim when it beats
       // --- b59.38 (player: "all wardens should have their own move unique to

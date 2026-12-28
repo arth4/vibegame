@@ -218,7 +218,7 @@ export const MUTATIONS = [
     apex: [
       { id: 'freeburn', name: 'Freeburn', desc: 'While OVERDRIVE: beams cost no drive.', apply: () => {} },
       { id: 'latch', name: 'Latch', desc: 'Your beam stuns the creatures it crosses for 0.4s.', apply: () => {} },
-      { id: 'afterburn', name: 'Afterburn', desc: 'Each beam you fire: +5% damage for 4s (max 5 stacks).', apply: () => {} },
+      { id: 'afterlight', name: 'Afterlight', desc: 'Your beam leaves a burning path: for 3.5s the line stays and creatures crossing it take 6 damage/s.', apply: () => {} },
     ],
   },
   {

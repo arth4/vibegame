@@ -100,7 +100,12 @@ function towardWarden(g, p) {
 // Feast stays — it REFUNDS glow while OVERDRIVE, an economy boost,
 // not a cost. The old Black Feast was here for the reverse reason: kills
 // COST glow.)
-const GLOW_COST = new Set(['flaredash']); // b48: gilded feast refunds (no longer a glow cost)
+// b48: gilded feast refunds (no longer a glow cost). b59.44 (Case C flake):
+// Overload joins the set — the beam auto-spends 20 drive on every payable
+// 9th shot, so a no-agency bot carrying it spends the meter economy the
+// case measures (the same R47 distortion class as Flare Dash). Presence
+// stays in the pool: it is meter-neutral-or-better (Conduct feeds).
+const GLOW_COST = new Set(['flaredash', 'overload']);
 function pickMutation(g) {
   const opts = g.levelUpOptions;
   const ok = [];
@@ -117,7 +122,7 @@ function pickMutation(g) {
   // vs 0% plain). A HUMAN wants Flare Dash; the bot just spends the economy
   // the case measures, so the fallback skips it too.
   const safe = [];
-  for (let i = 0; i < opts.length; i++) if (opts[i].id !== 'flaredash') safe.push(i);
+  for (let i = 0; i < opts.length; i++) if (!GLOW_COST.has(opts[i].id)) safe.push(i);
   const pool = safe.length ? safe : opts.map((o, i) => i);
   g.chooseMutation(pool[(Math.random() * pool.length) | 0]);
   if (g.mode === 'apex') g.chooseApex((Math.random() * 3) | 0); // b59.31
@@ -574,20 +579,21 @@ function checkState(g) {
     go.apexChosen.overload = 'latch';
     beamFire();
     assert(row[2].stunT > 0.35, `F: overload/latch — the beam stuns the creatures it crosses (${row[2].stunT.toFixed(2)}s)`);
-    // Afterburn: every beam armed is +5% damage for 4s (5 stacks).
-    // Hermetic shot probe at one armed stack: 20 → 21.
-    go.apexChosen.overload = 'afterburn';
-    po.afterburnN = 1; po.afterburnT = CFG.overload.abDur;
-    go.glow = 10; // under OVERDRIVE, so the arm is the only multiplier
-    const ta = makeEnemy('mote', po.x + 10, po.y, 1);
-    ta.speed = 0; ta.hp = 1e4; ta.maxHp = 1e4;
-    go.enemies.length = 0; go.enemies.push(ta);
-    const sa = makeProjectile(ta.x, ta.y, 0, po.stats, false);
-    sa.dmg = 20;
-    go.projectiles.push(sa);
-    go.update(dt); // settles the overdrive verdict off, the shot lands
-    const ab = 1e4 - ta.hp;
-    assert(Math.abs(ab - 21) < 0.5, `F: overload/afterburn — one armed beam is +5% (${ab.toFixed(1)} vs 21)`);
+    // Afterlight: the beam's light lingers — the line burns 3.5s, 6 dps to
+    // anything crossing it (the tick loop has no boss filter: the Warden
+    // burns by construction). The beam's own 3× already landed in
+    // beamFire(), so this measures only the cut.
+    go.apexChosen.overload = 'afterlight';
+    const on = makeEnemy('mote', po.x + 180, po.y, 1);
+    const off = makeEnemy('mote', po.x + 180, po.y + 60, 1);
+    for (const t of [on, off]) { t.speed = 0; t.hp = 1e4; t.maxHp = 1e4; }
+    go.enemies.push(on); go.enemies.push(off);
+    beamFire(); // the beam (3× instant) arms the cut along the row's line
+    const on0 = on.hp, off0 = off.hp;
+    for (let i = 0; i < 210; i++) go.update(dt); // 3.5s
+    const onBurn = on0 - on.hp, offBurn = off0 - off.hp;
+    assert(onBurn > 19 && onBurn < 23, `F: overload/afterlight — the cut burns what's on the line (${onBurn.toFixed(1)} over 3.5s vs ~21)`);
+    assert(offBurn < 1, `F: overload/afterlight — off the line nothing burns (${offBurn.toFixed(1)})`);
   }
 
   // b59.44 Presence (replaces Burrow): the proximity field — creatures

@@ -176,6 +176,7 @@ export class Game {
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
     this.shotN = 0;       // b59.44 Overload: shots fired this run (the 9th is the beam)
     this.beams = [];      // b59.44 Overload: live beam lines (the render fades them)
+    this.burnLines = [];  // b59.44 Overload/Afterlight: the lingering cuts (burn, then fade)
     // (R48: firstLightArmed/feverT removed with the re-light; b57: First
     // Light's crossing-burst is gone with the card — the crossing now only
     // ticks, Fever is a while-OVERDRIVE bonus.)
@@ -470,6 +471,30 @@ export class Game {
         if (e.hp <= 0) this.killEnemy(e, true);
       }
     }
+    // b59.44 Overload/Afterlight: the lingering cut — a line that keeps
+    // burning while it fades. Ticked like the scorch (direct HP, kills credit
+    // normally, sim-time). The Warden burns too: a cut that doesn't know what
+    // crosses it (the loop has no boss filter by design — FE: the 6 dps on a
+    // 7500 HP boss is nothing, and a simpler rule is better flavor).
+    if (this.burnLines.length) {
+      const al = CFG.overload;
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        for (const bl of this.burnLines) {
+          const ddx = bl.x2 - bl.x1, ddy = bl.y2 - bl.y1;
+          const L2 = ddx * ddx + ddy * ddy || 1;
+          let t = ((e.x - bl.x1) * ddx + (e.y - bl.y1) * ddy) / L2;
+          if (t < 0) t = 0; else if (t > 1) t = 1;
+          const cx = bl.x1 + ddx * t, cy = bl.y1 + ddy * t;
+          const rr = al.alHalfW + e.radius;
+          if ((e.x - cx) ** 2 + (e.y - cy) ** 2 <= rr * rr) {
+            e.hp -= al.alDps * dt;
+            if (Math.random() < dt * 8) spawnParticle(this, e.x, e.y, '#ff9a3c', 2, 60, 0.3); // an ember
+            if (e.hp <= 0) { this.killEnemy(e, true); break; }
+          }
+        }
+      }
+    }
     this.handleContacts();
     this.updateShockwave(dt);
     this.updateHeartWave(dt); // b59.41: the room-verb's ring ticks on the same clock
@@ -492,11 +517,11 @@ export class Game {
     // projectiles, it's not as valuable". Its slot takes Slipstream, a
     // movement-timing card that pays in every fight, not just the boss one.)
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
-    // b59.44 Overload/Afterburn: the window refreshes on every beam and laps
-    // (stacks fall) 4s after the last one; beam lines fade in sim time.
-    if (this.player.afterburnT > 0) {
-      this.player.afterburnT -= dt;
-      if (this.player.afterburnT <= 0) this.player.afterburnN = 0;
+    // b59.44 Overload/Afterlight: the cuts burn out in sim time (like the
+    // scorch — the floor freezes with the world).
+    for (let i = this.burnLines.length - 1; i >= 0; i--) {
+      this.burnLines[i].t -= dt;
+      if (this.burnLines[i].t <= 0) this.burnLines.splice(i, 1);
     }
     if (this.beams.length) {
       for (const b of this.beams) b.t -= dt;
@@ -1227,10 +1252,13 @@ export class Game {
       }
     }
     if (!free) this.gainGlow(-(O.cost - (s.overload - 1) * O.costStep)); // gainGlow clamps at 0
-    // b59.44 Afterburn: every beam armed is +5% for 4s (stacks to 5).
-    if (this.apex('overload') === 'afterburn') {
-      p.afterburnN = Math.min(O.abMax, (p.afterburnN || 0) + 1);
-      p.afterburnT = O.abDur;
+    // b59.44 Afterlight: the beam's light lingers — the line keeps burning
+    // (3.5s, 6 dps to anything that crosses it). The cut outlives the beat:
+    // at 3.5s vs the ~3.75s gong gap, the previous cut is still glowing when
+    // the next one lands (FE: one live cut per beat is the arena's read).
+    if (this.apex('overload') === 'afterlight') {
+      this.burnLines.push({ x1: fx, y1: fy, x2, y2, t: O.alDur });
+      if (this.burnLines.length > 12) this.burnLines.shift(); // one cut per gong; high fire rates get the kill-box cross
     }
     this.beams.push({ x1: fx, y1: fy, x2, y2, t: O.life });
     this.flash(0.08, '#fff3c4');
@@ -1670,9 +1698,6 @@ export class Game {
       if (!inR && ec && ec.alive) inR = dist2(ec.x, ec.y, e.x, e.y) <= rr;
       if (inR) dmg *= 1 + CFG.presence.step * S.presence;
     }
-    // b59.44 Overload/Afterburn: every beam fired arms +5% for 4s (5 stacks).
-    if (this.apex('overload') === 'afterburn' && this.player.afterburnN > 0)
-      dmg *= 1 + CFG.overload.abMul * this.player.afterburnN;
     // b59.31 Seismic/Tremor apex: marked creatures take +10% PER STACK
     // (max 3 wave hits) from you.
     if ((e.markT || 0) > 0 && this.apex('seismic') === 'tremor') dmg *= 1 + 0.1 * (e.tremorN || 1);

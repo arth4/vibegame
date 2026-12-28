@@ -3087,6 +3087,31 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // Presence (b59.44, FE fold): the field draws its light. The card was
+    // invisible — the only evidence was damage numbers a bit bigger, and a
+    // position card with an invisible position can't be played. A soft pool
+    // of your own light under the actors: the RIM is the read (where the
+    // bonus ends — you stand in it, the swarm in it burns hotter), the fill
+    // the mood. Halo widens it to 220px. With Simulacrum the light stands
+    // in two places, so both bodies carry it.
+    if (g.player && g.player.stats.presence > 0) {
+      const pr = CFG.presence.radius + (g.apexChosen.presence === 'halo' ? CFG.presence.halo - CFG.presence.radius : 0);
+      const bodies = [[g.player.x, g.player.y]];
+      const ec = g.player.echo;
+      if (ec && ec.alive) bodies.push([ec.x, ec.y]);
+      for (const [bx, by] of bodies) {
+        if (!vis(bx, by)) continue;
+        const pxx = sx(bx), pyy = sy(by), prs = pr * S;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = withAlpha('#c9fbd9', 0.035);
+        ctx.beginPath(); ctx.arc(pxx, pyy, prs, 0, TAU); ctx.fill();
+        ctx.strokeStyle = withAlpha('#c9fbd9', 0.16);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(pxx, pyy, prs, 0, TAU); ctx.stroke();
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
 
     // The fired shockwave is a WORLD hazard, not Warden art: it keeps
@@ -3217,11 +3242,25 @@ export class Renderer {
     // Overload (b59.44): the beam — a white-hot line through the arena,
     // 0.25s of light. The big swing has to read LOUD at phone scale.
     if (g.beams) for (const bm of g.beams) {
-      const k2 = Math.max(0, bm.t / 0.25);
+      const k2 = Math.max(0, bm.t / CFG.overload.life); // QA B3: track the sim's life, not a copy
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = withAlpha('#fff6d8', k2 * 0.9);
       ctx.lineWidth = Math.max(2, 7 * k2 * S);
       ctx.beginPath(); ctx.moveTo(sx(bm.x1), sy(bm.y1)); ctx.lineTo(sx(bm.x2), sy(bm.y2)); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    // Afterlight (b59.44, FE sign-off): the lingering cut — white-hot at
+    // birth, cooling to ember as it fades. Your light, not a hazard: warm,
+    // additive, under everything.
+    if (g.burnLines) for (const bl of g.burnLines) {
+      const k2 = Math.max(0, bl.t / CFG.overload.alDur); // 1 → 0 over the life
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#ff9a3c', 0.10 + 0.25 * k2);
+      ctx.lineWidth = Math.max(1.5, 7 * k2 * S);
+      ctx.beginPath(); ctx.moveTo(sx(bl.x1), sy(bl.y1)); ctx.lineTo(sx(bl.x2), sy(bl.y2)); ctx.stroke();
+      ctx.strokeStyle = withAlpha('#fff6d8', 0.4 * k2);
+      ctx.lineWidth = Math.max(1, 2 * S);
+      ctx.beginPath(); ctx.moveTo(sx(bl.x1), sy(bl.y1)); ctx.lineTo(sx(bl.x2), sy(bl.y2)); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -5487,10 +5526,13 @@ export class Renderer {
         }
         if (e.seam) {
           // b59.41 (the room-verbs): THE CAVE CUTS — a full-arena seam at
-          // your position. Mark: a dashed charging line with a faint band
-          // (the cross is a run TOWARD or AWAY from the Warden). Flash:
-          // the band burns white-hot for 0.35s. The line is the read — it
-          // is long, straight, and it is where you are standing.
+          // your position (the cross is a run TOWARD or AWAY from the
+          // Warden). b59.45 (device: "telegraph the full AoE clearer"):
+          // the band IS the hazard, so the mark sells the band — a soft red
+          // danger zone with BRIGHT EDGES at its limits. The old mark drew
+          // the band in the same red as the dashed centreline, so the eye
+          // locked onto the dashes and the width read as glow, not a
+          // boundary. Flash: the band burns white-hot for 0.35s.
           const sm = e.seam;
           const a1 = e.state === 'seamMark';
           const f1 = e.state === 'seamFlash';
@@ -5498,14 +5540,27 @@ export class Renderer {
           const X1 = sx(sm.x1), Y1 = sy(sm.y1), X2 = sx(sm.x2), Y2 = sy(sm.y2);
           // the danger band (the width that hurts)
           const bw = Math.max(2, sm.w * S);
-          ctx.fillStyle = withAlpha(f1 ? '#ffd7d7' : '#ff5252', (a1 ? 0.06 + 0.06 * pulse : 0.30) * ph);
-          ctx.strokeStyle = withAlpha(f1 ? '#ffffff' : '#ff5252', (a1 ? 0.35 + 0.35 * pulse : 0.95) * ph);
           ctx.lineCap = 'round';
           ctx.lineWidth = bw;
+          ctx.strokeStyle = withAlpha(f1 ? '#ffffff' : '#ff5252', (a1 ? 0.14 + 0.10 * pulse : 0.95) * ph);
           ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
-          // the charge line on top: dashed while marked, solid on the flash
           if (a1) {
+            // the lethal boundary: bright edges at the band's limits — the
+            // "get fully across these and you are clear" read (a body half-in
+            // still bites: the hit runs one body-radius past the edge, the
+            // deck's body-overlap rule)
+            const ddx = X2 - X1, ddy = Y2 - Y1;
+            const dl = Math.hypot(ddx, ddy) || 1;
+            const ox = (-ddy / dl) * (bw / 2), oy = (ddx / dl) * (bw / 2);
+            ctx.lineCap = 'butt';
+            ctx.strokeStyle = withAlpha('#ff9090', (0.5 + 0.3 * pulse) * ph);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.beginPath(); ctx.moveTo(X1 + ox, Y1 + oy); ctx.lineTo(X2 + ox, Y2 + oy); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(X1 - ox, Y1 - oy); ctx.lineTo(X2 - ox, Y2 - oy); ctx.stroke();
+            // the charge line on top: dashed, the anchor
+            ctx.lineCap = 'round';
             ctx.setLineDash([12 * S, 10 * S]);
+            ctx.strokeStyle = withAlpha('#ff5252', (0.55 + 0.35 * pulse) * ph);
             ctx.lineWidth = Math.max(1, 2.5 * S);
             ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
             ctx.setLineDash([]);

@@ -443,7 +443,7 @@ skill still matters (kiting, saving the dash, baiting packs).
 - **The card text is universal** (b59.31, player directive): the themed
   NAME is the only per-world bit (js/flavor.js); the body text is the SAME
   in every world and states what the card DOES mechanically — "+30% shot
-  damage", "Dash cooldown −15%", "Regenerate +1 HP/s" — never assuming the
+  damage", "Dash cooldown −15%", "Shots apply a burn: 4 damage/s per level" — never assuming the
   player knows the card from its title. The old per-world `desc` fields
   are retired.
 - **Mutations** (38): the core stat lanes (damage, fire rate,

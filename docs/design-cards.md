@@ -240,7 +240,7 @@ build without becoming a standing condition.
 
 **FE P1 — text.** The `up` lines that dropped their numbers were rewritten to
 state the delta (flaredash "Burn 4px wider, glow cost −1, damage +0.25×",
-slowlight's `desc` now carries 0.08s + 0.02s/lvl, ward/scorch/lastlight/
+slowlight's `desc` carried 0.08s + 0.02s/lvl at the time, ward/scorch/lastlight/
 boomerang/slipstream/momentum the same); `crit` prints its cap.
 
 **FE P1 — third wheels re-tooled** (one flat-stat sibling per triplet became a
