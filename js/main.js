@@ -283,10 +283,10 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// Click anywhere to start from the TITLE screen. The game-over screen is
-// NOT tap-to-restart (b59.41 device: a tap in the death's middle skipped
-// the end screen) — its doors are the button and ENTER, after the wait.
-window.addEventListener('pointerdown', () => { if (game.mode === 'title') startGame(); });
+// b59.48 (device: "tap still starts even when not on button"): the title
+// screen is a MENU — the buttons are its ONLY doors. The old tap-anywhere
+// start fired on empty-space taps (a run the player never asked for);
+// it's gone. PLAY (or ENTER on a keyboard) descends.
 
 // Pause if the tab is hidden so we don't burn a run while away.
 document.addEventListener('visibilitychange', () => {
