@@ -3139,6 +3139,28 @@ export class Renderer {
     }
 
     for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
+    // b59.52 (device: "the white circle contracted around it but didn't
+    // seem to do anything"): THE STILLNESS is a FREEZE — the sim was right
+    // (game.frozenT locks the swarm, Case X pins it) but the effect had no
+    // visible body on it. Now the freeze is legible at a glance: every
+    // non-boss body wears an ice coat while the room is locked, and a frost
+    // veil breathes over the whole screen for the hold (in over the first
+    // 15%, out over the last 25%). The Warden itself stays crisp — it is
+    // the still point the cold grows from; the fast lunge is the tax.
+    if (g.frozenT > 0) {
+      const st = CFG.warden.acts.stillness;
+      const u = 1 - Math.min(1, g.frozenT / st.hold); // 0→1 across the hold
+      const ve = Math.min(1, u / 0.15, (1 - u) / 0.25);
+      if (ve > 0.01) {
+        for (const e of g.enemies) {
+          if (e.boss || e.dead || !vis(e.x, e.y)) continue;
+          ctx.fillStyle = withAlpha('#bfe6ff', 0.20 * ve);
+          ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), (e.radius * 1.2 + 4) * S, 0, TAU); ctx.fill();
+        }
+        ctx.fillStyle = withAlpha('#cfeaff', 0.10 * ve);
+        ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
+      }
+    }
 
     // The fired shockwave is a WORLD hazard, not Warden art: it keeps
     // simulating up to ~0.65s after its caster dies (the most common kill
@@ -5000,16 +5022,25 @@ export class Renderer {
             const body = roundedRectPts(bx, by, rPx * 2.1, rPx * 1.45, rPx * 0.65, a);
             fillPoly(ctx, body, bodyC); strokePoly(ctx, body, Math.max(0.8, 1.3 * S), edgeC, 0.95);
             corePx(ctx, bx + c * rPx * 0.65, by + s * rPx * 0.65, rPx * 0.22, '#ffffff'); // the eye
-            // the lure — a stalk arcing up-forward from the head, ending in the light
+            // the lure — a stalk arcing up-forward from the head, ending in
+            // the light. b59.52 (player, device: "the body pieces don't
+            // rotate around the same anchor point"): the stalk's up-offset
+            // was SCREEN-space, so as the head turned the lure orbited a
+            // DIFFERENT centre (and stretched). It now lives in the body's
+            // own frame (PU below, identical at facing-right): every piece
+            // pivots on the head, like the fin and the body.
+            const PU = (u, v) => [bx + c * u - s * v, by + s * u + c * v];
+            const [l0x, l0y] = PU(rPx * 0.2, -rPx * 0.6);
+            const [l1x, l1y] = PU(rPx * 0.85, -rPx * 1.4);
+            const [l2x, l2y] = PU(rPx * 1.2, -rPx * 1.05);
             ctx.strokeStyle = mixHex(bodyC, '#ffffff', 0.3);
             ctx.lineWidth = Math.max(1.0, 1.6 * S);
             ctx.beginPath();
-            ctx.moveTo(bx + c * rPx * 0.2, by + s * rPx * 0.2 - rPx * 0.6);
-            ctx.quadraticCurveTo(bx + c * rPx * 0.85, by + s * rPx * 0.85 - rPx * 1.4,
-              bx + c * rPx * 1.2, by + s * rPx * 1.2 - rPx * 1.05);
+            ctx.moveTo(l0x, l0y);
+            ctx.quadraticCurveTo(l1x, l1y, l2x, l2y);
             ctx.stroke();
             const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
-            const lx = bx + c * rPx * 1.2, ly = by + s * rPx * 1.2 - rPx * 1.05;
+            const lx = l2x, ly = l2y;
             const lr = rPx * (0.45 + 0.12 * lp);
             const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 2.8);
             lg.addColorStop(0, 'rgba(255, 246, 208, 0.95)');

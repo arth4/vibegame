@@ -339,7 +339,13 @@ export const CFG = {
           // blob field between cells (faint but visible density patch) —
           // soft blob fields are the noflip class.
           { tile: 'farLights', alpha: 0.045, s: 900, z: 1.0, drift: [0, 0], add: true, noflip: true },
-          { tile: 'strata', alpha: 0.08, s: 400, z: 1.0, drift: [0, 0], add: true },
+          // b59.52 (device: "don't flip the background tiles — it creates
+          // seams that wouldn't otherwise be there"): a vertically-mirrored
+          // cell phase-shifts the two-band pattern (the wobble's sign
+          // flips), so the bands jump at the seam between flipped and
+          // unflipped cells; the horizontal mirror kinks the band slope.
+          // The flip rule (R44) already says noflip for continuous fields.
+          { tile: 'strata', alpha: 0.08, s: 400, z: 1.0, drift: [0, 0], add: true, noflip: true },
         ],
         dust: { color: '#6fd8c8', alpha: 0.06 },
         wall: {
