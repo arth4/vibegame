@@ -395,13 +395,27 @@ export class GameAudio {
           this._tone({ t: t + 0.12, type: 'sine', f0: 110, dur: 0.7, gain: 0.05, attack: 0.2 });
           break;
         }
-        case 'deep':
-          // The deep speaks (R37's moment): a ~55Hz swell + one low bell — the
-          // gift comes from the dark. Slow attack and low gain: it is an
-          // OFFER, not a state change.
-          this._tone({ t, type: 'sine', f0: 55, f1: 41, dur: 1.6, gain: 0.2, attack: 0.5 });
-          this._tone({ t: t + 0.4, type: 'sine', f0: 110, f1: 108, dur: 2.2, gain: 0.07, attack: 0.15 });
+        case 'deep': {
+          // The deep speaks (R37's moment; b59.41 gothic rework, device-
+          // corrected): the gift comes from the dark — a floor-drop sub,
+          // an A3+C4 MINOR THIRD (the dark interval), a DISTORTED growl
+          // (a detuned saw pair — grit, not clean tone; the voice is not
+          // a choir, it's a throat), and one dim bell a beat later — a
+          // church no one visits. FE b59.41: the interval must sit IN the
+          // phone band (220-330Hz, the neon-confirmed range) — 55/65Hz is
+          // below the speaker and the event lost its signature. Slow
+          // attack, low gains: it is an OFFER, not a state change, and it
+          // must sit under the dim bed, not over it.
+          this._tone({ t, type: 'sine', f0: 46, f1: 34, dur: 2.4, gain: 0.24, attack: 0.5 }); // the floor drops (headphones/PC)
+          this._tone({ t: t + 0.1, type: 'sine', f0: 220, dur: 2.6, gain: 0.07, attack: 0.4 }); // A3
+          this._tone({ t: t + 0.1, type: 'sine', f0: 261.63, dur: 2.8, gain: 0.055, attack: 0.45 }); // C4 — the minor third, in the phone band
+          // the distortion: two detuned saws, drifting a beat against
+          // each other (2Hz wobble) — the grit under the interval
+          this._tone({ t, type: 'sawtooth', f0: 110, f1: 104, dur: 2.2, gain: 0.05, attack: 0.4, filterFreq: 420, filterF1: 240, filterQ: 1.2 });
+          this._tone({ t: t + 0.05, type: 'sawtooth', f0: 108, f1: 100, dur: 2.2, gain: 0.04, attack: 0.45, filterFreq: 380, filterF1: 220, filterQ: 1.2 });
+          this._tone({ t: t + 1.05, type: 'triangle', f0: 523.25, dur: 1.9, gain: 0.032, attack: 0.015 }); // the distant bell
           break;
+        }
         case 'descent':
           // Portal acts (R39): stepping through — the floor drops away
           // (a fast sink) and the new world blooms in.

@@ -98,7 +98,7 @@ export class Game {
   }
 
   recomputeScale() {
-    this.depthScale = depthScale(this.depth, this.time);
+    this.depthScale = depthScale(this.depth); // b59.41: depth-only — the minutes term is gone from every dial
   }
 
   addShake(n) { this.shake = Math.max(this.shake, n); }
@@ -129,7 +129,7 @@ export class Game {
     this.kills = 0;
     this.score = 0;
     this.newBest = false;
-    this.depthScale = depthScale(1, 0);
+    this.depthScale = depthScale(1);
     this.fireT = 0;
     this.pendingLevels = 0;
     this.levelUpOptions = null;
@@ -170,6 +170,7 @@ export class Game {
     this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
     this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
+    this.heartWave = null; // b59.41 (the room-verbs): THE HEARTBEAT — a center-anchored mega-ring (its own dmg, separate from the body's shockwave)
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
@@ -223,7 +224,7 @@ export class Game {
         speed: CFG.player.speed,
         magnet: CFG.xp.magnetBase,
         regen: 0,
-        lifesteal: 0,
+        moteHeal: 0,   // b59.41 Sap (rework of lifesteal): HP healed per mote collected
         crit: 0,
         critDmg: 2,
         dashCdMax: CFG.dash.cooldown,
@@ -325,7 +326,7 @@ export class Game {
     if (this.mode !== 'playing') return;
 
     this.time += dt;
-    this.depthScale = depthScale(this.depth, this.time);
+    this.depthScale = depthScale(this.depth); // b59.41: depth-only — the minutes term is gone from every dial
     this.updateCombo(dt);
     this.updateGlow(dt);
 
@@ -471,6 +472,7 @@ export class Game {
     }
     this.handleContacts();
     this.updateShockwave(dt);
+    this.updateHeartWave(dt); // b59.41: the room-verb's ring ticks on the same clock
     this.updateCracks(dt); // b59.27: the floor's burn ticks with the sim (freezes on pause, like the wave)
     this.updateChillZones(dt); // b59.28: the frost patches age out with the sim
     if (this.strikeFX) { this.strikeFX.t -= dt; if (this.strikeFX.t <= 0) this.strikeFX = null; }
@@ -857,6 +859,21 @@ export class Game {
     this.overdrive = nowOD;
   }
   gainGlow(v) { this.glow = clamp(this.glow + v, 0, this.glowCap()); }
+
+  // b59.41 Sap (the lifesteal rework): how much HP ONE collected mote
+  // heals. Base is the stat (+1/level, +2 at the Drain apex). Thirst scales
+  // it by how empty you are (up to ×4 at 0 HP — the heal scales with need,
+  // exactly as the old lifesteal did), and Blood Debt doubles it below
+  // half. Returns 0 when the card isn't built (the common case: no branch
+  // work per mote).
+  moteHealValue() {
+    const p = this.player;
+    let h = p.stats.moteHeal;
+    if (h <= 0) return 0;
+    if (this.apex('leech') === 'thirst') h *= 1 + (1 - p.hp / p.maxHp) * 3;
+    if (this.apex('leech') === 'heartseed' && p.hp < p.maxHp * 0.5) h *= 2;
+    return h;
+  }
   flare() {
     const F = CFG.glow.flare;
     const p = this.player;
@@ -1299,6 +1316,25 @@ export class Game {
     if (sw.r > sw.max) this.shockwave = null;
   }
 
+  // b59.41 (the room-verbs): THE HEARTBEAT's wave — a shockwave-shaped ring
+  // anchored on the room's CENTER (the tell was the growing mark; the
+  // answer was "be on the rim when it beats"). Same one-hit, i-frame
+  // guards as the body's shockwave; its own damage line (dmgMul × the
+  // shockwave base × the Warden's depthScale).
+  updateHeartWave(dt) {
+    const hw = this.heartWave;
+    if (!hw) return;
+    hw.r += hw.speed * dt;
+    const pl = this.player;
+    if (!hw.hit && pl.invuln <= 0 && !pl.dashActive &&
+        Math.abs(dist(pl.x, pl.y, hw.x, hw.y) - hw.r) < pl.radius + 14) {
+      hw.hit = true;
+      const a = angleTo(hw.x, hw.y, pl.x, pl.y);
+      this.threatHit(hw.x + Math.cos(a) * hw.r, hw.y + Math.sin(a) * hw.r, CFG.warden.acts.heart.dmgMul * CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // "the Warden's heartbeat" reads through the same cause line
+    }
+    if (hw.r > hw.max) this.heartWave = null;
+  }
+
   // b59.27 (FE act): THE FOUNDRY SLAMS — the crack is the VERB. A jagged
   // one-off tear in the b59.22 floor at the locked stomp point: it stays
   // `life` seconds (the pressure — the fight routes around it), burns on
@@ -1575,15 +1611,8 @@ export class Game {
     }
     e.hp -= dmg;
     e.hitFlash = 1;
-    if (this.player.stats.lifesteal > 0) {
-      // b59.31 Leech/Thirst apex: the further from full you are, the deeper
-      // you drain (up to ×4 at empty) — lifesteal that scales with need.
-      let ls = this.player.stats.lifesteal;
-      if (this.apex('leech') === 'thirst') ls *= 1 + (1 - this.player.hp / this.player.maxHp) * 3;
-      // b59.31 Leech/Blood Debt apex: below half HP the drain doubles.
-      if (this.apex('leech') === 'heartseed' && this.player.hp < this.player.maxHp * 0.5) ls *= 2;
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + dmg * ls);
-    }
+    // (b59.41: the old lifesteal block is GONE — Sap now heals off the
+    // light you collect, not the damage you deal. See moteHealValue().)
     // Warden weight: a beat (brief freeze + shake + flash) each time it weakens past 75/50/25%.
     if (e.boss && e.hp > 0) {
       const frac = e.hp / e.maxHp;

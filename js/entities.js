@@ -261,6 +261,12 @@ export function wardenVerbPool(game, e, applyCds = true) {
   if (ph >= CFG.warden.acts.sweep.minPhase) W.sweep = CFG.warden.acts.sweep.weight;
   if (ph >= CFG.warden.acts.field.minPhase) W.field = CFG.warden.acts.field.weight;
   if (ph >= CFG.warden.acts.echo.minPhase) W.echo = CFG.warden.acts.echo.weight;
+  // b59.41 (device: the kiting-range complaint) — the room-verbs join the
+  // same way: seam + pursuit at the phase-1 shift, the heart at phase 2.
+  // Phase 0 stays the learnable read (the b59.15 contract, held in full).
+  if (ph >= CFG.warden.acts.seam.minPhase) W.seam = CFG.warden.acts.seam.weight;
+  if (ph >= CFG.warden.acts.pursuit.minPhase) W.pursuit = CFG.warden.acts.pursuit.weight;
+  if (ph >= CFG.warden.acts.heart.minPhase) W.heart = CFG.warden.acts.heart.weight;
   // b59.37 (player: "tune the ... cooldowns"): a verb that just fired
   // sits out the pool for its cooldown — the Warden cannot repeat
   // itself. If the WHOLE pool is cooling (a fast desperate phase), the
@@ -530,27 +536,24 @@ function updateWarden(e, game, dt, ang) {
           game.audio.play('phase');
         }
         else if (k === 'sweep') {
-          // b59.37: THE CAVE SWEEPS — a big slab appears at the arena's
-          // far edge (aimed at where the player IS — the aim-lock grammar:
-          // it aims at the reader, never at the reader's corpse) and
-          // glides across the room; where it stops it flares, then
-          // DETONATES. Riding it while it glides is safe — the flash is
-          // the last call, and the read is the whole slide.
+          // b59.41 (player: "I don't like the slab — I would rather it just
+          // appear under you and give you some time to move out"): THE CAVE
+          // DROPS. A scorch disc materializes UNDER THE PLAYER'S FEET with a
+          // pie-clock fuse (2.0s) — the answer is to walk out of it. From
+          // phase 3 (the "desperate" tier) it drops several in quick
+          // succession, each landing where you ARE at the moment — the cave
+          // remembers, and you can only leave one at a time.
           const sw = CFG.warden.acts.sweep;
           const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
-          let dx = p.x - ac.x, dy = p.y - ac.y;
-          const dd = Math.hypot(dx, dy);
-          if (dd < 1) { const a = rand(0, TAU); dx = Math.cos(a); dy = Math.sin(a); }
-          else { dx /= dd; dy /= dd; }
-          e.sweep = {
-            x: ac.x - dx * ac.r * 0.8, y: ac.y - dy * ac.r * 0.8,
-            dx, dy,
-            size: ac.r * sw.sizeMul,
-            dist: ac.r * 1.65,
-            speed: ac.r * sw.speedMul,
-          };
-          e.state = 'sweepMark';
-          e.stateT = sw.mark;
+          const n = e.phase >= sw.nPhase ? sw.n : 1;
+          e.drops = [];
+          for (let i = 0; i < n; i++) {
+            e.drops.push({ x: p.x, y: p.y, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul });
+          }
+          e.dropsSpawned = 0;
+          e.dropT = 0; // the first lands immediately, under the feet
+          e.state = 'sweepDrop';
+          e.stateT = (n - 1) * sw.stagger + sw.fuse + sw.flash + 0.05;
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'field') {
@@ -583,6 +586,49 @@ function updateWarden(e, game, dt, ang) {
           e.scoop = false; e.emberTrail = false; e.thrust = false; e.double = false; e.doubleUsed = false; // a clean base lunge
           e.state = 'telegraph';
           e.stateT = ec.telegraph;
+        }
+        // b59.41 (device: the kiting-range complaint) — the ROOM-VERBS.
+        // Three moves that don't care where in the arena you stand.
+        else if (k === 'seam') {
+          // THE CAVE CUTS — a full-arena line locks at YOUR position,
+          // perpendicular to the Warden→you axis: the cross is a run
+          // TOWARD or AWAY from the Warden (the kiting axis itself).
+          // Told 1.0s before the flash; the flash is 0.35s of light.
+          const sm = CFG.warden.acts.seam;
+          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+          let dx = p.x - ac.x, dy = p.y - ac.y;
+          const dd = Math.hypot(dx, dy);
+          if (dd < 1) { const a = rand(0, TAU); dx = Math.cos(a); dy = Math.sin(a); }
+          else { dx /= dd; dy /= dd; }
+          const px = -dy, py = dx; // unit perpendicular
+          const L = ac.r * 1.2;
+          e.seam = { x1: p.x - px * L, y1: p.y - py * L, x2: p.x + px * L, y2: p.y + py * L, w: sm.width, hit: false };
+          e.state = 'seamMark';
+          e.stateT = sm.mark;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'pursuit') {
+          // THE CAVE SENDS HUNTERS — three slow homing orbs leave the
+          // Warden on a short cast and chase you. Outrun them in a
+          // straight line — but they turn, and the rim is a wall.
+          const pu = CFG.warden.acts.pursuit;
+          e.pursuitLeft = pu.n;
+          e.pursuitT = 0.6; // the cast before the first hunter leaves
+          e.state = 'pursuitSpawn';
+          e.stateT = 0.6 + pu.stagger * (pu.n - 1);
+          game.audio.play('phase');
+        }
+        else if (k === 'heart') {
+          // THE HEARTBEAT — a ring grows on the room's CENTER (the
+          // tell: 1.4s, the answer is "be on the rim when it beats"),
+          // then a mega-shockwave expands out past the rim.
+          const ht = CFG.warden.acts.heart;
+          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+          e.heartMax = ac.r * 1.15;
+          e.heartC = { x: ac.x, y: ac.y };
+          e.state = 'heartMark';
+          e.stateT = ht.mark;
+          game.audio.play('shockwaveTelegraph');
         }
         // b59.38: the twelve WORLD SIGNATURES — the world's named move
         // (each a different SHAPE, not a costume). The signature-lead
@@ -1335,49 +1381,47 @@ function updateWarden(e, game, dt, ang) {
     return;
   }
 
-  // --- b59.37: the base pool's moving zones (sweep / field / echo) ----
-  // The shape the old menu lacked: a ZONE that MOVES. Same fairness
-  // grammar as every act — the tell is visible from frame one, and a
-  // reader has a clean answer (leave the slab, triage the field, keep
-  // moving off the trail).
+  // --- b59.37: the base pool's zones (drop / field / echo) ------------
+  // Same fairness grammar as every act — the tell is visible from frame
+  // one, and a reader has a clean answer (walk out of the drop, triage
+  // the field, keep moving off the trail).
 
-  if (e.state === 'sweepMark') {
-    // THE SLAB IS UP (the tell). The Warden holds at the far edge —
-    // still and vulnerable (free shots land on the mass). The slab's
-    // rim pulses and the arrow says which way it's going.
-    if (e.stateT <= 0) {
-      e.state = 'sweepGlide';
-      e.stateT = e.sweep.dist / e.sweep.speed;
-    }
-    return;
-  }
-
-  if (e.state === 'sweepGlide') {
-    // the slab crosses the room (0.85× the arena radius per second).
-    // NO DAMAGE while it glides — the glide is the cross window, the
-    // way the charge's line is its own telegraph.
-    e.sweep.x += e.sweep.dx * e.sweep.speed * dt;
-    e.sweep.y += e.sweep.dy * e.sweep.speed * dt;
-    if (e.stateT <= 0) {
-      e.state = 'sweepFlash';
-      e.stateT = CFG.warden.acts.sweep.flash;
-    }
-    return;
-  }
-
-  if (e.state === 'sweepFlash') {
-    // the flare — the final "out NOW" beat (render burns it white).
-    if (e.stateT <= 0) {
-      const sw = CFG.warden.acts.sweep;
-      const s = e.sweep;
-      const half = s.size / 2 + p.radius;
-      if (Math.abs(p.x - s.x) < half && Math.abs(p.y - s.y) < half && p.invuln <= 0 && !p.dashActive) {
-        game.threatHit(p.x, p.y, e.dmg * sw.dmgMul, null, true, 'sweep');
+  if (e.state === 'sweepDrop') {
+    // THE CAVE DROPS (b59.41 player call: "it just appears under you and
+    // gives you time to move out"). Each disc lands where the player IS
+    // at the moment it falls, ticks its pie-clock fuse, burns white-hot,
+    // and DETONATES — one hit for anyone still standing on it. The pie
+    // clock is the whole read (the field's visual language).
+    const sw = CFG.warden.acts.sweep;
+    if (e.dropsSpawned < e.drops.length) {
+      e.dropT -= dt;
+      while (e.dropT <= 0 && e.dropsSpawned < e.drops.length) {
+        const d = e.drops[e.dropsSpawned++];
+        d.x = p.x; d.y = p.y; d.live = true; // lands where you are NOW
+        e.dropT += sw.stagger;
       }
-      game.audio.play('shockwave');
-      game.addShake(12);
-      spawnParticle(game, s.x, s.y, '#ffd7d7', 16, 140, 0.5);
-      e.sweep = null;
+    }
+    for (const d of e.drops) {
+      if (!d.live) continue;
+      if (d.done) { d.popT -= dt; continue; }
+      d.t += dt;
+      if (d.t >= sw.fuse) {
+        // the beat: it burns white and goes off. One hit, with the
+        // i-frame and dash grammar every other verb holds.
+        d.done = true;
+        d.popT = sw.flash;
+        const half = d.size / 2 + p.radius * 0.6;
+        if (!d.hit && Math.hypot(p.x - d.x, p.y - d.y) < half && p.invuln <= 0 && !p.dashActive) {
+          d.hit = true;
+          game.threatHit(p.x, p.y, e.dmg * sw.dmgMul, null, true, 'sweep');
+        }
+        game.audio.play('shockwave');
+        game.addShake(12);
+        spawnParticle(game, d.x, d.y, '#ffd7d7', 16, 140, 0.5);
+      }
+    }
+    if (e.stateT <= 0) {
+      e.drops = null;
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
@@ -1448,6 +1492,83 @@ function updateWarden(e, game, dt, ang) {
     if (anyPop && !e.echoPopSnd) { e.echoPopSnd = true; game.audio.play('shockwave'); game.addShake(4); }
     if (e.stateT <= 0) {
       e.echoZones = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  // --- b59.41: the room-verbs (seam / pursuit / heart) --------------------
+  // The kiting-range complaint, answered: three verbs that land on you
+  // from ANYWHERE in the arena. Same fairness grammar — the tell is up
+  // from frame one, the Warden stands still while it commits (free shots
+  // land), and the reader's answer is written on the room.
+
+  if (e.state === 'seamMark') {
+    // THE LINE IS UP (the tell) — a full-arena seam at your position.
+    // The Warden holds, still and vulnerable, while the line charges.
+    if (e.stateT <= 0) {
+      e.state = 'seamFlash';
+      e.stateT = CFG.warden.acts.seam.flash;
+    }
+    return;
+  }
+
+  if (e.state === 'seamFlash') {
+    // the seam burns. One hit per seam (the flash is a beat, not a tick):
+    // a reader who crossed the line is clear, a lingerer eats it once.
+    const sm = e.seam;
+    if (sm) {
+      const dx = sm.x2 - sm.x1, dy = sm.y2 - sm.y1;
+      const L2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((p.x - sm.x1) * dx + (p.y - sm.y1) * dy) / L2));
+      const cx = sm.x1 + t * dx, cy = sm.y1 + t * dy;
+      if (!sm.hit && Math.hypot(p.x - cx, p.y - cy) < sm.w / 2 + p.radius * 0.6 && p.invuln <= 0 && !p.dashActive) {
+        sm.hit = true;
+        game.threatHit(p.x, p.y, e.dmg * CFG.warden.acts.seam.dmgMul, null, true, 'seam');
+      }
+    }
+    if (e.stateT <= 0) {
+      e.seam = null;
+      game.audio.play('shockwave');
+      game.addShake(6);
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'pursuitSpawn') {
+    // the cast + the stagger: the hunters leave the Warden one by one,
+    // aimed at where you ARE (a small scatter so they don't stack).
+    const pu = CFG.warden.acts.pursuit;
+    e.pursuitT -= dt;
+    if (e.pursuitT <= 0 && e.pursuitLeft > 0) {
+      const a = Math.atan2(p.y - e.y, p.x - e.x) + rand(-0.5, 0.5);
+      spawnEProj(game, e.x, e.y, a, {
+        speed: pu.speed, radius: pu.radius, dmg: e.dmg * pu.dmgMul,
+        life: pu.life, color: e.color, boss: true, pursuit: true,
+      });
+      e.pursuitLeft--;
+      e.pursuitT = pu.stagger;
+    }
+    if (e.stateT <= 0) {
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'heartMark') {
+    // THE RING GROWS ON THE CENTER — the tell is the ring itself (it
+    // reaches e.heartMax exactly when the wave fires). The Warden holds
+    // still: the room, not the body, is the verb.
+    if (e.stateT <= 0) {
+      const ht = CFG.warden.acts.heart;
+      game.heartWave = { x: e.heartC.x, y: e.heartC.y, r: 0, max: e.heartMax, speed: ht.speed, hit: false };
+      e.heartC = null;
+      game.audio.play('shockwave');
+      game.addShake(10);
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
@@ -1932,6 +2053,7 @@ export function makeEProj(x, y, angle, o) {
     frostShard: !!o.frostShard,
     spore: !!o.spore,
     gaze: !!o.gaze, // b59.38 (myth): the idol's bolt roots the player on a hit
+    pursuit: !!o.pursuit, // b59.41: the cave's hunters — they turn toward you
   };
 }
 export function spawnEProj(game, x, y, angle, o) {
@@ -1939,6 +2061,28 @@ export function spawnEProj(game, x, y, angle, o) {
   game.enemyProjectiles.push(makeEProj(x, y, angle, o));
 }
 export function updateEProj(p, game, dt) {
+  // b59.41 (the room-verbs): THE HUNTERS — a pursuit orb keeps its speed
+  // but TURNS toward the player at a capped rate (2.4 rad/s): outrunnable
+  // in a straight line, caught by a long wide kite — the arena rim is the
+  // wall that makes the turn matter. (The 6s life fades a hunter you never
+  // let in — the threat is real only while you're playing its game.)
+  if (p.pursuit) {
+    const q = game.player;
+    const dx = q.x - p.x, dy = q.y - p.y;
+    if (dx * dx + dy * dy > 1) {
+      const cs = Math.hypot(p.vx, p.vy) || 1;
+      const sp = CFG.warden.acts.pursuit.speed;
+      const ta = Math.atan2(dy, dx);
+      const ca = Math.atan2(p.vy, p.vx);
+      let da = ta - ca;
+      while (da > Math.PI) da -= TAU;
+      while (da < -Math.PI) da += TAU;
+      const mt = CFG.warden.acts.pursuit.turn * dt;
+      const na = ca + Math.max(-mt, Math.min(mt, da));
+      p.vx = Math.cos(na) * sp;
+      p.vy = Math.sin(na) * sp;
+    }
+  }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.life -= dt;
@@ -2020,6 +2164,14 @@ export function updateMote(m, game, dt) {
     game.gainXp(m.value);
     // b59.31 Gilded Feast/Gold Vein apex: motes feed +1 extra glow while OVERDRIVE.
     game.gainGlow(CFG.glow.gainMote + (game.overdrive && game.apex('blackfeast') === 'goldvein' ? 1 : 0)); // eating light feeds the glow
+    // b59.41 Sap: the mote is also MEND — the light you walk to is the
+    // light that knits you (the lifesteal rework: heal off the light, not
+    // off the damage). A tiny green tick marks the heal when it lands.
+    const mh = game.moteHealValue();
+    if (mh > 0 && p.hp > 0 && p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + mh);
+      spawnParticle(game, p.x, p.y, '#7dffa8', 2, 40, 0.35);
+    }
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
     // Motes still collect during THE DEEP OFFERS (pending level-ups queue
     // behind the moment) — but the pickup blip is sonic clutter over the

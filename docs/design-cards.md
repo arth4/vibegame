@@ -247,7 +247,8 @@ boomerang/slipstream/momentum the same); `crit` prints its cap.
 synergy or identity): split/tight → **Volley Focus** (+5%/extra projectile),
 oversize/dense → **Wall Basher** (+50% vs husks), phase/drift → **Momentum Dash**
 (dash earns a Kill Momentum stack), leech/heartseed → **Blood Debt** (×2
-lifesteal below half HP), thorns/spines → **Wounding Spines** (reflection
+lifesteal below half HP — b59.41 Sap rework: now ×2 MOTE-HEAL below half
+HP), thorns/spines → **Wounding Spines** (reflection
 brands the attacker), finisher/mercy → **Clean Kill** (true-kill glow refund),
 fever/fevered → **Pyre** (shots brand while OVERDRIVE — not "big version of the
 lane").

@@ -111,11 +111,18 @@ const loadBest = () => {
 const saveBest = (v) => { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} };
 game.best = loadBest();
 
+// b59.41 (device: "as my run ended I tapped the screen… which skipped the
+// end screen"): the end screen is a moment to READ, not a door. It waits
+// out the death (GO_WAIT) and answers to its own button — or ENTER — only
+// after the wait. The button reads dim and dead until the wait is up.
+const GO_WAIT = 1800;
+let overAt = 0;
 game.on('gameover', (stats) => {
   const prev = game.best;
   const isNew = stats.score > prev;
   if (isNew) { game.best = stats.score; saveBest(stats.score); }
   ui.showGameOver(stats, game.best, isNew);
+  overAt = performance.now();
 });
 // Portal acts (R39): depth advances through the portal, not the old 90s
 // tick — the descent is the beat the music bed steps up on.
@@ -127,7 +134,18 @@ game.on('bossdown', () => audio.setBoss(false));
 // A new run starts with a clean bed: the last run's intensity/dim/boss don't carry.
 game.on('start', () => { audio.setIntensity(0); audio.setDim(false); audio.setBoss(false); audio.setTheme(game.theme); });
 
-function startGame() { if (game.mode === 'title' || game.mode === 'gameover') { game.start(); ui.setMode(); } }
+function startGame() {
+  if (game.mode === 'title') { game.start(); ui.setMode(); return; }
+  // b59.41: game-over answers only after the wait (button or ENTER — the
+  // tap-anywhere door is gone; that's how the end screen got skipped).
+  if (game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT) { game.start(); ui.setMode(); }
+}
+
+// The retry button is the end screen's only door (pointerdown is
+// stopped so the title's tap-anywhere and the dash zone can't touch it).
+const goRetry = document.getElementById('go-retry');
+goRetry.addEventListener('pointerdown', (e) => e.stopPropagation());
+goRetry.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
 
 let last = performance.now();
 function frame(now) {
@@ -145,13 +163,19 @@ function frame(now) {
   ui.setMode();
   ui.updateHud();
   ui.updateDash();
+  // b59.41: the retry button reads DEAD (dim, no pointer) until the
+  // end screen's wait is up, then it answers — and pulses once it's
+  // live, so the eye knows the door is open.
+  goRetry.classList.toggle('ready', game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT);
 
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-// Click anywhere to start from the title / game-over screens.
-window.addEventListener('pointerdown', () => startGame());
+// Click anywhere to start from the TITLE screen. The game-over screen is
+// NOT tap-to-restart (b59.41 device: a tap in the death's middle skipped
+// the end screen) — its doors are the button and ENTER, after the wait.
+window.addEventListener('pointerdown', () => { if (game.mode === 'title') startGame(); });
 
 // Pause if the tab is hidden so we don't burn a run while away.
 document.addEventListener('visibilitychange', () => {

@@ -14,8 +14,8 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
-import { wardenPhasePlan, spawnBatch, depthScale } from '../js/director.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
+import { wardenPhasePlan, spawnBatch, depthScale, wardenHp } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
@@ -265,7 +265,12 @@ function checkState(g) {
   // OVERDRIVE a good share of the run — kill + mote income outpace the 5/s
   // decay, so the +20% bonus is a lived state, not a ghost.
   assert(odFrames > frames * 0.2, `C: a killing player is often OVERDRIVE (${odFrames}/${frames} frames)`);
-  assert(g.wardensDown >= 5, `C: the run reached the 5th Warden (got ${g.wardensDown})`);
+  // b59.41: the gate is SURVIVAL to the deep's moment (4 Warden kills + the
+  // resolved offer below + mode=playing above). The depth-only pacing change
+  // (no time ramp on spawn rate) pushes the 5th Warden to the window edge —
+  // 5/5 trials now reach it in ~640-660s, but that's a device-pressure
+  // question, not a correctness gate, so we don't pin it.
+  assert(g.wardensDown >= 4, `C: the run reached the deep's moment (wardens down ${g.wardensDown}, fights ${fights.length})`);
   assert(g.deepChosen === 'declined', `C: the deep offer was answered (bot declines; picks are Case J's) — ${g.deepChosen}`);
 }
 
@@ -372,13 +377,13 @@ function checkState(g) {
   let frames = 0;
   while (g.shockwave && frames++ < 120) g.update(dt);
   assert(g.shockwave === null, `E: the ring expires after r > max (${frames} frames)`);
-  // depthScale.dmg creeps up with time, so compare with a small tolerance
+  // depthScale is depth-only now (b59.41) — the tolerance just guards rounding
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
   // b59.27 (player, device): the 1→2 cliff — the batch steps 1→2→3→4
   // (was 1→3→4), so the descent can at most DOUBLE the batch, never
   // triple it. b59.30 (player, device): the per-level rate step is
   // QUARTERED — +0.0875 (was +0.35, from +0.45) — the descent no longer
-  // reads as "more things"; the within-level time ramp does the work.
+  // reads as "more things"; the rhythm envelope now owns within-level pressure (b59.41: the time ramp is gone).
   assert(Math.abs(depthScale(2, 0).rate - 1.0875) < 1e-9, `E: the per-level rate step is +0.0875 (depth 2 → ${depthScale(2, 0).rate})`);
   assert(spawnBatch(1.9) === 1 && spawnBatch(2.1) === 2 && spawnBatch(3.1) === 3 && spawnBatch(4.6) === 4 && spawnBatch(10) === 4,
     'E: the batch steps 1→2→3→4 at rate 2 / 3 / 4.5 — no 3× jump at any step');
@@ -2810,11 +2815,22 @@ function checkState(g) {
   assert(CFG.spawn.maxConcurrent === 50, `V: the spawn cap is the device's 50 (${CFG.spawn.maxConcurrent})`);
   assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg >= 20,
     `V: the Warden's threat dial tightened (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg})`);
-  // the swarm HP curve is a pure depth ladder (b59.36 player: remove the
-  // minutes term) — time can't buy enemy HP anymore, only descending can.
-  assert(depthScale(10, 0).hp === depthScale(10, 30 * 60).hp, 'V: swarm HP is depth-only — a slow player never fights bodies they did not descend to');
-  assert(depthScale(1, 0).hp === 1 && Math.abs(depthScale(20, 0).hp - 12.4) < 1e-9,
-    `V: the depth ladder is +0.6/depth (d1 ${depthScale(1, 0).hp}×, d10 ${depthScale(10, 0).hp}×, d20 ${depthScale(20, 0).hp}× — was ~12×/~24× with the minutes term)`);
+  // the WHOLE difficulty curve is a pure depth ladder (b59.36 player:
+  // "remove the minutes term, just go off depth" — applied to HP only at
+  // the time; b59.41 extends the call to ALL dials). Time can't buy enemy
+  // HP, speed, damage, or arrival rate anymore — only descending can. A
+  // slow player at depth 5 fights depth-5 bodies, at minute 3 or 20.
+  for (const dial of ['hp', 'speed', 'dmg', 'rate']) {
+    assert(depthScale(10, 999999)[dial] === depthScale(10, 0)[dial],
+      `V: ${dial} is depth-only (a 1666-minute run changes nothing — the minutes term is gone)`);
+  }
+  // the old minutes terms are provably gone: calling with a large `time`
+  // arg (still accepted, now ignored) must not move a single dial.
+  assert(depthScale(10).hp === 1 + 9 * 0.6 && depthScale(10).speed === 1 + 9 * 0.06 &&
+         depthScale(10).dmg === 1 + 9 * 0.3 && depthScale(10).rate === 1 + 9 * 0.0875,
+    `V: every dial is a pure depth ladder (hp +0.6, speed +0.06, dmg +0.3, rate +0.0875 per depth)`);
+  assert(depthScale(1).hp === 1 && Math.abs(depthScale(20).hp - 12.4) < 1e-9,
+    `V: the depth ladder is +0.6/depth (d1 ${depthScale(1).hp}×, d10 ${depthScale(10).hp}×, d20 ${depthScale(20).hp}× — was ~12×/~24× with the minutes term)`);
   // the torus: an enemy lapped PAST the far boundary re-enters on the other
   // side of the cell — a player running away gets the swarm AROUND to
   // in front, never an empty field.
@@ -2842,11 +2858,11 @@ function checkState(g) {
   console.log('V device folds | the swarm torus (2-screen wrap, room-exempt, Warden-exempt) + the 50 cap + the Warden threat dial — all asserted');
 }
 
-// --- W: b59.37 — the Warden's moving zones (sweep / field / echo) + the
+// --- W: b59.37 — the Warden's zones (drop / field / echo) + the
 //       rhythm dials (the rest knob + the per-verb cooldowns) -----------
 {
   const swc = CFG.warden.acts.sweep, fdc = CFG.warden.acts.field, ecc = CFG.warden.acts.echo;
-  assert(swc && fdc && ecc, 'W: the base pool grew three moving-zone verbs (sweep / field / echo)');
+  assert(swc && fdc && ecc, 'W: the base pool grew three zone verbs (drop / field / echo)');
   assert(CFG.warden.rest.min > 0 && CFG.warden.rest.min < CFG.warden.rest.max, `W: the rest dial is one knob (CFG.warden.rest ${CFG.warden.rest.min}–${CFG.warden.rest.max}s × tempo)`);
   assert(CFG.warden.cooldowns.sweep > CFG.warden.cooldowns.charge && CFG.warden.cooldowns.field >= CFG.warden.cooldowns.sweep,
     'W: the cooldown dial — the big zones sit out the pool longer than the core verbs');
@@ -2865,15 +2881,14 @@ function checkState(g) {
   // clears its cds and rolls full (no frozen boss).
   const pcd = wardenVerbPool(fake, { arch: 1, phase: 3, cds: { sweep: 4 } });
   assert(pcd.sweep === undefined && pcd.echo !== undefined, 'W: a cooling verb sits out of the pool');
-  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9 } }; // b59.38: the neon Warden owns the unravel, so the full pool is 7 verbs
+  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9, seam: 9, pursuit: 9, heart: 9 } }; // b59.38: the neon Warden owns the unravel; b59.41: + the room-verbs — the full pool is 10 verbs
   assert(wardenVerbPool(fake, eAll).sweep !== undefined && Object.keys(eAll.cds).length === 0, 'W: a fully-cooling pool clears its cds and rolls full');
 
-  // the sweep's fairness invariant (config math, scale-free): the full
-  // tell (mark + glide + flash) must outrun the clear — the slab ends
-  // where the player IS, and the reader has to cross at most half the slab.
-  const tell = swc.mark + 1.65 / swc.speedMul + swc.flash;
+  // the drop's fairness invariant (config math, scale-free): the fuse
+  // must outrun the walk-out — the disc lands where the player IS, and
+  // the worst clear is the center-to-rim walk (half the size).
   const clear = (swc.sizeMul / 2) * 900 / CFG.player.speed;
-  assert(tell > clear + 1.0, `W: the sweep's tell (${tell.toFixed(2)}s) beats the clear (${clear.toFixed(2)}s) with >1s margin`);
+  assert(swc.fuse > clear + 0.5, `W: the drop's fuse (${swc.fuse.toFixed(2)}s) beats the walk-out (${clear.toFixed(2)}s) with >0.5s margin`);
 
   const { g } = makeGame();
   g.start();
@@ -2883,36 +2898,77 @@ function checkState(g) {
   g.arena = { x: ax, y: ay, r: 900, t: 0 };
   const ster = () => { for (const e of g.enemies) if (!e.boss) e.dead = true; }; // the asserts are about the verb, not the swarm
 
-  // --- the sweep: mark → glide (safe) → flash → detonate --------------
+  // --- the drop: lands under your feet, the pie-clock is the read -------
+  // (b59.41 player: "I don't like the slab — I would rather it just
+  // appear under you and give you some time to move out")
   {
     for (const e of g.enemies) e.dead = true;
+    p.hurtChain = 0; p.hurtChainT = 0; // R32: the chain must not tax this exact-hit assert
     p.x = ax; p.y = ay;
     const w = makeEnemy('warden', ax, ay - 720, 1);
     w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
     w.cds = { sweep: CFG.warden.cooldowns.sweep }; // what the roll would arm
     g.enemies.push(w);
-    // declare it the way the roll would: aimed at where the player IS
-    w.sweep = { x: ax, y: ay - 720, dx: 0, dy: 1, size: 900 * swc.sizeMul, dist: 900 * 1.65, speed: 900 * swc.speedMul };
-    w.state = 'sweepMark'; w.stateT = swc.mark;
+    // declare it the way the roll would: one disc, landing under the feet
+    w.drops = [{ x: ax, y: ay, t: 0, live: false, done: false, popT: 0, hit: false, size: 900 * swc.sizeMul }];
+    w.dropsSpawned = 0; w.dropT = 0;
+    w.state = 'sweepDrop'; w.stateT = swc.fuse + swc.flash + 0.05;
     g.update(1 / 60);
-    assert(w.state === 'sweepMark', `W: the sweep opens with the slab up (the mark is the tell) — ${w.state}`);
+    assert(w.drops[0].live && Math.abs(w.drops[0].x - ax) < 1 && Math.abs(w.drops[0].y - ay) < 1, 'W: the drop lands where the player IS (under the feet)');
+    const hp0 = p.hp;
     let guard = 0;
-    while (w.state === 'sweepMark' && guard++ < 60) g.update(1 / 60);
-    assert(w.state === 'sweepGlide', `W: the mark resolves into the glide — ${w.state}`);
-    const hp0 = p.hp, y0 = w.sweep.y;
-    let guard2 = 0;
-    while (w.state === 'sweepGlide' && guard2++ < 130) { ster(); g.update(1 / 60); }
-    assert(w.state === 'sweepFlash', `W: the glide ends in the flare — ${w.state}`);
-    assert(w.sweep.y > y0 + 700, `W: the slab crossed the room (${(w.sweep.y - y0).toFixed(0)}px of travel)`);
-    assert(p.hp === hp0, "W: the glide owes nothing — the slab crossed the player's row and nothing was charged");
-    // a player who lingers at the slab's STOP position eats the detonation
-    p.x = w.sweep.x; p.y = w.sweep.y;
-    const hp1 = p.hp;
-    let guard3 = 0;
-    while (w.state === 'sweepFlash' && guard3++ < 40) { ster(); g.update(1 / 60); }
-    assert(w.state === 'chase' && w.sweep === null, `W: the flare detonates and the fight resumes — ${w.state}`);
-    assert(Math.abs((hp1 - p.hp) - w.dmg * swc.dmgMul) < 1, `W: the detonation costs ${(hp1 - p.hp).toFixed(1)} (tier dmg × ${swc.dmgMul})`);
-    assert(w.cds && w.cds.sweep > 0, `W: the sweep sat down its cooldown (${w.cds.sweep.toFixed(1)}s)`);
+    while (w.state === 'sweepDrop' && guard++ < 200) { ster(); g.update(1 / 60); }
+    assert(w.state === 'chase' && w.drops === null, `W: the fuse runs out, the fight resumes — ${w.state}`);
+    assert(Math.abs((hp0 - p.hp) - w.dmg * swc.dmgMul) < 1, `W: a lingerer standing on the disc eats exactly one burn (${(hp0 - p.hp).toFixed(1)})`);
+    assert(w.cds && w.cds.sweep > 0, `W: the drop sat down its cooldown (${w.cds.sweep.toFixed(1)}s)`);
+  }
+
+  // --- the answer: walk out of the disc, owe nothing ---------------------
+  {
+    for (const e of g.enemies) e.dead = true;
+    p.x = ax; p.y = ay;
+    const w = makeEnemy('warden', ax, ay - 720, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    g.enemies.push(w);
+    w.drops = [{ x: ax, y: ay, t: 0, live: false, done: false, popT: 0, hit: false, size: 900 * swc.sizeMul }];
+    w.dropsSpawned = 0; w.dropT = 0;
+    w.state = 'sweepDrop'; w.stateT = swc.fuse + swc.flash + 0.05;
+    g.update(1 / 60); // it lands under the feet
+    const R = 900 * swc.sizeMul / 2;
+    p.x = ax + R + p.radius + 30; p.y = ay; // walk out (past the rim + margin)
+    const hp0 = p.hp;
+    let guard = 0;
+    while (w.state === 'sweepDrop' && guard++ < 200) { ster(); g.update(1 / 60); }
+    assert(p.hp === hp0, 'W: the answer works — walk out before the fuse and the burn passes');
+  }
+
+  // --- phase 3: the QUICK SUCCESSION (the cave remembers) ----------------
+  {
+    for (const e of g.enemies) e.dead = true;
+    p.x = ax; p.y = ay;
+    const w = makeEnemy('warden', ax, ay - 720, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 3;
+    g.enemies.push(w);
+    const n = swc.n;
+    w.drops = [];
+    for (let i = 0; i < n; i++) w.drops.push({ x: 0, y: 0, t: 0, live: false, done: false, popT: 0, hit: false, size: 900 * swc.sizeMul });
+    w.dropsSpawned = 0; w.dropT = 0;
+    w.state = 'sweepDrop'; w.stateT = (n - 1) * swc.stagger + swc.fuse + swc.flash + 0.05;
+    let last = 0;
+    let guard = 0;
+    const lands = []; // capture landing positions while the array is alive
+    while (w.state === 'sweepDrop' && guard++ < 400) {
+      ster(); g.update(1 / 60);
+      if (w.dropsSpawned > last) {
+        if (last > 0) { p.x += 260; p.y += 180; } // walk — the NEXT disc lands where you ARE
+        const d = w.drops[last]; // the disc that just spawned
+        lands.push({ x: d.x, y: d.y });
+      }
+      last = w.dropsSpawned;
+    }
+    assert(lands.length === n, `W: phase 3 drops ${n} discs in quick succession (got ${lands.length})`);
+    assert(Math.hypot(lands[n - 1].x - lands[0].x, lands[n - 1].y - lands[0].y) > 200, 'W: each disc lands where the player IS at the moment (the cave remembers)');
+    assert(w.state === 'chase' && w.drops === null, `W: the succession ends and the fight resumes — ${w.state}`);
   }
 
   // --- the field: the press, the scattered pie-clocks, triage ---------
@@ -3347,6 +3403,264 @@ function checkState(g) {
 
   checkState(g);
   console.log('X world signatures | every Warden owns a NAMED move (12 worlds, 12 shapes) that LEADS the fight by cooldown — all told, all dodgeable, three of them shootable (the nest, the bubble, the marked cell)');
+}
+
+// --- Y: b59.41 — the device build: the Warden HP table + the tighter
+//       cadence, the ROOM-VERBS (seam / pursuit / heart — the kiting-range
+//       answer), the sweep that detonates where you stand, and Sap as the
+//       light-mender (mote-heal, not lifesteal) ---------------------------
+{
+  // 1) The Warden HP curve: the explicit d1-d4 table (d1 unchanged — the
+  //    FE b59.15 first gate stays the learnable one), then ×1.5 from d4.
+  assert(CFG.warden.hpEarly.length === 4 && wardenHp(1) === 7500 && wardenHp(2) === 15000 && wardenHp(3) === 24000 && wardenHp(4) === 34000,
+    `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — d1 untouched at 7500)`);
+  assert(Math.abs(wardenHp(5) - 34000 * 1.5) < 1 && Math.abs(wardenHp(10) - 34000 * Math.pow(1.5, 6)) < 1,
+    `Y: depth 5+ continues the ×${CFG.warden.hpGrowth} growth from the d4 value (d5 ${wardenHp(5).toFixed(0)}, d10 ${wardenHp(10).toFixed(0)})`);
+  assert(wardenHp(2) > wardenHp(1) && wardenHp(3) > wardenHp(2) && wardenHp(4) > wardenHp(3) && wardenHp(5) > wardenHp(4), 'Y: the whole HP curve rises — the late game doesn\'t dip');
+
+  // 2) The cadence: the rest between attacks is shorter (~-30%) — the
+  //    fight presses harder without touching any single verb's cooldown.
+  assert(CFG.warden.rest.min === 1.1 && CFG.warden.rest.max === 1.9,
+    `Y: the Warden's rest tightened to ${CFG.warden.rest.min}–${CFG.warden.rest.max}s (was 1.6–2.6; the per-verb cooldowns are untouched)`);
+
+  // 3) The room-verbs: phase locks (the b59.15 contract — none in the
+  //    phase-0 read) and sub-signature cooldowns (8-10s still outrank).
+  const fake = { theme: 'neon' };
+  const y0 = wardenVerbPool(fake, { arch: 1, phase: 0 });
+  assert(!y0.seam && !y0.pursuit && !y0.heart, 'Y: the phase-0 read is untouched — no room-verb in the learnable gate');
+  const y1 = wardenVerbPool(fake, { arch: 1, phase: 1 });
+  assert(y1.seam !== undefined && y1.pursuit !== undefined && y1.heart === undefined, 'Y: phase 1 earns the seam + the hunters; the heart waits');
+  const y2 = wardenVerbPool(fake, { arch: 1, phase: 2 });
+  assert(y2.seam !== undefined && y2.pursuit !== undefined && y2.heart !== undefined, 'Y: phase 2 earns the heartbeat');
+  for (const [v, cd] of [['seam', 6.5], ['pursuit', 5.5], ['heart', 7.5]]) {
+    assert(Math.abs(CFG.warden.cooldowns[v] - cd) < 1e-9, `Y: ${v} sits out ${cd}s (with the base zones, under the 8-10s signatures)`);
+  }
+
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  const px = p.x, py = p.y;
+  g.arena = { x: px, y: py, r: 900, t: 0 };
+  const gx = () => {
+    for (const e of g.enemies) e.dead = true;
+    g.enemyProjectiles.length = 0;
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0; // the reader stands home between reads
+    p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0; p.rootT = 0;
+  };
+  const boss = (x, y, phase = 0) => {
+    const w = makeEnemy('warden', x, y, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = phase;
+    g.enemies.push(w);
+    return w;
+  };
+  const step = () => {
+    for (const e of g.enemies) if (!e.boss && !e.keep) e.dead = true;
+    while (g.hitstop > 0) g.update(1 / 60);
+    g.update(1 / 60);
+  };
+  const run = (w, state, frames) => { let guard = 0; while (w.state === state && guard++ < frames) step(); };
+
+  // --- the drop lands under your feet, wherever the fight is -------------
+  // (device: "the aoe target move always goes to the edge of the arena…
+  //  if the fight is in the middle it poses no threat") — the slab is
+  // gone: the disc drops at YOUR POSITION, mid-room, with a fuse.
+  {
+    gx();
+    p.x = px + 300; p.y = py + 200; // the fight holds mid-room, off-center
+    const sw = CFG.warden.acts.sweep;
+    const w = boss(px - 700, py, 1);
+    w.cds = { sweep: CFG.warden.cooldowns.sweep };
+    w.drops = [{ x: p.x, y: p.y, t: 0, live: false, done: false, popT: 0, hit: false, size: 900 * sw.sizeMul }];
+    w.dropsSpawned = 0; w.dropT = 0;
+    w.state = 'sweepDrop'; w.stateT = sw.fuse + sw.flash + 0.05;
+    run(w, 'sweepDrop', 5); // a few frames: the disc lands (before the state resolves)
+    assert(w.dropsSpawned === 1 && w.drops[0].live, `Y: drop — it landed (state ${w.state})`);
+    assert(Math.hypot(w.drops[0].x - (px + 300), w.drops[0].y - (py + 200)) < 2, `Y: drop — it lands AT the player's mid-room position (${Math.hypot(w.drops[0].x - (px + 300), w.drops[0].y - (py + 200)).toFixed(1)}px off), not at the arena's edge`);
+    run(w, 'sweepDrop', 240); // the rest: the fuse runs, it burns, the fight resumes
+    assert(w.state === 'chase' && w.drops === null, `Y: drop — the fuse runs, the fight resumes (${w.state})`);
+  }
+
+  // --- seam: THE CAVE CUTS -----------------------------------------------
+  // A full-arena line locks THROUGH your position (perpendicular to the
+  // room-center→you axis: the cross is a run toward or away from the
+  // center — the kiting axis itself). One burn per seam.
+  {
+    gx();
+    p.hurtChain = 0; p.hurtChainT = 0;
+    const sm = CFG.warden.acts.seam;
+    const w = boss(px - 400, py - 300, 1);
+    w.cds = { seam: CFG.warden.cooldowns.seam };
+    p.x = px + 300; p.y = py + 200;
+    const ddx = 300, ddy = 200, dlen = Math.hypot(ddx, ddy);
+    const perx = -ddy / dlen, pery = ddx / dlen; // the roll's unit perpendicular
+    const L = 900 * 1.2;
+    w.seam = { x1: p.x - perx * L, y1: p.y - pery * L, x2: p.x + perx * L, y2: p.y + pery * L, w: sm.width, hit: false };
+    w.state = 'seamMark'; w.stateT = sm.mark;
+    run(w, 'seamMark', 90);
+    assert(w.state === 'seamFlash', `Y: seam — the line locks at your position, then burns (state ${w.state})`);
+    const hp0 = p.hp;
+    run(w, 'seamFlash', 40);
+    assert(Math.abs((hp0 - p.hp) - w.dmg * sm.dmgMul) < 1, `Y: seam — standing on the line costs exactly one hit (${(hp0 - p.hp).toFixed(1)})`);
+    assert(w.state === 'chase' && w.seam === null && w.cds.seam > 0, 'Y: seam — one burn per seam (a beat, not a tick), then the cooldown');
+    // the answer: cross the line before the flash. The cross is a run
+    // ALONG the room-center→you axis (the line runs perpendicular to it).
+    // Each warden is declared MID-FLASH (it burns on the next update) and
+    // the previous boss's death is resolved in a pre-step, so the burn is
+    // the only thing that can touch the player.
+    const udx = 300 / dlen, udy = 200 / dlen; // the axis unit: center → you
+    gx();
+    p.hurtChain = 0; p.hurtChainT = 0;
+    step(); // the previous boss's death resolves before the read
+    p.x = px + 300; p.y = py + 200;
+    const w2 = boss(px - 400, py - 300, 1);
+    w2.cds = { seam: CFG.warden.cooldowns.seam };
+    w2.seam = { x1: p.x - perx * L, y1: p.y - pery * L, x2: p.x + perx * L, y2: p.y + pery * L, w: sm.width, hit: false };
+    w2.state = 'seamFlash'; w2.stateT = sm.flash; // declared mid-burn
+    p.x += udx * (sm.width + 60); p.y += udy * (sm.width + 60); // crossed the line
+    const hp1 = p.hp;
+    step();
+    assert(p.hp === hp1, 'Y: seam — cross the line and the burn passes through the space you left');
+    // the band edge (QA b59.41 B1): the hit test is a HALF-width — the old
+    // full-width test reached ~2.5× past the drawn band. Just outside the
+    // band you owe nothing, just inside you owe the burn.
+    const edge = sm.width / 2 + p.radius * 0.6;
+    gx();
+    step(); // the previous boss's death resolves before the read
+    p.x = px + 300; p.y = py + 200;
+    const w3 = boss(px - 400, py - 300, 1);
+    w3.cds = { seam: CFG.warden.cooldowns.seam };
+    w3.seam = { x1: p.x - perx * L, y1: p.y - pery * L, x2: p.x + perx * L, y2: p.y + pery * L, w: sm.width, hit: false };
+    w3.state = 'seamFlash'; w3.stateT = sm.flash; // declared mid-burn
+    p.x += udx * (edge + 5); p.y += udy * (edge + 5); // just outside the band
+    const hpA = p.hp;
+    step();
+    assert(p.hp === hpA, `Y: seam — just outside the drawn band (${(edge + 5).toFixed(1)}px) you owe nothing (the hit test is a half-width, edge ${edge.toFixed(1)}px)`);
+    gx();
+    step(); // the previous boss's death resolves before the read
+    p.x = px + 300; p.y = py + 200;
+    const w4 = boss(px - 400, py - 300, 1);
+    w4.cds = { seam: CFG.warden.cooldowns.seam };
+    w4.seam = { x1: p.x - perx * L, y1: p.y - pery * L, x2: p.x + perx * L, y2: p.y + pery * L, w: sm.width, hit: false };
+    w4.state = 'seamFlash'; w4.stateT = sm.flash; // declared mid-burn
+    p.x += udx * (edge - 5); p.y += udy * (edge - 5); // just inside the band
+    const hpB = p.hp;
+    step();
+    assert(p.hp < hpB, 'Y: seam — just inside the band you owe the burn (the old full-width test would have hit 25px further out)');
+  }
+
+  // --- pursuit: THE CAVE SENDS HUNTERS -----------------------------------
+  // Three slow homing orbs leave the Warden on a cast and chase you.
+  // Outrun them in a straight line (195 vs 290) — but they turn (2.4
+  // rad/s), and the rim is a wall.
+  {
+    gx();
+    const pu = CFG.warden.acts.pursuit;
+    const w = boss(px - 500, py - 400, 1);
+    w.cds = { pursuit: CFG.warden.cooldowns.pursuit };
+    w.state = 'pursuitSpawn'; w.stateT = 0.6 + pu.stagger * (pu.n - 1);
+    w.pursuitLeft = pu.n; w.pursuitT = 0.01; // the cast is spent: the first hunter leaves this step
+    run(w, 'pursuitSpawn', 150);
+    const orbs = g.enemyProjectiles.filter((q) => q.pursuit);
+    assert(orbs.length === pu.n, `Y: pursuit — the cast leaves ${pu.n} hunters (${orbs.length})`);
+    assert(orbs.every((q) => q.boss && Math.abs(q.dmg - w.dmg * pu.dmgMul) < 0.01 && q.life <= pu.life),
+      'Y: pursuit — the hunters carry tier dmg × the dial, on a fuse');
+    assert(w.state === 'chase' && w.cds.pursuit > 0, 'Y: pursuit — the fight resumes, the cooldown sits down');
+    // homing: keep speed, TURN toward the player at the capped rate
+    const orb = orbs[0];
+    const a0 = Math.atan2(orb.vy, orb.vx);
+    const ta = Math.atan2(p.y - orb.y, p.x - orb.x);
+    let da = ta - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    if (Math.abs(da) > 1e-9) {
+      updateEProj(orb, g, 1 / 60);
+      const a1 = Math.atan2(orb.vy, orb.vx);
+      const cs = Math.hypot(orb.vx, orb.vy);
+      assert(Math.abs(cs - pu.speed) < 1e-6, 'Y: pursuit — the hunters keep their speed (outrunnable in a straight line)');
+      const cap = pu.turn / 60;
+      const moved = Math.min(cap, Math.abs(da)) * Math.sign(da);
+      assert(Math.abs((a1 - a0) - moved) < 1e-6, `Y: pursuit — they turn toward you at the capped ${pu.turn} rad/s (the rim is the wall)`);
+    } else {
+      updateEProj(orb, g, 1 / 60);
+      assert(Math.abs(Math.hypot(orb.vx, orb.vy) - pu.speed) < 1e-6, 'Y: pursuit — the hunters keep their speed');
+    }
+  }
+
+  // --- heart: THE HEARTBEAT ----------------------------------------------
+  // A ring grows on the room's CENTER (the tell), then a mega-shockwave
+  // expands out past the rim. Standing mid-room when it beats is the trap.
+  {
+    gx();
+    p.hurtChain = 0; p.hurtChainT = 0;
+    const ht = CFG.warden.acts.heart;
+    const w = boss(px - 300, py, 2);
+    w.cds = { heart: CFG.warden.cooldowns.heart };
+    w.heartC = { x: px, y: py }; // the room's center
+    w.heartMax = 900 * 1.15;
+    w.state = 'heartMark'; w.stateT = ht.mark;
+    // The answer is written on the ring: be off-center when it beats. The
+    // player takes the 1.4s tell to move mid-room (300px off-center) —
+    // standing on the origin would eat the wave on frame one.
+    p.x = px + 300; p.y = py;
+    run(w, 'heartMark', 120);
+    assert(!!g.heartWave && g.heartWave.hit === false, `Y: heart — the tell was enough: the wave fires clean (state ${w.state})`);
+    assert(w.state === 'chase' && w.cds.heart > 0, 'Y: heart — the fight resumes, the cooldown sits down');
+    // the wave is a WORLD hazard: kill the caster, the wave survives (the
+    // E-case contract for the shockwave, held for the heartbeat too)
+    g.damageEnemy(w, 1e9); // (the kill's +20 release heal lands here — hp0 is taken after)
+    assert(!!g.heartWave, 'Y: heart — the wave survives its caster');
+    // the trap: standing mid-room (300px off-center) when it beats
+    const hp0 = p.hp;
+    let guard = 0;
+    while (g.heartWave && guard++ < 400) step();
+    assert(g.heartWave === null, 'Y: heart — the wave clears (past the rim)');
+    assert(Math.abs((hp0 - p.hp) - ht.dmgMul * CFG.warden.shockwave.dmg * g.depthScale.dmg) < 1,
+      `Y: heart — the crossing costs exactly one hit (${(hp0 - p.hp).toFixed(1)} = ${ht.dmgMul} × ${CFG.warden.shockwave.dmg} × depthScale)`);
+  }
+
+  // --- sap: the lifesteal rework — heal OFF THE LIGHT --------------------
+  // (device: "the powerup that gives you lifesteal is way too powerful")
+  {
+    assert(!('lifesteal' in p.stats), 'Y: sap — the lifesteal stat is gone from the sim');
+    const sap = MUTATIONS.find((m) => m.id === 'leech');
+    assert(sap && /mote/i.test(sap.desc), 'Y: sap — the card is the light-mender now (mote text, no lifesteal)');
+    p.stats.moteHeal = 0;
+    sap.apply(g);
+    assert(p.stats.moteHeal === 1, 'Y: sap — level 1: +1 HP per collected mote');
+    sap.apply(g);
+    assert(p.stats.moteHeal === 2, 'Y: sap — +1 per level');
+    // no card: a mote feeds XP + glow, nothing else
+    gx();
+    p.stats.moteHeal = 0;
+    p.hp = 500;
+    g.motes.push(makeMote(p.x, p.y, 1));
+    const hp0 = p.hp;
+    step();
+    assert(p.hp === hp0, 'Y: sap — without the card a mote heals nothing');
+    // the card: each collected mote mends
+    p.stats.moteHeal = 3;
+    p.hp = 500;
+    g.motes.push(makeMote(p.x, p.y, 1));
+    const hp1 = p.hp;
+    step();
+    assert(Math.abs((p.hp - hp1) - 3) < 1e-9, `Y: sap — three levels mend ${(p.hp - hp1).toFixed(1)} HP per mote`);
+    // thirst: the heal scales with need (×4 at empty)
+    g.apexChosen['leech'] = 'thirst';
+    p.hp = 1;
+    g.motes.push(makeMote(p.x, p.y, 1));
+    const hp2 = p.hp;
+    step();
+    assert(Math.abs((p.hp - hp2) - 12) < 0.5, `Y: sap/thirst — near empty, the mote mends ×4 (${(p.hp - hp2).toFixed(1)} HP)`);
+    // blood debt: below half HP the mote-heal doubles
+    g.apexChosen['leech'] = 'heartseed';
+    p.hp = 100;
+    g.motes.push(makeMote(p.x, p.y, 1));
+    const hp3 = p.hp;
+    step();
+    assert(Math.abs((p.hp - hp3) - 6) < 0.5, `Y: sap/blood debt — below half HP, the mote mends double (${(p.hp - hp3).toFixed(1)} HP)`);
+  }
+
+  checkState(g);
+  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit/heart land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (7.5k / 15k / 24k / 34k) — + sap mends off the light');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

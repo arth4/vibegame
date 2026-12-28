@@ -50,14 +50,27 @@ skill still matters (kiting, saving the dash, baiting packs).
    release plays, then the dark breathes for a beat and **THE DEEP OFFERS** —
    three of the ten not-yet-held deep cards, or pass (declining is a real
    branch). The deep's cards are rule-inversions, not stat bumps: they
-   re-shape the rest of the run.
+   re-shape the rest of the run. The screen is its own EVENT (b59.41, player — "dark and
+    gothic and bold, drawing all focus"): a near-black violet field with a
+    slow breathing halo, one heavy 900-weight pale title, the cards as the
+    brightest things on screen (deep violet frames, staggered rise) —
+    clearly not the amber EVOLVE screen — and its own voice when it opens
+    (a floor-drop sub, an A3+C4 minor third carried IN the phone band, a
+    detuned-saw distortion growl, one dim bell: "a church no one visits";
+    FE b59.41 — the old 55/65Hz interval was below the phone speaker and
+    the event lost its signature).
    (The offer and the portal are independent beats: the 5th kill opens both,
    you resolve the cards, then walk through.)
 7. Die → game over with stats + best score (localStorage). The game-over
     screen names the route you fell through — the world-path line
     ("the Neon Cave → the Ember Deep → the Study"), last entry = where you
     died. The names are place nouns ("the Frost Hollow", not "the Frost" —
-    FE's condition). Retry in one tap.
+    FE's condition). Retry is a real **DESCEND AGAIN** button (b59.41, device — a
+     stray tap mid-fight skipped the end screen): the screen WAITS 1.8s
+     after death before any input counts, the button sits dim and dead
+     until the wait is up, then pulses; ENTER works, also after the wait.
+     Tap-anywhere no longer means "retry" — it only starts a run from the
+     title.
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, regen.
@@ -111,14 +124,17 @@ skill still matters (kiting, saving the dash, baiting packs).
    room stays a room (the wrap stands down inside it), and the Warden itself
    is never wrapped. Spawn cap: 50 concurrent (b59.36 device; was 120
    headroom the interval floor never reached — measured 45-58).
-- **Swarm HP is a depth ladder** (b59.36, player device — "might be too
+- **Difficulty is depth-only** (b59.36, player device — "might be too
    steep", then on the curve: "remove the minutes term, just go off depth"):
-   enemy HP = base × [1 + (depth−1) × 0.6]. No time creep — what you fight
+   enemy HP = base × [1 + (depth−1) × 0.6], speed = 1 + (depth−1) × 0.06, dmg = 1 + (depth−1) × 0.3, spawn rate = 1 + (depth−1) × 0.0875 — b59.41, player: "Didn't I say to remove the minutes coefficient?" (it had only left the HP dial, so it's out of ALL of them now). No time creep — what you fight
    is a function of WHERE you are, not how long you've survived (the old
    0.45/min term let time outgrow depth: by ~15 min in, a slow player at d5
    was fighting d15 bodies without having descended). The old first-descent
    cliff (d2 = 2.2×) is 1.6×; d20 is 12.4×, was ~24×. The Warden keeps its
-   own exponential (7500 × 1.5^(depth−1) — tuned separately, R59.15).
+   own HP TABLE (b59.41, device — "Wardens 2, 3 and 4 die too quickly"):
+    d1 7500 / d2 15000 / d3 24000 / d4 34000, d5+ continues ×1.5 from the
+    d4 value (wardenHp in director.js; the FE b59.15 first gate stays the
+    learnable one — d1 unchanged).
 - **The Warden's threat dial** (b59.36, player device — "wardens don't feel
    like a threat, very easy to dodge"): the read window tightens and the
    arrival is faster — charge tell 0.7s → 0.55s at 520 → 560 px/s
@@ -133,27 +149,49 @@ skill still matters (kiting, saving the dash, baiting packs).
    moves should be locked until certain phases"): three new BASE verbs
    (every Warden, not world-true), each a MOVING ZONE - the shape the old
    menu lacked (everything before was instant, a line, or a ring that
-   appears where you are). The **Sweep**: a big slab appears at the arena's
-   far edge (aimed at where you ARE), glides across the room over ~1.9s
-   (safe to ride - the glide is the cross window), flares 0.5s, and
-   DETONATES where it stopped (1.8x the tier dmg) - full tell 3.2s vs a
-   sub-1s clear. The **Field**: five zones scattered across the arena, each
+   appears where you are). The **Drop** (b59.41, player — "I don’t like the slab — I would
+    rather it just appear under you and give you some time to move out";
+    and the later version it drops in quick succession): a scorch disc
+    materializes UNDER YOUR FEET with a pie-clock fuse (2.0s — the answer
+    is to walk out of it), flares white-hot 0.5s, and DETONATES (1.8× the
+    tier dmg, one hit). From phase 3 (the "desperate" tier) it drops 3 in
+    QUICK SUCCESSION, each landing where you ARE at the moment — the cave
+    remembers, and you can only leave one at a time. The **Field**: five zones scattered across the arena, each
    with its own pie-clock countdown; the one nearest you ticks out first -
    triage, not escape. The **Echo**: a normal charge (0.7s tell) that PLANTS
    its path - four zones stay on the lunge line and pop staggered after it
    ends; crossing is fine, lingering is the tax. **Phase-locked** so the
    fight earns them one threat at a time (the b59.15 learnability contract
-   held in full - no new move in the phase-0 read): sweep at phase 1 ("it
+   held in full - no new move in the phase-0 read): drop at phase 1 ("it
    commits"), field at phase 2 ("it hunts"), echo at phase 3 ("it is
    desperate"). 1-phase Wardens (d1-3) play byte-identical to b59.36;
    4-phase Wardens (d10+) climb the whole ladder. **The rhythm dials**: the
-   inter-verb rest is one knob (CFG.warden.rest 1.6-2.6s x phase tempo -
-   the old scattered 1.4/1.5/1.6/1.8/2.0 taste ranges were unified), and
+   inter-verb rest is one knob (CFG.warden.rest 1.1-1.9s x phase tempo - b59.41 device: the fight pressed
+    too gently between attacks, -30% tighter; the per-verb cooldowns below
+    are unchanged, so the tells keep their cadence
+   the old scattered 1.4/1.5/1.6/1.8/2.0 taste ranges were unified at
+    1.6-2.6 in b59.37), and
    every verb sits OUT of the pool for its own cooldown after it fires
-   (CFG.warden.cooldowns - the big zones sit out longest: sweep 6s, field
-   7s, echo 5s, vs charge 2.5s): the Warden cannot repeat itself, and a
+   (CFG.warden.cooldowns - the big zones sit out longest: drop 6s, field
+   7s, echo 5s, seam 6.5s, pursuit 5.5s, heart 7.5s, vs charge 2.5s): the Warden cannot repeat itself, and a
    fully-cooling pool clears and rolls full (a frozen boss reads as a bug).
-- **Warden phase spine** (R59.19, player directive — "wardens should feel
+- **Warden's room-verbs** (b59.41, player device — "a lot of the warden
+   attacks rely on the player being nearby... usually the player is kiting
+   the warden staying at maximum range"): the Warden out-sprints 2.8×
+   beyond the player's aim range, so a kiter stalls in a ~900-1100px band
+   where center/around-the-warden moves whiff. Three base verbs answer it,
+   each landing from ANYWHERE in the arena on a different decision axis:
+   the **Seam** (phase 1, cd 6.5s) — a full-arena line locks THROUGH your
+   position, perpendicular to the room-center→you axis; the answer is the
+   radial cross (1.0s dashed tell, 0.35s white-hot burn, one hit); the
+   **Hunters** (phase 1, cd 5.5s) — three slow homing orbs (195 vs your
+   290; they TURN, 6s life, the arena rim is the wall); the **Heartbeat**
+   (phase 2, cd 7.5s) — a dashed ring grows on the room's CENTER for 1.4s
+   (the answer: be OFF-center when it beats), then a mega-shockwave rolls
+   out past the rim. Phase-0 untouched (the b59.15 learnability contract);
+   the world signature moves still outrank them on cooldown, so each
+   world's identity move stays the fight's heartbeat.
+ - **Warden phase spine** (R59.19, player directive — "wardens should feel
   different at different depth levels (getting harder), with different
   phases depending on health left; late wardens have more phases to pick
   from and are more powerful"): the fight is split into HP bands — the
@@ -403,7 +441,10 @@ skill still matters (kiting, saving the dash, baiting packs).
   player knows the card from its title. The old per-world `desc` fields
   are retired.
 - **Mutations** (38): the core stat lanes (damage, fire rate,
-  +projectile, pierce, projectile size, max HP, lifesteal, crit, homing
+  +projectile, pierce, projectile size, max HP, Sap (b59.41: +1 HP per
+   MOTE collected, per level — the rework of the old lifesteal, which the
+   device called "way too powerful"; apexes: Drain +2/mote, Thirst ×4 at
+   empty, Blood Debt ×2 below half), crit, homing
   bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow
   Time, Scorch, Gilded Feast, Second Wind, Ward, Fever, Delayed Fuse,
   Chain Arc, Boomerang, Gravity Well, Slipstream, Long Shot, Finisher) —

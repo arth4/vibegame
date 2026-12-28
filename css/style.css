@@ -442,3 +442,93 @@ body.touch .touch-only { display: block; }
 .zh-move { left: 25%; transform: translate(-50%, -50%); color: rgba(255,211,106,0.6); }
 .zh-dash { right: 25%; transform: translate(50%, -50%); color: rgba(95,215,255,0.6); }
 
+/* ----------------------------------------------------------- THE DEEP OFFERS (b59.41) */
+/* An EVENT, not a card screen — and a GOOTHIC one (player call b59.41):
+   dark, bold, drawing all the focus. The deep's beacon band (~316-344)
+   stays the hue family, but everything runs through shadow: a near-black
+   violet field, one pale BOLD title, and cards that are the brightest
+   things left on the screen. Nothing on it looks like the amber EVOLVE row. */
+#deepchoice {
+  background: radial-gradient(ellipse at 50% 64%, rgba(16,8,32,0.84) 0%, rgba(5,2,12,0.95) 52%, rgba(1,0,4,0.98) 100%);
+}
+.deep-halo {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 62%, rgba(122,80,255,0.10) 0%, rgba(122,80,255,0.04) 34%, transparent 62%);
+  animation: deepBreath 6s ease-in-out infinite;
+}
+@keyframes deepBreath {
+  0%,100% { opacity: 0.5; transform: scale(1); }
+  50%     { opacity: 0.95; transform: scale(1.03); }
+}
+.deep-title {
+  font-size: max(22px, calc(56px * var(--us, 1)));
+  font-weight: 900;
+  letter-spacing: 0.38em; text-indent: 0.38em;
+  color: #ece4ff;
+  text-shadow: 0 0 14px rgba(150,110,255,0.55), 0 0 60px rgba(96,52,220,0.45), 0 2px 0 rgba(0,0,0,0.6);
+  animation: deepIn 0.7s cubic-bezier(0.2,0.9,0.3,1.1) both, deepPulse 4s ease-in-out 0.7s infinite;
+}
+@keyframes deepIn {
+  from { opacity: 0; transform: scale(0.94); letter-spacing: 0.52em; }
+  to   { opacity: 1; transform: scale(1);    letter-spacing: 0.38em; }
+}
+@keyframes deepPulse {
+  0%,100% { text-shadow: 0 0 14px rgba(150,110,255,0.45), 0 0 60px rgba(96,52,220,0.35), 0 2px 0 rgba(0,0,0,0.6); }
+  50%     { text-shadow: 0 0 22px rgba(170,130,255,0.7), 0 0 90px rgba(110,60,240,0.5), 0 2px 0 rgba(0,0,0,0.6); }
+}
+.deep-sub { color: #8a7fa8; letter-spacing: 0.16em; font-weight: 600; }
+.deep-sub .keys { color: #b9a4f5; }
+/* The cards are the brightest things in the frame: dark bodies with a
+   heavy violet edge, bold names, a staggered rise as the deep hands them
+   over. */
+.deepcards .card {
+  border: 2px solid rgba(140,100,255,0.55);
+  background: linear-gradient(180deg, rgba(20,11,36,0.97) 0%, rgba(7,3,15,0.98) 100%);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.8), 0 0 30px rgba(104,64,220,0.18), 0 0 0 1px rgba(140,100,255,0.12) inset;
+  animation: deepCardIn 0.6s cubic-bezier(0.2,0.9,0.3,1.15) backwards;
+}
+.deepcards .card:nth-child(1) { animation-delay: 0.12s; }
+.deepcards .card:nth-child(2) { animation-delay: 0.26s; }
+.deepcards .card:nth-child(3) { animation-delay: 0.40s; }
+.deepcards .card:nth-child(4) { animation-delay: 0.54s; }
+@keyframes deepCardIn {
+  from { opacity: 0; transform: translateY(22px) scale(0.95); }
+  to   { opacity: 1; transform: translateY(0)    scale(1); }
+}
+.deepcards .card-icon { color: #a78bfa; text-shadow: 0 0 24px rgba(139,92,246,0.7); }
+.deepcards .card-name { color: #f0eaff; font-weight: 800; letter-spacing: 0.1em; text-shadow: 0 0 16px rgba(139,92,246,0.4); }
+.deepcards .card-desc { color: #9d92bd; }
+.deepcards .card:hover {
+  border-color: #b195ff;
+  box-shadow: 0 12px 40px rgba(120,76,255,0.35), 0 0 0 1px rgba(177,149,255,0.4) inset;
+}
+/* The decline keeps its steel: it is the refusal, not an offer. */
+.deepcards .card.decline { border: 1px solid rgba(138,146,184,0.4); background: var(--panel); box-shadow: none; }
+.deepcards .card.decline:hover { border-color: var(--muted); box-shadow: none; }
+
+/* ----------------------------------------------------------- GAME OVER (b59.41) */
+/* The end screen is a MOMENT to read, not a door: the retry is its own
+   button (tap-anywhere is gone — that's how it got skipped), and it waits
+   out the death before it answers. Dead (dim, no pointer) until the wait
+   is up, then it pulses so the eye knows the door is open. */
+.go-retry {
+  margin-top: calc(10px * var(--us, 1));
+  padding: calc(14px * var(--us, 1)) calc(34px * var(--us, 1));
+  font: inherit; font-weight: 800; letter-spacing: 0.18em;
+  font-size: max(13px, calc(20px * var(--us, 1)));
+  color: var(--amber);
+  background: rgba(255,211,106,0.06);
+  border: 1px solid rgba(255,211,106,0.5);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.25s ease, background 0.25s ease, opacity 0.4s ease;
+}
+.go-retry:not(.ready) { opacity: 0.35; pointer-events: none; }
+.go-retry.ready { animation: goPulse 1.6s ease-in-out infinite; }
+@keyframes goPulse {
+  0%,100% { box-shadow: 0 0 0 rgba(255,211,106,0); background: rgba(255,211,106,0.06); }
+  50%      { box-shadow: 0 0 26px rgba(255,211,106,0.35); background: rgba(255,211,106,0.12); }
+}
+.go-retry.ready:hover { transform: translateY(-2px); }
+.go-hint { opacity: 0.7; }
+

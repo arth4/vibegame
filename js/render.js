@@ -3037,6 +3037,29 @@ export class Renderer {
         ctx.beginPath(); ctx.arc(x, y, sr, 0, TAU); ctx.stroke();
         continue;
       }
+      if (p.pursuit) {
+        // b59.41 (the room-verbs): THE HUNTERS — the cave's eyes. A hard
+        // red body with a dark pupil (an EYE, not a bullet — it has
+        // intent), a hot halo, and a short motion TRAIL: the trail shows
+        // where it's been, so the turn is readable before it arrives.
+        const pr = Math.max(3.5, r * S);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = withAlpha(pc, 0.35);
+        ctx.lineWidth = Math.max(1.5, pr * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(sx(p.x - p.vx * 0.14), sy(p.y - p.vy * 0.14));
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        this.glow(x, y, pr * 3.2, pc, 0.9);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = withAlpha(pc, 0.92);
+        ctx.beginPath(); ctx.arc(x, y, pr, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(28,0,10,0.85)';
+        ctx.beginPath(); ctx.arc(x, y, pr * 0.52, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.beginPath(); ctx.arc(x - pr * 0.22, y - pr * 0.28, pr * 0.2, 0, TAU); ctx.fill();
+        continue;
+      }
       this.glow(x, y, r * 3.2, pc, 0.85);
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = withAlpha(pc, 0.55);
@@ -3077,6 +3100,18 @@ export class Renderer {
       ctx.strokeStyle = withAlpha('#ff5252', Math.max(0, 1 - 0.7 * sw.r / sw.max) * 0.8); // floor 0.24: a player at the zone edge must still see the wave arrive
       ctx.lineWidth = Math.max(2, 10 * S);
       ctx.beginPath(); ctx.arc(sx(sw.x), sy(sw.y), Math.max(1, sw.r * S), 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // b59.41 (the room-verbs): THE HEARTBEAT's wave — a WORLD hazard draw
+    // like the shockwave (it can outlive its caster). A touch wider band:
+    // this is the room's pulse, not a slap.
+    const hw = g.heartWave;
+    if (hw) {
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#ff7a4d', Math.max(0, 1 - 0.65 * hw.r / hw.max) * 0.85);
+      ctx.lineWidth = Math.max(3, 16 * S);
+      ctx.beginPath(); ctx.arc(sx(hw.x), sy(hw.y), Math.max(1, hw.r * S), 0, TAU); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -5406,46 +5441,84 @@ export class Renderer {
             ctx.beginPath(); ctx.arc(bx, by - h - 2 * S, (2 + 3 * u) * S, 0, TAU); ctx.fill();
           }
         }
-        // b59.37: the base pool's moving zones — the slab, the floor
-        // fields, the lunge trail. The universal red hazard code carries
-        // all three (a Warden telegraph is always red; white = the last
-        // call).
-        if (e.sweep) {
+        // b59.37: the base pool's zones — the drops, the floor fields,
+        // the lunge trail. The universal red hazard code carries them
+        // all (a Warden telegraph is always red; white = the last call).
+        if (e.drops) {
+          // b59.41: THE CAVE DROPS — a scorch disc under your feet with a
+          // pie-clock fuse (the answer: walk out). The pie DRAINS as the
+          // fuse runs (the field's visual language); the burn is white-hot.
           const sw = CFG.warden.acts.sweep;
-          const s = e.sweep;
-          const x0 = sx(s.x - s.size / 2), x1 = sx(s.x + s.size / 2);
-          const y0 = sy(s.y - s.size / 2), y1 = sy(s.y + s.size / 2);
-          const mark = e.state === 'sweepMark';
-          const glid = e.state === 'sweepGlide';
-          const flash = e.state === 'sweepFlash';
-          const fl = flash ? 1 - Math.max(0, e.stateT) / sw.flash : 0; // 0→1 across the flare
-          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * (mark ? 6 : 10));
-          // the slab body: faint while marked, a bit more present while
-          // it crosses, WHITE-HOT on the flash (the last call is bright).
-          ctx.fillStyle = withAlpha(flash ? '#ffd7d7' : '#ff5252',
-            (mark ? 0.05 + 0.05 * pulse : glid ? 0.09 : 0.12 + 0.30 * fl) * ph);
-          ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-          ctx.strokeStyle = withAlpha(flash ? '#ffffff' : '#ff5252',
-            (mark ? 0.30 + 0.30 * pulse : glid ? 0.55 : 0.6 + 0.4 * fl) * ph);
-          ctx.lineWidth = Math.max(1, (flash ? 4 : 2.5) * S);
-          ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-          // the direction: a chevron on the LEADING edge — the slab is
-          // going THAT way, and it stops and DETONATES.
-          if (mark || glid) {
-            const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
-            let ex, ey;
-            if (Math.abs(s.dx) > Math.abs(s.dy)) { ex = s.dx > 0 ? x1 : x0; ey = cym; }
-            else { ex = cxm; ey = s.dy > 0 ? y1 : y0; }
-            const cz = 10 * S;
-            const dirAng = Math.atan2(s.dy, s.dx);
-            ctx.strokeStyle = withAlpha('#ff8a8a', (0.5 + 0.4 * pulse) * ph);
+          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * 8);
+          for (const d of e.drops) {
+            const zx = sx(d.x), zy = sy(d.y), zr = d.size / 2 * S;
+            if (!d.live) continue;
+            if (d.done) {
+              if (d.popT > 0) { // the burn: white-hot, fading fast
+                const u = 1 - Math.max(0, d.popT) / sw.flash;
+                ctx.fillStyle = withAlpha('#ffffff', (0.45 * (1 - u)) * ph);
+                ctx.beginPath(); ctx.arc(zx, zy, zr * (0.9 + 0.15 * u), 0, TAU); ctx.fill();
+              }
+              continue;
+            }
+            const frac = Math.max(0, Math.min(1, 1 - d.t / sw.fuse)); // 1→0 as the fuse burns
+            ctx.fillStyle = withAlpha('#ff5252', (0.07 + 0.10 * (1 - frac)) * ph);
+            ctx.beginPath(); ctx.arc(zx, zy, zr, 0, TAU); ctx.fill();
+            ctx.strokeStyle = withAlpha('#ff5252', (0.40 + 0.30 * (1 - frac)) * ph);
             ctx.lineWidth = Math.max(1, 2.5 * S);
+            ctx.beginPath(); ctx.arc(zx, zy, zr, 0, TAU); ctx.stroke();
+            // the pie clock: it DRAINS — you can see exactly how long you have
+            ctx.strokeStyle = withAlpha('#ffe9b0', 0.85 * ph);
+            ctx.lineWidth = Math.max(1, 3 * S);
             ctx.beginPath();
-            ctx.moveTo(ex + Math.cos(dirAng + 2.6) * cz, ey + Math.sin(dirAng + 2.6) * cz);
-            ctx.lineTo(ex + Math.cos(dirAng) * cz * 1.6, ey + Math.sin(dirAng) * cz * 1.6);
-            ctx.lineTo(ex + Math.cos(dirAng - 2.6) * cz, ey + Math.sin(dirAng - 2.6) * cz);
+            ctx.arc(zx, zy, zr * 0.78, -Math.PI / 2, -Math.PI / 2 + TAU * frac, false);
             ctx.stroke();
           }
+        }
+        if (e.seam) {
+          // b59.41 (the room-verbs): THE CAVE CUTS — a full-arena seam at
+          // your position. Mark: a dashed charging line with a faint band
+          // (the cross is a run TOWARD or AWAY from the Warden). Flash:
+          // the band burns white-hot for 0.35s. The line is the read — it
+          // is long, straight, and it is where you are standing.
+          const sm = e.seam;
+          const a1 = e.state === 'seamMark';
+          const f1 = e.state === 'seamFlash';
+          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * (a1 ? 8 : 16));
+          const X1 = sx(sm.x1), Y1 = sy(sm.y1), X2 = sx(sm.x2), Y2 = sy(sm.y2);
+          // the danger band (the width that hurts)
+          const bw = Math.max(2, sm.w * S);
+          ctx.fillStyle = withAlpha(f1 ? '#ffd7d7' : '#ff5252', (a1 ? 0.06 + 0.06 * pulse : 0.30) * ph);
+          ctx.strokeStyle = withAlpha(f1 ? '#ffffff' : '#ff5252', (a1 ? 0.35 + 0.35 * pulse : 0.95) * ph);
+          ctx.lineCap = 'round';
+          ctx.lineWidth = bw;
+          ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
+          // the charge line on top: dashed while marked, solid on the flash
+          if (a1) {
+            ctx.setLineDash([12 * S, 10 * S]);
+            ctx.lineWidth = Math.max(1, 2.5 * S);
+            ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.lineCap = 'butt';
+        }
+        if (e.heartC) {
+          // b59.41 (the room-verbs): THE HEARTBEAT's tell — a ring grows
+          // on the room's CENTER, reaching its final radius exactly when
+          // the wave fires. The mark IS the countdown; the answer is
+          // "be on the rim when it beats."
+          const ht = CFG.warden.acts.heart;
+          const u = 1 - Math.max(0, e.stateT) / ht.mark; // 0→1 across the mark
+          const hr = u * e.heartMax;
+          const hx = sx(e.heartC.x), hy = sy(e.heartC.y);
+          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * 10);
+          ctx.fillStyle = withAlpha('#ff7a4d', (0.04 + 0.05 * u) * ph);
+          ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, hr * S), 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#ff7a4d', (0.4 + 0.45 * pulse) * ph);
+          ctx.lineWidth = Math.max(1.5, 3 * S);
+          ctx.setLineDash([14 * S, 12 * S]);
+          ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, hr * S), 0, TAU); ctx.stroke();
+          ctx.setLineDash([]);
         }
         if (e.fieldZones) {
           const fd = CFG.warden.acts.field;

@@ -23,35 +23,35 @@ export function spawnBatch(rate) {
   return 1 + (rate > 2 ? 1 : 0) + (rate > 3 ? 1 : 0) + (rate > 4.5 ? 1 : 0);
 }
 
-// Difficulty multipliers for the current depth + elapsed time.
-export function depthScale(depth, time) {
-  const t = time / 60; // minutes
+// Difficulty multipliers for the current depth — and ONLY the depth.
+// b59.36 (player, device: "might be too steep" → "remove the minutes term,
+// just go off depth") took the time creep off the HP line, but speed,
+// damage and spawn rate kept theirs — so a lingerer's bodies were faster,
+// harder and denser the longer the run lived, no matter where they stood.
+// b59.41 (player: "Didn't I say to remove the minutes coefficient?"):
+// the call now holds for ALL FOUR dials. What you fight is a function of
+// WHERE you are, period — a slow player at depth 5 fights depth-5 bodies.
+// Within-level pressure comes from the rhythm envelope (quiet/surge/
+// siege/hold), not from the clock. (Creature UNLOCKS in pickKind/siegeKind
+// still key on run time — that's variety, new kinds arriving, not difficulty.)
+export function depthScale(depth) {
   return {
-    // b59.36 (player, device: "might be too steep" — then, on the curve:
-    // "remove the minutes term, just go off depth"). Swarm HP is now a pure
-    // depth ladder: +0.6 per depth, no time creep. The old curve stacked a
-    // 0.45/min term on top of the 0.55/depth step, so by 15 minutes in,
-    // TIME outgrew DEPTH (a slow player at depth 5 was fighting depth-15
-    // bodies without having descended — and a lingerer paid forever).
-    // Depth-only: what you're fighting is a function of WHERE you are,
-    // period. +0.6 ≈ half the old effective per-depth growth (0.55 + the
-    // ~0.68 the minute term added every 90s descent): d2 = 1.6× (was 2.2×
-    // — the old first-descent cliff), d10 = 6.4× (was ~12×), d20 = 12.4×
-    // (was ~24×). The Warden keeps its own exponential (7500 × 1.5^d) —
-    // the boss curve was tuned separately and stays.
+    // Swarm HP ladder (b59.36): +0.6/depth ≈ half the old effective
+    // per-depth growth: d2 = 1.6×, d10 = 6.4×, d20 = 12.4× (was ~2.2×/
+    // ~12×/~24× with the minutes term). The Warden keeps its own HP curve
+    // (the hpEarly table, b59.41) — the boss is tuned separately.
     hp: 1 + (depth - 1) * 0.6,
-    speed: 1 + (depth - 1) * 0.06 + t * 0.04,
-    dmg: 1 + (depth - 1) * 0.3 + t * 0.22,
-    // b59.27 (player, device): the 1→2 descent felt like a cliff. The
-    // per-level rate step was +0.45 — halved to +0.35 here, and the batch
-    // step below goes 1→2→3→4 instead of 1→3→4, so the descent lands as
-    // a 2× batch step at most, not a 3× one. b59.30 (player, device):
-    // "the increase in creatures per level is still too extreme — maybe
-    // quarter it." The DEPTH term is quartered again: 0.35 → 0.0875. The
-    // per-level step now shortens the interval by ~8% and only nudges the
-    // batch dial — the arrival ramp within a level (the t*0.5 time term)
-    // does the real work, so a descent no longer reads as "more things".
-    rate: 1 + (depth - 1) * 0.0875 + t * 0.5,
+    // Speed/damage: the old +0.04/min and +0.22/min creep is GONE (b59.41,
+    // the depth-only call held for every dial): a depth-5 fight is the
+    // same fight at minute 3 or minute 20.
+    speed: 1 + (depth - 1) * 0.06,
+    dmg: 1 + (depth - 1) * 0.3,
+    // b59.27/b59.30 (player, device): the per-depth rate step was quartered
+    // twice (0.45 → 0.35 → 0.0875) — a descent must not read as "more
+    // things". The +0.5/min arrival ramp that did the within-level work is
+    // gone too (b59.41, same call): the rhythm envelope (quiet/surge/
+    // siege/hold) + the 50-body cap now own the pressure shape.
+    rate: 1 + (depth - 1) * 0.0875,
   };
 }
 
@@ -243,6 +243,20 @@ export function wardenPhasePlan(depth) {
   return { count: pc, ths: Array.from({ length: pc - 1 }, (_, i) => (pc - 1 - i) / pc) };
 }
 
+// b59.41 (device: "Wardens 2, 3 and 4 die too quickly"): the Warden HP
+// curve as a pure function — depths 1-4 run the explicit table (the early
+// gates are events, not footnotes: the player's multiplicative build
+// outran the old 1.5^(d-1) there), and depth 5+ continues the ×1.5 growth
+// from the d4 value. The whole curve rises; the late game doesn't dip.
+// (The c.hp base is the table's d1.) Exported so smoke tests the REAL
+// derivation, the way wardenPhasePlan is tested.
+export function wardenHp(depth) {
+  const HE = CFG.warden.hpEarly;
+  return depth <= HE.length
+    ? HE[depth - 1]
+    : HE[HE.length - 1] * Math.pow(CFG.warden.hpGrowth, depth - HE.length);
+}
+
 function spawnWarden(game) {
   const c = CFG.creatures.warden;
   const a = rand(0, TAU);
@@ -250,7 +264,7 @@ function spawnWarden(game) {
   const y = game.player.y + Math.sin(a) * game.spawnRadius;
   const e = makeEnemy('warden', x, y, 1);
   e.arch = Math.min(3, Math.ceil(game.depth / 3)); // A1 d1-3, A2 d4-6, A3 d7+ — each archetype adds one verb (FE variety)
-  e.hp = c.hp * Math.pow(CFG.warden.hpGrowth, game.depth - 1); // exponential: see config comment
+  e.hp = wardenHp(game.depth); // b59.41: the table + continued growth (see wardenHp)
   e.maxHp = e.hp;
   e.speed = c.speed * game.depthScale.speed;
   e.dmg = c.dmg * game.depthScale.dmg;

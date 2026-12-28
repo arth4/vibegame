@@ -117,14 +117,21 @@ export const MUTATIONS = [
     passive: true,
   },
   {
+    // b59.41 (device: "the powerup that gives you lifesteal is way too
+    // powerful"): the damage-heal was a damage amplifier wearing a heal
+    // costume — every hit dealt was a hit recovered, and crits/finishers
+    // multiplied the drain. Now it heals OFF THE LIGHT: +1 HP per mote
+    // collected (+1 per level). Motes are the game's movement economy —
+    // the card pays for the same walking the run already demands, and a
+    // shot that misses heals nothing.
     id: 'leech', name: 'Sap', icon: '⌬', max: 10, tint: '#d0fbb6', hue: 214,
-    desc: 'Heal 8% of the damage you deal.',
-    up: 'Lifesteal +8%.',
-    apply: (g) => { g.player.stats.lifesteal += 0.08; },
+    desc: 'Motes you collect heal you: +1 HP each.',
+    up: '+1 HP per mote per level.',
+    apply: (g) => { g.player.stats.moteHeal += 1; },
     apex: [
-      { id: 'drain', name: 'Drain', desc: '+40% lifesteal.', apply: (g) => { g.player.stats.lifesteal += 0.4; } },
-      { id: 'thirst', name: 'Thirst', desc: 'The lower your HP, the deeper you drain (up to ×4 at empty).', apply: () => {} },
-      { id: 'heartseed', name: 'Blood Debt', desc: 'Below half HP: your lifesteal is doubled.', apply: () => {} },
+      { id: 'drain', name: 'Drain', desc: '+2 HP per collected mote.', apply: (g) => { g.player.stats.moteHeal += 2; } },
+      { id: 'thirst', name: 'Thirst', desc: 'The lower your HP, the more motes heal you (up to ×4 at empty).', apply: () => {} },
+      { id: 'heartseed', name: 'Blood Debt', desc: 'Below half HP: mote healing is doubled.', apply: () => {} },
     ],
   },
   {

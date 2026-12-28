@@ -68,7 +68,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.40</div>
+      <div class="build-tag">b59.41</div>
     </div>
   </div>
 
@@ -88,9 +88,15 @@ export function createUI(root, game) {
   <!-- THE DEEP OFFERS (R37, b59.31 recurring): every 4th Warden kill —
        three of the not-yet-held deep cards, or a pass. Different voice
        from EVOLVE — the cave's gift, not your growth. -->
+  <!-- b59.41 (player): THE DEEP OFFERS is an EVENT, not a card screen —
+       dark and gothic and bold: a near-black violet field, one pale
+               heavy title, cards that are the brightest things on screen, and
+        the deep's own minor-third voice when it speaks (audio 'deep').
+       Nothing on it looks like EVOLVE. -->
   <div id="deepchoice" class="overlay hidden">
-    <h2>THE DEEP OFFERS</h2>
-    <p class="lsub">take one — or pass <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
+    <div class="deep-halo"></div>
+    <h2 class="deep-title">THE DEEP OFFERS</h2>
+    <p class="lsub deep-sub">the deep opens its hand — take one, or pass <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
     <div class="cards deepcards"></div>
   </div>
 
@@ -100,7 +106,11 @@ export function createUI(root, game) {
     <div id="go-dims" class="go-dims"></div>
     <div id="go-path" class="go-path"></div>
     <div class="stats"></div>
-    <div class="cta">CLICK or press <b>ENTER</b> to descend again</div>
+    <!-- b59.41 (device: a tap in the death's middle skipped the end
+         screen): the end screen is a MOMENT, not a door — it waits out
+         the death, and the retry is its own button (or ENTER). -->
+    <button id="go-retry" class="go-retry">DESCEND AGAIN</button>
+    <div class="cta go-hint">or press <b>ENTER</b></div>
     <button id="fs-btn-over" class="fs-btn">&#9974; FULLSCREEN</button>
   </div>
   `;

@@ -845,14 +845,22 @@ export const CFG = {
     // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
     // was dead — no consumer; the comment carries the meaning now.)
     spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 },
-    warden:  { hp: 7500, speed: 120, dmg: 26, radius: 40, xp: 40, color: '#ff5252', boss: true }, // R59.15 (device: "it died very quickly" + FE): base 5000 → 7500 — the early gate must be an event you can READ, not a footnote (only early fights lengthen). b59.36 (player, device: "wardens don't feel like a threat"): dmg 22 → 26 — a hit must COST
+    warden:  { hp: 7500, speed: 120, dmg: 26, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): dmg 22 → 26 — a hit must COST
   },
 
   warden: {
-    hpGrowth: 1.5,       // Warden hp = base(7500) × 1.5^(depth-1): exponential, so the fight stays a
-                         // constant-size event against multiplicative builds (linear can't win
-                         // that race — measured). R59.15 raised the base (5000 → 7500): the early
-                         // gates are events you learn, the late ones don't shrink.
+    hpGrowth: 1.5,       // d5+ continuation factor for wardenHp (director.js): depths 1-4 run the
+                         // explicit table below, depth 5+ continues ×1.5 from the d4 value — the fight can't win
+                         // stays a constant-size event against multiplicative builds (linear
+                         // can’t win that race — measured).
+    // b59.41 (device: "Wardens 2, 3 and 4 die too quickly"): the early
+    // fights are FLAT against a multiplicative build - by depth 4 the
+    // player's damage has grown ~4x but the Warden's hp only 3.4x, so the
+    // gate stops being an event. Depth 1-4 now run an explicit table
+    // (d1 unchanged: the FE b59.15 first gate stays the learnable one),
+    // and depth 5+ continues the x1.5 growth from the d4 value - the
+    // whole curve rises, the late game doesn't dip.
+    hpEarly: [7500, 15000, 24000, 34000],
     // b59.36 (player, device: "wardens don't feel like a threat — very easy
     // to dodge"): the read window tightens and the arrival is faster. The
     // fairness contract holds — the tell is still visible from frame one and
@@ -905,10 +913,20 @@ export const CFG = {
     // moving zones sit out the longest. Together they are the pressure
     // dial: shorter rest = a tighter fight, longer cooldowns = more
     // variety between hits.
-    rest: { min: 1.6, max: 2.6 },
+    // b59.41 (device: "less time between attacks, not affecting individual
+    // ability cooldowns"): the chase interval between verbs drops ~30% —
+    // the verbs sit out their OWN cooldowns unchanged (sweep 6s, field 7s,
+    // signatures 8-10s), but the gaps between them are shorter, so the
+    // fight presses harder without changing any single move's cadence.
+    rest: { min: 1.1, max: 1.9 },
     cooldowns: {
       charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, phase: 3.5,
       sweep: 6.0, field: 7.0, echo: 5.0,
+      // b59.41 (device: the kiting-range complaint) — the room-verbs:
+      // seam 6.5 / pursuit 5.5 / heart 7.5. They land on you from anywhere
+      // in the arena, so their cooldowns sit with the base zones, under the
+      // world signatures (8-10s still outrank them).
+      seam: 6.5, pursuit: 5.5, heart: 7.5,
       // b59.38 (player): the signature-lead system - the Warden leads with
       // the highest-cooldown move it's allowed in that phase, and runs the
       // weighted pool until it's back. Strong moves are balanced by LONGER
@@ -967,9 +985,16 @@ export const CFG = {
       // one and a reader has a clean answer (leave the slab, triage the
       // field, keep moving off the trail). All three are the shape the old
       // menu lacked — a MOVING ZONE (nothing before was a zone that moved).
-      sweep: { weight: 0.14, minPhase: 1, mark: 0.8, speedMul: 0.85, sizeMul: 0.55, flash: 0.5, dmgMul: 1.8 }, // THE CAVE SWEEPS — a big slab appears at the arena's far edge (aimed at where you ARE — the aim-lock grammar), glides across the room over ~1.9s (safe to ride — the glide is the cross window), flares 0.5s, and DETONATES where it stopped (1.8× the tier dmg). Full tell 3.2s vs a sub-1s clear
+      sweep: { weight: 0.14, minPhase: 1, fuse: 2.0, sizeMul: 0.55, flash: 0.5, dmgMul: 1.8, n: 3, nPhase: 3, stagger: 0.35 }, // THE CAVE DROPS (b59.41 player: "the slab — I'd rather it just appear under you and give you time to move out") — a scorch disc appears UNDER YOUR FEET with a pie-clock fuse (2.0s — the answer is to walk out of it), flares white-hot 0.5s, and DETONATES (1.8× the tier dmg, one hit). From phase 3 (the "desperate" tier) it drops n in QUICK SUCCESSION at where you KEEP being — staggered, so the cave remembers and you can only leave one at a time
       field: { weight: 0.14, minPhase: 2, slam: 0.6, n: 5, r: 65, first: 1.0, step: 0.45, dmgMul: 1.2 }, // THE CAVE SETS THE FLOOR — a 0.6s press, then five zones pop up scattered across the arena, each with its own pie-clock countdown; the one NEAREST you ticks out first (1.0s), the farthest 2.8s. Triage: you can't leave all five at once — the order is written on the floor
       echo:  { weight: 0.14, minPhase: 3, telegraph: 0.7, n: 4, r: 55, first: 0.7, step: 0.4, dmgMul: 1.0 }, // THE CAVE REMEMBERS — a normal charge (a 0.7s tell, the base lunge) that PLANTS its path: four zones stay on the lunge line and pop staggered after it ends. Crossing the line to dodge is fine; lingering on it is the tax
+      // b59.41 (device: "a lot of the warden attacks rely on the player being
+      // nearby… the player is kiting at maximum range") — the ROOM-VERBS:
+      // three moves that land on you from anywhere in the arena. None of
+      // them care how far you stand; all of them are told from frame one.
+      seam:  { weight: 0.16, minPhase: 1, mark: 1.0, flash: 0.35, width: 34, dmgMul: 1.3 }, // THE CAVE CUTS — a full-arena line locks at YOUR position (perpendicular to the room-center→you axis: the cross is a run toward or away from the center). 1.0s tell, then the seam flashes 0.35s. Kiting at max range, it still lands on you
+      pursuit: { weight: 0.16, minPhase: 1, n: 3, stagger: 0.35, speed: 195, turn: 2.4, life: 6.0, radius: 18, dmgMul: 0.9 }, // THE CAVE SENDS HUNTERS — three slow homing orbs leave the Warden and chase YOU. 195px/s against your 290 — outrunnable in a straight line, but they turn (2.4 rad/s) and the arena rim is a wall, so a long kite gets caught. 6s life: the hunters fade if you never turn
+      heart: { weight: 0.14, minPhase: 2, mark: 1.4, speed: 420, dmgMul: 1.4 }, // THE HEARTBEAT — a 1.4s ring grows on the room's CENTER, then a mega-shockwave expands out (radius past the rim). Standing in the middle of the fight is the trap: the answer is to be on the rim when it beats
       // --- b59.38 (player: "all wardens should have their own move unique to
       // the theme... those that already have one but it's too subtle replace
       // with something truly unique") -------------------------------
