@@ -3442,6 +3442,21 @@ function checkState(g) {
     assert(sting.length === cl.stingN && Math.abs(sting[0].dmg - w.dmg * cl.stingDmg) < 0.01,
       `X: cloak — the sting fires on the spot (${sting.length}-shot, ${sting[0].dmg.toFixed(1)})`);
     assert(w.state === 'chase', 'X: cloak — the fight resumes from the new position');
+    // b59.62 (device: "indicate where the warden will reappear"): through
+    // the REAL roll the mark locks at the vanish, and the reappearance
+    // honors the mark — not the player's live position.
+    gx();
+    p.invuln = 1; // the sting may find the standing player; the read is position, not pain
+    const w3 = boss(px - 400, py, 1);
+    w3.state = 'chase'; w3.stateT = 0; w3.cds = {};
+    step();
+    assert(w3.state === 'cloak', `X: b59.62 — the abyss signature leads the fight (${w3.state})`);
+    assert(w3.cloakX !== undefined && Math.abs(w3.cloakX - (px + cl.gap)) < 1e-9 && Math.abs(w3.cloakY - py) < 1e-9,
+      `X: b59.62 — the reappearance mark LOCKS at the vanish (behind the player: ${w3.cloakX?.toFixed(1)}, ${w3.cloakY?.toFixed(1)})`);
+    p.x = px + 300; // the reader RUNS during the vanish
+    run(w3, 'cloak', Math.ceil(cl.vanish * 60) + 4);
+    assert(Math.abs(w3.x - (px + cl.gap)) < 1 && Math.abs(w3.y - py) < 1,
+      `X: b59.62 — the reappearance HONORS the mark (${w3.x.toFixed(0)},${w3.y.toFixed(0)} — the mark does not follow the player)`);
   }
 
   // --- inkwell: THE BLEED — the blot lands and SLOWSLY SPREADS --------

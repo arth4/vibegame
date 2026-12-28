@@ -696,9 +696,19 @@ function updateWarden(e, game, dt, ang) {
           // e.state === 'cloak' — the game.js shot/aim skips) and
           // reappears behind the player. The sting fires from the
           // new position.
+          // b59.62 (device: "should indicate where the warden will
+          // reappear, not just have it suddenly pop onto you"): the
+          // reappearance point is LOCKED at the vanish and telegraphed
+          // for the whole vanish window (render.js draws the mark) —
+          // the same mark-then-strike contract as the bleed / nest /
+          // seam, instead of a silent teleport onto the live player.
           const cl = CFG.warden.acts.cloak;
           e.state = 'cloak';
           e.stateT = cl.vanish;
+          const kdx = e.x - p.x, kdy = e.y - p.y;
+          const kd = Math.hypot(kdx, kdy) || 1;
+          e.cloakX = p.x - (kdx / kd) * cl.gap;
+          e.cloakY = p.y - (kdy / kd) * cl.gap;
           game.audio.play('phase');
         }
         else if (k === 'bleed') {
@@ -1650,16 +1660,23 @@ function updateWarden(e, game, dt, ang) {
   if (e.state === 'cloak') {
     // THE CLOAK — the Deep One is GONE (untargetable: the body fades
     // out in the render, shots pass through in game.js). When the
-    // vanish runs out it reappears BEHIND the player and stings.
+    // vanish runs out it reappears at its MARKED point (b59.62: locked
+    // at the vanish, telegraphed the whole time) and stings. The
+    // fallback (no mark — forced state in tests) keeps the old
+    // live-behind-the-player resolution.
     const cl = CFG.warden.acts.cloak;
     if (e.stateT <= 0) {
-      const dx = e.x - p.x, dy = e.y - p.y;
-      const d = Math.hypot(dx, dy) || 1;
       const ox = e.x, oy = e.y;
-      // behind the player = the far side of them from where the Deep One
-      // was (the player is looking at the threat; its back is the far side).
-      e.x = p.x - (dx / d) * cl.gap;
-      e.y = p.y - (dy / d) * cl.gap;
+      if (e.cloakX !== undefined) {
+        e.x = e.cloakX; e.y = e.cloakY;
+      } else {
+        const dx = e.x - p.x, dy = e.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        // behind the player = the far side of them from where the Deep One
+        // was (the player is looking at the threat; its back is the far side).
+        e.x = p.x - (dx / d) * cl.gap;
+        e.y = p.y - (dy / d) * cl.gap;
+      }
       spawnParticle(game, ox, oy, '#7a86a8', 10, 110, 0.5); // the fade-out settles
       burst(game, e.x, e.y, e.color, 12, 150, 0.5);          // the reappearance
       game.addShake(6);

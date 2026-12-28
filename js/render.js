@@ -5818,6 +5818,19 @@ export class Renderer {
         ctx.strokeStyle = withAlpha('#7a86a8', (0.5 * (1 - u)) * ph);
         ctx.lineWidth = Math.max(1, 2.5 * S);
         ctx.beginPath(); ctx.arc(x, y, r * (1 + 1.6 * u) * S, 0, TAU); ctx.stroke();
+        // b59.62 (device: "indicate where the warden will reappear"):
+        // the mark at the LOCKED reappearance point. The angler's
+        // identity is its LURE light — a dim pool of its threat colour
+        // where it will come back, brightening as the vanish runs out,
+        // with a ring closing in on it. Watch the light, leave the spot.
+        if (e.cloakX !== undefined) {
+          const mx = sx(e.cloakX), my = sy(e.cloakY);
+          ctx.fillStyle = withAlpha(e.color, (0.08 + 0.16 * u) * ph);
+          ctx.beginPath(); ctx.arc(mx, my, (20 + 30 * u) * S, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha(e.color, (0.4 + 0.5 * u) * ph);
+          ctx.lineWidth = Math.max(1, 2.5 * S);
+          ctx.beginPath(); ctx.arc(mx, my, (14 + 30 * (1 - u)) * S, 0, TAU); ctx.stroke();
+        }
       }
       if (e.pinballs) {
         // THE GUMDROP PINBALL — three candy bodies (a gumdrop: a soft
