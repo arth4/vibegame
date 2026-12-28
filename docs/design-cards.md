@@ -38,58 +38,153 @@ Second Wind revives at 50% + 5%/level.)
 
 ---
 
-## Part 2 — the ten new cards (each max 10, 3-way apex at 10)
+## Part 2 — the deck as shipped (player convergence: passive tier + new actives + deep)
 
-Each new card owns a lane the 26-card pool never had. Levels 1–9 scale one lever;
-the three apexes branch it in *different directions*, each built to compound a
-specific build. (Exact per-level numbers + sim hooks are finalised against the
-stat-consumption map; the identities and the three apex directions below are the
-design.)
+The FE called Hyper Rounds and Swift Stride filler (shot speed unfeelable in an
+auto-aim game; move speed a low-signal stat). The player's call: **cut them and
+replace with two new ideas, and add a PASSIVE TIER for the pure-stat lanes.**
+A later pass in the same build: the dash cooldown **doubled** (0.9 → 1.8 s), a
+**Coolant** passive was added to buy it back, the old cooldown active (Swift
+Phase) became a dash-POWER active (**Blade Dash**), and **Nova Step** (dash
+detonates) joined the deep's offer as a fourth max-1 card.
 
-1. **Mote Call** — *economy*: +40px mote pull range per level.
-   Apex: **Vacuum** (pulled motes give +25% XP) / **Streak Magnet** (chained
-   pickups within 1s grow your pull range) / **Harvest** (pulled motes also feed
-   +1 glow).
-2. **Slow Mending** — *sustain*: +1 HP/s per level.
-   Apex: **Battlefield Mending** (×2 regen while OVERDRIVE) / **Feast** (kills heal
-   5 instantly) / **Last Ditch** (below 30% HP, regen ×3).
-3. **Swift Stride** — *mobility*: +6% move speed per level.
-   Apex: **Weave** (your Slipstream wake doubles the Stride bonus) / **Afterburner**
-   (+50% move speed for 0.5s after a kill) / **Danger Speed** (the bonus doubles
-   while a creature is within 60px).
-4. **Hyper Rounds** — *projectile tempo*: +12% shot speed per level.
-   Apex: **Mach** (shots pierce +1) / **Longshot Feed** (your Long Shot distance
-   scaling ×2 — fast shots fly far, the pair compound) / **Sprint Shot** (1s after
-   dashing, shots fire at +100% speed).
-5. **Executioner** — *crit power*: +50% crit damage per level (200% → 650%).
-   Apex: **Overclock** (+15% crit chance while OVERDRIVE) / **Reaper** (crits also
-   apply Finisher's wounded bonus again) / **Stun** (crits stun the target 0.3s).
-6. **Ablative Plating** — *damage reduction*: −6% damage taken per level.
-   Apex: **Shard** (absorbed hits reflect 20% back) / **Second Skin** (Plating
-   doubles while a Ward is up) / **Molten Core** (below 25% HP, +15% Plating and
-   you scorch attackers).
-7. **Knowledge Hoard** — *meta-economy*: +8% XP per level.
-   Apex: **Compound** (each level-up you take grants +2% XP permanently) /
-   **Overstudy** (+25% XP while OVERDRIVE) / **Echo** (5s after a level-up, XP ×3).
-8. **Glow Capacitor** — *meter fuel*: +15% glow from kills per level.
-   Apex: **Supercharge** (glow gain ×2 while OVERDRIVE) / **Bank** (+20 glow cap) /
-   **Feed** (while OVERDRIVE, your glow heals 1 HP/s).
-9. **Repulsor Rounds** — *control*: shots push creatures back, more per level.
-   Apex: **Bulldoze** (×2 knockback on tanks) / **Riot** (0.5s after a kill, knockback
-   ×3) / **Skitter** (a knocked creature that slams a wall takes splash damage).
-10. **Kill Momentum** — *rhythm*: +4% damage per recent-kill stack (max 10, stacks
-    decay in 2s).
-    Apex: **Frenzy** (at max stacks: +25% firing rate for 3s) / **Berserk** (at max
-    stacks: take 20% less damage for 3s) / **Echo Kill** (when the stacks fall, the
-    lost damage detonates in a ring around you).
+### The passive tier (max 5, no branch)
+
+Pure-stat cards. Same per-level step as the old active, but the ceiling is 5 and
+there is no apex: a safe pick you can max in five that never commits. **The cap
+is the power cut** — the FE/QA probe showed halved steps break the mid-run
+pressure curve (a "skilled" bot drowned at max-concurrent 87). Mote Call is the
+one lane the player explicitly sized down ("half the starting point"): +20px.
+Coolant is additive: −10% of the (doubled) base per level, so five levels buy
+the classic 0.9 s back exactly.
+
+| id | lane | step | max |
+|---|---|---|---|
+| rapid | firing rate | +20% | 5 |
+| stride | move speed | +6% | 5 |
+| bulwark | max HP | +25% (+10), heal 25 | 5 |
+| motecall | mote pull | +20px | 5 |
+| coolant | dash cooldown | −10% (of the 1.8 s base) | 5 |
+
+### The new actives (max 10, 3-way apex)
+
+1. **Seismic Dash** (`seismic`) — *the dash as ground control*: dashing sends a
+   shockwave — creatures within 120px (+8px/lvl) take 1× shot damage and are
+   slowed 35% (+2%/lvl) for 1s. Apex: **Stomp** (the wave stuns 0.35s) /
+   **Shatter** (×2 damage to creatures inside your Gravity Wells, `needs: well`)
+   / **Tremor** (each wave hit stacks +10% damage taken, up to 3, 2s — the mark
+   is drawn as ground-crack arcs).
+2. **Bloodfurnace** (`furnace`) — *HP as a fuel gauge*: below half HP, +12%/lvl
+   damage, scaled by how low you are (full at empty). The risk build the pool
+   never had. Apex: **Gambit** (while lit, kills heal 4) / **Ember Dash** (while
+   lit, the dash hits +50%) / **Last Flame** (crossing below half HP bursts 1×
+   shot damage within 100px and refunds 2 glow).
+3. **Blade Dash** (`phase`, ex-Swift Phase) — *the dash as a commit*: the dash
+   itself deals +20% damage per level (applies to the flare burn too). Apex:
+   **Rephase** (each dash: untouchable 0.4s) / **Deadly Edge** (dashes +150% vs
+   creatures below half HP — the Bleeder build's dash) / **Momentum Dash**
+   (each dash grants a Kill Momentum stack, `needs: momentum`). The old
+   cooldown apex (Blur) is gone — the lane now lives in the Coolant passive.
+
+The other expansion actives (Executioner, Ablative Plating, Knowledge Hoard,
+Glow Capacitor, Repulsor Rounds, Kill Momentum) are unchanged — see the git
+history of this file for the original ten-card draft.
+
+### The deep (b59.31, player: grown to NINE, recurring)
+
+**The mechanic changed with it.** R37's deep was once per run at the 5th
+Warden kill. b59.31 (player): the offer returns at **every 4th Warden kill**
+(4, 8, 12… — the 4, not the 5, against FE's P1 that a normal run never met
+the 5th), drawing **three of the not-yet-held cards + decline**. Owned cards
+leave the pool; with nine cards, the three offers of a long run (4/8/12)
+cover the whole set — the deep is the run's slow meta-curve.
+`CFG.deep.offerEvery: 4`; the offer is `game.deepOffer` (3 cards), decline is
+the index past the end.
+
+- **Nova Crown ❋** (`crown`) — the pulse is replaced: a nova every 1.0 s,
+  2.4× shot in 160 px (radius scales with Heavy Shot's projRadius), no
+  projectiles. The nova is `s.damage × 2.4 × streak` — damage cards, Kill
+  Momentum, OVERDRIVE and the beacon all ride it; shot count (Split),
+  pierce, crit and fire rate stop applying (fixed 1.0 s pulse, no crit:
+  "a pulse, not a shot"). The card text says the inheritance out loud
+  (b59.31 player: "does this void my bullet upgrades?" must not be a
+  question the poster has to answer). **b59.31 FE fix:** it now FEEDS the
+  drive — +1 per creature struck, cap +3 per nova (against the 5/s decay:
+  a strong engine, not the Sustained-class lock). It and Nova Step are two
+  different answers — the presence and the skill ceiling.
+- **Remembered ∞** (`remembered`) — at 0 HP with drive ≥ 20 (3×/run): shatter
+  instead of die — burn all drive, 4 s absence, re-form at half HP + 3 s
+  invuln. Gate: Last Light (50+) → Remembered (20+) → death.
+- **Undying Drive ◈** (`hardlight`) — drive never decays; kills feed +2
+  (instead of +8). The meter becomes a ledger.
+- **Nova Step ➤** (`novastep`) — your dash DETONATES, once per dash: 6× shot
+  in 200 px, knockback 800. Phased Warden is a ghost. (The burst is gated
+  once-per-dash — dashHit ticks every frame; FE round 3 caught the ungated
+  ~10×/dash.)
+- **Deadfall ❊** (`deadfall`) — every kill detonates: 2× shot in 80 px, kb
+  300. Chain kills cascade; the Warden's own death is the biggest one.
+- **Relentless ⌗** (`relentless`) — the kill-streak beacon never goes out:
+  the 2.6 s window and the hit-break are both disabled. Once lit, the
+  +50% is yours until the run ends.
+- **War Drum ⚑** (`wardrum`) — while a Warden lives: +50% damage, +25% move
+  speed (per-frame flag in the sim; damage applied centrally in
+  damageEnemy, speed in updatePlayer).
+- **Death Throes †** (`deaththroes`) — below 10% HP: +100% damage (central
+  in damageEnemy), +30% fire rate (the fire-interval factor).
+- **Trickster's Bargain ☯** (`bargain`, player idea) — the world runs on half
+  a soul: the pick halves the living field AND the player's pool (ratio
+  preserved); every creature spawned while held arrives halved (first-frame
+  hook in updateEnemy, `e.bargained` tag). Ratio-based cards (Finisher,
+  Furnace, Death Throes) read the wounded world harder; the price is a
+  shorter fuse.
 
 ### Apex system mechanics
-- Card data: `apex: [ {id, name, icon, desc, apply}, ×3 ]`, all `max: 10`.
-- `rollOptions` keeps a card in the pool until its count hits 10. Picking a card at
-  count 9 does **not** apply a 10th increment — it opens the **apex screen** (a
-  `levelup`-style pause) showing that card's three apexes.
+- Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives
+  (all `max: 10`). `needs: '<cardId>'` tags an apex whose power requires a
+  partner card (Reaper→Finisher, Longshot Feed→Long Shot, Second Skin→Ward,
+  Momentum Dash→Kill Momentum); the ASCEND screen dims + tags it only while the
+  partner is unowned (it still works if you pick the partner later).
+- `rollOptions` keeps a card in the pool until its count hits its max (10 active
+  / 5 passive). Picking an active at count 9 does **not** apply a 10th
+  increment — it opens the **apex screen**. A passive's 5th pick just applies.
 - Choosing an apex: `mutCount[id] = 10`, the apex `apply` runs, the choice is
-  recorded (`game.apex[id]`), and the level-up chain resumes. The three are
-  mutually exclusive by construction (one pick, card leaves the pool).
-- Deep's cards (Crown/Remembered/Hard Light) are untouched — they were never in the
-  level-up pool and keep their max-1 rule-inversion identity.
+  recorded (`game.apexChosen[cardId]`), and the level-up chain resumes. The three
+  are mutually exclusive by construction (one pick, card leaves the pool).
+- The ASCEND screen: permanence said out loud ("final: this card won't be
+  offered again"), the deep's dark breath as the beat (`audio 'deep'`), not the
+  routine level-up chime.
+- The deep's nine cards were never in the level-up pool and keep their max-1
+  rule-inversion identity (they are the only rule-inversions left — the pool's
+  old max-1s are max-10 now). b59.31 (player): the offer recurs at every 4th
+  Warden kill, three of the not-yet-held cards + decline.
+
+## Part 3 — FE/QA convergence (b59.31)
+
+**FE P0 — the OVERDRIVE lock.** `fever.sustained` (glow fade ×0.5) +
+`capacitor.supercharge` (glow gain ×2) made OVERDRIVE *permanent*, deleting the
+meter — the game's core tension. Sustained nerfed to "fades 25% slower" (×0.75):
+the Siren (Fever + Supercharge + Overcharge + Frenzy) stays the best OVERDRIVE
+build without becoming a standing condition.
+
+**FE P1 — text.** The `up` lines that dropped their numbers were rewritten to
+state the delta (flaredash "Burn 4px wider, glow cost −1, damage +0.25×",
+slowlight's `desc` now carries 0.08s + 0.02s/lvl, ward/scorch/lastlight/
+boomerang/slipstream/momentum the same); `crit` prints its cap.
+
+**FE P1 — third wheels re-tooled** (one flat-stat sibling per triplet became a
+synergy or identity): split/tight → **Volley Focus** (+5%/extra projectile),
+oversize/dense → **Wall Basher** (+50% vs husks), phase/drift → **Momentum Dash**
+(dash earns a Kill Momentum stack), leech/heartseed → **Blood Debt** (×2
+lifesteal below half HP), thorns/spines → **Wounding Spines** (reflection
+brands the attacker), finisher/mercy → **Clean Kill** (true-kill glow refund),
+fever/fevered → **Pyre** (shots brand while OVERDRIVE — not "big version of the
+lane").
+
+**QA fixes.** `flaredash.inferno`/`embers` were dead apexes (no sim hook) — the
+flare's damage/reach now read them; the `const dmgBoost` crash on Volley Focus;
+Momentum Dash arming the stack-expiry clock; the `needs` dim keyed on
+*unowned* (not declared); Boomerang/Twist text 25%→22.5%; Pyre/Spines brands
+own per-enemy tick flags (survive OVERDRIVE dropping); dead CFG fields removed
+(keeping `arc.mul` — `chainArc` reads it through an alias); Ward/Aegis 0.5→0.6
+(feel-check: a full-hit shield every 1.3s could free the Warden fight); Case L
+refill assertion tolerance 10s→30s (stochastic director, 1-in-5 flake).

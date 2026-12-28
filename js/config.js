@@ -36,7 +36,10 @@ export const CFG = {
   dash: {
     time: 0.16,
     speedMul: 3.2,
-    cooldown: 0.9,
+    // b59.31 (player): the base cooldown DOUBLED (0.9 → 1.8) — the dash is
+    // committed early, and the Coolant passive (−10%/lvl, additive, max 5)
+    // buys the classic 0.9s back.
+    cooldown: 1.8,
     invuln: 0.18,
     trailEvery: 0.008,
     // dash damage scales with your weapon (set in game.dashHit), not a flat number
@@ -94,7 +97,7 @@ export const CFG = {
   scorch: { dps: 4, dur: 2 },          // Scorch: shots apply a burn — 4 dps/level for 2s (no boss)
   // b59.31: Ward is max 10 now — recharge 8s at L1, −0.6s per level (floor 2.5s).
   ward: { recharge: 8, rechargeStep: 0.6, minRecharge: 2.5 },
-  // b59.31 Flare Dash is max 10 now: per level the glow cost drops (20 → 12),
+  // b59.31 Flare Dash is max 10 now: per level the drive cost drops (20 → 11),
   // the burn reach grows, and the burn hits harder.
   flareDash: { baseCost: 20, costStep: 1, minCost: 10, baseReach: 58, reachStep: 4, baseDmg: 4, dmgStep: 0.25 },
   // Delayed Fuse (b57 player idea): dashing leaves a bomb at the dash
@@ -109,10 +112,10 @@ export const CFG = {
   // striking it for a fraction of the shot's own damage (so beam, oversize
   // and the streak all ride along). Level 2: a higher fraction AND the arc
   // itself hops a second time.
-  arc: { range: 160, mul: 0.5, step: 0.1 },
+  arc: { range: 160, mul: 0.5 },
   // Boomerang (b57): a shot that has flown 45% of its range turns home and
   // can strike again on the way back. Level 2: the return leg hits ×1.5.
-  boomerang: { turn: 0.45, boost: 1.5 },
+  boomerang: { turn: 0.45 },
   // Gravity Well (b57): a kill opens a well at the corpse that slows the
   // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
   // card — kills carve quiet pockets into the pressure.
@@ -125,7 +128,7 @@ export const CFG = {
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.
-  range: { px: 300, mul: 1.0 },
+  range: { px: 300 },
   // b59.31 Kill Momentum: +4% damage per live stack per card level; a stack
   // expires 2s after the last kill; max 10 stacks.
   momentum: { stackDmg: 0.04, maxStacks: 10, decay: 2 },
@@ -924,17 +927,21 @@ export const CFG = {
     killBurst: 14,
   },
 
-  // The deep's moment (R37): after the Nth Warden KILL, once per run, the
-  // arena takes a breath of dark and offers one of three strategy-reshaping
-  // cards (or a decline). FE R37: the kill — not the spawn — is the release
-  // beat; once-per-run because a 10th-Warden repeat would fire in most runs'
-  // final minute with no runway left for the new strategy.
+  // The deep's moment (R37, b59.31 recurring): every 4th Warden KILL (4, 8,
+  // 12… — count kills, not spawns), the arena takes a breath of dark and
+  // offers THREE of the not-yet-held deep cards (or a decline). Owned cards
+  // leave the pool; when all nine are held the deep falls silent. The 4 (not
+  // the 5) is the player's call against FE's P1 (round 4): the 5th kill lands
+  // ~7.5-10 min in and a normal run never met the deep. FE R37: the kill —
+  // not the spawn — is the release beat.
   deep: {
-    wardenKill: 5,
+    offerEvery: 4,        // an offer every 4th Warden kill (4, 8, 12…)
     shatters: 3,          // Remembered: shatters per run
-    shatterGlow: 20,      // Remembered: minimum glow to shatter (not die)
+    shatterGlow: 20,      // Remembered: minimum drive to shatter (not die)
     shatterGap: 4,        // Remembered: seconds of absence
-    nova: { interval: 1.0, dmgMul: 2.4, radius: 160 }, // Crown of Light
+    nova: { interval: 1.0, dmgMul: 2.4, radius: 160, drivePerHit: 1, driveCap: 3 }, // Nova Crown (+drive feed, b59.31 FE)
+    novaStep: { dmgMul: 6, radius: 200, knockback: 800 }, // Nova Step: the dash detonates
+    deadfall: { dmgMul: 2, radius: 80, knockback: 300 },  // Deadfall: kills detonate
     hardlightKillGlow: 2, // Hard Light: kill glow (motes +1 / Warden +80 unchanged)
   },
 

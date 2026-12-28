@@ -234,6 +234,9 @@ h2 { margin: 0; font-size: max(18px, calc(46px * var(--us, 1))); font-weight: 80
 .go-path { margin: calc(-8px * var(--us, 1)) 0 calc(14px * var(--us, 1)); font-size: max(10px, calc(13.5px * var(--us, 1))); color: var(--amber-soft); opacity: 0.75; letter-spacing: 0.05em; }
 .lsub { margin: 0; color: var(--muted); letter-spacing: 0.1em; font-size: max(10px, calc(14px * var(--us, 1))); }
 .lsub .keys { color: var(--amber); }
+/* b59.31 FE: the ASCEND permanence line — quieter than the keys, the weight
+   of the commit. */
+.lsub .finalform { color: var(--amber-soft); opacity: 0.8; }
 
 .best-title { margin-top: calc(6px * var(--us, 1)); font-size: max(10px, calc(14px * var(--us, 1))); letter-spacing: 0.24em; color: var(--muted); }
 .best-title span { color: var(--amber); font-weight: 700; }
@@ -322,6 +325,9 @@ body.touch .hint-keys { display: none; }
 .card-icon { font-size: max(18px, calc(60px * var(--us, 1))); line-height: 1; color: var(--amber); text-shadow: 0 0 18px rgba(255,211,106,0.5); }
 .card-name { font-size: max(12px, calc(22.5px * var(--us, 1))); font-weight: 700; letter-spacing: 0.06em; }
 .lvbadge { font-size: max(8px, calc(10px * var(--us, 1))); color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
+/* b59.31 FE: an apex whose partner card you don't own — dimmed and tagged,
+   a dependency trap becomes an informed choice. */
+.card-dim { opacity: 0.55; }
 .card-desc {
   font-size: max(12px, calc(18.75px * var(--us, 1))); /* floor 10→12 = the phone legibility win */
   line-height: 1.5; color: var(--muted);

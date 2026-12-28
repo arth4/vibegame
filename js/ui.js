@@ -4,7 +4,7 @@
 
 import { fmtTime } from './util.js';
 import { CFG } from './config.js';
-import { DEEP_CARDS } from './mutations.js';
+import { DEEP_CARDS, MUTATIONS } from './mutations.js';
 import { cardFlavor, placeName } from './flavor.js';
 
 export function createUI(root, game) {
@@ -57,7 +57,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.30</div>
+      <div class="build-tag">b59.31</div>
     </div>
   </div>
 
@@ -74,8 +74,9 @@ export function createUI(root, game) {
     <div class="cards"></div>
   </div>
 
-  <!-- THE DEEP OFFERS (R37): the 5th Warden kill, once per run. Different
-       voice from EVOLVE — the cave's gift, not your growth. -->
+  <!-- THE DEEP OFFERS (R37, b59.31 recurring): every 4th Warden kill —
+       three of the not-yet-held deep cards, or a pass. Different voice
+       from EVOLVE — the cave's gift, not your growth. -->
   <div id="deepchoice" class="overlay hidden">
     <h2>THE DEEP OFFERS</h2>
     <p class="lsub">take one — or pass <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
@@ -116,7 +117,7 @@ export function createUI(root, game) {
   // b50 player directive: no mid-play text lessons. The first-OVERDRIVE-exit
   // toast ("THE LIGHT FADED — …") fired as a 1.8 s flash during combat and
   // read as noise ("too fast to read"). The HUD carries the state instead:
-  // the glow bar + the OVERDRIVE tag already name the threshold and the bonus.
+  // the drive bar + the OVERDRIVE tag already name the threshold and the bonus.
 
   // Desktop-site-mode detector (playtest b17): a touch device whose browser
   // reports a DESKTOP user agent is in "Desktop site" mode — the page lays
@@ -273,15 +274,23 @@ export function createUI(root, game) {
   function showApex(card) {
     const fl = cardFlavor(game.theme, card.id);
     el.lvTitle.textContent = 'ASCEND';
-    el.lvSub.innerHTML = `your <b>${fl ? fl.name : card.name}</b> reaches its apex — choose its final form <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span>`;
+    // b59.31 FE: the permanence said out loud — the weight of the pick is
+    // the point of a roguelite commit.
+    el.lvSub.innerHTML = `your <b>${fl ? fl.name : card.name}</b> reaches its apex — choose its final form. <span class="finalform">final: this card won't be offered again.</span> <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span>`;
     el.cards.innerHTML = '';
     card.apex.forEach((a, i) => {
+      // b59.31 FE: an apex whose partner card you DON'T own is dimmed and
+      // tagged — a dependency trap becomes an informed choice about the
+      // build's future (the apex still works if you pick the card later).
+      // QA: dim only when unowned — a dimmed-but-usable apex reads as broken.
+      const need = a.needs ? MUTATIONS.find((c) => c.id === a.needs) : null;
+      const dim = need && !(game.mutCount[need.id] || 0);
       const node = document.createElement('button');
-      node.className = 'card';
+      node.className = 'card' + (dim ? ' card-dim' : '');
       node.innerHTML = `
         <div class="card-icon">${a.icon || card.icon}</div>
         <div class="card-name">${a.name} <span class="lvbadge">APEX</span></div>
-        <div class="card-desc">${a.desc}</div>
+        <div class="card-desc">${a.desc}${dim ? ` <span class="lvbadge">needs ${need.name}</span>` : ''}</div>
         <div class="card-key">${i + 1}</div>`;
       node.addEventListener('click', () => game.chooseApex(i));
       el.cards.appendChild(node);
@@ -322,13 +331,11 @@ export function createUI(root, game) {
     else if (e.code === 'Digit2') game.chooseApex(1);
     else if (e.code === 'Digit3') game.chooseApex(2);
   });
-  // number keys answer the deep (4 = decline)
+  // number keys answer the deep (4 = decline — b59.31: 3 offered cards + decline)
   window.addEventListener('keydown', (e) => {
     if (game.mode !== 'deepchoice' || e.repeat) return;
-    if (e.code === 'Digit1') game.chooseDeep(0);
-    else if (e.code === 'Digit2') game.chooseDeep(1);
-    else if (e.code === 'Digit3') game.chooseDeep(2);
-    else if (e.code === 'Digit4') game.chooseDeep(3);
+    const m = /^Digit([1-4])$/.exec(e.code);
+    if (m) game.chooseDeep(Number(m[1]) - 1);
   });
 
   // Phone: pause button, and tap-anywhere-to-resume on the pause overlay.
@@ -379,10 +386,11 @@ export function createUI(root, game) {
 
   // (R48: the re-light beat is gone with the dim — there is no 'dim' event.)
 
-  // THE DEEP OFFERS (R37): three strategy cards + a decline slot.
+  // THE DEEP OFFERS (R37, b59.31 recurring): this moment's 3 cards (drawn
+  // from the nine, not-yet-held only) + a decline slot.
   function showDeepChoice() {
     el.deepcards.innerHTML = '';
-    const all = [...DEEP_CARDS, { id: 'decline', name: 'Decline', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];
+    const all = [...(game.deepOffer || []), { id: 'decline', name: 'Decline', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];
     all.forEach((c, i) => {
       const card = document.createElement('button');
       card.className = 'card' + (c.id === 'decline' ? ' decline' : '');

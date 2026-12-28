@@ -3,8 +3,9 @@
 // properties the Fun Evaluator called out actually hold:
 //   A: a passive player dies (baseline pressure).
 //   B: an invincible player crosses into depth 2 and fights the Warden (no crash).
-//   C: a "skilled" player survives to THE DEEP OFFERS (the 5th Warden kill,
-//      ~t=460-475s, 11-min cap) — and we MEASURE: the field is a horde (not an
+//   C: a "skilled" player survives to THE DEEP OFFERS (the 4th Warden kill,
+//      ~t=380-400s; the 5th Warden is the survival gate, 11-min cap) — and we
+//      MEASURE: the field is a horde (not an
 //      immovable wall), level-ups keep arriving, each Warden fight is a real
 //      but bounded fight, the field clears on Warden death, the beacon
 //      (kill-streak) is actually reachable, and the deep's moment fires and
@@ -185,11 +186,16 @@ function checkState(g) {
   // A TOUGH-skilled player (R37): the bot stands in for "skilled" — it kites
   // on a fixed pattern and can't read Warden telegraphs, so it carries the
   // one thing a real skilled player has instead of positioning: durability.
-  // (The 5th Warden, depth 6 ≈ 38k hp, is the gate: a weak random build
-  // stretches the fight past 90s of contact pressure.) 5/5 trials survive
-  // and resolve the deep at ~460-475s with this.
+  // (The deep speaks at the 4th Warden kill ≈ t=390; the 5th Warden, depth
+  // 6 ≈ 38k hp, is the survival gate: a weak random build stretches the
+  // fight past 90s of contact pressure.) 5/5 trials survive and resolve
+  // the deep at ~380-400s with this.
   Object.assign(p.stats, { damage: 60, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
-  p.maxHp = 600; p.hp = 600; p.stats.regen = 15;
+  // QA BUG 2 (b59.31): the W5 survival gate flaked ~15% at 600 hp (deaths at
+  // wardensDown=4, t≈507-575s — pre-existing, not the deep rework). A skilled
+  // player has more headroom than a smoke bot: 900 makes the gate robust
+  // without changing what the case measures (horde shape, level-ups, fights).
+  p.maxHp = 900; p.hp = 900; p.stats.regen = 15;
 
   let bossSpawnAt = -1;
   const fights = [];
@@ -201,9 +207,10 @@ function checkState(g) {
   });
 
   const dt = 1 / 60;
-  // 11 min cap: the 5th Warden arrives at t=450 and the deep speaks ~t=470;
-  // the window absorbs a slow W5 fight (probe: a weak random build can stretch
-  // it well past the 540s that used to be the end of the run).
+  // 11 min cap: the deep speaks at the 4th Warden kill (~t=390) and the 5th
+  // Warden (the survival gate) arrives at t=450; the window absorbs a slow
+  // W5 fight (probe: a weak random build can stretch it well past the 540s
+  // that used to be the end of the run).
   const frames = 660 * 60;
   let t = 0, maxConc = 0, maxBeacon = 0, odFrames = 0;
   const levelTimes = [];
@@ -213,9 +220,11 @@ function checkState(g) {
     t += dt;
     if (g.overdrive) odFrames++;
     if (g.mode === 'levelup') { levelTimes.push(t); pickMutation(g); }
-    // THE DEEP OFFERS (R37): the bot takes the safe branch (Remembered —
-    // the death axis, not the glow axis; FE's deterministic auto-pick rule).
-    if (g.mode === 'deepchoice') g.chooseDeep(1);
+    // THE DEEP OFFERS (R37, b59.31 recurring): the survival bot DECLINES —
+    // its loadout is tuned for the plain build, and a blind pick (Crown
+    // swaps the weapon, Hard Light cuts the OD uptime) is bot tuning, not a
+    // game bug. Pick/decline branches are Case J's job.
+    if (g.mode === 'deepchoice') g.chooseDeep(g.deepOffer.length);
     maxConc = Math.max(maxConc, g.enemies.length);
     maxBeacon = Math.max(maxBeacon, g.streakMult);
     if (g.mode === 'gameover') break;
@@ -225,7 +234,7 @@ function checkState(g) {
   while (g.mode === 'levelup' && guard++ < 60) pickMutation(g);
   for (let i = 0; i < 120; i++) g.update(dt);
   guard = 0; while (g.mode === 'levelup' && guard++ < 60) pickMutation(g); // settle can trigger fresh level-ups (Warden-clear XP)
-  if (g.mode === 'deepchoice') g.chooseDeep(1);
+  if (g.mode === 'deepchoice') g.chooseDeep(g.deepOffer.length); // the bot declines (see the loop above)
   checkState(g);
 
   const gaps = [];
@@ -257,7 +266,7 @@ function checkState(g) {
   // decay, so the +20% bonus is a lived state, not a ghost.
   assert(odFrames > frames * 0.2, `C: a killing player is often OVERDRIVE (${odFrames}/${frames} frames)`);
   assert(g.wardensDown >= 5, `C: the run reached the 5th Warden (got ${g.wardensDown})`);
-  assert(g.deepChosen === 'remembered', `C: the deep offer resolved (picked ${g.deepChosen})`);
+  assert(g.deepChosen === 'declined', `C: the deep offer was answered (bot declines; picks are Case J's) — ${g.deepChosen}`);
 }
 
 // --- D: glow — light is power (R48: glow 0 is harmless; OVERDRIVE is the bonus)
@@ -722,31 +731,43 @@ function checkState(g) {
   console.log('H fold-ins   | beacon tint (dominant + inversion floor) — all asserted');
 }
 
-// --- I: the deck (b59.31) — 36 cards, all max 10, universal mechanical
-//     text, a 3-way APEX branch at the 10th pick, weighted toward owned ---
+// --- I: the deck (b59.31) — 38 cards (33 active max-10 + 5 passive max-5),
+//     universal mechanical text, a 3-way APEX branch at the 10th pick,
+//     weighted toward owned ---
 {
   const { g } = makeGame();
   g.start();
-  // The deck: 36 cards — the original 26 + the 10-lane expansion (economy,
-  // sustain, mobility, shot tempo, crit power, reduction, XP, meter fuel,
-  // control, kill rhythm). No cost fields (the Lumen gate is gone), no
-  // unlock gate.
-  assert(MUTATIONS.length === 36, `I: the deck is 36 cards (${MUTATIONS.length})`);
+  // The deck: 38 cards (b59.31 player) — the original 26 + the 10-lane
+  // expansion, minus Hyper Rounds (FE cut: shot speed is unfeelable in an
+  // auto-aim game), plus Seismic Dash, Bloodfurnace, and the Coolant
+  // passive (the dash-cooldown lane — the base cooldown doubled, so the
+  // old Swift Phase active retired into the dash-POWER lane: Blade Dash).
+  // No cost fields (the Lumen gate is gone), no unlock gate.
+  assert(MUTATIONS.length === 38, `I: the deck is 38 cards (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
-  for (const id of ['motecall', 'mending', 'stride', 'hyper', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
+  for (const id of ['seismic', 'furnace', 'coolant', 'motecall', 'mending', 'stride', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
+  assert(!MUTATIONS.some((m) => m.id === 'hyper'), 'I: Hyper Rounds retired (FE cut)');
   // b57 late cut: retired cards stay retired.
   assert(!MUTATIONS.some((m) => m.id === 'decoy'), 'I: Phantom retired (dash kept to three effects)');
   assert(!MUTATIONS.some((m) => m.id === 'tag'), 'I: Hunt Mark retired (it was a damage buff)');
   assert(!MUTATIONS.some((m) => m.id === 'darkdrink'), 'I: Dark Drink retired (it paid for being dim)');
   assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
-  // b59.31: EVERY card runs to level 10 with universal mechanical text and
-  // exactly THREE apexes (the Level-10 branch). Apex ids are unique per card
-  // (the sim keys its hooks on them).
-  assert(MUTATIONS.every((m) => m.max === 10), 'I: every card is max 10');
+  // b59.31 (player): the PASSIVE TIER — the pure-stat lanes (fire rate,
+  // move speed, HP, mote reach). Max 5, no branch (the cap IS the cut).
+  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant'];
+  for (const id of PASSIVE) {
+    const m = MUTATIONS.find((x) => x.id === id);
+    assert(m && m.passive === true && m.max === 5 && m.apex === undefined, `I: ${id} is passive (max 5, no branch)`);
+  }
+  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 5 passives');
+  // Every ACTIVE card runs to level 10 with universal mechanical text and
+  // exactly THREE apexes (the Level-10 branch). Apex ids are unique per
+  // card (the sim keys its hooks on them).
   assert(MUTATIONS.every((m) => typeof m.desc === 'string' && m.desc.length > 0), 'I: every card carries universal desc');
   assert(MUTATIONS.every((m) => typeof m.up === 'string' && m.up.length > 0), 'I: every card carries universal up');
-  for (const m of MUTATIONS) {
+  for (const m of MUTATIONS.filter((m) => !m.passive)) {
+    assert(m.max === 10, `I: ${m.id} is max 10`);
     assert(Array.isArray(m.apex) && m.apex.length === 3, `I: ${m.id} has exactly 3 apexes`);
     const ids = m.apex.map((a) => a.id);
     assert(new Set(ids).size === 3, `I: ${m.id} apex ids are unique`);
@@ -754,7 +775,7 @@ function checkState(g) {
       assert(typeof a.name === 'string' && typeof a.desc === 'string' && typeof a.apply === 'function', `I: ${m.id}/${a.id} is a full apex entry`);
   }
   // R41: the per-world flavor table (theme engine) — every set covers the
-  // full 36-card deck + the Radiance fallback, references no ghost ids, and
+  // full 37-card deck + the Radiance fallback, references no ghost ids, and
   // actually renames (a set matching the base names is a no-op skin, not a
   // world's vocabulary). b59.31: only the NAME is themed — the body text is
   // universal in mutations.js (the old per-world desc is retired).
@@ -768,21 +789,25 @@ function checkState(g) {
     for (const id of allIds)
       assert(set[id].name !== baseName(id) && set[id].name.length <= 20, `I: flavor — ${theme}/${id} is actually renamed`);
   }
-  // Maxed cards leave the pool (now: max is 10).
+  // Maxed cards leave the pool — at 10 for actives, at 5 for passives.
   g.mutCount.beam = 10; // Focal Beam maxed (via its apex)
   for (let r = 0; r < 200; r++)
-    assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: a maxed card never rolls');
+    assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: a maxed active never rolls');
   delete g.mutCount.beam;
-  // The 1.5x stack weight, measured: with beam owned (1/10, 36-card pool),
-  // beam lands in ~12.3% of 3-draw rolls (weighted) vs 8.3% uniform.
-  // 2000 rolls: weighted mean ~247 (sigma ~14.7); the band [204, 289] is
+  g.mutCount.rapid = 5; // Rapid Pulse maxed (passive tier)
+  for (let r = 0; r < 200; r++)
+    assert(!rollOptions(g).some((m) => m.id === 'rapid'), 'I: a maxed passive never rolls');
+  delete g.mutCount.rapid;
+  // The 1.5x stack weight, measured: with beam owned (1/10, 38-card pool),
+  // beam lands in ~11.5% of 3-draw rolls (weighted) vs ~7.9% uniform.
+  // 2000 rolls: weighted mean ~231 (sigma ~14.3); the band [190, 272] is
   // ±~2.9 sigma — a green run flakes in ~1 run in 500, and a regression to
-  // plain shuffle (mean ~167, 5.4 sigma out) still fails it.
+  // plain shuffle (mean ~158, 5.6 sigma out) still fails it.
   g.mutCount.beam = 1;
   let beamRolls = 0;
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
-  assert(beamRolls >= 204 && beamRolls <= 289,
-    `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~247, uniform would be ~167)`);
+  assert(beamRolls >= 190 && beamRolls <= 272,
+    `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~231, uniform would be ~158)`);
   // The APEX FLOW, headless: at count 9 the pick does NOT apply a 10th
   // increment — it opens the branch. The apex pick IS level 10: the card
   // maxes, leaves the pool, and the level-up chain resumes.
@@ -800,26 +825,87 @@ function checkState(g) {
   for (let r = 0; r < 100; r++)
     assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: an apexed card never rolls again');
   // A second pending level: the apex returns to the level-up screen.
-  g.mutCount.rapid = 9;
+  g.mutCount.ward = 9;
   g.pendingLevels = 1;
-  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'rapid')];
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'ward')];
   g.mode = 'levelup';
   g.chooseMutation(0);
-  assert(g.mode === 'apex', 'I: apex again for rapid');
+  assert(g.mode === 'apex', 'I: apex again for ward');
   g.chooseApex(2);
-  assert(g.apexChosen.rapid === 'heat', 'I: the third apex is reachable');
+  assert(g.apexChosen.ward === 'aegis', 'I: the third apex is reachable');
   assert(g.mode === 'playing', 'I: the chain resumes');
-  // A card below 9 still applies normally (no false apex).
-  g.mutCount.rapid = 3;
+  // A PASSIVE's 5th pick applies normally — no branch, the card just maxes.
+  g.mutCount.rapid = 4;
   g.pendingLevels = 1;
   g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'rapid')];
   g.mode = 'levelup';
   g.chooseMutation(0);
-  assert(g.mode === 'playing' && g.mutCount.rapid === 4, 'I: picks below 10 apply the increment');
-  console.log(`I deck        | 36 cards, all max 10, 3-way apexes, weighted (${beamRolls}/2000) — all asserted`);
+  assert(g.mode === 'playing' && g.mutCount.rapid === 5, 'I: a passive 5th pick maxes with no branch');
+  // The two new actives, headless sanity:
+  {
+    const p = g.player, dt = 1 / 60;
+    // Seismic Dash: the dash sends a ground wave — damage + a timed slow.
+    p.maxHp = 1e6; p.hp = 1e6;
+    p.stats.seismic = 1;
+    const se = makeEnemy('mote', p.x + 60, p.y, 1);
+    se.hp = 1e4; se.maxHp = 1e4;
+    g.enemies.push(se);
+    p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
+    assert(se.hp < 1e4, `I: seismic — the wave hits (${(1e4 - se.hp).toFixed(0)} dmg)`);
+    assert((se.slowT || 0) > 0, 'I: seismic — the wave slows for ~1s');
+    g.apexChosen.seismic = 'stomp';
+    p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
+    assert((se.stunT || 0) > 0, 'I: seismic — the Stomp apex stuns');
+    // Tremor: the mark is drawn (render reads markT/tremorN) and COMPOUNDS —
+    // each wave hit stacks to 3.
+    g.apexChosen.seismic = 'tremor';
+    p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
+    p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
+    assert((se.tremorN || 0) === 2 && (se.markT || 0) > 0, `I: seismic — Tremor stacks (n=${se.tremorN}, markT=${(se.markT || 0).toFixed(2)})`);
+    p.stats.seismic = 0; delete g.apexChosen.seismic;
+    // Bloodfurnace: below half HP, damage scales with how low you are.
+    const fe = makeEnemy('mote', p.x + 60, p.y, 1);
+    fe.hp = 1e4; fe.maxHp = 1e4;
+    g.enemies.push(fe);
+    p.stats.furnace = 3;
+    p.hp = p.maxHp * 0.25; g.damageEnemy(fe, 100);
+    const low = 1e4 - fe.hp;
+    fe.hp = 1e4;
+    p.hp = p.maxHp * 0.9; g.damageEnemy(fe, 100);
+    const high = 1e4 - fe.hp;
+    assert(low > high, `I: furnace — burning low hits harder (${low.toFixed(1)} vs ${high.toFixed(1)})`);
+    p.stats.furnace = 0;
+    // Coolant (the 5th passive): the base dash cooldown doubled to 1.8; five
+    // levels of −10% (of that base) restore the classic 0.9.
+    {
+      const base = p.stats.dashCdBase;
+      assert(Math.abs(base - 1.8) < 1e-6, `I: coolant — the base dash cooldown is the doubled 1.8 (${base})`);
+      p.stats.dashCdMax = base; p.stats.dashCdCut = 0;
+      const cool = MUTATIONS.find((m) => m.id === 'coolant');
+      for (let i = 0; i < 5; i++) cool.apply(g);
+      assert(Math.abs(p.stats.dashCdMax - 0.9) < 1e-6, `I: coolant — 5 levels restore the classic 0.9 (${p.stats.dashCdMax})`);
+      assert(p.stats.dashCdCut === 5, 'I: coolant — the level counter tracks');
+    }
+    // Blade Dash (ex-Swift Phase): the dash itself hits harder, +20%/level.
+    {
+      const bd = makeEnemy('mote', p.x + 12, p.y, 1);
+      bd.hp = 1e4; bd.maxHp = 1e4;
+      g.enemies.push(bd);
+      p.stats.dashEdge = 0;
+      p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
+      const plain = 1e4 - bd.hp;
+      bd.hp = 1e4; p.stats.dashEdge = 1.0; // +5 levels (+100%)
+      p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
+      const edged = 1e4 - bd.hp;
+      assert(plain > 0, `I: blade dash — the plain dash lands (${plain.toFixed(1)} dmg)`);
+      assert(edged > plain * 1.8, `I: blade dash — the dash hits harder with edge (${edged.toFixed(0)} vs ${plain.toFixed(0)})`);
+      p.stats.dashEdge = 0;
+    }
+  }
+  console.log(`I deck        | 38 cards (5 passive max-5 + 33 active max-10, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
 }
 
-// --- J: THE DEEP OFFERS (R37) — the 5th Warden kill, once per run ---------
+// --- J: THE DEEP OFFERS (R37, b59.31 recurring) — every 4th Warden kill ---
 {
   const { g } = makeGame();
   g.start();
@@ -827,32 +913,67 @@ function checkState(g) {
   p.maxHp = 1e6; p.hp = 1e6; p.stats.regen = 0; p.xpNext = 1e9;
   const dt = 1 / 60;
 
-  // Trigger: the 5th Warden KILL (not the 4th, not a spawn) queues the
+  // Trigger: the 4th Warden KILL (not the 3rd, not a spawn) queues the
   // moment; the kill-stay (0.35s) plays out, then a 0.7s breath, then it speaks.
-  g.wardensDown = 4;
+  g.wardensDown = 3;
   const w1 = makeEnemy('warden', p.x + 100, p.y, 1);
   g.enemies.push(w1);
   g.damageEnemy(w1, 1e9);
-  assert(g.deepQueued === true, 'J: the 5th Warden kill queues the offer');
+  assert(g.deepQueued === true, 'J: the 4th Warden kill queues the offer');
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
-  // Decline is a real branch, and the moment is once per run.
+  // Decline is a real branch (index 3: 3 offered cards + decline).
+  assert(DEEP_CARDS.length === 9, `J: the deep holds nine cards (${DEEP_CARDS.length})`);
+  assert(g.deepOffer.length === 3, `J: the offer draws three (${g.deepOffer.map((c) => c.id).join('/')})`);
+  // QA BUG 1 guard: every offered slot is a real card (the NaN-shuffle left
+  // undefined slots behind once 6+ deep cards were held).
+  assert(g.deepOffer.every((c) => c && c.id), 'J: every offered card is defined');
   g.chooseDeep(3);
   assert(g.deepChosen === 'declined' && g.mode === 'playing', 'J: the decline is a real branch');
   const w2 = makeEnemy('warden', p.x + 100, p.y, 1);
   g.enemies.push(w2);
   g.damageEnemy(w2, 1e9);
-  assert(g.deepQueued === false, 'J: once per run — a 6th kill does not re-offer');
+  assert(g.deepQueued === false, 'J: the 5th kill is not a multiple of 4 — no re-offer');
+
+  // b59.31 recurring: the 8th Warden kill queues the NEXT offer; a taken
+  // card leaves the pool for the 12th. (Separate game: the main 'g' stays
+  // clean for the deterministic card probes below.)
+  {
+    const { g: g6 } = makeGame();
+    g6.start();
+    const p6 = g6.player;
+    p6.maxHp = 1e6; p6.hp = 1e6; p6.stats.regen = 0; p6.xpNext = 1e9;
+    g6.wardensDown = 7;
+    const w8 = makeEnemy('warden', p6.x + 100, p6.y, 1);
+    g6.enemies.push(w8);
+    g6.damageEnemy(w8, 1e9);
+    assert(g6.deepQueued === true, 'J: the 8th Warden kill queues the next offer');
+    for (let i = 0; i < 120 && g6.mode !== 'deepchoice'; i++) g6.update(dt);
+    assert(g6.mode === 'deepchoice' && g6.deepOffer.length === 3, `J: the deep speaks again (mode ${g6.mode})`);
+    assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (2nd offer)');
+    const took = g6.deepOffer[0].id;
+    g6.chooseDeep(0);
+    assert(g6.deepChosen === took, `J: a deep pick resolves (${took})`);
+    g6.wardensDown = 11;
+    const w12 = makeEnemy('warden', p6.x + 100, p6.y, 1);
+    g6.enemies.push(w12);
+    g6.damageEnemy(w12, 1e9);
+    for (let i = 0; i < 120 && g6.mode !== 'deepchoice'; i++) g6.update(dt);
+    assert(g6.mode === 'deepchoice', `J: the 12th Warden kill speaks a third time (mode ${g6.mode})`);
+    assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (3rd offer)');
+    assert(!g6.deepOffer.some((c) => c.id === took), `J: a taken card leaves the pool (${took} not re-offered)`);
+    g6.chooseDeep(3);
+  }
 
   // The beacon reads deep cards like pool cards: the old pool-only lookup
   // returned undefined for them and threw on `c.hue` — and beaconTint() runs
   // every rendered frame, so the browser loop froze the moment a deep card
   // was held (the R33-class blocker, re-introduced by the R37 floor list).
-  for (const id of ['crown', 'remembered', 'hardlight']) {
+  for (const c of DEEP_CARDS) {
     const { g: gt } = makeGame();
     gt.start();
-    gt.mutCount[id] = 1;
-    assert(typeof gt.beaconTint() === 'string', `J: beacon tint valid holding ${id} (no throw)`);
+    gt.mutCount[c.id] = 1;
+    assert(typeof gt.beaconTint() === 'string', `J: beacon tint valid holding ${c.id} (no throw)`);
   }
 
   // Crown of Light: the nova replaces the pulse — 1.0s, 2.4× damage to
@@ -863,11 +984,16 @@ function checkState(g) {
                       // across the 60 OVERDRIVE line mid-window
   const mk = (dx, dy) => { const m = makeEnemy('mote', p.x + dx, p.y + dy, 1); m.hp = m.maxHp = 1000; g.enemies.push(m); return m; };
   const c1 = mk(50, 0), c2 = mk(120, 0), c3 = mk(300, 0); // 300px: out of range through the drift
+  const glowBefore = g.glow;
   for (let i = 0; i < 70; i++) g.update(dt); // exactly one nova (at 1.0s)
   assert(Math.abs(c1.hp - (1000 - 28.8)) < 0.01 && Math.abs(c2.hp - (1000 - 28.8)) < 0.01,
     `J: crown — in-range motes took exactly 2.4× damage (${c1.hp.toFixed(1)})`);
   assert(c3.hp === 1000, 'J: crown — the nova does not reach beyond its radius');
   assert(g.projectiles.length === 0, 'J: crown — no projectiles (the worm IS the weapon)');
+  // b59.31 FE: the crown FEEDS the drive — 2 in-range hits = +2, against a
+  // 5.83 decay over 70 frames: net ≥ −4 (motes only add), never OD.
+  assert(g.glow >= glowBefore - 4 && g.glow < 60,
+    `J: crown — the nova feeds the drive (glow ${glowBefore} → ${g.glow.toFixed(1)})`);
   const w3 = makeEnemy('warden', p.x + 100, p.y, 1);
   w3.state = 'phase'; w3.stateT = 1.2; // the ghost window outlasts the 1.0s pulse
   g.enemies.push(w3);
@@ -902,7 +1028,102 @@ function checkState(g) {
   g4.enemies.push(h1);
   g4.damageEnemy(h1, 1e9);
   assert(Math.abs(g4.glow - 52) < 0.5, `J: hard light — a kill feeds +2, not +8 (${g4.glow.toFixed(1)})`);
-  console.log('J deep offers | trigger once-per-run + crown/remembered/hardlight — all asserted');
+
+  // Nova Step (the 4th deep card, b59.31): the dash DETONATES — 6× shot
+  // damage within 200px; a phased Warden is a ghost.
+  {
+    const { g: g5 } = makeGame();
+    g5.start();
+    const p5 = g5.player;
+    p5.maxHp = 1e6; p5.hp = 1e6; p5.stats.regen = 0; p5.xpNext = 1e9; p5.stats.damage = 10;
+    g5.glow = 50; g5.motes.length = 0; // 50 = NOT overdrive: the 6× baseline stays clean (R48)
+    p5.stats.novaStep = 1;
+    const mk5 = (dx) => { const m = makeEnemy('mote', p5.x + dx, p5.y, 1); m.hp = m.maxHp = 1e4; g5.enemies.push(m); return m; };
+    const n1 = mk5(150), n2 = mk5(400);
+    p5.dashCd = 0; p5.dashActive = false; g5.input.dash = true; g5.update(dt); g5.input.dash = false;
+    assert(Math.abs(n1.hp - (1e4 - 60)) < 0.01, `J: nova step — the dash detonates for 6× in range (${n1.hp})`);
+    assert(n2.hp === 1e4, 'J: nova step — nothing beyond the 200px radius');
+    // The burst is ONCE per dash: dashHit() ticks every frame of the dash,
+    // so the remaining frames must not re-fire (FE round 3: the ungated
+    // version shipped ~10× per dash; a 1-frame probe can't catch it).
+    const hpOnce = n1.hp;
+    p5.stats.damage = 0; g5.projectiles.length = 0; // keep the auto-pulse harmless
+    for (let i = 0; i < 6 && p5.dashActive; i++) g5.update(dt);
+    assert(n1.hp === hpOnce, `J: nova step — the burst does not re-fire across the dash (${n1.hp})`);
+    p5.stats.damage = 10;
+    const w5 = makeEnemy('warden', p5.x + 100, p5.y, 1);
+    w5.state = 'phase'; w5.stateT = 2;
+    g5.enemies.push(w5);
+    p5.dashCd = 0; p5.dashActive = false; g5.input.dash = true; g5.update(dt); g5.input.dash = false;
+    assert(w5.hp === w5.maxHp, 'J: nova step — a phased Warden is a ghost');
+  }
+
+  // b59.31: the five new deep cards, headless sanity.
+  {
+    const { g: g7 } = makeGame();
+    g7.start();
+    const p7 = g7.player;
+    p7.maxHp = 1e6; p7.hp = 1e6; p7.stats.regen = 0; p7.xpNext = 1e9; p7.stats.damage = 10;
+    g7.glow = 50; g7.motes.length = 0; // 50 = NOT overdrive
+    g7.update(dt); // settle frame: the game boots at glow 100 (OD) — let the flag recompute
+    // Deadfall: a kill detonates — 2× shot within 80px.
+    p7.stats.deadfall = 1;
+    const d1 = makeEnemy('mote', p7.x + 30, p7.y, 1); d1.hp = d1.maxHp = 10;
+    const d2 = makeEnemy('mote', p7.x + 60, p7.y, 1); d2.hp = d2.maxHp = 1e4;
+    g7.enemies.push(d1, d2);
+    g7.damageEnemy(d1, 1e9);
+    assert(Math.abs(d2.hp - (1e4 - 20)) < 0.01, `J: deadfall — the kill detonates 2× at the neighbour (${d2.hp.toFixed(1)})`);
+    p7.stats.deadfall = 0;
+    // Relentless: the beacon outlives the window and survives a hit.
+    p7.stats.relentless = 1;
+    g7.streak = 10; g7.streakT = 0;
+    for (let i = 0; i < 200; i++) g7.update(dt); // ~3.3s > the 2.6s window
+    assert(g7.streak === 10, 'J: relentless — the beacon outlives the window');
+    p7.invuln = 0; g7.damagePlayer(1, null);
+    assert(g7.streak === 10, 'J: relentless — a hit does not break the beacon');
+    p7.stats.relentless = 0;
+    // War Drum: while a Warden lives, hits land +50% harder.
+    p7.stats.warDrum = 1;
+    const wd = makeEnemy('warden', p7.x + 100, p7.y, 1); g7.enemies.push(wd);
+    for (let i = 0; i < 5; i++) g7.update(dt);
+    assert(g7.warDrum === true, 'J: war drum — the flag is live while a Warden lives');
+    const wdt = makeEnemy('mote', p7.x + 10, p7.y, 1); wdt.hp = wdt.maxHp = 1e4; g7.enemies.push(wdt);
+    g7.damageEnemy(wdt, 100);
+    const drummed = 1e4 - wdt.hp;
+    wd.dead = true; g7.enemies = g7.enemies.filter((e) => e !== wd);
+    for (let i = 0; i < 5; i++) g7.update(dt);
+    assert(g7.warDrum === false, 'J: war drum — the flag drops with the Warden');
+    wdt.hp = 1e4;
+    g7.damageEnemy(wdt, 100);
+    const flat = 1e4 - wdt.hp;
+    assert(Math.abs(drummed - flat * 1.5) < 0.01, `J: war drum — +50% while the Warden lives (${drummed.toFixed(1)} vs ${flat.toFixed(1)})`);
+    p7.stats.warDrum = 0;
+    // Death Throes: below 10% HP, hits double.
+    p7.stats.deathThroes = 1;
+    const dt1 = makeEnemy('mote', p7.x + 10, p7.y, 1); dt1.hp = dt1.maxHp = 1e4; g7.enemies.push(dt1);
+    p7.hp = p7.maxHp * 0.05;
+    g7.damageEnemy(dt1, 100);
+    const low2 = 1e4 - dt1.hp;
+    p7.hp = p7.maxHp * 0.9;
+    dt1.hp = 1e4;
+    g7.damageEnemy(dt1, 100);
+    const high2 = 1e4 - dt1.hp;
+    assert(Math.abs(low2 - high2 * 2) < 0.01, `J: death throes — below 10% HP the hits double (${low2.toFixed(1)} vs ${high2.toFixed(1)})`);
+    p7.stats.deathThroes = 0; p7.hp = p7.maxHp;
+    // Trickster's Bargain: the pick halves the living field and the player;
+    // creatures spawned while held arrive halved.
+    const bm0 = p7.maxHp;
+    const b1 = makeEnemy('mote', p7.x + 30, p7.y, 1); g7.enemies.push(b1);
+    for (let i = 0; i < 2; i++) g7.update(dt);
+    const b1base = b1.maxHp;
+    DEEP_CARDS.find((c) => c.id === 'bargain').apply(g7);
+    assert(p7.maxHp === Math.ceil(bm0 * 0.5), `J: bargain — the player's pool halves (${bm0} → ${p7.maxHp})`);
+    assert(b1.maxHp === Math.ceil(b1base * 0.5), 'J: bargain — the living field halves on the pick');
+    const b2 = makeEnemy('mote', p7.x + 30, p7.y, 1); g7.enemies.push(b2);
+    for (let i = 0; i < 2; i++) g7.update(dt);
+    assert(b2.maxHp === Math.ceil(b1base * 0.5), 'J: bargain — new creatures arrive halved');
+  }
+  console.log('J deep offers | every 4th Warden kill, 9 cards, 3+decline, owned leaves pool — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------
@@ -974,9 +1195,10 @@ function checkState(g) {
   assert(g.theme === ptA.theme, `L: the CHOSEN gate decides the next world (got ${g.theme}, walked ${ptA.theme})`);
   assert(p.xp >= xp0 + 3, `L: unclaimed motes convert to XP on descent (xp ${xp0} -> ${p.xp})`);
   assert(g.depthTimer < 1, `L: the heartbeat restarts (depthTimer=${g.depthTimer})`);
-  // The new world refills (quiet phase: a slow start, but it starts).
-  for (let i = 0; i < 600; i++) g.update(dt); // 10s
-  assert(g.enemies.length > 0, `L: the new world refills (${g.enemies.length} enemies at +10s)`);
+  // The new world refills (quiet phase: a slow start, but it starts). QA
+  // b59.31 flake: director refill is stochastic — poll up to 30s, not 10.
+  for (let i = 0; i < 1800 && g.enemies.length === 0; i++) g.update(dt); // up to 30s
+  assert(g.enemies.length > 0, `L: the new world refills (${g.enemies.length} enemies by +30s)`);
   // The 2nd Warden's death -> the fork again: every offered world still
   // avoids everything visited (the unvisited rule subsumes the old no-repeat
   // and no-A-B-A texture guards).

@@ -5438,6 +5438,23 @@ export class Renderer {
       } else this.glow(x, y, r * 2.2, '#ffffff', e.hitFlash * 0.8);
     }
 
+    // b59.31 Seismic/Tremor apex: the mark is VISIBLE (FE: an invisible
+    // apex poisons the ASCEND moment) — ground-crack arcs under the
+    // creature, one arc per stack, warm seismic orange.
+    if ((e.markT || 0) > 0) {
+      const n = e.tremorN || 1;
+      ctx.globalAlpha = Math.min(1, e.markT) * 0.8 * ph;
+      ctx.strokeStyle = '#ff8c42';
+      ctx.lineWidth = Math.max(1, 2 * S);
+      for (let i = 0; i < n; i++) {
+        const a0 = this.bgTime * 2 + (i / n) * TAU;
+        ctx.beginPath();
+        ctx.arc(x, y, r * (1.5 + 0.2 * i) * S, a0, a0 + 1.1);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     this.drawHpBar(e, x, y, S, color, r * S);
   }
 

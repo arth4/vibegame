@@ -46,10 +46,11 @@ skill still matters (kiting, saving the dash, baiting packs).
    Twelve worlds are shipped (neon, ember, frost, abyss, inkwell, candy,
    starlight, circuit, ocean, garden, myth, pantry);
    the campaign targets ~20 (see "World themes" below).
-6. On the **5th Warden kill** (once per run): the field's release plays, then
-   the dark breathes for a beat and **THE DEEP OFFERS** — pick 1 of 3 deep
-   cards, or keep your light (declining is a real branch). The deep's cards
-   are rule-inversions, not stat bumps: they re-shape the rest of the run.
+6. On **every 4th Warden kill** (b59.31: recurring — 4, 8, 12…): the field's
+   release plays, then the dark breathes for a beat and **THE DEEP OFFERS** —
+   three of the nine not-yet-held deep cards, or pass (declining is a real
+   branch). The deep's cards are rule-inversions, not stat bumps: they
+   re-shape the rest of the run.
    (The offer and the portal are independent beats: the 5th kill opens both,
    you resolve the cards, then walk through.)
 7. Die → game over with stats + best score (localStorage). The game-over
@@ -254,7 +255,7 @@ skill still matters (kiting, saving the dash, baiting packs).
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
 - **Dash** damages and scatters the creatures you phase through (1.5× your
   weapon damage), so dashing is a tool, not just an escape.
-- **The Deck** (b59.31): 36 mutation cards, all available from run 1 (R36
+- **The Deck** (b59.31): 38 mutation cards, all available from run 1 (R36
   removed the Lumen gate that had locked 13 of them — the "always the same
   cards" report was the 5-card starter pool, not broken RNG). Level-up
   offers 3; a card you already own rolls at 1.5×, so a build leans toward
@@ -262,6 +263,17 @@ skill still matters (kiting, saving the dash, baiting packs).
   economy, the kill as a beat, death as a resource) rather than scale
   stats — the fork is the fun. Radiance pads a roll when most paths are
   maxed.
+- **The passive tier** (b59.31, player directive): the pure-stat lanes —
+  fire rate (Rapid Pulse), move speed (Swift Stride), HP (Chitin), mote
+  reach (Mote Call, at half step: +20px), and dash cooldown (Coolant) —
+  are **passive cards: max 5, no branch**. Same per-level step as before,
+  but the ceiling is 5 and there is no apex ceremony: a safe pick you can
+  max in five, that never commits. The cap is the power cut (FE/QA probe:
+  halving the steps broke the mid-run pressure curve). The max-10 branched
+  tier is for identities, not stat bumps. **The dash cooldown doubled this
+  build** (0.9 s → 1.8 s base): the dash is a committed verb, and five
+  levels of Coolant (−10% each, additive, of the base) buy the classic
+  0.9 s back — so the cooldown is an investment, not a freebie.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
 - **Every card runs to level 10, and level 10 is a BRANCH** (b59.31,
   player directive). Levels 1–9 are the card's normal scaling. The 10th
@@ -270,53 +282,91 @@ skill still matters (kiting, saving the dash, baiting packs).
   upgrades for that one card, each designed for SYNERGY with the other
   cards (a dash build reads differently from a kiting build from an
   OVERDRIVE build). Picking one IS the level-10 upgrade: the card maxes,
-  leaves the pool, and the level-up chain resumes. 36 × 3 = 108 designed
-  apexes; the sim keys each one on its id (`game.apexChosen[cardId]`).
-  The deep's three cards are untouched (max-1 rule-inversions, never in
-  the pool).
+  leaves the pool, and the level-up chain resumes. 33 active cards × 3 =
+  99 designed apexes; the sim keys each one on its id
+  (`game.apexChosen[cardId]`). The five passive cards have no branch.
+  The deep's nine cards are max-1 rule-inversions, never in the pool
+  (b59.31 grew the deep from three to nine; the offer recurs every 4th
+  Warden kill). The ASCEND screen says the permanence out loud, beats in
+  with the deep's dark breath, and dims an apex whose partner card you
+  don't own yet ("needs {Card}") — a dependency trap becomes an informed
+  choice (FE convergence).
 - **The card text is universal** (b59.31, player directive): the themed
   NAME is the only per-world bit (js/flavor.js); the body text is the SAME
   in every world and states what the card DOES mechanically — "+30% shot
   damage", "Dash cooldown −15%", "Regenerate +1 HP/s" — never assuming the
   player knows the card from its title. The old per-world `desc` fields
   are retired.
-- **Mutations** (36): the core stat lanes (damage, fire rate,
-  +projectile, pierce, projectile size, dash cooldown, max HP, lifesteal,
-  crit, homing bolts, aoe-on-kill, thorns) — the novel mechanics (Flare
-  Dash, Slow Time, Scorch, Gilded Feast, Second Wind, Ward, Fever,
-  Delayed Fuse, Chain Arc, Boomerang, Gravity Well, Slipstream, Long
-  Shot, Finisher) — and the b59.31 ten-lane expansion: Mote Call (economy:
-  pull range), Slow Mending (sustain: HP/s), Swift Stride (mobility: move
-  speed), Hyper Rounds (shot tempo: projectile speed), Executioner (crit
-  power: crit damage), Ablative Plating (damage reduction), Knowledge
-  Hoard (meta: XP), Glow Capacitor (meter fuel: glow per kill), Repulsor
-  Rounds (control: shot knockback), Kill Momentum (rhythm: damage per
-  kill-streak stack). Full spec + all 108 apexes: `docs/design-cards.md`.
+- **Mutations** (38): the core stat lanes (damage, fire rate,
+  +projectile, pierce, projectile size, max HP, lifesteal, crit, homing
+  bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow
+  Time, Scorch, Gilded Feast, Second Wind, Ward, Fever, Delayed Fuse,
+  Chain Arc, Boomerang, Gravity Well, Slipstream, Long Shot, Finisher) —
+  and the b59.31 expansion: Executioner (crit power: crit damage),
+  Ablative Plating (damage reduction), Knowledge Hoard (meta: XP), Glow
+  Capacitor (meter fuel: glow per kill), Repulsor Rounds (control: shot
+  knockback), Kill Momentum (rhythm: damage per kill-streak stack),
+  Seismic Dash (the dash as ground control: a shock wave of damage + slow
+  at your feet), Bloodfurnace (HP as a fuel gauge: below half HP, damage
+  scales with how low you are), and Blade Dash (the dash as a commit:
+  the dash itself hits harder, +20%/level — the old Swift Phase's
+  cooldown lane moved to the Coolant passive). Mote Call, Slow Mending,
+  Swift Stride, and Coolant are the passive-tier stat lanes. Hyper
+  Rounds is retired (FE cut: shot speed is unfeelable in an auto-aim
+  game). Full spec + all 99 apexes: `docs/design-cards.md`.
 - **Card flavor** (R41, b59.31): every card speaks the world's vocabulary.
-  The same 36 effects, the same math — but the card you're offered in the
+  The same 38 effects, the same math — but the card you're offered in the
   Ember world is "Molten Core", in the Frost world "Glacier Vein"
   (js/flavor.js; the neon cave IS the base vocabulary, so it has no
   table). Content-only: the sim never reads it, the UI falls back to the
-  base names, and Case I gates completeness (every set covers all 36 +
+  base names, and Case I gates completeness (every set covers all 38 +
   Radiance, references no ghost ids, actually renames, ≤ 20 chars).
   Scaling to 20 worlds = adding a row, not code.
-- **The Deep's Offer** (once per run, at the 5th Warden kill — counted kills,
-  not spawns): a 0.7 s dark breath, a new SFX, and three cards from the deep
-  (never in the level-up pool) + a decline slot:
-  - **Crown of Light ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
+- **The Deep's Offer** (b59.31, player: **recurring** — at EVERY 4th Warden
+  kill, 4, 8, 12…; counted kills, not spawns — the 4, not the 5, is the
+  player's call against FE's P1 that a normal run never met the 5th): a
+  0.7 s dark breath, a new SFX, and **three of the not-yet-held deep cards**
+  (never in the level-up pool) + a decline slot. Nine cards total; a taken
+  card leaves the pool, and when all nine are held the deep falls silent.
+  Three offers (4/8/12) cover the whole set — the deep is the run's slow
+  meta-curve.
+  - **Nova Crown ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
     damage to everything within 160 px, no projectiles. The worm *is* the
-    weapon. Fires in every state of the light; a phased Warden passes
-    through.
-  - **Remembered ∞** — at 0 hp with glow ≥ 20 (3×/run): you shatter instead
-    of dying — burn all your glow, be absent 4 s (the world runs around the
+    weapon. The nova IS your shot damage — damage cards, Kill Momentum and
+    the beacon all land on it, and Heavy Shot's size widens the blast;
+    what stops counting is shot COUNT, pierce, crit and fire rate (the
+    pulse is a fixed 1.0 s). It also FEEDS the drive: +1 per creature
+    struck (up to +3 per nova) — the engine answer to Nova Step's skill
+    answer (FE b59.31: the two novas must be two different answers).
+  - **Remembered ∞** — at 0 hp with drive ≥ 20 (3×/run): you shatter instead
+    of dying — burn all your drive, be absent 4 s (the world runs around the
     absence), re-form where you shattered at half HP + 3 s invuln. Gate
     order: Last Light (50+) → Remembered (20+) → death. Motes still collect
     while absent (the corpse's magnet keeps working — same pattern as
     level-up/deep pauses).
-  - **Hard Light ◈** — the light never fades; kills feed it +2. The meter
-    stops being a clock and becomes a ledger: bank it, spend it (Flare
-    Dash, Last Light, the shatter). BRIGHT (60+) is the default state on
-    this build — the +20% is yours until you spend it out of range.
+  - **Undying Drive ◈** (Hard Light) — the drive never fades; kills feed it
+    +2 (instead of +8). The meter stops being a clock and becomes a ledger:
+    bank it, spend it (Flare Dash, Last Light, the shatter).
+  - **Nova Step ➤** (b59.31, player) — your dash *detonates*: everything
+    within 200 px is struck for 6× your shot damage, knocked back hard,
+    once per dash. The dash cooldown is the rate limit, skill is the aim —
+    the game's purest skill verb becomes the ultimate.
+  - **Deadfall ❊** (b59.31) — every creature you kill DETONATES: 2× your
+    shot strikes everything within 80 px. Kills become ammo; Split /
+    Detonnator / Finisher chains cascade into board-clearing novas.
+  - **Relentless ⌗** (b59.31) — your kill-streak beacon never goes out:
+    neither the timer nor a hit breaks it. The game's core verb (the kill
+    chain) made permanent — the rhythm build's capstone.
+  - **War Drum ⚑** (b59.31) — while a Warden lives: +50% damage, +25% move
+    speed. Thematically locked to the Warden-kill trigger; every boss fight
+    becomes a surge instead of a tax.
+  - **Death Throes †** (b59.31) — below 10% HP: +100% damage, +30% fire
+    rate. The Bleeder cluster's (Furnace / Thirst / Molten) final spike,
+    with Remembered as the safety net.
+  - **Trickster's Bargain ☯** (b59.31, player idea) — the world runs on half
+    a soul: every creature's HP halves (future Wardens included), and so
+    does yours. Ratio-based cards read the wounded world harder; the price
+    is a shorter fuse.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.

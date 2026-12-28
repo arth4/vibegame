@@ -61,6 +61,14 @@ export function makeEnemy(kind, x, y, scale = 1) {
 
 export function updateEnemy(e, game, dt) {
   e.t += dt;
+  // b59.31 Trickster's Bargain (deep): the world runs on half a soul —
+  // every creature that exists (or is spawned) while the bargain is held
+  // gets halved HP, once. The pick itself halves the living field.
+  if (game.player.stats.bargain && !e.bargained) {
+    e.maxHp = Math.ceil(e.maxHp * 0.5);
+    e.hp = Math.min(e.hp, Math.ceil(e.hp * 0.5));
+    e.bargained = true;
+  }
   // knockback (from dashing through) — a fast decaying lunge
   if (e.kbx || e.kby) {
     e.x += e.kbx * dt;
@@ -88,6 +96,10 @@ export function updateEnemy(e, game, dt) {
       if (dx * dx + dy * dy < w.r * w.r) { speedMul = 1 - w.slow; break; }
     }
   }
+  // b59.31 Seismic Dash: the shockwave's timed slow field (the Warden doesn't
+  // care either); markT is the Tremor apex's "takes +10% from you" clock.
+  if (!e.boss && e.slowT > 0) { e.slowT -= dt; speedMul = Math.min(speedMul, 1 - e.slowF); }
+  if ((e.markT || 0) > 0) { e.markT -= dt; if (e.markT <= 0) e.tremorN = 0; }
 
   const p = game.player;
   const ang = angleTo(e.x, e.y, p.x, p.y);
@@ -1032,7 +1044,7 @@ export function updateProjectile(p, game, dt) {
   // re-struck the boss and never came home. Now the ledger persists: a
   // boomerang shot can't hit the same enemy twice.
   if (p.boomerang && !p.seeker && !p.returning) {
-    // b59.31 Boomerang/Twist apex: shots turn home early (25% of range).
+    // b59.31 Boomerang/Twist apex: shots turn home early (22.5% of range).
     if (p.travel >= p.speed * CFG.weapon.projLife * CFG.boomerang.turn * (game.apex('boomerang') === 'twist' ? 0.5 : 1)) {
       p.returning = true;
       p.life = 2.0; // plenty of time to come home
@@ -1203,17 +1215,7 @@ export function updateMote(m, game, dt) {
 
   if (d < p.radius + m.radius + 3) {
     m.dead = true;
-    // b59.31 Mote Call apexes: Vacuum — every mote is worth +25% XP;
-    // Harvest — a PULLED mote (the magnet did the work) feeds +1 more glow;
-    // Streak Magnet — chained pickups within 1s widen the pull range for good.
-    let xv = m.value;
-    if (game.apexChosen.motecall === 'vacuum') xv *= 1.25;
-    if (m.locked) {
-      if (game.apexChosen.motecall === 'harvest') game.gainGlow(1);
-      if (game.apexChosen.motecall === 'streak' && game.time - p.lastMoteT < 1) p.stats.magnet += 15;
-    }
-    p.lastMoteT = game.time;
-    game.gainXp(xv);
+    game.gainXp(m.value);
     // b59.31 Gilded Feast/Gold Vein apex: motes feed +1 extra glow while OVERDRIVE.
     game.gainGlow(CFG.glow.gainMote + (game.overdrive && game.apex('blackfeast') === 'goldvein' ? 1 : 0)); // eating light feeds the glow
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);

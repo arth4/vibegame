@@ -23,17 +23,25 @@ more visible dust motes than before.
 
 - [ ] **Dragging the stick straight up or straight down — does the game still scroll/pan behind it, or the stick drop out?** (If it still eats vertical drags → say so with the orientation: portrait/landscape, fullscreen or not.)
 
-## 3. THE DEEP OFFERS (R37 — the 5th Warden kill, once per run, ~minute 8)
+## 3. THE DEEP OFFERS (R37, b59.31 — every 4th Warden kill, recurring, first ~minute 5-6)
 
-When the 5th Warden dies: the field bursts, a beat of dark, a new sound, and
-then **THE DEEP OFFERS — take one — or keep your light**: three cards
-(Crown of Light ❋ / Remembered ∞ / Hard Light ◈) plus a fourth, quieter slot
-(∅ Keep Your Light).
+When the 4th (then 8th, 12th…) Warden dies: the field bursts, a beat of dark,
+a new sound, and then **THE DEEP OFFERS — take one — or pass**: three cards
+drawn from the nine you don't already hold, plus a fourth, quieter slot
+(∅ Decline). A card you take is gone from the pool. The nine: Nova Crown ❋
+(your pulse is a nova that replaces your bullets) · Remembered ∞ (you shatter
+instead of dying, 3×) · Undying Drive ◈ (your drive bar never decays) ·
+Nova Step ➤ (your dash detonates) · Deadfall ❊ (every kill you make
+detonates) · Relentless ⌗ (your kill-streak beacon never goes out) ·
+War Drum ⚑ (while a Warden lives: +50% damage, +25% speed) · Death Throes †
+(below 10% HP: +100% damage, +30% fire rate) · Trickster's Bargain ☯
+(every creature's HP halves — including yours).
 
 - [ ] **Does the moment land as an EVENT** (a breath, then the offer), or does it feel like a pause / an ad break? (If it stalls the flow → the dark beat shortens 0.7s→0.3s and the hovered card pre-selects; pre-cleared.)
-- [ ] Which offer did you take — and **did the rest of the run feel different because of it?** (Crown: you are now a close-range pulse, no bullets. Remembered: you shatter instead of dying, 3×. Hard Light: your light stops decaying, kills feed it +2.)
-- [ ] Was "Keep Your Light" a real option for you (did you ever want to decline), or dead weight?
-- [ ] *(reach-dependent)* If you took **Remembered**: when you shatter, does the 4s of absence feel tense-but-fair, and does re-forming at your old spot work as expected? If you took **Hard Light**: does the Warden fight change shape (it should stop going blind for you)?
+- [ ] Which offer did you take — and **did the rest of the run feel different because of it?** Does the card do what its one line of text promises?
+- [ ] Was "Decline" a real option for you (did you ever want to pass), or dead weight?
+- [ ] **Did you get a SECOND offer** (8th Warden kill) — and did the deep still feel like a moment the second time, or a repeated ad? (If it's wearing thin → the cadence or the breath changes.)
+- [ ] *(reach-dependent)* If you took **Remembered**: when you shatter, does the 4s of absence feel tense-but-fair, and does re-forming at your old spot work as expected? If you took **Trickster's Bargain**: does the world feel wounded (easier kills) AND do you feel your own fuse getting shorter?
 
 ## 4. The dark, legibly (R37 dim/glow state)
 
