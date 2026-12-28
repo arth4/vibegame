@@ -990,14 +990,14 @@ export class GameAudio {
     // than the SFX" by lifting the whole bed, but the sustained chord is
     // what the ear sums over time — halved, the plucks and the act's
     // pressure/release sit ON TOP of the chord instead of in it.
-    // b59.42-DIAG (player: "can we test just turning that element off") —
-    // CHORD OFF: both chord paths (this low pad + the air triad at line
-    // ~1087) are muted at their buses. The chord cycle, LFOs, and filter
-    // all keep running so restoring = deleting these two zeroed lines and
-    // the zeroed breathing LFO. Everything else (plucks, pulse, SFX) is
-    // untouched — whatever the player STILL hears with the chord off is
-    // not the chord.
-    const padGain = ctx.createGain(); padGain.gain.value = 0;
+    // b59.43 (device, the chord-off diagnostic): the loud "chord" on a
+    // phone was the AIR TRIAD (its bus bypassed padGain entirely — every
+    // earlier "reduce the chord" pass turned down this pad, which sits at
+    // 37-260Hz, mostly below a phone speaker's range). The player's call
+    // on the confirmed diagnosis: the triad comes back REDUCED, and this
+    // bass pad goes back up — it is the room, and the phone can't push it
+    // hard anyway.
+    const padGain = ctx.createGain(); padGain.gain.value = 0.08;
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass'; padFilter.Q.value = 0.6;
     padFilter.frequency.value = th.bright;
@@ -1087,11 +1087,15 @@ export class GameAudio {
       // — a clean half of the current level (0.05/0.035/0.025). The chord
       // is continuous sound in the phone's most-efficient band: it keeps
       // the room, the plucks keep the voice.
-      [r * 4, 'sine', 0.05 * triMul],
-      [r * 4 * Math.pow(2, third / 12), 'sine', 0.035 * triMul],
-      [r * 6, 'sine', 0.025 * triMul],        // the fifth, up two octaves
+      // b59.43 (device): ×0.4 of the b59.27 level — the chord-off
+      // diagnostic proved the triad was the loud element on device, and
+      // the player's call is "reduce, don't kill": present, but clearly
+      // under the plucks and the SFX transients.
+      [r * 4, 'sine', 0.02 * triMul],
+      [r * 4 * Math.pow(2, third / 12), 'sine', 0.014 * triMul],
+      [r * 6, 'sine', 0.01 * triMul],         // the fifth, up two octaves
     ];
-    const airGain = ctx.createGain(); airGain.gain.value = 0; // b59.42-DIAG: chord OFF (see padGain comment)
+    const airGain = ctx.createGain(); airGain.gain.value = 1.0; // b59.43: un-muted — the triad's level now lives in the note gains below (the dial that was actually audible on device)
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
     const oscs = notes.map(([f, ty, gv], i) => {
       const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f;
@@ -1104,7 +1108,7 @@ export class GameAudio {
     const lfoG = ctx.createGain(); lfoG.gain.value = 180;
     lfo.connect(lfoG); lfoG.connect(padFilter.frequency); lfo.start(t); // shimmer
     const lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.09;
-    const lfo2G = ctx.createGain(); lfo2G.gain.value = 0; // b59.42-DIAG: padGain is muted — the breathing LFO must not leak into it
+    const lfo2G = ctx.createGain(); lfo2G.gain.value = 0.035;
     lfo2.connect(lfo2G); lfo2G.connect(padGain.gain); lfo2.start(t); // breathing
 
     padGain.connect(padFilter);
@@ -1194,25 +1198,40 @@ export class GameAudio {
     const swing = (th.swing && idx % 2 === 1) ? th.swing * 0.12 : 0;
     const wr = this._well ? Math.pow(2, -1 / 12) : 1; // b59.25: the red-shift (a semitone down)
     try {
-      if (bar.pulse[idx]) {
+      // b59.43 (player): percussion in the NORMAL game too — but it
+      // ENTERS: the first ~16 bars of each level are bed + melody only
+      // (the level's quiet opening), then the pulse/bass/hats come in.
+      // _barNo resets on every descent (setTheme), so the gate is per
+      // level. The Warden drive never builds — the fight is the climax.
+      const percOn = this._boss || this._barNo >= 16;
+      if (bar.pulse[idx] && percOn) {
         const strong = idx % 4 === 0;
         // R59.9 (device): "double bass and percussion volume" — the kick
-        // 0.38/0.18 → 0.76/0.36.
-        this._tone({ t, type: 'sine', f0: th.root * 0.5 * wr, f1: th.root * 0.32 * wr, dur: 0.3, gain: strong ? 0.76 : 0.36, attack: 0.004 }, this._musicGain);
+        // 0.38/0.18 → 0.76/0.36. b59.43 (device): "increase percussion
+        // volume in general" — another ×1.33: 1.0/0.48 (the master
+        // compressor is the ceiling, not a reason to stay small).
+        this._tone({ t, type: 'sine', f0: th.root * 0.5 * wr, f1: th.root * 0.32 * wr, dur: 0.3, gain: strong ? 1.0 : 0.48, attack: 0.004 }, this._musicGain);
         if (this._boss && strong)
-          this._tone({ t, type: 'sine', f0: th.root * 0.25 * wr, f1: th.root * 0.17 * wr, dur: 0.24, gain: 0.32, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2: 0.16 → 0.32)
+          this._tone({ t, type: 'sine', f0: th.root * 0.25 * wr, f1: th.root * 0.17 * wr, dur: 0.24, gain: 0.42, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2; b59.43 ×1.31: 0.32 → 0.42)
       }
-      if (this._boss) {
-        // R59.3 (device): "make the warden music more exciting — a bass
-        // pluck instrument and a percussive element". The bass pluck is a
-        // REAL instrument, not a thump: it plays the pad's I–V–IV–V chord
-        // cycle (this._chordIdx) an octave below the melody, in triangle —
-        // a plucky low line that MOVES with the harmony under the fight.
+      if (percOn) {
+        // The percussive layer. R59.3 (device): "make the warden music
+        // more exciting — a bass pluck instrument and a percussive
+        // element": the bass pluck is a REAL instrument, not a thump — it
+        // plays the pad's I–V–IV–V chord cycle (this._chordIdx) an octave
+        // below the melody, in triangle, MOVING with the harmony. b59.43
+        // (player): the same layer now plays in normal game from bar 16
+        // at ×0.7 of the drive's level, with the bass pluck landing on
+        // the PULSE steps (so it breathes with the intensity tier: calm
+        // 2/bar → intense 4/bar; the boss keeps every step at full
+        // level) and the hat keeping the offbeat.
+        const pm = this._boss ? 1 : 0.7;
         const ch = this._chordIdx != null ? th.scale[this._chordIdx % th.scale.length] : 0;
         const bf = th.root * 2 * Math.pow(2, ch / 12) * wr;
-        this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.44, attack: 0.003 }, this._musicGain); // R59.9 (device): ×2 — 0.22 → 0.44
-        if (idx % 4 === 2) // the HAT on the offbeat ("and"): the percussive element — 7kHz, dry, tight
-          this._noiseHit({ t, dur: 0.045, gain: 0.12, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 (device): ×2 — 0.06 → 0.12
+        if (this._boss || bar.pulse[idx])
+          this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.58 * pm, attack: 0.003 }, this._musicGain); // R59.9 ×2: 0.22 → 0.44; b59.43 ×1.31: 0.44 → 0.58
+        if (idx % 4 === 2) // the HAT on the offbeat ("and"): 7kHz, dry, tight
+          this._noiseHit({ t, dur: 0.045, gain: 0.16 * pm, type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 ×2: 0.06 → 0.12; b59.43 ×1.33: 0.12 → 0.16
       }
       const deg = bar.pluck[idx];
       if (deg != null && deg < th.scale.length) {
