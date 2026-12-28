@@ -923,7 +923,7 @@ function checkState(g) {
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
   // Decline is a real branch (index 3: 3 offered cards + decline).
-  assert(DEEP_CARDS.length === 9, `J: the deep holds nine cards (${DEEP_CARDS.length})`);
+  assert(DEEP_CARDS.length === 10, `J: the deep holds ten cards (${DEEP_CARDS.length})`);
   assert(g.deepOffer.length === 3, `J: the offer draws three (${g.deepOffer.map((c) => c.id).join('/')})`);
   // QA BUG 1 guard: every offered slot is a real card (the NaN-shuffle left
   // undefined slots behind once 6+ deep cards were held).
@@ -1123,7 +1123,101 @@ function checkState(g) {
     for (let i = 0; i < 2; i++) g7.update(dt);
     assert(b2.maxHp === Math.ceil(b1base * 0.5), 'J: bargain — new creatures arrive halved');
   }
-  console.log('J deep offers | every 4th Warden kill, 9 cards, 3+decline, owned leaves pool — all asserted');
+
+  // b59.32: Simulacrum — the tenth deep card. You are two.
+  {
+    const { g: g8 } = makeGame();
+    g8.start();
+    const p8 = g8.player;
+    p8.maxHp = 100; p8.hp = 100; p8.stats.regen = 0; p8.xpNext = 1e9;
+    g8.glow = 50; g8.motes.length = 0; g8.update(dt); // settle: boots at glow 100 (OD)
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8);
+    assert(p8.maxHp === 50 && p8.echo && p8.echo.maxHp === 50, `J: simulacrum — the pool splits (${p8.maxHp} + ${p8.echo && p8.echo.maxHp})`);
+    assert(p8.hp === 50 && p8.echo.hp === 50, 'J: simulacrum — current HP splits too (total preserved)');
+    // near-invincible pools for the firing window (the targets chase; Case-J convention)
+    p8.maxHp = 1e6; p8.hp = 1e6; p8.echo.maxHp = 1e6; p8.echo.hp = 1e6;
+    // the echo mirrors the main at a fixed offset
+    p8.x = 300; g8.update(dt);
+    assert(p8.echo.x === p8.x + CFG.deep.simulacrum.offset && p8.echo.y === p8.y,
+      `J: simulacrum — the echo mirrors at a fixed offset (x ${p8.echo.x})`);
+    // both bodies fire — each aiming at its OWN nearest threat.
+    // mA sits LEFT of the main, eB RIGHT of the echo: the main's nearest is
+    // mA, the echo's is eB. Both are pinned (speed 0) so the identity holds
+    // for the whole window (40/100 distances, offset-independent).
+    const mA = makeEnemy('mote', p8.x - 40, p8.y, 1); mA.hp = mA.maxHp = 1e6; mA.speed = 0;
+    const eB = makeEnemy('mote', p8.echo.x + 40, p8.y, 1); eB.hp = eB.maxHp = 1e6; eB.speed = 0;
+    g8.enemies.push(mA, eB);
+    const calls = [];
+    const origFire = g8.fireSalvo.bind(g8);
+    g8.fireSalvo = (t, ox, oy) => { calls.push({ ox: ox !== undefined ? ox : g8.player.x, t }); return origFire(t, ox, oy); };
+    for (let i = 0; i < 120; i++) g8.update(dt); // 2s — several salvos per body
+    g8.fireSalvo = origFire;
+    const off = CFG.deep.simulacrum.offset;
+    const mainCalls = calls.filter((c) => Math.abs(c.ox - p8.x) < 2);
+    const echoCalls = calls.filter((c) => Math.abs(c.ox - (p8.x + off)) < 2);
+    assert(mainCalls.length > 0 && echoCalls.length > 0,
+      `J: simulacrum — both bodies fire (${mainCalls.length} main / ${echoCalls.length} echo)`);
+    // each body's first salvo goes at ITS nearest threat (pinned targets:
+    // the ordering can never flip)
+    assert(mainCalls[0].t === mA && echoCalls[0].t === eB,
+      'J: simulacrum — each body aims at its OWN nearest threat');
+    // a creature touching the ECHO wounds the echo — the main's pool stands.
+    // (The field is cleared each frame so the contact is deterministic.)
+    for (const e of g8.enemies) e.dead = true;
+    const h1 = makeEnemy('husk', p8.echo.x + 20, p8.echo.y, 1); g8.enemies.push(h1);
+    const eHp = p8.echo.hp, mHp = p8.hp;
+    g8.update(dt);
+    assert(p8.echo.hp < eHp && p8.hp === mHp,
+      `J: simulacrum — the hit lands on the body it touches (echo ${eHp}→${p8.echo.hp.toFixed(1)}, main ${mHp})`);
+    // the main falls and the echo is promoted — it keeps its OWN pool.
+    for (const e of g8.enemies) e.dead = true;
+    p8.hp = 1; p8.invuln = 0;
+    const h2 = makeEnemy('husk', p8.x + 10, p8.y, 1); g8.enemies.push(h2);
+    const ex = p8.echo.x, eh = p8.echo.hp, em = p8.echo.maxHp;
+    g8.update(dt);
+    assert(p8.echo === null && g8.mode === 'playing', `J: simulacrum — the main falls, the run continues (mode ${g8.mode})`);
+    assert(p8.x === ex && p8.hp === eh && p8.maxHp === em,
+      `J: simulacrum — the survivor is promoted, keeping its own pool (${p8.hp}/${p8.maxHp})`);
+    // the last body still ends the run.
+    for (const e of g8.enemies) e.dead = true;
+    p8.hp = 1; p8.invuln = 0;
+    const h3 = makeEnemy('husk', p8.x + 10, p8.y, 1); g8.enemies.push(h3);
+    g8.update(dt);
+    assert(g8.mode === 'gameover', `J: simulacrum — the last body ends the run (mode ${g8.mode})`);
+    // the echo can fall first — it's gone, the run continues as the main.
+    const { g: g8b } = makeGame();
+    g8b.start();
+    const p8b = g8b.player;
+    p8b.maxHp = 100; p8b.hp = 100; p8b.stats.regen = 0; p8b.xpNext = 1e9;
+    g8b.glow = 50; g8b.motes.length = 0; g8b.update(dt);
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8b);
+    p8b.echo.hp = 1; p8b.echo.invuln = 0;
+    const h4 = makeEnemy('husk', p8b.echo.x + 20, p8b.echo.y, 1); g8b.enemies.push(h4);
+    const mHpB = p8b.hp;
+    g8b.update(dt);
+    assert(p8b.echo === null && g8b.mode === 'playing' && p8b.hp === mHpB,
+      `J: simulacrum — the echo falls first: it's gone, the main stands untouched (mode ${g8b.mode})`);
+    // Trickster's Bargain reaches the second body too.
+    const { g: g8c } = makeGame();
+    g8c.start();
+    const p8c = g8c.player;
+    p8c.maxHp = 100; p8c.hp = 100; p8c.stats.regen = 0; p8c.xpNext = 1e9;
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8c);
+    const ecMax = p8c.echo.maxHp;
+    DEEP_CARDS.find((c) => c.id === 'bargain').apply(g8c);
+    assert(p8c.maxHp === 25 && p8c.echo.maxHp === Math.ceil(ecMax / 2) && p8c.echo.maxHp === 25,
+      `J: simulacrum — the bargain halves both pools (main ${p8c.maxHp}, echo ${p8c.echo.maxHp})`);
+    // QA B4: picking at exactly 1 HP — the remainder is 0, the body is
+    // not born (a body can't stand on 0); the pool still splits.
+    const { g: g8d } = makeGame();
+    g8d.start();
+    const p8d = g8d.player;
+    p8d.maxHp = 100; p8d.hp = 1; p8d.stats.regen = 0; p8d.xpNext = 1e9;
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8d);
+    assert(p8d.maxHp === 50 && p8d.hp === 1 && p8d.echo && p8d.echo.hp === 0 && p8d.echo.alive === false,
+      'J: simulacrum — a 1-HP pick births no body (the remainder is 0)');
+  }
+  console.log('J deep offers | every 4th Warden kill, 10 cards, 3+decline, owned leaves pool, simulacrum — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------

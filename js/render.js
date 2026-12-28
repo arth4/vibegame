@@ -3188,6 +3188,16 @@ export class Renderer {
     // b59.31: the meter's fullness is measured against the CAP (the Bank
     // apex grows it), and the OVERDRIVE flag is the sim's own verdict.
     this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive);
+    // b59.32 Simulacrum (deep, FE P0-1 fold): the second you — the same
+    // worm beside you at the widened offset, its own pool, wearing the
+    // card's mint so the pair reads as two bodies, not one fat one.
+    const ec = g.player.echo;
+    if (ec && ec.alive) {
+      const off = CFG.deep.simulacrum.offset;
+      this.drawPlayer({ ...g.player, x: ec.x, y: ec.y, hp: ec.hp, maxHp: ec.maxHp, absentT: 0,
+        trail: g.player.trail.map((t) => ({ x: t.x + off, y: t.y, life: t.life })) },
+        sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive, CFG.deep.simulacrum.tint);
+    }
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -4266,7 +4276,12 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, odOn = false) {
+  // b59.32 Simulacrum (FE P0-1): `tint` re-skins one drawn body — the
+  // echo wears the card's mint so two worms read as TWO at phone scale
+  // (same hue at lower alpha was invisible at 9px centre-to-centre).
+  // The tint mixes every body colour toward the target; the shape, the
+  // halo language, and the meter read are unchanged.
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, odOn = false, tint = null) {
     if (p.absentT > 0) return; // Remembered: the shattered worm doesn't exist
     const ctx = this.ctx;
     const S = this.ss; // world->screen scale
@@ -4287,14 +4302,16 @@ export class Renderer {
     // is gone with the dim state. The halo is the meter, in every state.)
     // Skinned palette (R39): the world's version of you.
     const skp = this.skin.player || {};
-    const pBody = skp.body || CFG.palette.player;
-    const pCore = skp.core || CFG.palette.playerCore;
-    const pHeart = skp.heart || '#fff6d8';
-    const pHead = skp.head || '#ffffff';
+    // b59.32: the echo's mint cut of the same skin (mix 0.7 toward it).
+    const t = (c) => tint ? mixHex(c, tint, 0.7) : c;
+    const pBody = t(skp.body || CFG.palette.player);
+    const pCore = t(skp.core || CFG.palette.playerCore);
+    const pHeart = t(skp.heart || '#fff6d8');
+    const pHead = t(skp.head || '#ffffff');
     // R46 (inkwell v2): a player whose BODY is dark (THE INKWORM) still
     // owns the light — skin.player.bloom re-points the trail + segment
     // halos at the warm colour while the silhouette stays ink-dark.
-    const pBloom = skp.bloom || null;
+    const pBloom = skp.bloom ? t(skp.bloom) : null;
     const bodyC = pBody;
     const coreC = pCore;
     const heartC = pHeart;

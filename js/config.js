@@ -930,12 +930,21 @@ export const CFG = {
   // The deep's moment (R37, b59.31 recurring): every 4th Warden KILL (4, 8,
   // 12… — count kills, not spawns), the arena takes a breath of dark and
   // offers THREE of the not-yet-held deep cards (or a decline). Owned cards
-  // leave the pool; when all nine are held the deep falls silent. The 4 (not
+  // leave the pool; when all ten are held the deep falls silent. The 4 (not
   // the 5) is the player's call against FE's P1 (round 4): the 5th kill lands
   // ~7.5-10 min in and a normal run never met the deep. FE R37: the kill —
   // not the spawn — is the release beat.
   deep: {
     offerEvery: 4,        // an offer every 4th Warden kill (4, 8, 12…)
+    // Simulacrum: the second body's fixed offset beside the main. 60, not
+    // 26 (FE P0-1, b59.32): at phone scale (vs ≈ 0.36) 26px was 9px
+    // centre-to-centre — sub-body-width, so the echo fused into the main's
+    // silhouette and "two bodies" was unseeable. 60px ≈ 2× the neon head
+    // width: the pair separates, and the sacrifice decision (which body
+    // feeds the hazard) becomes aimable. tint: the echo wears the card's
+    // mint (hue does the separation an alpha can't — same-hue-15%-dimmer
+    // is invisible at 9px).
+    simulacrum: { offset: 60, tint: '#b8fbc6' },
     shatters: 3,          // Remembered: shatters per run
     shatterGlow: 20,      // Remembered: minimum drive to shatter (not die)
     shatterGap: 4,        // Remembered: seconds of absence

@@ -48,7 +48,7 @@ skill still matters (kiting, saving the dash, baiting packs).
    the campaign targets ~20 (see "World themes" below).
 6. On **every 4th Warden kill** (b59.31: recurring — 4, 8, 12…): the field's
    release plays, then the dark breathes for a beat and **THE DEEP OFFERS** —
-   three of the nine not-yet-held deep cards, or pass (declining is a real
+   three of the ten not-yet-held deep cards, or pass (declining is a real
    branch). The deep's cards are rule-inversions, not stat bumps: they
    re-shape the rest of the run.
    (The offer and the portal are independent beats: the 5th kill opens both,
@@ -285,9 +285,9 @@ skill still matters (kiting, saving the dash, baiting packs).
   leaves the pool, and the level-up chain resumes. 33 active cards × 3 =
   99 designed apexes; the sim keys each one on its id
   (`game.apexChosen[cardId]`). The five passive cards have no branch.
-  The deep's nine cards are max-1 rule-inversions, never in the pool
-  (b59.31 grew the deep from three to nine; the offer recurs every 4th
-  Warden kill). The ASCEND screen says the permanence out loud, beats in
+  The deep's ten cards are max-1 rule-inversions, never in the pool
+  (b59.31 grew the deep from three to nine, b59.32 added Simulacrum; the
+  offer recurs every 4th Warden kill). The ASCEND screen says the permanence out loud, beats in
   with the deep's dark breath, and dims an apex whose partner card you
   don't own yet ("needs {Card}") — a dependency trap becomes an informed
   choice (FE convergence).
@@ -326,10 +326,11 @@ skill still matters (kiting, saving the dash, baiting packs).
   kill, 4, 8, 12…; counted kills, not spawns — the 4, not the 5, is the
   player's call against FE's P1 that a normal run never met the 5th): a
   0.7 s dark breath, a new SFX, and **three of the not-yet-held deep cards**
-  (never in the level-up pool) + a decline slot. Nine cards total; a taken
-  card leaves the pool, and when all nine are held the deep falls silent.
-  Three offers (4/8/12) cover the whole set — the deep is the run's slow
-  meta-curve.
+  (never in the level-up pool) + a decline slot. Ten cards total (b59.32
+  added the tenth — Simulacrum); a taken card leaves the pool, and when all
+  ten are held the deep falls silent (which effectively never happens — a
+  long run's three offers show nine of the ten: the set keeps a secret).
+  The deep is the run's slow meta-curve.
   - **Nova Crown ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
     damage to everything within 160 px, no projectiles. The worm *is* the
     weapon. The nova IS your shot damage — damage cards, Kill Momentum and
@@ -367,6 +368,21 @@ skill still matters (kiting, saving the dash, baiting packs).
     a soul: every creature's HP halves (future Wardens included), and so
     does yours. Ratio-based cards read the wounded world harder; the price
     is a shorter fuse.
+  - **Simulacrum ⧉** (b59.32, player) — *you are two.* A second body stands
+    beside you at a fixed offset: the max-HP pool splits on the pick (total
+    preserved), each body has its own trigger — the echo aims at its OWN
+    nearest threat while you aim yours (roughly double fire rate) — and its
+    own wounds (a hit lands on the body it threatens; i-frames are
+    per-body). When a body falls, the other lives on: the main falls → the
+    echo is promoted to *you* (it keeps its own pool — a body lost is
+    toughness lost, player call: keep the half); the echo falls → it's
+    gone. Both fall → the run ends (Last Light / Remembered still gate the
+    last body). The shared Ward shield answers for both (the pop i-frames
+    both); the dash phases both; the beacon is shared by design (a hit on
+    either body breaks the streak — one build, one run). The Bargain
+    reaches the echo too. The pair reads as two at phone scale: 60px apart
+    (FE P0-1: 26px fused), the echo in the card's mint, and the HUD bar
+    splits — a thin mint bar under yours, flashing when its pool pays.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; a faint see-through marker shows the cooldown), pause
   button; the game targets any screen size and zooms out on small ones.

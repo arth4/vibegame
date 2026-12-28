@@ -27,21 +27,24 @@ more visible dust motes than before.
 
 When the 4th (then 8th, 12th…) Warden dies: the field bursts, a beat of dark,
 a new sound, and then **THE DEEP OFFERS — take one — or pass**: three cards
-drawn from the nine you don't already hold, plus a fourth, quieter slot
-(∅ Decline). A card you take is gone from the pool. The nine: Nova Crown ❋
+drawn from the ten you don't already hold, plus a fourth, quieter slot
+(∅ Decline). A card you take is gone from the pool. The ten: Nova Crown ❋
 (your pulse is a nova that replaces your bullets) · Remembered ∞ (you shatter
 instead of dying, 3×) · Undying Drive ◈ (your drive bar never decays) ·
 Nova Step ➤ (your dash detonates) · Deadfall ❊ (every kill you make
 detonates) · Relentless ⌗ (your kill-streak beacon never goes out) ·
 War Drum ⚑ (while a Warden lives: +50% damage, +25% speed) · Death Throes †
 (below 10% HP: +100% damage, +30% fire rate) · Trickster's Bargain ☯
-(every creature's HP halves — including yours).
+(every creature's HP halves — including yours) · Simulacrum ⧉ (you become
+TWO: a second you beside you with half the health, its own aim and its own
+wounds — when one of you falls, the other lives on, with the half it carries).
 
 - [ ] **Does the moment land as an EVENT** (a breath, then the offer), or does it feel like a pause / an ad break? (If it stalls the flow → the dark beat shortens 0.7s→0.3s and the hovered card pre-selects; pre-cleared.)
 - [ ] Which offer did you take — and **did the rest of the run feel different because of it?** Does the card do what its one line of text promises?
 - [ ] Was "Decline" a real option for you (did you ever want to pass), or dead weight?
 - [ ] **Did you get a SECOND offer** (8th Warden kill) — and did the deep still feel like a moment the second time, or a repeated ad? (If it's wearing thin → the cadence or the breath changes.)
 - [ ] *(reach-dependent)* If you took **Remembered**: when you shatter, does the 4s of absence feel tense-but-fair, and does re-forming at your old spot work as expected? If you took **Trickster's Bargain**: does the world feel wounded (easier kills) AND do you feel your own fuse getting shorter?
+- [ ] *(reach-dependent)* If you took **Simulacrum** (b59.32): do you SEE two worms (a warm one and a mint one) at phone scale — not one fat worm? When one of you takes a hit, do you know WHICH (the mint bar under the HP bar flashes)? When a body falls, does the moment land (the promotion: you keep standing, thinner; the echo's shatter: a mint burst + the deep's voice)? Is "feed the hazard to the echo" ever a call you actually make?
 
 ## 4. The dark, legibly (R37 dim/glow state)
 

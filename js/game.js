@@ -15,7 +15,7 @@ import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.j
 
 const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
 
-// beaconTint reads every held card for build identity — the deep's nine are
+// beaconTint reads every held card for build identity — the deep's ten are
 // rule-inversions too and must telegraph like the pool's (looked up once, not
 // per frame: the old pool-only find() returned undefined for them and threw
 // on `c.hue`, freezing the render loop the moment a deep card was held).
@@ -150,7 +150,7 @@ export class Game {
     this.wardensDown = 0;
     this.deepQueued = false;
     this.deepFadeT = 0;
-    this.deepOffer = null;   // b59.31: this moment's 3 cards (from the nine-card deep)
+    this.deepOffer = null;   // b59.31: this moment's 3 cards (from the ten-card deep)
     this.deepChosen = null; // last card id, or 'declined'
     this.warDrum = false;   // b59.31: War Drum — recomputed each frame (a Warden is alive)
     this.novaT = 0;         // Crown of Light: seconds since the last nova
@@ -206,6 +206,7 @@ export class Game {
       wardUp: false, wardT: 0,            // Ward (b57): shield up? + seconds to the next charge
       shattersLeft: 0,                    // Remembered: shatters left this run
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
+      echo: null, // b59.32 Simulacrum: the second body (null until the card is held)
       slipT: 0, // b59.28 Slipstream: time left on the dash's wake (replaces parrySnd)
       facing: 0,
       trail: [],
@@ -244,6 +245,7 @@ export class Game {
         warDrum: 0,    // War Drum (deep): 1 = +50% dmg / +25% speed while a Warden lives
         deathThroes: 0, // Death Throes (deep): 1 = below 10% HP, +100% dmg / +30% fire rate
         bargain: 0,    // Trickster's Bargain (deep): 1 = the world runs on half a soul
+        simulacrum: 0, // Simulacrum (deep, b59.32): 1 = you are two (see player.echo)
         blackFeast: 0, // Gilded Feast: 1 = while OVERDRIVE, kills refund 3 extra glow
         lastLight: 0,  // Last Light: 1 = once, dying at 50+ glow burns it all and revives you
         overdrivePulse: 0, // Fever: stacks — while OVERDRIVE, fire rate +15% per level
@@ -408,8 +410,13 @@ export class Game {
     // b59.31: the burn table also serves the Plating/Molten Core apex (which
     // brands attackers even without the Scorch card), so tick when EITHER
     // source is live.
+    // b59.32 QA B1: the Molten trigger is body-aware (the wounded body's
+    // pool), so the tick must be too — a brand lit by the ECHO's low pool
+    // would otherwise freeze forever (gate reads the main, main is full).
+    const moltenHot = this.player.hp < this.player.maxHp * 0.25
+      || (this.player.echo && this.player.echo.alive && this.player.echo.hp < this.player.echo.maxHp * 0.25);
     const burnDps = CFG.scorch.dps * (this.apex('scorch') === 'inferno' ? 2 : 1) * this.player.stats.scorch
-      + (this.apexChosen.plating === 'molten' && this.player.hp < this.player.maxHp * 0.25 ? CFG.scorch.dps : 0);
+      + (this.apexChosen.plating === 'molten' && moltenHot ? CFG.scorch.dps : 0);
     // QA b59.31: the Pyre and Spines brands own per-enemy flags — their tick
     // survives OVERDRIVE dropping mid-burn (a global gate would freeze it).
     if (burnDps > 0 || this.apex('thorns') === 'spines' || this.apex('fever') === 'pyre') {
@@ -460,7 +467,7 @@ export class Game {
       updateEProj(p, this, dt);
       const pl = this.player;
       if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
-        if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null, !!p.boss, 'spore'); }
+        if (pl.invuln <= 0 && !pl.dashActive) { this.threatHit(p.x, p.y, p.dmg, null, !!p.boss, 'spore'); } // b59.32: the shot's point of impact chooses the body
         p.dead = true;
       }
       // b59.28 (FE act): THE GLACIER RINGS — a shard that dies drops a
@@ -477,7 +484,7 @@ export class Game {
         const sp = CFG.warden.acts.spore;
         burst(this, p.x, p.y, sp.color, 10, 160, 0.5);
         if (dist(p.x, p.y, pl.x, pl.y) < sp.burstR + pl.radius && pl.invuln <= 0 && !pl.dashActive) {
-          this.damagePlayer(p.dmg, null, true, 'spore');
+          this.threatHit(p.x, p.y, p.dmg, null, true, 'spore'); // b59.32: the puff's centre chooses the body
         }
         for (let i = 0; i < sp.darts; i++) {
           if (this.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
@@ -681,6 +688,13 @@ export class Game {
       const rim = a.r - p.radius;
       if (d > rim) { p.x = a.x + (dx / d) * rim; p.y = a.y + (dy / d) * rim; }
     }
+    // b59.32 Simulacrum (QA B3): the ONE sync site — unconditional, after
+    // movement + the rim clamp, before firing and contacts ever read the
+    // position. The two gated call sites (updateFiring / handleContacts)
+    // were skipped during a Crown-dash, leaving the echo 100px behind for
+    // the dash's duration.
+    this.syncEcho();
+    if (p.echo && p.echo.alive && p.echo.hurtT > 0) p.echo.hurtT -= dt; // the echo bar's hurt flash (FE P1-1)
     if (moving) p.facing = Math.atan2(my, mx);
     for (const g of p.trail) g.life -= dt;
     p.trail = p.trail.filter((g) => g.life > 0);
@@ -972,8 +986,11 @@ export class Game {
       if (this.novaT >= CFG.deep.nova.interval) { this.novaT = 0; this.novaBurst(); }
       return;
     }
+    // b59.32 Simulacrum: keep the second body glued beside the main
+    // ("move together") before anything aims or fires off its position.
+    const ec = p.echo;
     const target = this.nearestTarget();
-    if (!target) { this.fireT = 0; return; }
+    if (!target) { this.fireT = 0; if (ec && ec.alive) ec.fireT = 0; return; }
     this.fireT += dt;
     // Fever: a while-OVERDRIVE bonus — +15% pulse rate per level.
     // b59.31 Momentum/Frenzy apex: at max stacks, +25% fire rate for 3s.
@@ -996,26 +1013,54 @@ export class Game {
       this.fireT -= interval;
       this.fireSalvo(target);
     }
+    // b59.32 Simulacrum (player: "they should target independently"): the
+    // echo has its OWN trigger and aims at its OWN nearest threat — a second
+    // gun with the same cards, hunting the body next to it.
+    if (ec && ec.alive) {
+      const et = this.nearestTarget(ec.x, ec.y);
+      if (et) {
+        ec.fireT += dt;
+        let g2 = 0;
+        while (ec.fireT >= interval && g2++ < 4) {
+          ec.fireT -= interval;
+          this.fireSalvo(et, ec.x, ec.y);
+        }
+      } else ec.fireT = 0;
+    }
   }
 
-  nearestTarget() {
+  // b59.32 Simulacrum: the second body mirrors the main at a fixed offset —
+  // one input, two bodies. QA B3: the ONE call site is updatePlayer, right
+  // after movement + the rim clamp — every consumer (firing, contacts,
+  // render) then reads a fresh position.
+  syncEcho() {
+    const p = this.player;
+    const ec = p.echo;
+    if (ec && ec.alive) { ec.x = p.x + CFG.deep.simulacrum.offset; ec.y = p.y; }
+  }
+
+  nearestTarget(ox, oy) {
     const p = this.player;
     const range = CFG.weapon.aimRange; // R48: full reach in every state — no dim
+    const ax = ox !== undefined ? ox : p.x, ay = oy !== undefined ? oy : p.y;
     let best = null, bestD2 = range * range;
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost: auto-fire must not burn bullets on it
-      const dx = e.x - p.x, dy = e.y - p.y;
+      const dx = e.x - ax, dy = e.y - ay;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD2) { bestD2 = d2; best = e; }
     }
     return best;
   }
 
-  fireSalvo(target) {
+  fireSalvo(target, ox, oy) {
     const p = this.player;
     const s = p.stats;
-    const base = angleTo(p.x, p.y, target.x, target.y);
+    // b59.32 Simulacrum: a salvo can leave from the second body (its own
+    // aim, its own cadence) — origin parameters, main by default.
+    const fx = ox !== undefined ? ox : p.x, fy = oy !== undefined ? oy : p.y;
+    const base = angleTo(fx, fy, target.x, target.y);
     // Beacon power. The OVERDRIVE +20% is applied centrally in damageEnemy, so
     // fire, dash, nova, flare and thorns all wear it (R48: one source of truth).
     // QA b59.31: `let` — the Volley Focus apex multiplies it (const crashed).
@@ -1030,12 +1075,12 @@ export class Game {
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
       // b59.31 Executioner/Overclock apex: +15% crit chance while OVERDRIVE.
       const crit = chance(s.crit + (this.overdrive && this.apexChosen.executioner === 'overclock' ? 0.15 : 0));
-      const pr = makeProjectile(p.x, p.y, base + off, s, crit);
+      const pr = makeProjectile(fx, fy, base + off, s, crit);
       pr.dmg = s.damage * dmgBoost;
       this.projectiles.push(pr);
     }
     for (let i = 0; i < s.seeker; i++) {
-      const pr = makeProjectile(p.x, p.y, base + rand(-0.5, 0.5), s, false);
+      const pr = makeProjectile(fx, fy, base + rand(-0.5, 0.5), s, false);
       pr.seeker = true;
       // b59.31 Seeker/Hunter apex: homing bolts deal double.
       pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 2 : 1);
@@ -1160,7 +1205,9 @@ export class Game {
     if (!sw.hit && pl.invuln <= 0 && !pl.dashActive &&
         Math.abs(dist(pl.x, pl.y, sw.x, sw.y) - sw.r) < pl.radius + 14) {
       sw.hit = true;
-      this.damagePlayer(CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier
+      // b59.32: the ring's impact point (on the circle, toward you) chooses the body.
+      const a = angleTo(sw.x, sw.y, pl.x, pl.y);
+      this.threatHit(sw.x + Math.cos(a) * sw.r, sw.y + Math.sin(a) * sw.r, CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier
     }
     if (sw.r > sw.max) this.shockwave = null;
   }
@@ -1279,8 +1326,11 @@ export class Game {
         if (perp < pl.radius + c.band / 2) {
           c.contactCd = 0.6;
           // b59.27 (QA N2): the floor bites like a body — the number rides
-          // the depth scale the same way a live mote contact does
-          this.damagePlayer(c.dmg * this.depthScale.dmg, null, false, 'crack');
+          // the depth scale the same way a live mote contact does.
+          // b59.32: the point of the tear under you chooses the body.
+          const half = c.len ?? this.spawnRadius;
+          const t = clamp(dx * ca + dy * sa, -half, half);
+          this.threatHit(c.x + t * ca, c.y + t * sa, c.dmg * this.depthScale.dmg, null, false, 'crack');
           break; // one tick per frame, same as the contact pass
         }
       }
@@ -1361,15 +1411,28 @@ export class Game {
 
   handleContacts() {
     const pl = this.player;
-    if (pl.invuln > 0 || pl.dashActive) return;
+    if (pl.dashActive) return; // a dash phases BOTH bodies (it moves them together)
     for (const e of this.enemies) {
       if (e.dead || e.contactCd > 0) continue;
       const rr = e.radius + pl.radius;
-      const dx = e.x - pl.x, dy = e.y - pl.y;
-      if (dx * dx + dy * dy <= rr * rr) {
-        e.contactCd = 0.6;
-        this.damagePlayer(e.dmg, e, !!e.boss); // Warden contact keeps its teeth (Hollow Light)
-        break; // one hit per frame
+      // b59.32 Simulacrum: each body has its OWN contact and its OWN
+      // i-frames — a swarm closing on the echo only wounds the echo.
+      if (pl.invuln <= 0) {
+        const dx = e.x - pl.x, dy = e.y - pl.y;
+        if (dx * dx + dy * dy <= rr * rr) {
+          e.contactCd = 0.6;
+          this.damagePlayer(e.dmg, e, !!e.boss); // Warden contact keeps its teeth (Hollow Light)
+          break; // one hit per frame
+        }
+      }
+      const ec = pl.echo;
+      if (ec && ec.alive && ec.invuln <= 0) {
+        const dx = e.x - ec.x, dy = e.y - ec.y;
+        if (dx * dx + dy * dy <= rr * rr) {
+          e.contactCd = 0.6;
+          this.damageBody(ec, e.dmg, e, !!e.boss);
+          break;
+        }
       }
     }
   }
@@ -1704,7 +1767,7 @@ export class Game {
       // The deep's moment (R37, b59.31 recurring): EVERY 4th Warden KILL
       // (4, 8, 12… — count kills, not spawns) queues an offer: three of
       // the not-yet-held deep cards. Owned cards leave the pool; when all
-      // nine are held the deep falls silent. Speaks after the breath.
+      // ten are held the deep falls silent. Speaks after the breath.
       this.wardensDown++;
       if (this.wardensDown % CFG.deep.offerEvery === 0 && !this.deepQueued) {
         const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
@@ -1760,12 +1823,35 @@ export class Game {
   }
 
   damagePlayer(amount, src, bossHit = false, cause) {
+    this.damageBody(this.player, amount, src, bossHit, cause);
+  }
+
+  // b59.32 Simulacrum: a hit AT a point lands on the body it threatens —
+  // the closer of the two. Area-hazard detection stays main-based (the
+  // bodies stand `CFG.deep.simulacrum.offset` apart); this decides which
+  // pool pays when it lands.
+  threatHit(x, y, amount, src, bossHit = false, cause) {
     const p = this.player;
-    // Remembered: while absent the worm doesn't exist — nothing can hit it,
+    const ec = p.echo;
+    if (ec && ec.alive && dist2(x, y, ec.x, ec.y) < dist2(x, y, p.x, p.y)) {
+      this.damageBody(ec, amount, src, bossHit, cause);
+      return;
+    }
+    this.damagePlayer(amount, src, bossHit, cause);
+  }
+
+  // The one damage path, body-aware (b59.32 Simulacrum). `b` is the body
+  // that takes the hit — the main, or the echo. Per-body: hp, invuln,
+  // absence. Shared (one build, one run): the Ward shield, the hurt chain,
+  // the beacon, the plating/berserk/wake modifiers, the death gates.
+  damageBody(b, amount, src, bossHit = false, cause) {
+    const p = this.player;
+    // Remembered: while absent the body doesn't exist — nothing can hit it,
     // and a second shatter/true-death mid-absence is impossible by this gate.
-    if (p.absentT > 0) return;
+    if (b.absentT > 0) return;
     // Ward (b57): the shield absorbs the next hit whole, then begins its
     // recharge. A beat of invuln after the pop so the next contact has room.
+    // SHARED: one build carries one shield — it answers for both bodies.
     if (p.stats.ward && p.wardUp) {
       // b59.31 Ward/Bastion apex: the shield takes TWO hits before it pops.
       p.wardHitsLeft = (p.wardHitsLeft || 0) - 1;
@@ -1775,12 +1861,15 @@ export class Game {
         // max 10: 8s − 0.6s/level; the Ward/Aegis apex recharges 40% faster.
         p.wardT = Math.max(CFG.ward.minRecharge, (CFG.ward.recharge - (p.stats.ward - 1) * CFG.ward.rechargeStep) * (this.apex('ward') === 'aegis' ? 0.6 : 1));
         p.invuln = CFG.player.invuln;
+        // b59.32: the pop's i-frame beat answers for whichever body the
+        // shield protected — both, if the echo stands.
+        if (p.echo && p.echo.alive) p.echo.invuln = CFG.player.invuln;
       }
       // b59.31 Ward/Mirror apex: the blocked hit comes straight back.
       if (src && this.apex('ward') === 'mirror') this.damageEnemy(src, amount);
       this.audio.play('ward');
       this.flash(0.1, '#8fd8ff');
-      burst(this, p.x, p.y, '#8fd8ff', 10, 160, 0.35);
+      burst(this, b.x, b.y, '#8fd8ff', 10, 160, 0.35);
       return; // the hit never lands — no pain chain, no cause, no thorns
     }
     // b59.31 Slipstream/Long Wake apex: the wake also blunts incoming hits.
@@ -1792,7 +1881,8 @@ export class Game {
     let armor = p.stats.armor;
     if (armor > 0) {
       if (this.apexChosen.plating === 'secondskin' && p.wardUp) armor *= 2;
-      if (this.apexChosen.plating === 'molten' && p.hp < p.maxHp * 0.25) {
+      // the molten trigger reads the WOUNDED BODY's own pool (b59.32).
+      if (this.apexChosen.plating === 'molten' && b.hp < b.maxHp * 0.25) {
         armor += 0.15;
         if (src && !src.boss) src.burnT = Math.max(src.burnT || 0, CFG.scorch.dur);
       }
@@ -1804,35 +1894,37 @@ export class Game {
     // Momentum/Berserk apex: at max stacks, take 20% less damage for 3s.
     if (p.berserkT > 0) amount *= 0.8;
     // Chained-hurt pain (R32): hits landing inside the window escalate, so a
-    // swarm closing in feels like a spiral, not uniform chip.
+    // swarm closing in feels like a spiral, not uniform chip. SHARED: the
+    // run's pressure, not the body's.
     p.hurtChain += 1;
     p.hurtChainT = CFG.player.hurtChainWindow;
     const pain = 1 + Math.min(CFG.player.hurtChainCap, (p.hurtChain - 1) * CFG.player.hurtChainStep);
     this.lastCause = this.causeOf(src, bossHit, cause);
-    const wasSafe = p.hp >= p.maxHp * 0.5;
-    p.hp -= amount * pain;
+    const wasSafe = b.hp >= b.maxHp * 0.5;
+    b.hp -= amount * pain;
+    if (b !== p) b.hurtT = 0.25; // b59.32 FE P1-1: the HUD's echo bar flashes — "that was the other one"
     // b59.31 Bloodfurnace/Last Flame apex: crossing below half HP IS the
     // moment — a burst of 1× shot damage within 100px, 2 glow refunded.
-    if (wasSafe && p.hp < p.maxHp * 0.5 && this.apex('furnace') === 'lastflame') {
+    if (wasSafe && b.hp < b.maxHp * 0.5 && this.apex('furnace') === 'lastflame') {
       this.gainGlow(2);
       for (const e of this.enemies) {
         if (e.dead || e.boss) continue;
-        if (dist2(p.x, p.y, e.x, e.y) <= (100 + e.radius) ** 2) this.damageEnemy(e, p.stats.damage, false);
+        if (dist2(b.x, b.y, e.x, e.y) <= (100 + e.radius) ** 2) this.damageEnemy(e, p.stats.damage, false);
       }
       this.flash(0.2, '#ff7043');
-      burst(this, p.x, p.y, '#ff7043', 16, 260, 0.5);
+      burst(this, b.x, b.y, '#ff7043', 16, 260, 0.5);
     }
-    if (!this.player.stats.relentless) this.streak = 0; // a hit breaks the beacon (Relentless: not anymore)
+    if (!p.stats.relentless) this.streak = 0; // a hit breaks the beacon (Relentless: not anymore)
     this.streakT = 0;
-    p.invuln = CFG.player.invuln;
+    b.invuln = CFG.player.invuln; // PER-BODY i-frames: the wounded body rests, the other stands
     this.addShake(7 + (pain - 1) * 10); // a full chain shakes ~50% harder than a lone hit
     this.flash(0.12 + (pain - 1) * 0.1, '#ff4d6d');
-    burst(this, p.x, p.y, '#ff6b81', 12, 200, 0.4);
+    burst(this, b.x, b.y, '#ff6b81', 12, 200, 0.4);
     this.audio.play('hurt');
     if (src && p.stats.thorns > 0) {
       this.damageEnemy(src, amount * p.stats.thorns);
       // b59.31 Thorns/Barbs apex: a quarter of what you reflect comes back as HP.
-      if (this.apex('thorns') === 'barbs') p.hp = Math.min(p.maxHp, p.hp + amount * p.stats.thorns * 0.25);
+      if (this.apex('thorns') === 'barbs') b.hp = Math.min(b.maxHp, b.hp + amount * p.stats.thorns * 0.25);
       // b59.31 Thorns/Wounding Spines apex: the reflection brands the attacker
       // (its own burn tick, flat 4/s — the brand needs no Scorch card).
       if (this.apex('thorns') === 'spines' && src && !src.boss) {
@@ -1840,7 +1932,32 @@ export class Game {
         src.spineBurn = true;
       }
     }
-    if (p.hp <= 0) {
+    if (b.hp <= 0) {
+      // b59.32 Simulacrum: the other body IS the safety. The main falls and
+      // the echo lives → the echo is promoted to "you" (it keeps its OWN
+      // pool — a body lost is toughness lost). The echo falls → it's gone,
+      // the run continues as the main. Both fall → the gates below.
+      if (b === p && p.echo && p.echo.alive) {
+        const ec = p.echo;
+        burst(this, p.x, p.y, CFG.palette.player, 24, 240, 0.7); // the fallen body shatters
+        this.flash(0.25, '#cfeaff');
+        this.audio.play('deep'); // b59.32: the promotion is a deep moment — the voice marks it
+        p.x = ec.x; p.y = ec.y;
+        p.hp = ec.hp; p.maxHp = ec.maxHp;
+        p.invuln = CFG.player.invuln; // a re-forming beat — the killer that dropped the main can't double-tap the survivor
+        p.echo = null;
+        return;
+      }
+      if (b !== p) {
+        // b59.32 FE P1-2: losing the echo is a PERMANENT −50% to the run's
+        // texture — the beat can't be the smallest thing on screen. Bigger
+        // burst in the echo's own mint, the deep's voice, a real flash.
+        burst(this, b.x, b.y, CFG.deep.simulacrum.tint, 36, 280, 0.8); // the echo shatters
+        this.flash(0.2, CFG.deep.simulacrum.tint);
+        this.audio.play('deep');
+        p.echo = null;
+        return; // the run continues — "you" are still standing
+      }
       // Last Light: once per run, dying at 50+ glow burns it all and re-lights you.
       // Gate order (FE R37): Last Light (50+) first, then Remembered (20+).
       // b59.31 Second Wind is max 10: each level revives you fuller
@@ -1953,7 +2070,7 @@ export class Game {
     // R37: the deep's cards are rule-inversions — a held deep card always
     // telegraphs (band 316-344°). (b59.31: the pool's old max-1s —
     // blackfeast, flaredash, lastlight — are max-10 now, so a held 1 is an
-    // early pick, not an identity; only the deep's nine floor.)
+    // early pick, not an identity; only the deep's ten floor.)
     for (const c of DEEP_CARDS) {
       if ((this.mutCount[c.id] || 0) > 0 && (!floor || c.hue > floor.hue)) floor = c;
     }

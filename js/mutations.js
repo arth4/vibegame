@@ -19,6 +19,7 @@
 
 import { shuffle } from './util.js';
 import { CFG } from './config.js';
+import { burst } from './entities.js'; // b59.32: Simulacrum's first-appearance beat
 
 export const MUTATIONS = [
   {
@@ -477,11 +478,12 @@ export const MUTATIONS = [
   },
 ];
 
-// The deep's cards (R37, b59.31 recurring): nine max-1 rule-inversions,
+// The deep's cards (R37, b59.31 recurring): ten max-1 rule-inversions,
 // offered every 4th Warden kill (three of the not-yet-held + decline) —
 // strategy-reshaping, not stat-scaling. Beacon floor band 316-344°. They
 // never enter the level-up pool and keep their max-1 identity (b59.31
-// grew the set from three to nine; the offer recurs, the identity holds).
+// grew the set from three to nine, b59.32 added the tenth — Simulacrum;
+// the offer recurs, the identity holds).
 export const DEEP_CARDS = [
   {
     id: 'crown', name: 'Nova Crown', icon: '❋', hue: 322, tint: '#b6fbc9',
@@ -551,11 +553,54 @@ export const DEEP_CARDS = [
       p.stats.bargain = 1;
       p.maxHp = Math.ceil(p.maxHp * 0.5);
       p.hp = Math.min(p.hp, Math.ceil(p.hp * 0.5));
+      // b59.32: the bargain reaches the second body too — the world is
+      // wounded, and so are both of you.
+      const ec = p.echo;
+      if (ec && ec.alive) {
+        ec.maxHp = Math.ceil(ec.maxHp * 0.5);
+        ec.hp = Math.min(ec.hp, Math.ceil(ec.hp * 0.5));
+      }
       for (const e of g.enemies) {
         e.maxHp = Math.ceil(e.maxHp * 0.5);
         e.hp = Math.min(e.hp, Math.ceil(e.hp * 0.5));
         e.bargained = true;
       }
+    },
+  },
+  {
+    // b59.32 (player): the tenth deep card. You are two — a second body
+    // beside you with its own pool, its own aim (it hunts its own nearest
+    // threat), its own wounds. When a body falls, the other lives on: the
+    // main falls → the echo is promoted (keeps its own pool); the echo
+    // falls → it's gone. Both fall → the run ends.
+    id: 'simulacrum', name: 'Simulacrum', icon: '⧉', hue: 324, tint: '#b8fbc6',
+    // b59.32 FE P2-1: "lives on" alone reads as a backup body (Second Wind
+    // trained the eye). The clause says the price out loud: the survivor
+    // keeps ITS half — a body lost is toughness lost, forever.
+    desc: 'You are two: a second you stands beside you — split health, its own aim, its own wounds. When one of you falls, the other lives on — with the half it carries.',
+    apply: (g) => {
+      const p = g.player, E = CFG.deep.simulacrum;
+      p.stats.simulacrum = 1;
+      const oMax = p.maxHp, oHp = p.hp;
+      p.maxHp = Math.ceil(oMax / 2);
+      p.hp = Math.min(oHp, Math.ceil(oHp / 2));
+      // b59.32 QA B4: picking at exactly 1 HP leaves the remainder at 0 —
+      // a body can't stand on 0, so it simply isn't born (the pool still
+      // splits; the card's promise is durability, and you had 1).
+      const eHp = Math.max(0, oHp - p.hp);
+      p.echo = {
+        x: p.x + E.offset, y: p.y,
+        maxHp: oMax - p.maxHp,       // the floor half — the total is preserved
+        hp: eHp,                     // the remainder of current HP
+        fireT: 0, hurtT: 0, invuln: p.invuln, alive: eHp > 0,
+      };
+      // b59.32 FE P0-2: the first appearance IS the moment. The deep's
+      // own voice, a flash, and one burst per body as the pair separates —
+      // "you are two" said in light, not in the HUD.
+      g.flash(0.25, '#cfeaff');
+      burst(g, p.x, p.y, CFG.palette.player, 14, 200, 0.5);
+      burst(g, p.x + E.offset, p.y, E.tint, 14, 200, 0.5);
+      g.audio.play('deep');
     },
   },
 ];

@@ -90,14 +90,16 @@ The other expansion actives (Executioner, Ablative Plating, Knowledge Hoard,
 Glow Capacitor, Repulsor Rounds, Kill Momentum) are unchanged — see the git
 history of this file for the original ten-card draft.
 
-### The deep (b59.31, player: grown to NINE, recurring)
+### The deep (b59.31 player: recurring; b59.32: grown to TEN)
 
 **The mechanic changed with it.** R37's deep was once per run at the 5th
 Warden kill. b59.31 (player): the offer returns at **every 4th Warden kill**
 (4, 8, 12… — the 4, not the 5, against FE's P1 that a normal run never met
 the 5th), drawing **three of the not-yet-held cards + decline**. Owned cards
-leave the pool; with nine cards, the three offers of a long run (4/8/12)
-cover the whole set — the deep is the run's slow meta-curve.
+leave the pool; with ten cards, the three offers of a long run (4/8/12) show
+nine of the ten — the set keeps a secret, and the deep falls silent only
+when all ten are held (effectively never). The deep is the run's slow
+meta-curve.
 `CFG.deep.offerEvery: 4`; the offer is `game.deepOffer` (3 cards), decline is
 the index past the end.
 
@@ -136,7 +138,47 @@ the index past the end.
   preserved); every creature spawned while held arrives halved (first-frame
   hook in updateEnemy, `e.bargained` tag). Ratio-based cards (Finisher,
   Furnace, Death Throes) read the wounded world harder; the price is a
-  shorter fuse.
+  shorter fuse. Reaches the Simulacrum's echo too (both pools halve).
+- **Simulacrum ⧉** (`simulacrum`, b59.32, player) — *you are two.* The pick
+  splits the max-HP pool (ceil/floor, total preserved; current HP splits as
+  the remainder) and spawns `player.echo` at a fixed 60px offset
+  (`CFG.deep.simulacrum.offset` — 60, not 26: FE P0-1, at phone scale 26px
+  was sub-body-width and the echo fused into the main's silhouette; 60px
+  is the "stand beside you, not inside you" distance, and it makes the
+  sacrifice decision — which body feeds a hazard — aimable). The echo
+  mirrors the main every frame (`syncEcho`); it has its OWN trigger and
+  aims at its OWN nearest threat (`nearestTarget(ox, oy)`, own `fireT` —
+  roughly double the fire rate, same cards); `fireSalvo(target, ox, oy)`
+  fires from either body. Damage: each body has its own contact + i-frames
+  (`handleContacts` checks both); area/line hazards keep main-based
+  DETECTION but route through `threatHit(x, y, …)` — the closer body pays
+  (shockwave ring point, crack point-under-you, meteor impact, strike
+  point-on-line, ball centre, eproj impact, spore puff). `damagePlayer` is
+  a wrapper over `damageBody(b, …)` (per-body: hp/invuln/absence; shared:
+  Ward shield — the pop i-frames BOTH bodies, hurt chain, beacon,
+  plating/berserk/wake). Death: main falls → the echo is promoted to "you"
+  (keeps its OWN pool — player call, no regrow — + a re-forming i-frame
+  beat, marked by the deep's voice); echo falls → it's gone, a big mint
+  shatter + deep's voice (FE P1-2: a permanent −50% to the run's texture
+  can't be the smallest beat on screen); both fall → the normal
+  Last Light → Remembered → die gates (they fire only for the LAST body —
+  a main-fall with a living echo is a promotion, not a revival). The
+  **shared beacon is deliberate** (FE P2-2): a hit on EITHER body breaks
+  the run's streak — one build, one run; the echo stays on your pressure
+  gauge. Render: the echo draws through the same `drawPlayer` wearing the
+  card's MINT (`CFG.deep.simulacrum.tint`, `mixHex` 0.7 over the world
+  skin — the hue does the separation an alpha can't) with the dash trail
+  offset; the HUD **bar splits** — a thin mint bar under the HP bar carries
+  the echo's pool and flashes white on the frames ITS pool paid
+  (`ec.hurtT`). The pick is a beat (deep's voice + flash + a burst per
+  body), not a silent frame. Inter-deep: **Crown of Light** — the nova
+  replaces both pulses, the echo becomes a body, not a gun (its radius
+  covers the offset); **Remembered** — while the main is absent the echo
+  stands frozen in the field: it can be hit, can shatter, does not fire;
+  the pair resumes when the main reforms (Simulacrum + Remembered is the
+  "a run that doesn't end" build — known, not an exploit). The dash phases
+  both bodies; motes/magnet stay main-anchored; the Bargain reaches the
+  echo too.
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives
@@ -153,10 +195,11 @@ the index past the end.
 - The ASCEND screen: permanence said out loud ("final: this card won't be
   offered again"), the deep's dark breath as the beat (`audio 'deep'`), not the
   routine level-up chime.
-- The deep's nine cards were never in the level-up pool and keep their max-1
+- The deep's ten cards were never in the level-up pool and keep their max-1
   rule-inversion identity (they are the only rule-inversions left — the pool's
   old max-1s are max-10 now). b59.31 (player): the offer recurs at every 4th
-  Warden kill, three of the not-yet-held cards + decline.
+  Warden kill, three of the not-yet-held cards + decline; b59.32 added the
+  tenth (Simulacrum).
 
 ## Part 3 — FE/QA convergence (b59.31)
 

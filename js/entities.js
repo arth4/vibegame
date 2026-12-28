@@ -690,7 +690,7 @@ function updateWarden(e, game, dt, ang) {
         m.landed = true;
         spawnParticle(game, m.x, m.y, '#ffe9b0', 8, 120, 0.4);
         if (Math.hypot(p.x - m.x, p.y - m.y) < mt.r + p.radius && p.invuln <= 0 && !p.dashActive) {
-          game.damagePlayer(e.dmg * mt.dmgMul, null, true, 'meteor'); // rides the Warden's tier dmg
+          game.threatHit(m.x, m.y, e.dmg * mt.dmgMul, null, true, 'meteor'); // rides the Warden's tier dmg; b59.32: the impact point chooses the body
         }
         if (!e.meteorHitSnd) { e.meteorHitSnd = true; game.audio.play('shockwave'); game.addShake(6); }
       }
@@ -811,7 +811,9 @@ function updateWarden(e, game, dt, ang) {
       const dx = pl.x - e.strikeX, dy = pl.y - e.strikeY;
       const nx = -Math.sin(e.strikeAng), ny = Math.cos(e.strikeAng); // the line's normal
       if (Math.abs(dx * nx + dy * ny) < pl.radius + st.width / 2 && pl.invuln <= 0 && !pl.dashActive) {
-        game.damagePlayer(e.dmg * st.dmgMul, null, true, 'strike'); // rides the Warden's tier dmg
+        // b59.32: the point of the channel under you chooses the body.
+        const t = dx * Math.cos(e.strikeAng) + dy * Math.sin(e.strikeAng);
+        game.threatHit(e.strikeX + Math.cos(e.strikeAng) * t, e.strikeY + Math.sin(e.strikeAng) * t, e.dmg * st.dmgMul, null, true, 'strike'); // rides the Warden's tier dmg
       }
       game.audio.play('shockwave');
       game.addShake(10);
@@ -919,7 +921,7 @@ function updateWarden(e, game, dt, ang) {
       e.stateT = b.pack;
       const d = Math.hypot(p.x - e.ballX, p.y - e.ballY);
       if (d < b.r1 + p.radius && p.invuln <= 0 && !p.dashActive) {
-        game.damagePlayer(e.dmg * b.hitMul, null, true, 'ball');
+        game.threatHit(e.ballX, e.ballY, e.dmg * b.hitMul, null, true, 'ball'); // b59.32: the packed ball's centre chooses the body
       }
       game.audio.play('shockwave'); // the muffled underwater thump — not a hit sound
       game.addShake(5);

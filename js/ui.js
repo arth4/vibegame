@@ -13,6 +13,10 @@ export function createUI(root, game) {
   <div id="hud" class="hidden">
     <div class="hud-left">
       <div class="hpbar"><div class="hpfill"></div><span class="hptext"></span></div>
+      <!-- b59.32 Simulacrum (FE P0-2): the bar SPLIT — the echo's own pool
+           in its own mint, under yours. The split bar IS the "you are two"
+           read, on every screen. -->
+      <div class="echarbar hidden"><div class="echafill"></div></div>
       <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
       <div class="odtag hidden">OVERDRIVE — +20% damage</div>
       <div class="hud-sub"><span class="lv"></span><span class="xpb"></span></div>
@@ -57,7 +61,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.31</div>
+      <div class="build-tag">b59.32</div>
     </div>
   </div>
 
@@ -97,6 +101,7 @@ export function createUI(root, game) {
   const q = (s) => root.querySelector(s);
   const el = {
     hud: q('#hud'), hpfill: q('.hpfill'), hptext: q('.hptext'),
+    echarbar: q('.echarbar'), echafill: q('.echafill'), // b59.32 Simulacrum
     lv: q('.lv'), xpb: q('.xpb'), beacon: q('.beacon'), beaconM: q('.beacon-m'),
     time: q('.time'), score: q('.score'),
     best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
@@ -180,6 +185,15 @@ export function createUI(root, game) {
     // pulse in the Warden-warning language (render.drawForeground).
     el.hpfill.style.background = p.absentT > 0 ? '#5b6b8c' : '#ff5252';
     el.hptext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
+    // b59.32 Simulacrum (FE P1-1): while the echo lives, the second bar
+    // carries its pool and flashes white on the frames ITS pool paid —
+    // the feedback that makes "feed the hazard to the echo" learnable.
+    const ec = p.echo;
+    if (ec && ec.alive) {
+      show(el.echarbar, true);
+      el.echafill.style.width = (Math.max(0, ec.hp / ec.maxHp) * 100) + '%';
+      el.echarbar.classList.toggle('hurt', ec.hurtT > 0);
+    } else show(el.echarbar, false);
     // GLOW bar (R37, R48): the core resource has a readout, and the bar is
     // the meter — gold when OVERDRIVE (60+), plain below. No dim state exists
     // to bind to (R48: the pale dim fill + the DIM/RELIGHTED tags are gone;
@@ -387,7 +401,7 @@ export function createUI(root, game) {
   // (R48: the re-light beat is gone with the dim — there is no 'dim' event.)
 
   // THE DEEP OFFERS (R37, b59.31 recurring): this moment's 3 cards (drawn
-  // from the nine, not-yet-held only) + a decline slot.
+  // from the ten, not-yet-held only) + a decline slot.
   function showDeepChoice() {
     el.deepcards.innerHTML = '';
     const all = [...(game.deepOffer || []), { id: 'decline', name: 'Decline', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];

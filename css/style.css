@@ -83,6 +83,19 @@ html, body {
   padding: 0 8px; font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.04em;
   color: #fff; text-shadow: 0 1px 2px #000;
 }
+/* b59.32 Simulacrum (FE P0-2): the bar split — the echo's pool in its own
+   mint, thin, under yours. .hurt = the frame its pool paid (white flash). */
+.echarbar {
+  position: relative;
+  width: max(80px, calc(240px * var(--us, 1))); height: max(4px, calc(7px * var(--us, 1)));
+  background: rgba(0,0,0,0.55);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.echafill { height: 100%; width: 100%; background: #b8fbc6; transition: width 0.1s linear; }
+.echarbar.hurt { border-color: #ffffff; }
+.echarbar.hurt .echafill { background: #ffffff; }
 .hud-sub { display: flex; gap: calc(14px * var(--us, 1)); font-size: max(10px, calc(12px * var(--us, 1))); letter-spacing: 0.08em; color: var(--muted); }
 .hud-sub .lv { color: var(--amber); font-weight: 700; }
 .beacon { font-size: max(10px, calc(12px * var(--us, 1))); font-weight: 700; letter-spacing: 0.18em; color: #ffe9a8; }
