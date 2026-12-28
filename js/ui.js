@@ -75,7 +75,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.64</div>
+      <div class="build-tag">b59.65</div>
     </div>
   </div>
 
@@ -418,7 +418,7 @@ export function createUI(root, game) {
     el.goTitleHint.classList.toggle('hidden', !info || !info.owed);
     el.goConfirm.classList.toggle('owed', !!(info && info.owed));
     // The world-path line (R41 FE): name the route you fell through, last
-    // entry = where you died. "the Neon Cave → the Ember Deep → the Study".
+    // entry = where you died. "the Neon Cave → the Ember Deep → the Inkwell".
     const path = stats.path && stats.path.length ? stats.path : [game.theme];
     // R46 identity: the campaign's headline stat — how far down you got.
     el.goDims.textContent = path.length + (path.length === 1 ? ' DIMENSION DEEP' : ' DIMENSIONS DEEP');

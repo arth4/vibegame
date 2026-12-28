@@ -3521,7 +3521,7 @@ export class Renderer {
     // each gate is labelled with the place it opens onto, so the player can
     // read the map and pick their next world. On-screen only (the chevron
     // below is the off-screen substitute). Dark stroke for legibility on
-    // bright worlds (the Study) like the dark on cool white everywhere.
+    // bright worlds (the Inkwell) like the dark on cool white everywhere.
     if (px > -m && px <= W + m && py > -m && py <= H + m) {
       const name = placeName(p.theme);
       const fs = Math.max(11, 16 * S);

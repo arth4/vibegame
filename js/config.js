@@ -250,11 +250,13 @@ export const CFG = {
     // and the game-over route line all read it (flavor.js placeName
     // delegates here). The R58 device call stands — no "the" prefix, the
     // names read as PROPER places ("Open Water", not "the Open Water"),
-    // and the R58 renames (abyss → Hadal, inkwell → Study) are kept.
+    // and the R58 rename (abyss → Hadal) is kept. inkwell → Study was
+    // walked back in b59.65 (player: "I preferred when the study was
+    // called inkwell") — the world is the INKWELL again.
     names: {
       neon: 'Neon Cave', ember: 'Ember Deep', garden: 'Undergrowth', abyss: 'Hadal',
       candy: 'Candyland', frost: 'Frost Hollow', circuit: 'Circuit', myth: 'Marble Temple',
-      pantry: 'Picnic', starlight: 'Starlight', inkwell: 'Study', ocean: 'Open Water',
+      pantry: 'Picnic', starlight: 'Starlight', inkwell: 'Inkwell', ocean: 'Open Water',
       numbers: 'Blackboard', desert: 'Dune Sea', microbe: 'Petri Dish', space: 'Asteroid Belt',
       storm: 'Tempest', swamp: 'Bog', crystal: 'Geode', mecha: 'Foundry',
     },

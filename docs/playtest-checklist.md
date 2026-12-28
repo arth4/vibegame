@@ -90,6 +90,7 @@ chaining it restarts your cooldown).
 - [ ] *(b59.50, device)* **The Seismic Dash's wave:** when you dash with Seismic Dash, can you SEE the ground wave now — a warm ring blooming out of your feet at the wave's radius?
 - [ ] *(b59.52, device)* **The Hadal angler turns as one creature:** while steering in Hadal, do the body, the tail fin and the glowing lure all swing around the same point (the head) now — no piece orbiting its own centre?
 - [ ] *(b59.52, device)* **The Hadal ground has no tile seams:** the pale strata bands in the background — do the cell flips/stitches you saw before still show up, or is the field clean now?
+- [ ] *(b59.65, device)* **The name is back:** the world reads as the **Inkwell** again (depth toast, game-over path line).
 - [ ] *(b59.64, device)* **THE CLOAK chases, and you can watch it:** in the Hadal, when the Warden vanishes — does its light leave the vanish point and PURSUE you (curving seam when you run), and does standing still let it catch up behind you (the old ambush, now visible) while running/dashing keeps the sting out of reach? Does it still reappear exactly where the light is? (Supersedes the b59.63 gate.)
 - [ ] *(b59.61, device)* **The LV badge never splits:** on repeat-pick mutation cards the "LV n" tag (and APEX / "needs X" on ascend cards) stays on one line — it may drop to the next line whole, but never break mid-badge.
 - [ ] *(b59.60, device)* **The ledger is its own page:** HIGH SCORES opens a solid page (no menu showing through behind the list), and BACK returns to the solid menu.
