@@ -123,9 +123,17 @@ const BEATS = {
            a: 0.5 + r(0, 1) * 0.4, fl: 0.05 + r(0, 1) * 0.1, ph: r(0, 1) * TAU }),
   },
   circuit: {   // a data packet: solid square head + bright trail, along the board
-    n: 8, color: '#6fe8d8',
-    make: (r) => ({ x: r(0, 1), y: 0.08 + r(0, 1) * 0.84, vx: (r(0, 1) < 0.5 ? 1 : -1) * (60 + r(0, 1) * 50), vy: 0,
-      r: 2.5 + r(0, 1) * 1.5, trail: 22 + r(0, 1) * 14, a: 0.7 + r(0, 1) * 0.25 }),
+    // b59.28 (device): "the light blue moving background elements are very
+    // distracting and they look like they could be enemies" — the bright
+    // cyan squares ran at 60-110 px/s (the campaign's fastest, brightest
+    // background element) in the enemy channel (the chip swarm is bright
+    // blue, square-headed). Now the board's own DIM GREEN signal: half the
+    // speed, half the brightness, smaller heads and shorter trails, on the
+    // world's own solder-mask green (50-100° off the enemy blues) — the
+    // board is alive, but the board is not the enemy.
+    n: 5, color: '#4d9c86',
+    make: (r) => ({ x: r(0, 1), y: 0.08 + r(0, 1) * 0.84, vx: (r(0, 1) < 0.5 ? 1 : -1) * (26 + r(0, 1) * 26), vy: 0,
+      r: 2 + r(0, 1) * 1, trail: 12 + r(0, 1) * 8, a: 0.28 + r(0, 1) * 0.14 }),
   },
   // R43 object beats — a THING moving through the place (solid form, no
   // halo): the water gets rising bubbles, the meadow drifting petals, the
@@ -267,7 +275,7 @@ const SKINS = {
     // each a real referent: a WHITE-HOT spark (mote), the crimson dart +
     // spitter (the fast ones keep the hazard hue), an ASH-GREY husk
     // (the heavy cinder).
-    enemy: { mote: '#ffe9d2', dart: '#ff4457', husk: '#a89a8c', spitter: '#ff7080' },
+    enemy: { mote: '#ffe9d2', dart: '#ff4457', husk: '#948474', spitter: '#ff7080' }, // b59.28 (AC roster nit): husk #a89a8c flirted with pickup brightness — a step darker + warmer (cracked rock, not a dot)
     enemyGlow: 0.6, // R56 device fold: tighten the swarm bloom so the ANGULAR form reads (was a glowy-blob at 3.1×)
     // R40 Art fix: the R39 ring (hue 20°, L255 9.9) measured ΔL −1.3 vs the
     // Warden's own red glow — a band with no edge. Mineral-vein teal keeps
@@ -278,7 +286,17 @@ const SKINS = {
     // in every world (cool pickups in cool worlds blended into the swarm).
     // R41 FE: pushed toward WHITE — the warm gold still blended into the
     // orange field; "cooler white" keeps the want channel, breaks the hue.
-    mote: '#fff4d6',
+    // b59.28 (device): "the enemies and pickups are both glowy orange
+    // blobs so it's hard to discriminate" — the warm-white pickup (#fff4d6)
+    // had COLLIDED with the warm-white enemy spark (#ffe9d2): same hue,
+    // same glow, overlapping sizes. In a world where the whole field is
+    // warm, the pickup must break to COOL (the R54 mecha ruling, the same
+    // problem class: "what to avoid, what to pick up" — the foundry's
+    // safety colour, cold = safe = take). Ember already speaks the
+    // mineral-vein language (the Warden's dark-teal ring, R40): the pickup
+    // is the BRIGHT vein — a cold mineral in the hot cave. Same #a8e8e0
+    // as mecha so "cool dot = take" is one campaign grammar.
+    mote: '#a8e8e0',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     // R41 shape language: ANGLULAR AND WARM — spiked everything, long tails.
     shape: {
@@ -286,13 +304,16 @@ const SKINS = {
       dart: { dartLen: 1.35, dartWid: 1.0 },   // R59.21 (N.2 perceived floor): 0.85 → 1.0 — the ember dart's girth clears half the spark's body
       husk: { sides: 5, spikeLen: 0.45, spin: 0.16, cracked: true, facets: 0 },
       spitter: { sides: 5, spikeLen: 0.5, mouthGlow: 1.3 },
-      warden: { spikes: 10, spikeLenMul: 1.35, spikeWidMul: 0.8 },
+      warden: { spikes: 10, spikeLenMul: 1.35, spikeWidMul: 0.8, molten: 1 }, // b59.28 (AC): the body carries the act's own texture — cracked molten rock, not a red star (kills the starlight-redGiant cousinhood at the Warden level)
       // b49: the shapeless gold worm read as the same anonymous dot as neon
       // (the weakest-tier pair). Now THE SPARK — an angular molten chunk with
       // a white-hot heart, distinct from neon's smooth worm by form.
       player: { segShape: 'spark', tailStretch: 1.35 },
       proj: { stretchMul: 1.25 },
-      pickup: { haloMul: 1.1 },
+      // b59.28 (device): coreFrac 0.35 → 1.2 — the pickup was a pure halo
+      // (a 0.6 CSS px core under a soft glow: a blob). A solid cool dot is
+      // the "take" read; the spark's white-hot flicker stays the enemy's.
+      pickup: { haloMul: 1.1, coreFrac: 1.2 },
     },
   },
   // In every world the only warm light is the player (+ universal red
@@ -337,7 +358,7 @@ const SKINS = {
     // (spikes 0 everywhere that can go 0), tendrils, a lure, a 6-spike
     // Warden stretched long.
     shape: {
-      mote: { spikes: 0, bodyR: 1.0, pulse: 0.15, pulseSpeed: 2.5, tendril: 1 },   // R59.21 (N.2 perceived floor): the soft deep body fattens 0.7 → 1.0r and the pulse tightens (0.25 → 0.15) so its MINIMUM phase is a body, not a blink
+      mote: { spikes: 0, bodyR: 1.0, pulse: 0.15, pulseSpeed: 2.5, tendril: 1, nucleus: 1, noCore: true },   // R59.21 (N.2 perceived floor): the soft deep body fattens 0.7 → 1.0r and the pulse tightens (0.25 → 0.15) so its MINIMUM phase is a body, not a blink. b59.28 (AC): + a dark NUCLEUS in place of the white anchor — the condensing mote reads as a creature arriving from the deep (a body with a void centre), not a bloom that dissolves into the dark
       dart: { dartLen: 1.2, dartWid: 1.35, tipDot: 1 },   // R59.21 (N.2 perceived floor): 1.15 → 1.35 — the soft deep dart has girth (its player is a long angler body)
       // R56 device fold: the hard 8-gon read as the SAME white-core-in-a-
       // polygon as frost's crystal husk (a cross-world collision) AND broke
@@ -1212,14 +1233,16 @@ function makeTiles() {
       const u = x / 256, v = y / 256;
       return 0.35 + 0.5 * (0.6 * pnoise(u * 4, v * 4, 4, 31) + 0.4 * pnoise(u * 9, v * 9, 9, 37));
     }),
-    // CANDYLAND — sprinkles (THE fingerprint): 34 thin rounded capsules
+    // CANDYLAND — sprinkles (THE fingerprint): 26 thin rounded capsules
     // ("jimmies") in FIVE pastels — the colour variety is what reads as
     // candy, not bone (all-cream probed as bone/lichen). Each: flat pastel
     // body + same-hue dark 1px edge + a tiny white shine. Kept inside a
-    // margin — seamless by construction.
+    // margin — seamless by construction. b59.28 (AC): 34 → 26 — the field
+    // was dense enough the small enemies nearly sank in it; the gummy +
+    // candyArrow still read as candy, the actors get to breathe.
     sprinkles: () => {
       const S = 256, rng = mulberry32(13);
-      const N = 34, margin = 10;
+      const N = 26, margin = 10;
       const pastels = [
         [1.0, 0.96, 0.85],  // cream
         [0.72, 1.0, 0.87],  // mint
@@ -2818,6 +2841,22 @@ export class Renderer {
     // (light on the floor). The ghost (stompLift) wears only the dim dark
     // fracture — no glow: the moment it glows before impact it's a second
     // red line and the charge-line split dies.
+    // b59.28 (FE act): THE GLACIER RINGS — where an ice shard dies, the
+    // floor REMEMBERS: a frost patch that drags your feet (the sim's slow
+    // zone, no damage). A pale ice pool: soft fill + a bright rim that
+    // snaps in and melts out over the patch's life. The read is "ice",
+    // never hazard red (red is the Warden's, always).
+    if (g.chillZones) for (const z of g.chillZones) {
+      if (!vis(z.x, z.y)) continue;
+      const k = z.age / z.life; // 0 → 1 over the life
+      const a = Math.min(1, (1 - k) / 0.15) * Math.min(1, k / 0.12); // snap in, melt out
+      const zx = sx(z.x), zy = sy(z.y);
+      ctx.fillStyle = withAlpha('#bfe8ff', 0.10 * a + 0.04);
+      ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.fill();
+      ctx.strokeStyle = withAlpha('#e8f7ff', 0.25 * a + 0.08);
+      ctx.lineWidth = Math.max(1, 2 * S);
+      ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.stroke();
+    }
     {
       // b59.27 (QA MINOR-2): the tear can't run past the room's wall —
       // the rim occludes it, like the wall occludes everything else
@@ -2944,6 +2983,43 @@ export class Renderer {
       const x = sx(p.x), y = sy(p.y);
       const r = p.radius;
       const pc = p.color;
+      if (p.spore) {
+        // b59.28 (FE act + AC): THE HERON DROPS THE BOG-SPORE — a HEAVY,
+        // SLOW, WET mass in the heron's own pale gray. AC (convergence): the
+        // pale fill over the olive bog was a small VALUE step and read as a
+        // glow/haze that merged with a brown husk beside it — the classic
+        // "soft thing that dissolves into the field" failure. Fix is a HARD
+        // value step: a deepened solid body (clear step against the olive),
+        // a THICK dark rim (the silhouette holds at phone scale), a wet mid
+        // core, a heavy low base (weight), a soft dark weight-shadow under
+        // it (anchors it as a solid mass, not a floating glow), and a touch
+        // more size. The heron's pale survives as the top highlight — the
+        // bird's identity. Matte, no additive glow: a heavy thing, not a spark.
+        // Bright pale body (the heron's own value — a HARD bright step
+        // against the mid-olive bog) + a THICK dark rim and base that carry
+        // the "solid object, not a glow" read, + a ground shadow to anchor
+        // it. The pale body is the bird's identity; the dark structure is
+        // the weight.
+        const sporeBody = mixHex(pc, '#000000', 0.06);
+        const sporeEdge = mixHex(pc, '#000000', 0.72); // AC r2 polish: rim a touch darker — sell "heavy mass", not "pale pearl", in the static frame
+        const sporeHi = mixHex(pc, '#ffffff', 0.4);
+        const sr = r * 1.4 * S;
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = 'rgba(16,20,16,0.32)';
+        ctx.beginPath(); ctx.ellipse(x, y + sr * 0.6, sr * 1.05, sr * 0.5, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = withAlpha(sporeBody, 0.99);
+        ctx.beginPath(); ctx.arc(x, y, sr, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(70,78,90,0.5)';
+        ctx.beginPath(); ctx.arc(x, y + sr * 0.14, sr * 0.6, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(16,22,26,0.55)';
+        ctx.beginPath(); ctx.ellipse(x, y + sr * 0.6, sr * 0.82, sr * 0.34, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = withAlpha(sporeHi, 0.65);
+        ctx.beginPath(); ctx.arc(x - sr * 0.32, y - sr * 0.38, sr * 0.36, 0, TAU); ctx.fill();
+        ctx.strokeStyle = withAlpha(sporeEdge, 0.95);
+        ctx.lineWidth = Math.max(1.5, 3 * S);
+        ctx.beginPath(); ctx.arc(x, y, sr, 0, TAU); ctx.stroke();
+        continue;
+      }
       this.glow(x, y, r * 3.2, pc, 0.85);
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = withAlpha(pc, 0.55);
@@ -4223,11 +4299,17 @@ export class Renderer {
     // R41 diamond precedent (points must stick out of the halo), applied
     // to the whole object batch.
     const objSeg = ['gummy', 'star', 'square', 'fish', 'ladybug', 'hero', 'ant', 'sigma', 'lizard', 'ciliate', 'moon', 'wisp', 'firefly', 'shard', 'gearbot', 'inkworm', 'angler', 'spark'].includes(pshp.segShape);
-    // b57 (device): the player MINIMUM size. At phone scale (ss≈0.36) the head
-    // draws at ~5-7 CSS px — a flat object shape that small is hard to track.
-    // Floor the head at 9 CSS px (object heads draw at 1.35×, neon at 1×).
-    // DRAW-only: the sim radius (and every hitbox) stays 14.
-    const pr = Math.max(p.radius, 9 / ((objSeg ? 1.35 : 1) * S));
+    // b59.28 (player directive): the b57 screen-dependent head floor is
+    // GONE. It inflated the player 1.4-1.9× on phones only, which broke the
+    // R59.21 "Warden ≥ 1.5× the player" floor at phone scale (device: the
+    // circuit's CPU read 1.39× — "did this test fail?" — yes: the probe
+    // measures at PC scale, where the floor was inactive). The player is
+    // now drawn at ONE global scale (CFG.player.drawScale, screen-
+    // independent: the same ratio on every screen, so the size probe is
+    // honest again). 1.5 draws a ~14px phone head (glow) / ~19px (object)
+    // — clear of the b57 "too small to track" zone, without the cascade a
+    // 9px-global (×1.93) would force. DRAW-only: hitbox stays 14.
+    const pr = p.radius * (CFG.player.drawScale || 1);
     for (const t of p.trail) {
       const x = sx(t.x), y = sy(t.y);
       // R59.10 (device): "the light on player dash should be less intense
@@ -4239,6 +4321,24 @@ export class Renderer {
         Math.max(0, t.life / 0.35) * (objSeg ? 0.18 : 0.32) * ga);
     }
     const x = sx(p.x), y = sy(p.y);
+    // b59.28 (FE): the Slipstream SIGNATURE — the +30% window wears a short
+    // warm wake on the player's own channel (a boost you can't see is a
+    // boost the player won't trust, and an untrusted card sits at level 1).
+    // The wake is the dash's light language (same colour, dimmer — the dash
+    // is the burst, the slip is the glide) and fades out over the window's
+    // last 0.4s: gone the moment the speed is.
+    if (p.slipT > 0) {
+      const sp = Math.hypot(p.vx, p.vy);
+      const k = Math.min(1, p.slipT / 0.4);
+      if (sp > 20) {
+        const nx = p.vx / sp, ny = p.vy / sp;
+        const wc = od ? odC : (pBloom || bodyC);
+        for (let i = 1; i <= 3; i++) {
+          this.glow(x - nx * i * 13 * S, y - ny * i * 13 * S, pr * (1.7 - i * 0.35), wc,
+            (0.24 - i * 0.05) * k * ga);
+        }
+      }
+    }
     const inv = p.invuln > 0 && Math.floor(performance.now() / 60) % 2 === 0;
     // R42 fold: in the object worlds the invuln blink must BE a blink. At
     // 0.4 alpha the flat gold shape washes out into a cream glow dot (the
@@ -4320,7 +4420,12 @@ export class Renderer {
         // grammar is campaign-wide); only the form turns cold.
         const a = p.facing, c = Math.cos(a), s = Math.sin(a);
         const P = (lx, ly) => [bx + lx * c - ly * s, by + lx * s + ly * c];
-        const k = r * (i === 0 ? 1.1 : 0.8);
+        // b59.28 (scale-invariance guard): the splinter was the one player
+        // shape drawn at world-unit size WITHOUT S (k = r·…), so it drew at
+        // a CONSTANT SCREEN SIZE — 3× the campaign's phone scale (the b57
+        // disease the player ordered retired). Every other branch sizes via
+        // rPx = r·S (or the ×S primitives star/core): now the same.
+        const k = r * S * (i === 0 ? 1.1 : 0.8);
         const sc = i === 0 ? coreC : bodyC;
         const pts = [[1.6, 0], [0.7, 0.5], [-0.35, 0.38], [-1.05, 0.6], [-0.9, 0.05], [-1.45, -0.5], [-0.35, -0.42], [0.85, -0.34]]
           .map(([lx, ly]) => P(lx * k, ly * k));
@@ -4799,7 +4904,6 @@ export class Renderer {
   drawEnemy(e, x, y, sx, sy) {
     const ctx = this.ctx;
     const S = this.ss;
-    const r = e.radius;
     // Skinned world palette (R39): the swarm's identity. Hazard cues stay
     // universal — the Warden's telegraph/charge/shockwave lines keep their
     // red safety language (QA legibility floors); only the body art wears
@@ -4809,6 +4913,17 @@ export class Renderer {
     // shape (R41): the world's shape language — parameter tables consumed
     // with ?? fallbacks; neon shape {} → every default (shipped geometry).
     const shape = this.skin.shape || {};
+    // b59.28 (player directive): the world is drawn at the player's GLOBAL
+    // draw scale. The R59.21 perceived floors are RELATIVE (smallest enemy
+    // ≥ 0.5× the player, Warden ≥ 1.5×) and were tuned with the player at
+    // drawScale 1.0. The global player drawScale (CFG.player.drawScale —
+    // the b57 screen-dependent head floor, retired) draws the player 1.5×
+    // on EVERY screen, so every enemy body and the Warden follow the same
+    // factor: the tuned ratios — and the floors — hold at any screen scale
+    // (a per-kind `scale` below stays a tuning hook, 1 = none). DRAW-only:
+    // the hitbox (e.radius) and all collision stay untouched (the R59.21 /
+    // b57 draw-only precedent).
+    const r = e.radius * ((shape[e.kind] || {}).scale || 1) * (CFG.player.drawScale || 1);
 
     // Warden telegraph: lerp red -> white-hot, spikes extend
     let color = skE[e.kind] || e.color;
@@ -4820,6 +4935,14 @@ export class Renderer {
       // as evading, not a frozen bug). Stays RED: the hue table is reserved.
       if (e.state === 'phase') ph = 0.25 + 0.15 * Math.sin(this.bgTime * 20);
     }
+    // b59.28 (FE act): the deep's motes CONDENSE — while e.fadeT lives the
+    // body fades in out of the dark (15% at spawn → solid at 0). The
+    // shimmer ring (case 'mote') is the tell: the ambush is a promise.
+    // the fade window is the CONFIG's (QA nit: the old hardcoded 0.6 would
+    // drift from CFG and drive fadeK negative on a stale/long fadeT)
+    const fadeK = e.fadeT > 0
+      ? Math.min(1, Math.max(0.15, 0.15 + 0.85 * (1 - e.fadeT / (CFG.warden.acts.darkspawn.fade || 0.6))))
+      : 1;
     if (tele > 0) color = mixHex(e.color, '#ffd7d7', tele * 0.8);
     // R59.19 (FE ruling): the PHASE HEAT — as the fight climbs phases the
     // Warden's hazard colour runs hotter toward white-hot, so "how hot" the
@@ -4832,6 +4955,17 @@ export class Renderer {
     // thunderbird's slate wings stay slate, their RED parts burn.
     const heat = e.kind === 'warden' && e.phase >= 2 ? (e.phase >= 3 ? 0.8 : 0.32) : 0; // 0.8: FE re-check — 0.65 read as "pink bird", the desperate tier must be the hottest thing in the run
     if (heat > 0) color = mixHex(color, '#ffffff', heat);
+    // b59.28 (FE act): the overclocked Core runs WHITE-HOT while the frenzy
+    // lives — and in the still windup that arms it (the body is the tempo's
+    // tell, not just the clock). The burnout vents the opposite: a dimmed,
+    // tired body you can land free shots on. AC (convergence): at 0.5 the
+    // red base read "soft pink chip", and at 0.85 the re-shot still kept a
+    // visible pink tint — push to 0.95: the WHOLE body goes white while it
+    // runs hot (the constant dark under-plate + pin edge keep the CPU's
+    // silhouette; the red identity returns on cooldown, so the heat state
+    // is the contrast, not a tint).
+    if (e.kind === 'warden' && (e.frenzyT > 0 || e.state === 'ocWindup')) color = mixHex(color, '#ffffff', 0.95);
+    if (e.kind === 'warden' && e.state === 'ocCooldown') color = mixHex(color, '#8a93a6', 0.35);
 
     // B42: solid-object worlds — the object IS the read (no halo). Swarm
     // mobs are fully owned by the object branch; the Warden only swaps its
@@ -4859,13 +4993,17 @@ export class Renderer {
       // the world's FORM reads — ember angular, frost crystalline, abyss
       // smooth/tendril. The Warden keeps 3.4×: it must stay the loudest thing.
       const eg = this.skin.enemyGlow ?? 1;
-      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * ph);
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * ph * fadeK);
     }
 
     switch (e.kind) {
       case 'mote': {
         const shp = shape.mote || {};
         const pulse = 1 + (shp.pulse ?? 0.1) * Math.sin(e.t * (shp.pulseSpeed ?? 5));
+        // b59.28 (FE act): the condensing body — the solid parts inherit the
+        // fade (the halo above already wears it; the small tail glows are
+        // too faint to matter at 15%).
+        ctx.globalAlpha = fadeK;
         if (shp.tube) { // R58.9 AC (neon): a BENT TUBE — the world's own
           // material. The row was dots + a triangle: zero referents in a
           // world made of tubes. The hot white TIPS carry the "alive" cue.
@@ -4880,7 +5018,10 @@ export class Renderer {
         } else {
           if (shp.spikes) this.star(x, y, shp.spikes, r * 0.7 * pulse * (1 + shp.spikeLen), r * 0.5 * pulse, e.angle, color, 0.95);
           else this.core(x, y, r * (shp.bodyR ?? 0.7) * pulse, color); // R59.21: bodyR knob (abyss 1.0 — the deep's soft bodies fatten)
-          if (!shp.noCore) this.core(x, y, r * 0.4, '#ffffff'); // the white anchor dot: universal enemy cue
+          if (shp.nucleus) { // b59.28 (AC): the abyss mote's VOID centre — dark on the pale body
+            this.core(x, y, r * 0.42 * pulse, mixHex(color, '#000000', 0.8));
+          }
+          if (!shp.noCore && !shp.nucleus) this.core(x, y, r * 0.4, '#ffffff'); // the white anchor dot: universal enemy cue
         }
         if (shp.blob) { // ink blotch: a drifting sub-dot (blotchy, not spiky)
           ctx.globalAlpha = 0.6;
@@ -4902,8 +5043,17 @@ export class Renderer {
         for (let i = 1; i <= tailN; i++) {
           const tx = x - Math.cos(e.angle) * i * (shp.tailGap ?? 5) * S + Math.sin(e.t * 4 + i) * (shp.tailWig ?? 2) * S;
           const ty = y - Math.sin(e.angle) * i * (shp.tailGap ?? 5) * S + Math.cos(e.t * 4 + i) * (shp.tailWig ?? 2) * S;
-          this.glow(tx, ty, 4, color, Math.max(0, 0.4 - i * 0.12));
+          this.glow(tx, ty, 4, color, Math.max(0, 0.4 - i * 0.12) * fadeK);
         }
+        // b59.28 (FE act): the condensation SHIMMER — a faint ring the size
+        // of the body about to arrive (visible from frame one: the deep's
+        // ambush is a promise, not a trap).
+        if (e.fadeT > 0) {
+          ctx.strokeStyle = withAlpha(color, 0.3 + 0.4 * fadeK);
+          ctx.lineWidth = Math.max(1, 1.5 * S);
+          ctx.beginPath(); ctx.arc(x, y, r * 1.25 * S, 0, TAU); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
         break;
       }
       case 'dart': {
@@ -5023,7 +5173,9 @@ export class Renderer {
           // below (arch rings, telegraph line, charge, shockwave) is
           // untouched. ang = the facing (toward the player).
           const wAng = Math.atan2(this.game.player.y - e.y, this.game.player.x - e.x);
-          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng, e.wellAmt || 0);
+          // b59.28 (FE act): the Peppermint SPINS UP while its spiral throws
+          // (the disc is the swirl's clock, visible on the body).
+          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng, e.wellAmt || 0, e.state === 'candySpiral' ? 1 : 0);
         } else {
           // slow-rotating spikes — the world's cut of the boss's silhouette
           // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
@@ -5044,6 +5196,27 @@ export class Renderer {
           ctx.globalAlpha = ph;
           this.core(x, y, r * 0.75, color);
           this.core(x, y, r * 0.28, '#ffffff'); // white-hot pupil
+          if (wshp.molten) { // b59.28 (AC): EMBER'S WARDEN IS MOLTEN ROCK — the lunge lands
+            // as a molten seam, so the BODY tells the act: three dark fissures
+            // with a white-hot inner edge, rotating with the spike ring (they
+            // are features of the body, not motion). A cracked rock at a
+            // glance vs starlight's smooth limb-darkened disc — the cousins
+            // are now strangers.
+            const crk = mixHex(color, '#000000', 0.55);
+            for (let i = 0; i < 3; i++) {
+              const a = e.t * 0.5 + 0.9 + i * 2.09;
+              const a2 = a + (i % 2 ? 0.45 : -0.4);
+              const r0 = r * 0.3 * S, r1 = r * 0.7 * S, rm = (r0 + r1) / 2;
+              ctx.strokeStyle = withAlpha(crk, 0.9);
+              ctx.lineWidth = Math.max(2, 3 * S); // AC r2 polish: one hair thicker — the fissures must hold at speed, not shimmer off
+              ctx.beginPath();
+              ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+              ctx.lineTo(x + Math.cos(a) * rm + Math.cos(a + 0.35) * r * 0.26 * S,
+                         y + Math.sin(a) * rm + Math.sin(a + 0.35) * r * 0.26 * S);
+              ctx.lineTo(x + Math.cos(a2) * r1, y + Math.sin(a2) * r1);
+              ctx.stroke();
+            }
+          }
           ctx.globalAlpha = 1;
           this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', 0.9 * ph); // its own spore color, not the player's cream
         }
@@ -5062,6 +5235,97 @@ export class Renderer {
           ctx.lineWidth = Math.max(1.5, 2.5 * S); // the dashed ring is A3's only at-a-glance tell vs A2
           ctx.beginPath(); ctx.arc(x, y, r * 2.05 * S, 0, TAU); ctx.stroke();
           ctx.restore();
+        }
+        // b59.28 (FE act): THE GEODE RAISES THE FACET WARD — six facets ring
+        // the gem in the world's own crystal light (the enemy channel: the
+        // shield is the gem's light, not a hazard). Bright and intact while
+        // the ward is young; the ring dims as aegisHp drains, and it is
+        // GONE the moment the ward drops (the burst is the payoff).
+        if (e.aegisT > 0) {
+          const frac = Math.max(0, (e.aegisHp ?? 0) / (e.aegisMaxHp || 1));
+          const fc = (this.skin.enemy || {}).mote || '#7fe0d0';
+          const FR = r * 1.9 * S;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(this.bgTime * 0.6);
+          for (let i = 0; i < 6; i++) {
+            const a0 = (i / 6) * TAU, a1 = ((i + 0.78) / 6) * TAU;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a0) * FR * 0.82, Math.sin(a0) * FR * 0.82);
+            ctx.lineTo(Math.cos(a0) * FR * 1.08, Math.sin(a0) * FR * 1.08);
+            ctx.lineTo(Math.cos(a1) * FR * 1.08, Math.sin(a1) * FR * 1.08);
+            ctx.lineTo(Math.cos(a1) * FR * 0.82, Math.sin(a1) * FR * 0.82);
+            ctx.closePath();
+            ctx.fillStyle = withAlpha(fc, 0.10 + 0.25 * frac);
+            ctx.fill();
+            ctx.strokeStyle = withAlpha(mixHex(fc, '#ffffff', 0.4), 0.25 + 0.55 * frac);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        // b59.28 (FE act): THE PULSAR SHEDS ITS STARS — the marks. A tell is
+        // a shrinking red ring + a charging 4-point star (the strike's
+        // marked-spot grammar: the universal red hazard code); the fall is a
+        // warm streak from the sky (the star itself).
+        if (e.meteors) {
+          const mt = CFG.warden.acts.meteor;
+          for (const m of e.meteors) {
+            if (m.landed) continue;
+            const mx = sx(m.x), my = sy(m.y);
+            if (!m.falling) {
+              const u = Math.min(1, Math.max(0, (e.meteorT - m.t0) / mt.tele)); // 0→1 over the tell
+              const rr = (18 + 34 * (1 - u)) * S; // the ring shrinks onto the spot
+              ctx.strokeStyle = withAlpha('#ff5252', 0.35 + 0.45 * u);
+              ctx.lineWidth = Math.max(1, 3 * S);
+              ctx.beginPath(); ctx.arc(mx, my, rr, 0, TAU); ctx.stroke();
+              const sp2 = (3 + 5 * u) * S; // the star charges as u → 1
+              ctx.strokeStyle = withAlpha('#ffe9b0', 0.5 + 0.5 * u);
+              ctx.lineWidth = Math.max(1, 2 * S);
+              ctx.beginPath();
+              ctx.moveTo(mx - sp2, my); ctx.lineTo(mx + sp2, my);
+              ctx.moveTo(mx, my - sp2); ctx.lineTo(mx, my + sp2);
+              ctx.stroke();
+            } else {
+              const fu = Math.min(1, Math.max(0, (e.meteorT - (m.t0 + mt.tele)) / mt.fall));
+              const y0 = my - 220 * S * (1 - fu); // the star falls from above to the spot
+              // b59.28 (AC): the fall reads as a METEOR now — a comet tail
+              // trailing ABOVE the star (where it came from) that GROWS over
+              // the fall, and a crisp 5-point star head (the world's own
+              // star language) leading down. The old 3px line down to the
+              // spot read as a targeting wire, not a fall; the ring +
+              // crosshair already own "it lands there", the streak owns
+              // "it is falling".
+              const tail = (24 + 110 * fu) * S; // grows as it accelerates
+              const gr = ctx.createLinearGradient(mx, y0 - tail, mx, y0);
+              gr.addColorStop(0, 'rgba(255,233,176,0)');
+              gr.addColorStop(1, 'rgba(255,233,176,0.85)');
+              ctx.save();
+              ctx.strokeStyle = gr;
+              ctx.lineWidth = Math.max(2, 5 * S);
+              ctx.lineCap = 'round';
+              ctx.beginPath(); ctx.moveTo(mx, y0 - tail); ctx.lineTo(mx, y0); ctx.stroke();
+              ctx.restore();
+              this.star(mx, y0, 5, (7 + 3 * fu) * S, (3 + 1.5 * fu) * S, Math.PI / 2, '#ffe9b0', 0.95);
+              this.core(mx, y0, 4 * S, '#fff6d8');
+            }
+          }
+        }
+        // b59.28 (FE act): THE HORNET CALLS THE BLOOM — the seed pods: a
+        // small sprout GROWS at each marked spot over the tell (the garden's
+        // fairness grammar: you watch it before it breaks ground).
+        if (e.bloomPts) {
+          const bl = CFG.warden.acts.bloom;
+          const u = Math.min(1, Math.max(0, 1 - e.stateT / bl.tell)); // grows over the tell
+          for (const bp of e.bloomPts) {
+            const bx = sx(bp.x), by = sy(bp.y);
+            const h = (3 + 9 * u) * S;
+            ctx.strokeStyle = withAlpha('#4d8f3a', 0.9);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx, by - h); ctx.stroke();
+            ctx.fillStyle = withAlpha('#9dff70', 0.35 + 0.6 * u);
+            ctx.beginPath(); ctx.arc(bx, by - h - 2 * S, (2 + 3 * u) * S, 0, TAU); ctx.fill();
+          }
         }
         // A2+ shockwave telegraph: the final-radius zone, charging as stateT winds down.
         if (e.state === 'shockwave') {
@@ -5115,7 +5379,9 @@ export class Renderer {
         const pp = this.game.player;
         // wind-up: a dashed line that tracks you, so the charge is dodgeable
         if (e.state === 'telegraph') {
-          const a = Math.atan2(pp.y - e.y, pp.x - e.x);
+          // b59.28 (FE act): Vector Split's HOLD shows the LOCKED line
+          // (the ∞ already knows where it's going) — not a re-aim at you.
+          const a = e.holdAng !== undefined ? e.holdAng : Math.atan2(pp.y - e.y, pp.x - e.x);
           ctx.save();
           ctx.setLineDash([12 * S, 9 * S]);
           ctx.strokeStyle = withAlpha('#ff5252', 0.7);
@@ -5126,9 +5392,15 @@ export class Renderer {
           ctx.stroke();
           ctx.restore();
         }
-        // charge: the full lunge path
+        // charge: the full lunge path (b59.28: the sting's short needle and
+        // the ember sun's rushing charge draw their own true lengths)
         if (e.state === 'charge') {
-          const len = CFG.warden.chargeSpeed * (e.scoop ? CFG.warden.acts.scoop.speedMul : 1) * 0.55 * S; // R59.20: the scoop's slow sweep
+          const cs = e.scoop ? CFG.warden.acts.scoop.speedMul
+            : e.thrust ? CFG.warden.acts.thrust.speedMul
+            : e.emberTrail ? CFG.warden.acts.embertrail.speedMul
+            : 1;
+          const cd = e.thrust ? CFG.warden.acts.thrust.dur : 0.55;
+          const len = CFG.warden.chargeSpeed * cs * cd * S;
           ctx.globalCompositeOperation = 'lighter';
           ctx.strokeStyle = withAlpha('#ff5252', 0.7);
           ctx.lineWidth = Math.max(1, 5 * S * (e.scoop ? CFG.warden.acts.scoop.radiusMul : 1));
@@ -6232,7 +6504,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0, well = 0) {
+  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0, well = 0, spin = 0) {
     const ctx = this.ctx;
     const t = this.bgTime;
     // color is the caller's PRE-lerped hazard red: drawEnemy already lerps
@@ -6252,7 +6524,9 @@ export class Renderer {
       // R59.21 (N.2 gate): the boss is >= 1.5× the player's perceived size —
       // the disc R 1.15 → 1.3 (the gummy player is a BIG body; the candy has
       // to be bigger than it at a glance).
-      const R = r * 1.3, rot = t * 0.5;
+      // b59.28 (FE act): the Candy Vortex spins the disc up while it throws
+      // (spin: 0 idle, 1 the spiral is live) — the swirl is the clock.
+      const R = r * 1.3, rot = t * (0.5 + 3.5 * spin);
       fillPoly(ctx, discPts(x, y, R), bodyC);
       // candy-white stripes edged in the CONSTANT dark berry — at idle the
       // stripes read on the red body; at white-hot the dark EDGE carries

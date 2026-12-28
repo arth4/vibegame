@@ -3,8 +3,21 @@
 export const CFG = {
   player: {
     radius: 14,        // R47 PLAYER CALL (device): "the player is a little bit
-                       // small" — +17% body. Collision + draw + magnet all key
-                       // off this one number, so it stays proportional.
+                       // small" — +17% body. Collision + magnet key off this
+                       // one number.
+    // b59.28 (player directive): the player's DRAWN size, one global
+    // constant — screen-INDEPENDENT. The b57 phone floor (draw the head at
+    // min 9 CSS px, i.e. pr = max(radius, 9/(1.35·S)) for objects / 9/S for
+    // glow) is retired: it made the player 1.4-1.9× bigger on phones only,
+    // so the R59.21 "Warden ≥ 1.5× the player" floor held at PC scale but
+    // FAILED on device (the circuit CPU measured 1.39× at phone scale —
+    // "the warden does not adhere to the strict rule"). A global scale is
+    // scale-invariant: the same ratio on every screen, so the size probe
+    // (measured at PC scale) is honest again. 1.5: the bare sim radius
+    // draws a ~9px phone head — the b57 "too small to track" zone — while
+    // 1.5 draws a ~14px head (glow) / ~19px (object), clear of it. Hitbox
+    // stays 14 (draw-only, the b57 precedent).
+    drawScale: 1.5,
     maxHp: 100,
     speed: 290,          // px/sec — beats every mob so kiting works. R46
                          // PLAYER CALL (live device test): "the starting
@@ -100,14 +113,7 @@ export const CFG = {
   // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
   // card — kills carve quiet pockets into the pressure.
   well: { radius: 80, dur: 2.5, slow: 0.35, rStep: 25, sStep: 0.1 },
-  // Parry (b57 skill; R59.11 device rework added the deflection quota +
-  // drive pay; b59.23 "only the Warden throws" retargets it): while
-  // dashing, WARDEN shots within a radius shatter — the ring-breaker.
-  // Level = radius + pay: a wider ring per level, each shatter pays drive.
-  // The quota (deflect/deflectStep) is retired with the spitter's shot:
-  // basic enemies are contact-only now, so the enemy rain is exclusively
-  // the Warden's — there is nothing left to deflect at the swarm.
-  parry: { radius: 48, rStep: 24 },
+  slipstream: { speedMul: 1.3, dur: [1.2, 1.8] }, // b59.28 (player: "only the Warden does projectiles, it's not as valuable") — Parry retired; Slipstream takes its slot: dashing leaves a wake, +30% move speed, L2 longer
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.
@@ -141,6 +147,13 @@ export const CFG = {
   // clamped (it chases; the player is the one who gets cornered).
   arena: {
     scale: 0.75,
+    // b59.28 (player device call: "increase the radius of the walls for the
+    // warden fight, maybe 1.5X"): the fight room is the boss's stage — the
+    // bigger it is, the more room the boss's moves (charge lines, radial
+    // rings, the ball, the stomp cracks) have to breathe, and the more room
+    // the player has to answer them. The rim stays view-relative, so the
+    // multiplier scales on every screen.
+    bossMul: 1.5,
     // R41 Art spec (probe-verified): the wall's shared motion. The static
     // rim is a DIM definition line (world wall.rimA); the travelling pulse
     // is the wall's light (wall.pulseA) — together they stay under the
@@ -227,7 +240,7 @@ export const CFG = {
     worlds: {
       ember: {
         bg0: '#3a1a08', bg1: '#7a3610', hue: 20, vign: '#120400',
-        tune: { spawn: 1.10, scale: 1.0, verbs: { charge: 1.3 } },   // R56: frantic pace; R58.8: the embers LUNGE (frantic); R59.21 (N.2 perceived floor): 0.88 → 1.0 — the dart clears half the player's drawn body
+        tune: { spawn: 1.10, scale: 1.0, verbs: { charge: 1.3 }, acts: { 1: { verb: 'charge', twist: 'embertrail' } } },   // R56: frantic pace; R58.8: the embers LUNGE (frantic); R59.21 (N.2 perceived floor): 0.88 → 1.0 — the dart clears half the player's drawn body
         // Ground layers: the tile bake (render.js makeTiles) owns the color —
         // it is baked into the canvas pixels; the table carries layout only.
         ground: [
@@ -244,7 +257,7 @@ export const CFG = {
       },
       frost: {
         bg0: '#16233c', bg1: '#3a5c8c', hue: 215, vign: '#050a12',
-        tune: { spawn: 0.70, scale: 1.15, verbs: { shock: 1.3, summon: 0.7 } },   // R56: deliberate freeze; R58.8: cold HEAVY freeze-rings, little spawning
+        tune: { spawn: 0.70, scale: 1.15, verbs: { shock: 1.3, summon: 0.7 }, acts: { 1: { verb: 'radial', twist: 'frost' } } },   // R56: deliberate freeze; R58.8: cold HEAVY freeze-rings, little spawning
         ground: [
           // R41 FE: the geode pockets are the farthest, biggest layer — the
           // non-repeating anchors that break the lattice's wallpaper grid.
@@ -285,7 +298,7 @@ export const CFG = {
       },
       abyss: {
         bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
-        tune: { spawn: 0.80, scale: 1.45, verbs: { phase: 1.5 } },   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent); R59.21 (N.2 perceived floor): 1.25 → 1.45 — the angler is a long body, the deep's motes grow with it
+        tune: { spawn: 0.80, scale: 1.45, verbs: { phase: 1.5 }, acts: { 2: { verb: 'summon', twist: 'darkspawn' } } },   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent); R59.21 (N.2 perceived floor): 1.25 → 1.45 — the angler is a long body, the deep's motes grow with it
         ground: [
           // re-shoot catch: like duneRipples, the flip mirrored the soft
           // blob field between cells (faint but visible density patch) —
@@ -309,7 +322,7 @@ export const CFG = {
       // contrast: dark things on a light ground, legible at a glance.
       inkwell: {
         bg0: '#cfc3a6', bg1: '#e8dfc8', hue: 42, vign: '#544628',
-        tune: { spawn: 0.85, scale: 1.15, verbs: { radial: 1.3 } },   // R56: heavy blots; R58.8: the nib SPLASHES (radial)
+        tune: { spawn: 0.85, scale: 1.15, verbs: { radial: 1.3 }, acts: { 1: { verb: 'radial', twist: 'splash' } } },   // R56: heavy blots; R58.8: the nib SPLASHES (radial)
         ground: [
           // oversized like the blots (clears the 1440 roster width): a
           // 700px mottle lattice on BRIGHT paper would be the next
@@ -338,7 +351,7 @@ export const CFG = {
       // white-hot charging body + striped FORM do the rest).
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
-        tune: { spawn: 1.25, scale: 1.0, verbs: { radial: 1.6 } },   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
+        tune: { spawn: 1.25, scale: 1.0, verbs: { radial: 1.6 }, acts: { 1: { verb: 'radial', twist: 'vortex' } } },   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
         ground: [
           // R46 re-shoot: the per-cell FLIP on a tile whose cells are
           // dome-dominated left a lockable tone step at the cell boundary
@@ -369,7 +382,7 @@ export const CFG = {
       // A VISIBLE night (L* 29.2 — dimmer than frost, brighter than abyss).
       starlight: {
         bg0: '#100e2a', bg1: '#3e3a78', hue: 250, vign: '#050412',
-        tune: { spawn: 1.00, scale: 1.0 },   // R56 FE fold: comets: small, fast streaks across the sky; R59.21 (N.2 perceived floor): 0.85 → 1.0 — the comet heads fatten (the player's tail is trimmed to pay for it)
+        tune: { spawn: 1.00, scale: 1.0, acts: { 1: { verb: 'meteor' } } },   // R56 FE fold: comets: small, fast streaks across the sky; R59.21 (N.2 perceived floor): 0.85 → 1.0 — the comet heads fatten (the player's tail is trimmed to pay for it)
         ground: [
           // R42 fold (solid, not a glow pool): the nebula anchor is a FLAT
           // milky-way band (source-over), visible enough to see (FE cut was
@@ -393,7 +406,7 @@ export const CFG = {
       // green-teal (hue 152: clearly green against abyss's 190, neon's 200).
       circuit: {
         bg0: '#0c211a', bg1: '#2a5a44', hue: 152, vign: '#020806',
-        tune: { spawn: 1.15, scale: 0.95 },   // R56 FE fold: data: more, smaller, faster chips on the trace; R59.21 (N.2 perceived floor): 0.85 → 0.95 — the via darts fatten + grow (still the campaign's trace-scale swarm)
+        tune: { spawn: 1.15, scale: 0.95, acts: { 1: { verb: 'overclock' } } },   // R56 FE fold: data: more, smaller, faster chips on the trace; R59.21 (N.2 perceived floor): 0.85 → 0.95 — the via darts fatten + grow (still the campaign's trace-scale swarm)
         ground: [
           // R42 fold (solid, not a glow pool): flat die-substrate patches —
           // solder-mask regions, not pools of glow.
@@ -445,7 +458,7 @@ export const CFG = {
         // R59.2 (device): "the enemies in undergrowth are tiny" — 0.95
         // read as specks of pollen at phone scale. Up to the frost/inkwell
         // tier: bigger + tougher + slower, balanced by construction.
-        tune: { spawn: 1.15, scale: 1.4 },   // R56 FE fold: more quick bugs; R59.2 device: bigger; R59.21 (N.2 perceived floor): 1.2 → 1.4 — the aphids grow real bodies (the ladybug trims a touch to pay for it)
+        tune: { spawn: 1.15, scale: 1.4, acts: { 1: { verb: 'summon', twist: 'bloom' } } },   // R56 FE fold: more quick bugs; R59.2 device: bigger; R59.21 (N.2 perceived floor): 1.2 → 1.4 — the aphids grow real bodies (the ladybug trims a touch to pay for it)
         ground: [
           { tile: 'meadow', alpha: 0.30, s: 800, z: 1.0, drift: [0, 0], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 1.0, drift: [0, 0], add: false },    // dirt mottle (source-over)
@@ -516,7 +529,7 @@ export const CFG = {
         // itself disappeared. Now dark slate (abyss-adjacent, the dark end
         // of the band) with the chalk layer pushed to real contrast.
         bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
-        tune: { spawn: 1.05, scale: 1.0, verbs: { charge: 1.4 } },   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
+        tune: { spawn: 1.05, scale: 1.0, verbs: { charge: 1.4 }, acts: { 1: { verb: 'charge', twist: 'double' } } },   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
         ground: [
           // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
           // the phone viewport in BOTH directions (1440 was still 2.2
@@ -551,7 +564,7 @@ export const CFG = {
         // base sand was one notch too dark for the "brightest ground in the
         // campaign" promise; true sun-bleached now (the dune arcs carry it).
         bg0: '#5f3d1c', bg1: '#b08a48', hue: 38, vign: '#1a0e04',
-        tune: { spawn: 0.60, scale: 0.95 },   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
+        tune: { spawn: 0.60, scale: 0.95, acts: { 1: { verb: 'charge', twist: 'thrust' } } },   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
         ground: [
           // re-shoot catch: the global per-cell FLIP mirrored the broad arcs
           // between cells — a soft-brightness cell patch (visible rectangle
@@ -578,7 +591,7 @@ export const CFG = {
       // kill the Garden↔Microbe "red-on-green" first-glance rhyme).
       microbe: {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
-        tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
+        tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 }, acts: { 1: { verb: 'summon', twist: 'fission' } } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
         ground: [
           { tile: 'agarBase', alpha: 0.30, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // agar gel mottle (anchor)
           { tile: 'agarRings', alpha: 0.12, s: 900, z: 1.0, drift: [0, 0], add: false },      // growth rings (faint)
@@ -647,7 +660,7 @@ export const CFG = {
       // (AC directive: flat dark circles = a form the batch hasn't had).
       swamp: {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
-        tune: { spawn: 0.85, scale: 1.35, verbs: { summon: 1.3 } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction); R59.21 (N.2 perceived floor): 1.25 → 1.35 — the spore-moth wings fatten (the firefly's body is a full beetle, the floor rises with it)
+        tune: { spawn: 0.85, scale: 1.35, verbs: { summon: 1.3 }, acts: { 1: { verb: 'spore' } } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction); R59.21 (N.2 perceived floor): 1.25 → 1.35 — the spore-moth wings fatten (the firefly's body is a full beetle, the floor rises with it)
         ground: [
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
@@ -676,7 +689,7 @@ export const CFG = {
       // (crystal growth is aperiodic — the R44 trap).
       crystal: {
         bg0: '#100a1c', bg1: '#2a1844', hue: 275, vign: '#050310',
-        tune: { spawn: 0.90, scale: 1.18, verbs: { shock: 1.3 } },   // R56: resonant; R58.8: the geode RESONATES (shockwave accent); R59.21 (N.2 perceived floor): 1.05 → 1.18 — the shard darts widen (0.35 → 0.5r half-chord) so a needle is a shard, not a hairline
+        tune: { spawn: 0.90, scale: 1.18, verbs: { shock: 1.3 }, acts: { 2: { verb: 'aegis' } } },   // R56: resonant; R58.8: the geode RESONATES (shockwave accent); R59.21 (N.2 perceived floor): 1.05 → 1.18 — the shard darts widen (0.35 → 0.5r half-chord) so a needle is a shard, not a hairline
         ground: [
           // pnoise QUANTISED to 4 flat levels = angular facets; aperiodic
           // noise, no lockable period. noflip: a quantised field is the
@@ -844,6 +857,27 @@ export const CFG = {
       well: { weight: 0.30, swell: 0.9, hold: 2.5, collapse: 0.9, radius: 460, force: 150, moteForce: 160, projForce: 80 }, // space: the red giant THE STAR FALLS (b59.25, FE act) — it doesn't lunge, it COLLAPSES: swell (0.9s tell — the star grows a visible step and red-shifts) → hold (2.5s — the room leans: player drift at the near side = force px/s, half the player's 290, so holding the stick directly away ALWAYS wins) → collapse (0.9s implosion, the snap-back breath). The well never damages — the ROOM does (drift into the star, a charge line, the swarm). Motey witnesses drift at moteForce (their damping caps the terminal lean), stray shots bend at projForce. Dashing puts you outside the current — the counter.
       ball: { weight: 0.30, loop: 0.9, close: 2.0, pack: 0.9, r0: 460, r1: 110, hitMul: 1.2, fish: 16, loopR: 260 }, // ocean: the Great White THE BALL CLOSES (b59.26, FE act) — a NEW verb no other world owns: a closing boundary MADE OF BODIES (a circle that closes on a spot is the ocean's shape in the fight-variety table). The centre locks ONCE at the tell (where the player was) and never re-centers — a ring that follows is a gotcha. The tell IS the Warden: the shark makes a tight loop (0.9s, no marker, no drawn circle). Then the field's OWN sardines (recycled live motes/darts — still damageable: shooting the wall is a visible wrong answer) orbit the locked centre and the ring swims in r0→r1 over 2.0s — the fish's inward motion IS the clock. Fairness invariant: a player swimming out from the first frame of the tell clears the ring with margin (player 290 outswims the ring's 175 px/s closure, QA-verified). ONE compression hit at the pack (hitMul 1.2 = statues' budget, the family twin's numbers, riding the Warden's tier dmg) to anyone inside r1 — applied by the act, never per-fish contact stacking. The sardines disperse after: the ball is a moment, not a relic. The counter: swim out before it closes — the ball cannot be killed, kited, or parried, only LEFT.
       stomp: { weight: 0.30, lift: 0.9, land: 0.9, life: 8, cool: 0.9, band: 46, maxLive: 2, minAngle: 0.6 }, // mecha: the Foundry SLAMS (b59.27, FE act) — the ring is the DELIVERY (the shock verb's look and budget, one-shot, reused untouched), the CRACK is the VERB: a jagged tear in the b59.22 floor at the locked stomp point that STAYS ~2 verb cycles (life), burns on the standard enemy-contact pass (mote's 14, the 0.6s cadence, the game's i-frames — a floor that bites like a body), then cools (cool) and seals — the foundry re-pours its own floor. Fairness invariant: a player who sees the ghost line on the first frame of the windup is fully clear before impact — lift × player speed (0.9 × 290 = 261px) ≥ 4 × band (184), config-asserted in Case S. The stomp point locks at windup START on the player's position (the aim-lock grammar), the ring expands from behind a player who stepped off the line — one movement answers both beats. The Warden re-stomps with two learned rules: a new crack's angle differs from every live crack by ≥ minAngle (no two live cracks run parallel — the floor reads as damage, never a grid), and weight × life math caps maxLive hot cracks (a third stomp seals the oldest early — asserted, not hoped). The Warden is immune to its own crack and crosses it free (it's a floor that bites the player, the fantasy: the floor answers to the Foundry).
+      // b59.28 (FE theme-act completion, 13 worlds): the campaign's remaining
+      // Warden acts. The same two shapes — a NEW verb (its own state, joins
+      // the roll at its phase) or a TWIST on a shared verb (a modifier
+      // inside that verb's state) — with the same fairness grammar: the
+      // tell is visible from frame one, and a player who READS the tell
+      // has a clean answer (cross, leave, kite, or shoot).
+      // --- twists on shared verbs -------------------------------------------------
+      embertrail: { speedMul: 1.3, life: 5, cool: 0.9, band: 40 }, // ember: THE EMBER SUN RUSHES — the world's frantic lunge (its charge accent, 1.3) that LEAVES ITS PATH BEHIND: the lunge line lands as a molten seam (the crack system, the foundry's tear wearing the cave's magma: dark gap + white-hot rim + the cooling hiss). The lunge is the tell AND the hazard's ghost — read the dash, step off the line, and the line STAYS ~1.5 verb cycles (shorter than the foundry's 8: a seam, not a plate).
+      frost: { n: 14, speed: 100, radius: 11, life: 3.4, color: '#9fd8ff', patchR: 34, patchLife: 2.2, slowMul: 0.55 }, // frost: THE GLACIER RINGS — the radial ring wears the world's own ice (the Warden's spore hue) and runs SLOW (100 vs 150) — you can watch it come. Each shard that dies drops a CHILL PATCH where it fell (a small ground pool, patchLife): standing in it drags your feet (slowMul on plain movement — dash is still free, the counter costs the dash). The ring's edge becomes a field of frost: the room remembers where the ice landed.
+      darkspawn: { fade: 0.6 }, // abyss: THE DEEP CONVENES — the summon's motes do not spawn, they CONDENSE: each one rises out of a faint shimmer over 0.6s (the tell is the shimmer, visible from frame one). The abyss's creatures live in the dark; they arrive the way the deep does. A 0.6s fade at a reactable 240-340px (the b57 summon spacing) is a head start, not an ambush.
+      splash: { n: 10, speed: 90, radius: 12, life: 5, color: '#4a3b7a' }, // inkwell: THE NIB SPLASHES — the ring goes FAT AND SLOW: ten heavy ink blots (12 vs 7, 90 vs 150, life 5 vs 3.2) in the ink's own violet. The same verb, the world's weight: you have time to see the blots, and the blots have the room to cross you.
+      vortex: { dur: 1.2, step: 0.1, arms: 2, spin: 0.55, speed: 170, radius: 6, n: 12 }, // candy: THE PEPPERMINT SPINS — the radial ring uncoils into a TWO-ARM SPIRAL: 12 shots per arm released over 1.2s, each release turning the spiral (spin). The peppermint's disc spins up while it throws (the body is the tell). Volume is close to the base ring (24 vs 18) but spread over a second, so the read is "the swirl is the clock" — you kite the arms, not the instant.
+      bloom: { n: 5, tell: 0.8 }, // garden: THE HORNET CALLS THE BLOOM — the summon's ring becomes SEED PODS: five marked spots sprout (a 0.8s tell you can plan around), then the motes break ground exactly where you saw them grow. The garden's fairness grammar: nothing in this world appears that you did not watch appear.
+      double: { pause: 0.35 }, // numbers: THE LEMNISATE SPLITS ITS PATH — the charge becomes a DOUBLE LUNGE: first lunge, a 0.35s hold (the body runs white-hot, the line locks), then the SAME line again — ∞ is a path that continues. The tell is the pause: you left the line for the first pass, you do not re-cross it for the second.
+      thrust: { speedMul: 1.35, dur: 0.4 }, // desert: THE SCORPION STINGS — the lunge goes FAST AND SHORT: 1.35× charge speed for 0.4s (vs 0.55) — a needle, not a hammer. The windup is the base telegraph (readable); the answer is the same as any charge (step off the line) with less of it.
+      fission: { n: 2, hpMul: 0.45 }, // microbe: THE DISH FISSIONS — the motes the phage SUMMONS are live cells: one that dies splits into two (hpMul of a FRESH depth-scaled mote — daughters start small and stay small, ONE generation — daughters never split, so the colony is a pressure beat, not a snowball). Killing the mob FEEDS the mob: the counter is burst damage (well/aoe/fuse) or kiting the cells out before they pop. Same size as the parent (the R59.21 floor is non-negotiable) — the split is in the count, not the silhouette.
+      // --- new named verbs (join the roll at their phase) -------------------------
+      meteor: { weight: 0.25, n: 4, tele: 0.9, fall: 0.45, gap: [170, 260], r: 70, dmgMul: 1.3 }, // starlight: THE PULSAR SHEDS ITS STARS — four stars lock on the player's position + a ring around it (staggered 0.25s), each with a 0.9s marked tell, then a 0.45s fall and a small AoE (r × dmgMul, the Warden's tier dmg). The marks are the strike's grammar (they sit where you WERE): standing still is the kill, moving is the answer.
+      overclock: { weight: 0.25, windup: 0.8, dur: 3.0, speedMul: 1.5, tempoMul: 0.65, cooldown: 1.2 }, // circuit: THE CORRUPT CORE OVERCLOCKS — a 0.8s windup (the Core stands still and runs white-hot), then a 3s FRENZY: it moves 1.5× and its verb clock runs 0.65× — the pressure beat. The frenzy is visible on the body (the white-hot lerp) and the clock (you can feel the tempo). When it burns out the Core COOLS (a 1.2s drift at 0.5×, the vulnerable exhale — the fight's pressure/release hinge, worn by the boss instead of the phase shift).
+      spore: { weight: 0.25, windup: 0.8, speed: 200, radius: 11, color: '#b9bec9', burstR: 80, dmgMul: 1.15, darts: 2 }, // swamp: THE HERON DROPS THE BOG-SPORE — a 0.8s windup (the heron dips its head, the aim-lock grammar: the blob locks on where you WERE), then a heavy slow spore lobbed at the locked spot. In flight it hits like any Warden shot; on landing it PUFFS, bursts (burstR × dmgMul, the Warden's tier) and splits TWO darts out of the mud. The arc is slow (200) — the read is "step off the puff", and the darts are the tax for staying close.
+      aegis: { weight: 0.25, windup: 0.6, dur: 2.2, dmgMul: 0.35, hp: 240, burstN: 18, burstDmg: 1.2, burstSpeed: 190 }, // crystal: THE GEODE RAISES THE FACET WARD — a 0.6s windup (the facets assemble, visible), then a 2.2s SHIELD: damage taken drops to dmgMul while the ward holds hp (each hit counts full against it, so a focused burst BREAKS the ward early — the shield is a window to spend your tools on, or kite). When it drops (time or break) the gem RELEASES its stored light: a full radial ring (burstN × burstDmg) — the stored pressure finds an outlet. The campaign's first defensive verb: the boss gets harder for a beat, and the beat has a cost.
     },
     warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
                       // suddenly appeared" — the last 4s before the 90s mark carry a

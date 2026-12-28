@@ -165,12 +165,14 @@ export class BBoxCtx {
 
 // --- the measurement driver -------------------------------------------------
 // Builds a real Renderer pointed at a fresh recording canvas for `theme`.
-function makeRenderer(theme, playerAt = { x: 0, y: 400 }) {
+// `ss` = the screen scale (1 = PC, 1/3 ≈ phone). In production vs tracks ss
+// (both = min(1, small/1080)), so the guard sets both.
+function makeRenderer(theme, playerAt = { x: 0, y: 400 }, ss = 1) {
   const ctx = new BBoxCtx();
   const canvas = { getContext: () => ctx, width: 1280, height: 720 };
   const game = { theme: 'neon', viewW: 1280, viewH: 720, player: playerAt, wells: [] };
   const r = new Renderer(canvas, game);
-  r.ss = 1; r.vs = 1; r.bgTime = 0; // PC scale — ratios are scale-invariant
+  r.ss = ss; r.vs = ss; r.bgTime = 0;
   r.skin = (theme === 'neon') ? NEON_SKIN : SKINS[theme];
   return r;
 }
@@ -182,11 +184,11 @@ function makeRenderer(theme, playerAt = { x: 0, y: 400 }) {
 // extent — the floor holds through the animation (R59.21 QA MAJOR: sparse
 // phase samples missed true minima in 5 worlds).
 const PHASES = 128;
-export function measurePlayer(theme) {
+export function measurePlayer(theme, ss = 1, phases = PHASES) {
   let best = null;
-  for (let i = 0; i < PHASES; i++) {
-    const t = TAU * i / PHASES;
-    const r = makeRenderer(theme);
+  for (let i = 0; i < phases; i++) {
+    const t = TAU * i / phases;
+    const r = makeRenderer(theme, { x: 0, y: 400 }, ss);
     r.bgTime = t;
     const p = {
       x: 0, y: 0, radius: CFG.player.radius, facing: 0,
@@ -210,12 +212,13 @@ export function measurePlayer(theme) {
 // no telegraph overlay. The random state (seed, fireCd) is PINNED so the
 // numbers are deterministic run-to-run (QA MINOR: a min over random draws
 // lands high).
-export function measureEnemy(theme, kind, sc) {
+export function measureEnemy(theme, kind, sc, ss = 1, phases = PHASES) {
   let best = null;
-  for (let i = 0; i < PHASES; i++) {
-    const t = TAU * i / PHASES; // sweep both clocks — glow shapes wobble on
-    const r = makeRenderer(theme); // e.t, object shapes on bgTime; one grid
-    r.bgTime = t; // covers either (no shape mixes the two)
+  for (let i = 0; i < phases; i++) {
+    const t = TAU * i / phases; // sweep both clocks — glow shapes wobble on
+    const r = makeRenderer(theme, { x: 0, y: 400 }, ss); // e.t, object
+    r.bgTime = t; // shapes on bgTime; one grid covers either (no shape
+                  // mixes the two)
     const e = makeEnemy(kind, 0, 0, 1);
     e.radius *= sc; e.hp *= sc; e.maxHp *= sc;
     e.t = t; e.angle = 0; e.hitFlash = 0; e.burnT = 0;
@@ -233,18 +236,56 @@ const ENEMY_KINDS = ['mote', 'dart', 'husk', 'spitter'];
 
 // The full table: every active world, player + the 4 basic kinds + the
 // Warden, at each world's own tune scale.
-export function measureAll() {
+export function measureAll(ss = 1, phases = PHASES) {
   const rows = [];
   for (const w of CFG.themes.active) {
     const sc = ((CFG.themes.worlds[w] || {}).tune || {}).scale || 1;
-    const row = { world: w, scale: sc, player: measurePlayer(w) };
-    for (const k of ENEMY_KINDS) row[k] = measureEnemy(w, k, sc);
+    const row = { world: w, scale: sc, player: measurePlayer(w, ss, phases) };
+    for (const k of ENEMY_KINDS) row[k] = measureEnemy(w, k, sc, ss, phases);
     // R59.21 QA MAJOR: the Warden IS tune-scaled (spawnWarden →
     // applyWorldTune: radius × sc) — measure it at the world's scale.
-    row.warden = measureEnemy(w, 'warden', sc);
+    row.warden = measureEnemy(w, 'warden', sc, ss, phases);
     rows.push(row);
   }
   return rows;
+}
+
+// b59.28 (scale-invariance guard, device: "the warden does not adhere to
+// the strict rule… did this test fail?"). The R59.21 floors are RELATIVE
+// and were tuned at PC scale; the b57 phone head-floor (draw-only, active
+// only at S ≲ 0.48) drew the player 1.4-1.9× bigger at phone scale — the
+// floors held at PC scale and FAILED on device (the circuit's CPU: 1.92×
+// at S=1, 1.39× at S=1/3). Since the b57 clamp was retired in favour of
+// one global player drawScale (screen-independent), every drawn size must
+// scale EXACTLY with screen scale:
+//   1. the player's extent × S is the same at every scale, and
+//   2. the two floor ratios (smallest enemy / player, Warden / player)
+//      are stable across scales.
+// Constant-px line-width floors (Math.max(0.75, w·S)) drift the numbers a
+// few % at phone scale — `tol` absorbs that and still catches a b57-class
+// screen-dependent size (a 40-90% inflation) by a wide margin.
+export function scaleInvarianceGuard(rows1, { ss = 1 / 3, phases = 32, tol = 0.12 } = {}) {
+  const fails = [];
+  for (const r1 of rows1) {
+    const { world: w, scale: sc, player: p1 } = r1;
+    const minE1 = ENEMY_KINDS.map((k) => r1[k]).reduce((a, b) => (b.d < a.d ? b : a));
+    const ratio1 = minE1.d / p1.d, ward1 = r1.warden.d / p1.d;
+    const p = measurePlayer(w, ss, phases);
+    const kinds = ENEMY_KINDS.map((k) => measureEnemy(w, k, sc, ss, phases));
+    const minE = kinds.reduce((a, b) => (b.d < a.d ? b : a));
+    const ward = measureEnemy(w, 'warden', sc, ss, phases);
+    const ratio3 = minE.d / p.d, ward3 = ward.d / p.d;
+    // 1. the player must scale exactly with S (extent × S is constant)
+    const pdrift = Math.abs(p.d / ss - p1.d) / p1.d;
+    if (pdrift > tol) fails.push(`${w}: player extent drifts ${pdrift.toFixed(2)} across scales (S=1 d ${p1.d.toFixed(1)} vs S=${ss} d ${p.d.toFixed(1)}×S — a screen-dependent draw size)`);
+    // 2. the floor ratios must be stable (the floors hold at phone scale
+    //    if they hold at PC scale)
+    const rdrift = Math.abs(ratio3 - ratio1) / ratio1;
+    if (rdrift > tol) fails.push(`${w}: enemy/player size ratio drifts ${rdrift.toFixed(2)} across scales (${ratio1.toFixed(2)} → ${ratio3.toFixed(2)})`);
+    const wdrift = Math.abs(ward3 - ward1) / ward1;
+    if (wdrift > tol) fails.push(`${w}: Warden/player size ratio drifts ${wdrift.toFixed(2)} across scales (${ward1.toFixed(2)} → ${ward3.toFixed(2)})`);
+  }
+  return fails;
 }
 
 // --- the table (run directly) ----------------------------------------------
@@ -264,6 +305,14 @@ if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('\\').join
     console.log(`           min enemy: ${minG.k} (girth ${minG.girth.toFixed(1)}, d ${minG.d.toFixed(1)})` +
       ` | vs player: girth ratio ${(minG.girth / r.player.girth).toFixed(2)}, d ratio ${(minD.d / r.player.d).toFixed(2)}` +
       ` | warden d / player d = ${(r.warden.d / r.player.d).toFixed(2)}`);
+  }
+  const guardFails = scaleInvarianceGuard(rows, { phases: 64 });
+  if (guardFails.length) {
+    console.log(`\nSCALE GUARD FAILURES:`);
+    for (const f of guardFails) console.log(`  - ${f}`);
+    process.exitCode = 1;
+  } else {
+    console.log(`\nscale guard: all ${rows.length} worlds scale-invariant (player extent × S and both floor ratios stable at S=1/3, ±12%)`);
   }
   console.log(`\ngirth = thinnest extent (the "is it a dot" dim); d = sqrt(w*h) (overall body size).`);
 }

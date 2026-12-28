@@ -7,7 +7,7 @@
 import { CFG } from './config.js';
 import { clamp, rand, choice, chance, dist, dist2, angleTo, TAU, damp } from './util.js';
 import {
-  updateEnemy, makeProjectile, updateProjectile,
+  updateEnemy, makeEnemy, makeProjectile, updateProjectile,
   updateEProj, updateMote, updateParticle, burst, spawnParticle,
 } from './entities.js';
 import { makeDirector, directorUpdate, depthScale } from './director.js';
@@ -108,9 +108,11 @@ export class Game {
   // Arena (R41): the room the Warden fight happens in. Centered on the
   // player at the Warden's arrival, sized from the view (world units), so
   // the rim is just beyond the camera's reach on every screen.
+  // b59.28: × bossMul — the Warden's stage runs 1.5× wide (player device
+  // call): the fight's moves need room, and the room is the fight's.
   openArena() {
     const p = this.player;
-    const r = Math.hypot(this.viewW / this.viewScale, this.viewH / this.viewScale) / 2 * CFG.arena.scale;
+    const r = Math.hypot(this.viewW / this.viewScale, this.viewH / this.viewScale) / 2 * CFG.arena.scale * CFG.arena.bossMul;
     this.arena = { x: p.x, y: p.y, r, t: 0 };
   }
 
@@ -163,6 +165,7 @@ export class Game {
     this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
+    this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
     this.slowChain = 0;   // Slow Light: kills already landed in the current chain
     this.slowChainT = 0;  // seconds left in the 1.5s chain window (sim time; pauses in hitstop, like everything)
@@ -197,6 +200,7 @@ export class Game {
       wardUp: false, wardT: 0,            // Ward (b57): shield up? + seconds to the next charge
       shattersLeft: 0,                    // Remembered: shatters left this run
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
+      slipT: 0, // b59.28 Slipstream: time left on the dash's wake (replaces parrySnd)
       facing: 0,
       trail: [],
       stats: {
@@ -232,7 +236,7 @@ export class Game {
         arc: 0,            // Chain Arc (b57): stacks (max 2) — a landed shot arcs to the nearest other
         boomerang: 0,      // Boomerang (b57): stacks (max 2) — shots turn home and strike again
         well: 0,           // Gravity Well (b57): stacks (max 2) — kills open a slowing well at the corpse
-        parry: 0,          // Parry (b57 skill; b59.23): stacks (max 2) — dashing shatters WARDEN shots in a radius (the ring-breaker); wider ring + bigger pay per level
+        slipstream: 0,    // Slipstream (b59.28, replaces Parry): stacks (max 2) — dashing leaves a wake: +30% move speed for 1.2s / 1.8s (L2)
         range: 0,          // Long Shot (b57, skill): stacks (max 2) — the farther a shot flies, the harder it hits
       },
     };
@@ -370,6 +374,7 @@ export class Game {
     this.handleContacts();
     this.updateShockwave(dt);
     this.updateCracks(dt); // b59.27: the floor's burn ticks with the sim (freezes on pause, like the wave)
+    this.updateChillZones(dt); // b59.28: the frost patches age out with the sim
     if (this.strikeFX) { this.strikeFX.t -= dt; if (this.strikeFX.t <= 0) this.strikeFX = null; }
     this.updateBombs(dt);
     // Chain Arc: the zap lines fade in sim time (a zap is a hit, so it
@@ -383,34 +388,9 @@ export class Game {
       this.wells[i].t -= dt;
       if (this.wells[i].t <= 0) this.wells.splice(i, 1);
     }
-    // Parry (b57 skill; b59.23 "only the Warden throws"): a dash shatters
-    // WARDEN shots in a radius — the ring-breaker. Basic enemies no longer
-    // fire (b59.23: they are contact-only, the spitter lunges), so the
-    // enemy rain is exclusively the Warden's radial rings; the parry is
-    // the boss-fight tool it always should have been. Level = radius + pay:
-    // a wider ring per level, and each shattered shot pays drive back.
-    const pl = this.player;
-    if (pl.dashActive && pl.stats.parry) {
-      const n = pl.stats.parry;
-      const R = CFG.parry.radius + (n - 1) * CFG.parry.rStep + pl.radius;
-      let shattered = 0;
-      for (const ep of this.enemyProjectiles) {
-        if (ep.dead || ep.parried) continue; // one parry per shot, ever
-        if (!ep.boss) continue; // Warden shots only — the reserved channel
-        const dx = ep.x - pl.x, dy = ep.y - pl.y;
-        if (dx * dx + dy * dy < R * R) {
-          ep.parried = true;
-          ep.dead = true;
-          this.gainGlow(n); // each shatter pays drive back (L2: +2)
-          spawnParticle(this, ep.x, ep.y, '#eaffff', 3, 140, 0.25);
-          shattered++;
-        }
-      }
-      // b59.23 (FE directive #2): the ring-break moment must LAND — one
-      // resonant hit per dash when shots actually shatter (the dormancy
-      // of a boss-only card is only worth it if the wake-up is felt).
-      if (shattered && !pl.parrySnd) { pl.parrySnd = true; this.audio.play('parry'); }
-    }
+    // (b59.28: Parry is retired — player device call: "only the Warden does
+    // projectiles, it's not as valuable". Its slot takes Slipstream, a
+    // movement-timing card that pays in every fight, not just the boss one.)
     // Sim-ticked (not the always-on effects block) so these freeze with the game.
     // Slow Light chain window ticks in sim time (the hitstop freeze pauses it).
     if (this.slowChainT > 0) {
@@ -429,6 +409,31 @@ export class Game {
       const pl = this.player;
       if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
         if (pl.invuln <= 0 && !pl.dashActive) { this.damagePlayer(p.dmg, null, !!p.boss, 'spore'); }
+        p.dead = true;
+      }
+      // b59.28 (FE act): THE GLACIER RINGS — a shard that dies drops a
+      // chill patch where it fell (the room remembers where the ice landed).
+      if (p.frostShard && p.life <= 0 && !p.dead) {
+        const f = CFG.warden.acts.frost;
+        if (this.chillZones.length >= 24) this.chillZones.shift(); // the ice melts: a cap, like the cracks'
+        this.chillZones.push({ x: p.x, y: p.y, r: f.patchR, age: 0, life: f.patchLife });
+      }
+      // b59.28 (FE act): THE HERON DROPS THE BOG-SPORE — the blob that runs
+      // out of arc PUFFS: a burst (the Warden's tier dmg) and two darts out
+      // of the mud. The puff is the tell's payoff; the darts are the tax.
+      if (p.spore && p.life <= 0 && !p.dead) {
+        const sp = CFG.warden.acts.spore;
+        burst(this, p.x, p.y, sp.color, 10, 160, 0.5);
+        if (dist(p.x, p.y, pl.x, pl.y) < sp.burstR + pl.radius && pl.invuln <= 0 && !pl.dashActive) {
+          this.damagePlayer(p.dmg, null, true, 'spore');
+        }
+        for (let i = 0; i < sp.darts; i++) {
+          if (this.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
+          const d = makeEnemy('dart', p.x, p.y, this.depthScale.hp);
+          const a = rand(0, TAU);
+          d.kbx = Math.cos(a) * rand(120, 200); d.kby = Math.sin(a) * rand(120, 200);
+          this.enemies.push(d);
+        }
         p.dead = true;
       }
     }
@@ -488,7 +493,10 @@ export class Game {
       p.dashT = CFG.dash.time;
       p.dashCd = p.stats.dashCdMax;
       p.dashHit = new Set(); // creatures already hit by this dash
-      p.parrySnd = false; // b59.23: the ring-break sound plays once per dash
+      // b59.28 Slipstream (replaces Parry): the dash leaves its wake —
+      // +30% move speed for a while. The dash itself is unchanged (it has
+      // its own speedMul); the wake is what the NEXT seconds inherit.
+      p.slipT = p.stats.slipstream ? CFG.slipstream.dur[p.stats.slipstream - 1] : 0;
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
       p.invuln = Math.max(p.invuln, CFG.dash.invuln);
       this.audio.play('dash');
@@ -514,7 +522,7 @@ export class Game {
       // (b57 late cut: Phantom and Hunt Mark are retired — the player wanted
       // the dash kept simple. It now owns exactly three effects: the dash
       // itself (Flare Dash), the floor it arms (Delayed Fuse), and the
-      // defence it grants (Parry).)
+      // wake it leaves (Slipstream).)
     }
 
     let tvx, tvy;
@@ -526,8 +534,15 @@ export class Game {
       if (p.trailT <= 0) { p.trailT = CFG.dash.trailEvery; p.trail.push({ x: p.x, y: p.y, life: 0.35 }); }
       if (p.dashT <= 0) { p.dashActive = false; p.dashBig = false; }
     } else {
-      tvx = mx * p.stats.speed;
-      tvy = my * p.stats.speed;
+      // Slipstream (b59.28): while the wake lives, plain movement runs at
+      // 1.3× — the dash's payoff is the seconds AFTER it.
+      // b59.28 (FE act): the Glacier's frost patches drag your feet — plain
+      // movement inside one runs at slowMul (0.55). No damage (the room
+      // remembers, it does not bite); DASHING stays free — the counter
+      // costs the dash you already pay.
+      const sp = p.stats.speed * (p.slipT > 0 ? CFG.slipstream.speedMul : 1) * this.chillFactor(p);
+      tvx = mx * sp;
+      tvy = my * sp;
     }
     // R46 PLAYER CALL: the ramp into speed felt floaty on the device —
     // rate 16 → 22 (95% of target in ~140ms instead of ~190ms).
@@ -568,6 +583,7 @@ export class Game {
     p.trail = p.trail.filter((g) => g.life > 0);
 
     if (p.dashCd > 0) p.dashCd -= dt;
+    if (p.slipT > 0) p.slipT -= dt;
     if (p.invuln > 0) p.invuln -= dt;
     if (p.hurtChainT > 0) { p.hurtChainT -= dt; if (p.hurtChainT <= 0) p.hurtChain = 0; }
     if (p.stats.regen > 0) p.hp = Math.min(p.maxHp, p.hp + p.stats.regen * dt);
@@ -706,6 +722,7 @@ export class Game {
     // its hiss) ends with the room; it never burns the next world's floor
     if (this.cracks) for (const c of this.cracks) if (c.hissStop) c.hissStop();
     this.cracks = [];
+    this.chillZones = []; // b59.28: the frost is this room's floor too — it never drags the next world's feet
     this.depthTimer = 0;
     this.recomputeScale();
     const d = this.director;
@@ -903,9 +920,16 @@ export class Game {
     return pts;
   }
 
-  addCrack(x, y, ang, jag, killed = false) {
+  addCrack(x, y, ang, jag, killed = false, opts = {}) {
     if (!this.cracks) this.cracks = [];
     const s = CFG.warden.acts.stomp;
+    // b59.28 (FE act): the crack system is the campaign's floor-tear
+    // mechanic — the foundry's PLATES (8s, wide band) and ember's molten
+    // SEAMS (shorter life, its own numbers) both wear it. opts override the
+    // stomp defaults; the maxLive cap and the hiss clock are shared.
+    const life = opts.life ?? s.life;
+    const cool = opts.cool ?? s.cool;
+    const band = opts.band ?? s.band;
     // Never a grid: at most maxLive HOT cracks at once. A third stomp
     // seals the oldest early — it jumps straight into its cool and seals.
     // (weight × life math should make this rare; the cap makes it impossible.)
@@ -923,9 +947,12 @@ export class Game {
     const crack = {
       x, y, ang, jag,
       age: 0,
-      life: killed ? 0 : s.life, // a mid-lift kill: the mass still lands, but no author is left to keep it hot — it seals during the cool (free spectacle, no free hazard)
-      cool: s.cool,
-      band: s.band,
+      life: killed ? 0 : life, // a mid-lift kill: the mass still lands, but no author is left to keep it hot — it seals during the cool (free spectacle, no free hazard)
+      cool: cool,
+      band: band,
+      // b59.28: the burn runs the JAG'S length (the seam is shorter than
+      // spawnRadius — the damage must end where the tear is drawn)
+      len: jag[jag.length - 1].t,
       // b59.27 (QA N2): the standard enemy-contact number — the same as
       // touching a mote. A live mote rides depthScale.dmg at contact, so
       // the floor does too: a depth-5 floor bites like a depth-5 body
@@ -935,8 +962,27 @@ export class Game {
     };
     // the hiss is the decay clock — a killed Warden's crack hisses only
     // its short cool; QA N1: the voice is stoppable (early seal, descent)
-    crack.hissStop = this.audio.startCrackHiss(killed ? s.cool : s.life);
+    crack.hissStop = this.audio.startCrackHiss(killed ? cool : life);
     this.cracks.push(crack);
+  }
+
+  // b59.28 (FE act): THE GLACIER RINGS — the frost patches are a SLOW
+  // field, not a bite (the room remembers, it does not damage). The
+  // strongest patch wins (no multiplicative stacking); the player's own
+  // dash is never chilled — the counter costs the dash you already pay.
+  chillFactor(pl) {
+    if (!this.chillZones || !this.chillZones.length) return 1;
+    let f = 1;
+    for (const z of this.chillZones) {
+      const dx = pl.x - z.x, dy = pl.y - z.y;
+      if (dx * dx + dy * dy < z.r * z.r) f = Math.min(f, CFG.warden.acts.frost.slowMul);
+    }
+    return f;
+  }
+  updateChillZones(dt) {
+    if (!this.chillZones || !this.chillZones.length) return;
+    for (const z of this.chillZones) z.age += dt;
+    this.chillZones = this.chillZones.filter((z) => z.age < z.life);
   }
 
   updateCracks(dt) {
@@ -961,7 +1007,7 @@ export class Game {
         if (c.age >= c.life || c.contactCd > 0) continue; // cooling: the hiss has stopped
         const dx = pl.x - c.x, dy = pl.y - c.y;
         const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
-        if (Math.abs(dx * ca + dy * sa) > this.spawnRadius) continue; // beyond the tear
+        if (Math.abs(dx * ca + dy * sa) > (c.len ?? this.spawnRadius)) continue; // beyond the tear (b59.28: the seam's burn ends where the seam is drawn)
         const perp = Math.abs(-dx * sa + dy * ca);
         if (perp < pl.radius + c.band / 2) {
           c.contactCd = 0.6;
@@ -1066,6 +1112,15 @@ export class Game {
     // Finisher (b57): the killing blow — creatures below half vitality take
     // +75% per level. Checked BEFORE the hit lands (wounded, not just-killed).
     if (S.finisher && e.hp < e.maxHp * CFG.finisher.below) dmg *= 1 + CFG.finisher.mul * S.finisher;
+    // b59.28 (FE act): THE GEODE RAISES THE FACET WARD — while the ward
+    // lives, damage taken drops to dmgMul; each hit counts FULL against
+    // the ward's own hp, so a focused burst BREAKS it early (the shield
+    // is a window to spend your tools on, or kite — never a wall).
+    if (e.boss && e.aegisT > 0) {
+      e.aegisHp -= dmg;
+      if (e.aegisHp <= 0) e.aegisT = 0; // the ward shatters: the aegis state releases the burst
+      dmg *= CFG.warden.acts.aegis.dmgMul;
+    }
     e.hp -= dmg;
     e.hitFlash = 1;
     if (this.player.stats.lifesteal > 0)
@@ -1122,6 +1177,21 @@ export class Game {
     this.gainGlow(killGlow);
     this.dropMotes(e);
     burst(this, e.x, e.y, e.color, CFG.fx.killBurst, 220, 0.6);
+    // b59.28 (FE act): THE DISH FISSIONS — a phage-SUMMONED cell that dies
+    // splits into two daughters (hpMul of the line, ONE generation — the
+    // daughters never fission, so the colony is a pressure beat, not a
+    // snowball). Same size as the parent (the R59.21 floor is non-
+    // negotiable): the split is in the count, not the silhouette.
+    if (!e.boss && e.kind === 'mote' && e.fission) {
+      const f = CFG.warden.acts.fission;
+      for (let i = 0; i < f.n; i++) {
+        if (this.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
+        const d = makeEnemy('mote', e.x + rand(-14, 14), e.y + rand(-14, 14), this.depthScale.hp);
+        d.hp = d.hp * f.hpMul; d.maxHp = d.maxHp * f.hpMul;
+        d.kbx = rand(-70, 70); d.kby = rand(-70, 70);
+        this.enemies.push(d);
+      }
+    }
     // Gravity Well (b57): the kill leaves a slowing well at the corpse — the
     // rhythm beat, a pocket of quiet in the pressure. The Warden's death
     // already ends the fight, so no well for it.

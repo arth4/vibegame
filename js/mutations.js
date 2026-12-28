@@ -3,66 +3,83 @@
 import { shuffle } from './util.js';
 import { CFG } from './config.js';
 
-// Each: { id, name, desc, icon, max, apply(game) }
+// Each: { id, name, desc, up, icon, max, apply(game) }
+// b59.28 (player: "cards aren't overly verbose, just say what the player
+// needs to know… for improvement cards state the improvement, don't need
+// to restate the effect"): desc is the ONE-LINE effect for the first pick;
+// `up` (repeat picks, LV2+) states only WHAT CHANGES at that level — the
+// effect itself is not re-explained.
 export const MUTATIONS = [
   {
     id: 'beam', name: 'Focal Beam', icon: '✷', max: 8, tint: '#fafbb6', hue: 92,
     desc: 'Your shots deal +30% damage.',
+    up: 'Another +30% damage.',
     apply: (g) => { g.player.stats.damage *= 1.3; },
   },
   {
     id: 'rapid', name: 'Rapid Pulse', icon: '≋', max: 8, tint: '#f4fbb6', hue: 108,
-    desc: 'Pulse 20% faster.',
+    desc: 'Your shots fire 20% faster.',
+    up: 'Another 20% faster.',
     apply: (g) => { g.player.stats.fireRate *= 1.2; },
   },
   {
     id: 'split', name: 'Split Shot', icon: '⋈', max: 5, tint: '#effbb6', hue: 124,
     desc: '+1 shot, fanned out.',
+    up: 'One more shot.',
     apply: (g) => { g.player.stats.projCount += 1; },
   },
   {
     id: 'pierce', name: 'Piercing Shot', icon: '→', max: 5, tint: '#e9fbb6', hue: 142,
     desc: 'Shots pass through +1 creature.',
+    up: 'One more creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
   },
   {
     id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 5, tint: '#effbb6', hue: 124,
     desc: 'Shots are 35% bigger and hit harder.',
+    up: 'Bigger, harder.',
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
   },
   {
     id: 'phase', name: 'Swift Phase', icon: '⇶', max: 5, tint: '#b7fbb6', hue: 286,
     desc: 'Dash cooldown −15%.',
+    up: 'Another −15% cooldown.',
     apply: (g) => { g.player.stats.dashCdMax *= 0.85; },
   },
   {
     id: 'bulwark', name: 'Chitin', icon: '⛨', max: 6, tint: '#bdfbb6', hue: 268,
     desc: '+25 max vitality, heal 25.',
+    up: 'More vitality, more heal.',
     apply: (g) => { g.player.maxHp = Math.round(g.player.maxHp * 1.25 + 10); g.player.hp = Math.min(g.player.maxHp, g.player.hp + 25); },
   },
   {
     id: 'leech', name: 'Sap', icon: '⌬', max: 5, tint: '#d0fbb6', hue: 214,
     desc: 'Heal 8% of the damage you deal.',
+    up: 'Another +8%.',
     apply: (g) => { g.player.stats.lifesteal += 0.08; },
   },
   {
     id: 'crit', name: 'Critical Flash', icon: '✦', max: 4, tint: '#e2fbb6', hue: 160,
     desc: '+15% chance to crit for double damage.',
+    up: 'Another +15% chance.',
     apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.15); },
   },
   {
     id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 3, tint: '#dcfbb6', hue: 178,
-    desc: 'Also fire a slow homing bolt with each pulse.',
+    desc: 'Also fire a slow homing bolt with each shot.',
+    up: 'One more homing bolt.',
     apply: (g) => { g.player.stats.seeker += 1; },
   },
   {
     id: 'aoe', name: 'Detonator', icon: '✹', max: 3, tint: '#d6fbb6', hue: 196,
     desc: 'Kills burst, damaging nearby creatures.',
+    up: 'Wider burst, more damage.',
     apply: (g) => { g.player.stats.aoeRadius += 55; g.player.stats.aoeDmg += 14; },
   },
   {
     id: 'thorns', name: 'Thorns', icon: '◬', max: 3, tint: '#bdfbb6', hue: 268,
     desc: 'Reflect 30% of damage from creatures that touch you.',
+    up: 'Reflect more.',
     apply: (g) => { g.player.stats.thorns += 0.3; },
   },
   // --- Novel-mechanic set (FE-cleared specs, desc strings final) ------------
@@ -72,7 +89,8 @@ export const MUTATIONS = [
     // the killing blow. Wounded creatures take +75%/level — the hunt gets a
     // pay-off beat at the end of every kill, no state required.
     id: 'finisher', name: 'Finisher', icon: '✂', max: 2, tint: '#b6fbc0', hue: 316,
-    desc: 'Creatures below half vitality take +75% damage per level.',
+    desc: 'Creatures below half vitality take +75% damage.',
+    up: '+75% again.',
     apply: (g) => { g.player.stats.finisher += 1; },
   },
   {
@@ -87,6 +105,7 @@ export const MUTATIONS = [
     // base. The Warden's 0.35s kill-stay stays the loudest beat in the game.
     id: 'slowlight', name: 'Slow Time', icon: '✱', max: 2, tint: '#d6fbb6', hue: 196,
     desc: 'Every kill holds the world for a beat; chained kills hold less.',
+    up: 'Kills hold a beat longer.',
     apply: (g) => { g.player.stats.slowLight += 1; },
   },
   {
@@ -95,7 +114,8 @@ export const MUTATIONS = [
     // damage-over-time lane the pool never had (kills keep crediting: the
     // burn is your damage, motes and all).
     id: 'scorch', name: 'Scorch', icon: '♨', max: 2, tint: '#e2fbb6', hue: 160,
-    desc: 'Your shots apply a burn: 4 damage per second per level, for 2 seconds.',
+    desc: 'Shots apply a burn: 4 damage per second for 2 seconds.',
+    up: 'The burn burns twice as fast.',
     apply: (g) => { g.player.stats.scorch += 1; },
   },
   {
@@ -104,7 +124,7 @@ export const MUTATIONS = [
     // while OVERDRIVE, every kill refunds 3 extra drive — the state that
     // feeds the state.
     id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 1, tint: '#b6fbc5', hue: 330,
-    desc: 'While OVERDRIVE, every kill refunds 3 extra drive — the feast feeds the state.',
+    desc: 'While OVERDRIVE: kills refund 3 extra drive.',
     apply: (g) => { g.player.stats.blackFeast = 1; },
   },
   {
@@ -118,7 +138,8 @@ export const MUTATIONS = [
     // next hit, then recharges (8s; level 2: 5s). A defensive tempo card the
     // pool never had — you choose the moment the swarm touches you.
     id: 'ward', name: 'Ward', icon: '⬡', max: 2, tint: '#ffe9b6', hue: 50,
-    desc: 'A shield absorbs the next hit. Recharges after 8 seconds (level 2: 5).',
+    desc: 'A shield absorbs the next hit. Recharges after 8 seconds.',
+    up: 'Recharges in 5 seconds.',
     apply: (g) => { g.player.stats.ward += 1; },
   },
   {
@@ -129,7 +150,8 @@ export const MUTATIONS = [
     // R59.10 (device): the player couldn't tell what "pulse" meant (it meant
     // the shot's firing rate — the code comment said "fire rate" all along).
     // The card text now says the thing plainly.
-    desc: 'While OVERDRIVE: your shots fire 15% faster per level.',
+    desc: 'While OVERDRIVE: your shots fire 15% faster.',
+    up: 'Another 15% faster.',
     apply: (g) => { g.player.stats.overdrivePulse += 1; },
   },
   {
@@ -138,7 +160,8 @@ export const MUTATIONS = [
     // Per level: more damage AND a wider ring. The dashed ring is the
     // telegraph — you can see exactly where your ground is live.
     id: 'dashbomb', name: 'Delayed Fuse', icon: '⊙', max: 3, tint: '#ffd9b6', hue: 24,
-    desc: 'Your dash leaves a bomb where you were: 3 seconds, then it blows. Damage and blast radius per level.',
+    desc: 'Your dash leaves a bomb where you were. It blows after 3 seconds.',
+    up: 'Bigger blast, more damage.',
     apply: (g) => { g.player.stats.dashBomb += 1; },
   },
   {
@@ -146,7 +169,8 @@ export const MUTATIONS = [
     // other creature for half the shot's own damage — beam and streak ride
     // along. Level 2: the arc hops a second time.
     id: 'arc', name: 'Chain Arc', icon: '↯', max: 2, tint: '#c9e2fb', hue: 205,
-    desc: 'Your shots arc to the nearest other creature on hit (50% damage). Level 2: the arc hops again.',
+    desc: 'Shots arc to the nearest creature on hit (50% damage).',
+    up: 'The arc hops a second time.',
     apply: (g) => { g.player.stats.arc += 1; },
   },
   {
@@ -156,7 +180,8 @@ export const MUTATIONS = [
     // re-hit the Warden it had just struck and never come home). Level 2:
     // the return leg hits 50% harder.
     id: 'boomerang', name: 'Boomerang', icon: '↩', max: 2, tint: '#f0d9fb', hue: 285,
-    desc: 'Shots curve back to you after most of their range and can strike new enemies on the way home — never the same enemy twice. Level 2: the return leg hits 50% harder.',
+    desc: 'Shots curve back to you and can strike new enemies on the way home.',
+    up: 'The return leg hits 50% harder.',
     apply: (g) => { g.player.stats.boomerang += 1; },
   },
   {
@@ -164,29 +189,36 @@ export const MUTATIONS = [
     // corpse that slows the swarm inside for 2.5s — pressure and release,
     // carved out of the fight itself. Level 2: wider and stronger.
     id: 'well', name: 'Gravity Well', icon: '◎', max: 2, tint: '#e2d9fb', hue: 265,
-    desc: 'Every kill opens a well at the corpse that slows the swarm inside for 2.5 seconds. Wider and stronger per level.',
+    desc: 'Every kill opens a slowing well at the corpse (2.5s).',
+    up: 'Wider and stronger.',
     apply: (g) => { g.player.stats.well += 1; },
   },
   // --- Skill set (b57, player: "more mutations with a skill ceiling — not
   // just making the auto-shots bigger"). Each one turns a player DECISION
   // into power: whether you commit into the rain, and how far you keep the
   // swarm. (b57 late cut: Phantom + Hunt Mark are retired — the player
-  // wanted the dash kept to three effects: itself, the fuse, the parry.)
+  // wanted the dash kept to three effects: itself, the fuse, the
+  // slipstream.)
   {
-    // Parry (b57 skill; b59.23 "only the Warden throws"): dashing into the
-    // boss's ring. Every WARDEN shot in a radius shatters — the ring grows
-    // each level, and each shattered shot pays drive back. The ring-breaker:
-    // the parry is a boss tool, not a swarm tool.
-    id: 'parry', name: 'Parry', icon: '⊘', max: 2, tint: '#c8f4fb', hue: 190,
-    desc: 'Your dash shatters every Warden shot in a radius — a wider ring each level; each shattered shot pays +1 drive (level 2: +2).',
-    apply: (g) => { g.player.stats.parry += 1; },
+    // Slipstream (b59.28, replaces Parry — player device call: "only the
+    // Warden does projectiles, it's not as valuable": a boss-only tool
+    // sat dead for 90% of a run). The dash's third effect is now a
+    // MOVEMENT decision that pays in every fight: dashing leaves a wake —
+    // +30% move speed for a while. When to dash becomes when to go
+    // faster: re-engage, reposition, break contact. Pairs with Swift
+    // Phase (the cooldown) into a coherent dash build.
+    id: 'slipstream', name: 'Slipstream', icon: '≫', max: 2, tint: '#c8f4fb', hue: 190,
+    desc: 'After dashing: +30% move speed for 1.2 seconds.',
+    up: 'The wake lasts 1.8 seconds.',
+    apply: (g) => { g.player.stats.slipstream += 1; },
   },
   {
     // Long Shot (b57, skill): kiting is a damage source. The farther a shot
     // has flown when it lands, the harder it hits — the fight stops being
     // "shoot what is next to you".
     id: 'range', name: 'Long Shot', icon: '↔', max: 2, tint: '#c9fbf2', hue: 165,
-    desc: 'Shots hit harder the farther they travel: +100% damage at 300px (level 2: +200%).',
+    desc: 'Shots hit harder the farther they travel (+100% at 300px).',
+    up: '+200% at 300px.',
     apply: (g) => { g.player.stats.range += 1; },
   },
 ];

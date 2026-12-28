@@ -71,6 +71,10 @@ export function updateEnemy(e, game, dt) {
   }
   if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt * 5);
   if (e.contactCd > 0) e.contactCd -= dt;
+  // b59.28 (FE act): the deep's motes CONDENSE out of a shimmer — the fade
+  // clock is the tell (render reads e.fadeT; a mote at 0.6s is 15% visible,
+  // a mote at 0 is solid).
+  if (e.fadeT > 0) e.fadeT = Math.max(0, e.fadeT - dt);
 
   // Gravity Well (b57): a fresh well under your feet slows the swarm
   // (the Warden doesn't care). Computed once so every AI path wears it.
@@ -219,8 +223,22 @@ function updateWarden(e, game, dt, ang) {
   if (e.restT > 0) e.restT -= dt;
   const tiers = CFG.warden.phases.tiers;
   const tier = tiers[Math.min(e.phase || 0, tiers.length - 1)];
-  const tempo = tier ? tier.tempo : 1;
+  // b59.28 (FE act): the OVERCLOCK's frenzy rides the same tempo lever the
+  // phase spine uses — every "back to chase" interval below inherits the
+  // 0.65× clock while e.frenzyT lives (one place, every verb).
+  const tempo = (tier ? tier.tempo : 1) * (e.frenzyT > 0 ? CFG.warden.acts.overclock.tempoMul : 1);
   const rest = e.restT > 0 ? 0.5 : 1;
+  if (e.frenzyT > 0) {
+    e.frenzyT -= dt;
+    if (e.frenzyT <= 0 && e.state === 'chase') {
+      // the burnout: the Core COOLS — a 1.2s drift at 0.5× (the
+      // pressure/release hinge, worn by the boss, free shots land).
+      // (Mid-verb expiry simply ends the frenzy — the verb finishes,
+      // the next chase interval is the rest.)
+      e.state = 'ocCooldown';
+      e.stateT = CFG.warden.acts.overclock.cooldown;
+    }
+  }
 
   if (e.state === 'enter') {
     moveToward(e, p, e.speed * rest, dt);
@@ -237,7 +255,8 @@ function updateWarden(e, game, dt, ang) {
     // out-sprints (2.8x) but drops to 1x the moment the gap re-enters aimRange,
     // so a bright kiter stalls it in a ~900-1100px band rather than being caught.
     // Kiting is still self-defeating (R48): no kills -> no glow -> no BRIGHT.
-    moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest, dt);
+    // b59.28: the overclocked Core HUNTS at 1.5× while the frenzy lives.
+    moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest * (e.frenzyT > 0 ? CFG.warden.acts.overclock.speedMul : 1), dt);
     if (e.stateT <= 0) {
       // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave; A3
       // adds phase. R58.8 (FE variety pass: "the moveset is world-invariant
@@ -274,6 +293,14 @@ function updateWarden(e, game, dt, ang) {
           // R59.20: the Spoon's ladle — set at the READ so the windup can
           // wear it (longer telegraph; the body widens when the charge starts).
           e.scoop = actAvailable(game, e, 'charge', 'scoop');
+          // b59.28 (FE theme acts): the lunge twists are decided at the READ
+          // too — ember's seam locks its ghost line at the lunge start,
+          // the double resets its continuation, the thrust keeps the base
+          // telegraph (a faster lunge, the same 0.7s tell).
+          e.emberTrail = actAvailable(game, e, 'charge', 'embertrail');
+          e.thrust = actAvailable(game, e, 'charge', 'thrust');
+          e.double = actAvailable(game, e, 'charge', 'double');
+          e.doubleUsed = false;
           e.state = 'telegraph';
           e.stateT = e.scoop ? CFG.warden.acts.scoop.telegraph : 0.7;
         }
@@ -328,6 +355,61 @@ function updateWarden(e, game, dt, ang) {
           e.stompJag = game.crackJag();
           game.audio.play('stompLift');
         }
+        else if (k === 'meteor') {
+          // b59.28 (FE act): THE PULSAR SHEDS ITS STARS — four marks lock on
+          // the player's LAST position (mark 0 = the player, marks 1-3 a
+          // ring about them — the strike's aim-lock grammar: the marks sit
+          // where you WERE), staggered 0.25s. Each: a 0.9s tell, a 0.45s
+          // fall, a small AoE where it lands.
+          const mt = CFG.warden.acts.meteor;
+          e.state = 'meteor';
+          e.stateT = (mt.n - 1) * 0.25 + mt.tele + mt.fall + 0.3;
+          e.meteorT = 0;
+          e.meteorHitSnd = false;
+          e.meteors = [];
+          for (let i = 0; i < mt.n; i++) {
+            let mx, my;
+            if (i === 0) { mx = p.x; my = p.y; }
+            else {
+              const a = (i / (mt.n - 1)) * TAU + rand(0, TAU);
+              const rr = rand(mt.gap[0], mt.gap[1]);
+              mx = p.x + Math.cos(a) * rr; my = p.y + Math.sin(a) * rr;
+            }
+            e.meteors.push({ x: mx, y: my, t0: i * 0.25, falling: false, landed: false });
+          }
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'overclock') {
+          // b59.28 (FE act): THE CORRUPT CORE OVERCLOCKs — a still white-hot
+          // windup, a 3s frenzy (movement ×1.5, the verb clock ×0.65 — the
+          // tempo rides `tempo` below), and a 1.2s vulnerable cool when it
+          // burns out.
+          const oc = CFG.warden.acts.overclock;
+          e.state = 'ocWindup';
+          e.stateT = oc.windup;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'spore') {
+          // b59.28 (FE act): THE HERON DROPS THE BOG-SPORE — the windup
+          // locks the aim (the blob targets where the player WAS, the
+          // stomp's grammar), then a heavy slow lob. On landing: puff,
+          // burst, two darts out of the mud.
+          const sp = CFG.warden.acts.spore;
+          e.state = 'sporeWind';
+          e.stateT = sp.windup;
+          e.sporeX = p.x; e.sporeY = p.y; // locks at windup START — the aim-lock grammar
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'aegis') {
+          // b59.28 (FE act): THE GEODE RAISES THE FACET WARD — the facets
+          // assemble (a still 0.6s tell), the ward holds 2.2s (damage taken
+          // drops; a focused burst BREAKS it early), and the stored light
+          // releases as a radial ring when it drops.
+          const ae = CFG.warden.acts.aegis;
+          e.state = 'aeWindup';
+          e.stateT = ae.windup;
+          game.audio.play('phase');
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -339,8 +421,14 @@ function updateWarden(e, game, dt, ang) {
     // slow, wind up the charge
     if (e.stateT <= 0) {
       e.state = 'charge';
-      e.stateT = 0.55;
-      e.charge = angleTo(e.x, e.y, p.x, p.y);
+      // b59.28 (FE act): Vector Split's second pass re-runs the SAME locked
+      // line — holdAng keeps the first lunge's angle (the ∞ continues); a
+      // fresh charge re-aims at the player.
+      e.charge = e.holdAng !== undefined ? e.holdAng : angleTo(e.x, e.y, p.x, p.y);
+      e.holdAng = undefined;
+      // b59.28 (FE act): the sting is SHORT — same 0.7s read, 0.4s lunge.
+      e.stateT = e.thrust ? CFG.warden.acts.thrust.dur : 0.55;
+      e.trailX = e.x; e.trailY = e.y; // the ember seam's ghost line starts HERE (the lunge's origin)
       if (e.scoop) { // R59.20: the ladle WIDENS — body and hitbox grow together
         if (!e.radius0) e.radius0 = e.radius;
         e.radius = e.radius0 * CFG.warden.acts.scoop.radiusMul;
@@ -350,18 +438,83 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'charge') {
-    const cs = e.scoop ? CFG.warden.acts.scoop.speedMul : 1; // R59.20: the scoop is a SLOW sweep
+    // b59.28 (FE acts): the lunge wears the world's cut — the scoop's slow
+    // wide sweep, the stinger's fast short needle, the ember sun's rushing
+    // charge (which leaves its path behind).
+    const cs = e.scoop ? CFG.warden.acts.scoop.speedMul
+      : e.thrust ? CFG.warden.acts.thrust.speedMul
+      : e.emberTrail ? CFG.warden.acts.embertrail.speedMul
+      : 1;
     e.x += Math.cos(e.charge) * CFG.warden.chargeSpeed * cs * dt;
     e.y += Math.sin(e.charge) * CFG.warden.chargeSpeed * cs * dt;
     if (chance(dt * 40)) spawnParticle(game, e.x, e.y, e.color, 2, 40, 0.5);
     if (e.stateT <= 0) {
       if (e.scoop && e.radius0) { e.radius = e.radius0; e.scoop = false; }
+      // b59.28 (FE act): THE EMBER SUN RUSHES — the lunge line lands as a
+      // molten seam (the crack system: the foundry's tear wearing the cave's
+      // magma — dark gap, white-hot rim, the cooling hiss). The lunge was
+      // the tell; the seam is the tax (it stays ~1.5 verb cycles, the foundry's
+      // 8s is a plate, this is a seam).
+      if (e.emberTrail) {
+        const et = CFG.warden.acts.embertrail;
+        const L = CFG.warden.chargeSpeed * et.speedMul * 0.55;
+        const jag = [];
+        let o = 0;
+        for (let t = 0; t < L; t += 34) { o = clamp(o + (Math.random() - 0.5) * 14, -11, 11); jag.push({ t, o }); }
+        jag.push({ t: L, o });
+        game.addCrack(e.trailX, e.trailY, e.charge, jag, false, { life: et.life, cool: et.cool, band: et.band });
+        e.emberTrail = false;
+      }
+      // b59.28 (FE act): Vector Split — the lunge HOLDS (0.35s white-hot,
+      // the line locked), then re-runs the SAME line. One continuation per
+      // charge: the ∞ has two strokes, not an endless one.
+      if (e.double && !e.doubleUsed) {
+        e.doubleUsed = true;
+        e.holdAng = e.charge;
+        e.state = 'telegraph';
+        e.stateT = CFG.warden.acts.double.pause;
+        return;
+      }
       e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo;
     }
     return;
   }
 
   if (e.state === 'radial') {
+    // b59.28 (FE theme acts): the ring wears the world's cut — the Glacier's
+    // slow ice ring (shards chill the floor where they die), the Nib's fat
+    // splash, the Peppermint's two-arm spiral.
+    if (actAvailable(game, e, 'radial', 'frost')) {
+      const f = CFG.warden.acts.frost;
+      for (let i = 0; i < f.n; i++) {
+        const a = (i / f.n) * TAU;
+        spawnEProj(game, e.x, e.y, a, { speed: f.speed, dmg: e.dmg, radius: f.radius, life: f.life, color: f.color, boss: true, frostShard: true });
+      }
+      game.audio.play('boss');
+      e.state = 'chase';
+      e.stateT = rand(1.8, 2.8) * tempo;
+      return;
+    }
+    if (actAvailable(game, e, 'radial', 'splash')) {
+      const sp = CFG.warden.acts.splash;
+      for (let i = 0; i < sp.n; i++) {
+        const a = (i / sp.n) * TAU;
+        spawnEProj(game, e.x, e.y, a, { speed: sp.speed, dmg: e.dmg, radius: sp.radius, life: sp.life, color: sp.color, boss: true });
+      }
+      game.audio.play('boss');
+      e.state = 'chase';
+      e.stateT = rand(1.8, 2.8) * tempo;
+      return;
+    }
+    if (actAvailable(game, e, 'radial', 'vortex')) {
+      const v = CFG.warden.acts.vortex;
+      e.state = 'candySpiral';
+      e.stateT = v.dur;
+      e.spiralAcc = 0;
+      e.spiralAng = rand(0, TAU);
+      game.audio.play('boss');
+      return;
+    }
     // burst ring of spores
     const n = CFG.warden.radialShots;
     for (let i = 0; i < n; i++) {
@@ -372,6 +525,27 @@ function updateWarden(e, game, dt, ang) {
     game.addShake(8);
     e.state = 'chase';
     e.stateT = rand(1.8, 2.8) * tempo;
+    return;
+  }
+
+  if (e.state === 'candySpiral') {
+    // b59.28 (FE act): THE PEPPERMINT SPINS — every `step` seconds a shot
+    // leaves EACH arm and the spiral turns (spin). The swirl is the clock:
+    // you kite the arms, not an instant. Volume ≈ the base ring (24 vs 18),
+    // spread over a second so the read stays fair. The disc spins up while
+    // it throws (render reads e.state).
+    const v = CFG.warden.acts.vortex;
+    e.spiralAcc += dt;
+    let guard = 0;
+    while (e.spiralAcc >= v.step && guard++ < 8) {
+      e.spiralAcc -= v.step;
+      e.spiralAng += v.spin;
+      for (let arm = 0; arm < v.arms; arm++) {
+        const a = e.spiralAng + (arm / v.arms) * TAU;
+        spawnEProj(game, e.x, e.y, a, { speed: v.speed, dmg: e.dmg, radius: v.radius, life: 2.6, color: '#ff8a8a', boss: true });
+      }
+    }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.8, 2.8) * tempo; }
     return;
   }
 
@@ -400,6 +574,33 @@ function updateWarden(e, game, dt, ang) {
       e.stateT = rand(2, 3) * tempo;
       return;
     }
+    if (actAvailable(game, e, 'summon', 'bloom')) {
+      // b59.28 (FE act): THE HORNET CALLS THE BLOOM — the summon's ring
+      // becomes SEED PODS: five marked spots sprout for 0.8s (the garden's
+      // fairness grammar: nothing appears that you did not watch appear),
+      // then the motes break ground exactly where they were seen growing.
+      // The hornet HOLDS while the garden grows (0.3× — it does not hunt
+      // its own seeds).
+      const bl = CFG.warden.acts.bloom;
+      e.state = 'bloomTell';
+      e.stateT = bl.tell;
+      e.bloomPts = [];
+      const pp = game.player;
+      for (let i = 0; i < bl.n; i++) {
+        let bx, by, ox, oy;
+        if (Math.random() < CFG.warden.summonAtPlayer) {
+          const pa = rand(0, TAU), pr = rand(240, 340);
+          bx = pp.x + Math.cos(pa) * pr; by = pp.y + Math.sin(pa) * pr;
+          ox = Math.cos(pa); oy = Math.sin(pa);
+        } else {
+          const a = (i / bl.n) * TAU, rr = rand(50, 150);
+          bx = e.x + Math.cos(a) * rr; by = e.y + Math.sin(a) * rr;
+          ox = Math.cos(a); oy = Math.sin(a);
+        }
+        e.bloomPts.push({ x: bx, y: by, ox, oy });
+      }
+      return;
+    }
     const n = CFG.warden.summon;
     const p = game.player;
     const base = CFG.creatures.mote.speed;
@@ -422,11 +623,149 @@ function updateWarden(e, game, dt, ang) {
       const me = makeEnemy('mote', ex, ey, game.depthScale.hp);
       me.speed = base * rand(0.55, 1.5);              // varied speed → they disperse
       me.kbx = ox * rand(90, 210); me.kby = oy * rand(90, 210); // outward burst (decays)
+      // b59.28 (FE acts): the deep's motes CONDENSE out of a shimmer
+      // (the fade is the tell, visible from frame one); the dish's motes
+      // are live cells (a kill FISSIONS them — one generation, game.killEnemy).
+      if (actAvailable(game, e, 'summon', 'darkspawn')) me.fadeT = CFG.warden.acts.darkspawn.fade;
+      if (actAvailable(game, e, 'summon', 'fission')) me.fission = 1;
       game.enemies.push(me);
     }
     game.audio.play('boss');
     e.state = 'chase';
     e.stateT = rand(2, 3) * tempo;
+    return;
+  }
+
+  if (e.state === 'bloomTell') {
+    // b59.28 (FE act): the sprouts are the TELL — the hornet holds over the
+    // pods (the garden grows; it does not hunt its own bloom). At the end
+    // the motes break ground exactly where the pods stood.
+    moveToward(e, p, e.speed * 0.3 * rest, dt);
+    if (e.stateT <= 0) {
+      const base = CFG.creatures.mote.speed;
+      for (const bp of e.bloomPts) {
+        if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
+        const me = makeEnemy('mote', bp.x, bp.y, game.depthScale.hp);
+        me.speed = base * rand(0.55, 1.5);
+        me.kbx = bp.ox * rand(90, 210); me.kby = bp.oy * rand(90, 210);
+        spawnParticle(game, bp.x, bp.y, '#9dff70', 4, 90, 0.4); // the sprout pop
+        game.enemies.push(me);
+      }
+      e.bloomPts = null;
+      game.audio.play('boss');
+      e.state = 'chase';
+      e.stateT = rand(2, 3) * tempo;
+    }
+    return;
+  }
+
+  if (e.state === 'meteor') {
+    // b59.28 (FE act): THE PULSAR SHEDS ITS STARS. The marks are the
+    // strike's grammar — they sit where the player WAS (mark 0 = the
+    // player's spot); 0.9s to cross, 0.45s to fall, a small AoE where
+    // each star lands. The pulsar aims slow (0.3×) — the stars, not the
+    // body, are the verb.
+    const mt = CFG.warden.acts.meteor;
+    e.meteorT += dt;
+    moveToward(e, p, e.speed * 0.3 * rest, dt);
+    for (const m of e.meteors) {
+      const tf = m.t0 + mt.tele, ti = tf + mt.fall;
+      if (!m.falling && e.meteorT >= tf) m.falling = true;
+      if (!m.landed && e.meteorT >= ti) {
+        m.landed = true;
+        spawnParticle(game, m.x, m.y, '#ffe9b0', 8, 120, 0.4);
+        if (Math.hypot(p.x - m.x, p.y - m.y) < mt.r + p.radius && p.invuln <= 0 && !p.dashActive) {
+          game.damagePlayer(e.dmg * mt.dmgMul, null, true, 'meteor'); // rides the Warden's tier dmg
+        }
+        if (!e.meteorHitSnd) { e.meteorHitSnd = true; game.audio.play('shockwave'); game.addShake(6); }
+      }
+    }
+    if (e.stateT <= 0) {
+      e.meteors = null;
+      e.state = 'chase';
+      e.stateT = rand(1.8, 2.8) * tempo;
+    }
+    return;
+  }
+
+  if (e.state === 'ocWindup') {
+    // b59.28 (FE act): the still windup — the Corrupt Core stands, runs
+    // white-hot (render reads the windup like the frenzy), and throws
+    // nothing. 0.8s to answer the tempo that's coming.
+    if (e.stateT <= 0) {
+      e.frenzyT = CFG.warden.acts.overclock.dur;
+      e.state = 'chase';
+      e.stateT = 0.6 * tempo; // the first verb comes fast — the frenzy opens hot
+      game.audio.play('boss');
+    }
+    return;
+  }
+
+  if (e.state === 'ocCooldown') {
+    // b59.28 (FE act): the burnout — the Core drifts at 0.5× and vents
+    // (render reads e.state); it throws nothing. Free shots land on the
+    // cooling mass — the release beat of the pressure.
+    moveToward(e, p, e.speed * 0.5 * rest, dt);
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo; }
+    return;
+  }
+
+  if (e.state === 'sporeWind') {
+    // b59.28 (FE act): THE HERON DIPS — a still, head-down windup on the
+    // locked spot (the aim-lock grammar: the blob locks where the player
+    // WAS). The heron holds (the bog does not hunt); the dip is the tell.
+    const sp = CFG.warden.acts.spore;
+    if (e.stateT <= 0) {
+      const d = Math.max(1, dist(e.x, e.y, e.sporeX, e.sporeY));
+      spawnEProj(game, e.x, e.y, Math.atan2(e.sporeY - e.y, e.sporeX - e.x), {
+        speed: sp.speed, dmg: e.dmg * sp.dmgMul, radius: sp.radius,
+        life: d / sp.speed + 0.25, color: sp.color, boss: true, spore: true,
+      });
+      game.audio.play('boss');
+      e.state = 'chase';
+      e.stateT = rand(1.8, 2.8) * tempo;
+    }
+    return;
+  }
+
+  if (e.state === 'aeWindup') {
+    // b59.28 (FE act): the facets ASSEMBLE — a still 0.6s tell (render
+    // draws the ward rising), no movement, nothing thrown.
+    if (e.stateT <= 0) {
+      const ae = CFG.warden.acts.aegis;
+      e.aegisT = ae.dur;
+      e.aegisMax = ae.dur;
+      e.aegisHp = ae.hp;
+      e.aegisMaxHp = ae.hp;
+      e.state = 'aegis';
+      e.stateT = ae.dur;
+      game.audio.play('phase');
+    }
+    return;
+  }
+
+  if (e.state === 'aegis') {
+    // b59.28 (FE act): THE FACET WARD — damage taken drops to dmgMul while
+    // the ward lives (game.damageEnemy reads e.aegisT; each hit counts FULL
+    // against aegisHp, so a focused burst breaks it early — the shield is
+    // a window to spend your tools on, or kite). The geode drifts slowly
+    // behind it: a tanky beat, not a fortress.
+    e.aegisT -= dt;
+    moveToward(e, p, e.speed * 0.4 * rest, dt);
+    if (e.aegisT <= 0 || e.stateT <= 0) {
+      // the ward DROPS (time or break) — the stored light is released:
+      // the radial's shape, the act's budget, the Warden's tier dmg.
+      const ae = CFG.warden.acts.aegis;
+      for (let i = 0; i < ae.burstN; i++) {
+        const a = (i / ae.burstN) * TAU + rand(-0.06, 0.06);
+        spawnEProj(game, e.x, e.y, a, { speed: ae.burstSpeed, dmg: e.dmg * ae.burstDmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
+      }
+      e.aegisT = 0; e.aegisHp = 0;
+      game.audio.play('boss');
+      game.addShake(8);
+      e.state = 'chase';
+      e.stateT = rand(1.8, 2.8) * tempo;
+    }
     return;
   }
 
@@ -763,6 +1102,12 @@ export function makeEProj(x, y, angle, o) {
     color: o.color,
     angle,
     boss: !!o.boss, // Warden spores: forwarded to damagePlayer so the Warden's teeth pierce Hollow Light
+    // b59.28 (FE acts): the act flags ride the shot — the glacier's shards
+    // drop a chill patch where they die; the heron's bog-spore bursts on
+    // landing. (The factory copies fields — a flag that isn't named here
+    // silently vanishes.)
+    frostShard: !!o.frostShard,
+    spore: !!o.spore,
   };
 }
 export function spawnEProj(game, x, y, angle, o) {

@@ -20,7 +20,7 @@ import { MUTATIONS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
-import { measureAll } from './size-probe.mjs';
+import { measureAll, scaleInvarianceGuard } from './size-probe.mjs';
 import { readFileSync } from 'fs';
 
 let failures = 0;
@@ -725,7 +725,7 @@ function checkState(g) {
   // mutations" report was the 5-card starter pool, not RNG).
   assert(MUTATIONS.length === 26, `I: the deck is 26 cards (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
-  for (const id of ['slowlight', 'finisher', 'scorch', 'ward', 'dashbomb', 'arc', 'boomerang', 'well', 'parry', 'range'])
+  for (const id of ['slowlight', 'finisher', 'scorch', 'ward', 'dashbomb', 'arc', 'boomerang', 'well', 'slipstream', 'range'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
   // b57 late cut: Phantom and Hunt Mark are retired (dash overload).
   assert(!MUTATIONS.some((m) => m.id === 'decoy'), 'I: Phantom retired (dash kept to three effects)');
@@ -753,13 +753,14 @@ function checkState(g) {
   delete g.mutCount.beam;
   // The 1.5x stack weight, measured: with beam owned (1/8, 26-card pool),
   // beam appears in ~16.6% of rolls vs 11.5% uniform (3/26). 2000 rolls:
-  // weighted mean ~333 (sigma ~17), uniform ~231. The band [295, 375] sits
-  // ~2.3 sigma under the weighted mean and ~4.5 sigma over the uniform, so
-  // a green run can't flake and a regression to plain shuffle fails it.
+  // weighted mean ~333 (sigma ~17), uniform ~231. The band [282, 392] is the
+  // weighted mean ±3 sigma: a green run flakes in ~1 run in 300 (the old
+  // ±2.3 sigma band flaked ~1% of runs, b59.28), and a regression to plain
+  // shuffle (231, 3.6 sigma outside) still fails it.
   g.mutCount.beam = 1;
   let beamRolls = 0;
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
-  assert(beamRolls >= 295 && beamRolls <= 375,
+  assert(beamRolls >= 282 && beamRolls <= 392,
     `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~333, uniform would be ~231)`);
   console.log(`I deck        | 26 cards, gateless, weighted (${beamRolls}/2000) — all asserted`);
 }
@@ -964,8 +965,10 @@ function checkState(g) {
   g.enemies.push(w);
   g.update(dt);
   assert(g.arena, 'M: the Warden\'s arrival closes the arena');
-  const expR = Math.hypot(1280, 720) / 2 * CFG.arena.scale; // setCamera(1280,720), vs=1
-  assert(Math.abs(g.arena.r - expR) < 1, `M: the arena is sized from the view (${g.arena.r.toFixed(0)} vs ${expR.toFixed(0)})`);
+  // b59.28 (player device call): the Warden's stage runs bossMul × wide —
+  // the fight's moves need room, and the room is the fight's.
+  const expR = Math.hypot(1280, 720) / 2 * CFG.arena.scale * CFG.arena.bossMul; // setCamera(1280,720), vs=1
+  assert(Math.abs(g.arena.r - expR) < 1, `M: the arena is sized from the view × bossMul (${g.arena.r.toFixed(0)} vs ${expR.toFixed(0)})`);
   // The rim is a hard wall: teleport well past it, one frame brings you back.
   p.vx = 0; p.vy = 0;
   p.x = g.arena.x + g.arena.r + 300; p.y = g.arena.y;
@@ -1270,6 +1273,13 @@ function checkState(g) {
       assert(r.warden.d >= 1.5 * r.player.d,
         `N.2: ${r.world} — the Warden (perceived d ${r.warden.d.toFixed(1)}) >= 1.5x the player (d ${r.player.d.toFixed(1)}, floor ${(1.5 * r.player.d).toFixed(1)})`);
     }
+    // N.2b: b59.28 SCALE-INVARIANCE GUARD — the floors above are measured at
+    // PC scale; the b57 phone head-floor (draw-only, S-dependent) let them
+    // pass here while the circuit's Warden measured 1.39× on device. Draw
+    // sizes must scale exactly with screen scale (the global player
+    // drawScale is screen-independent), so the ratios must be stable at
+    // phone scale too — if the floors hold at S=1 they hold at S=1/3.
+    for (const f of scaleInvarianceGuard(rows)) assert(false, `N.2b: ${f}`);
   }
   console.log(`N art tables | ${CFG.themes.active.length} worlds × env+skin+beat complete, portal + wall params, enemy-size floor (hitbox + perceived, N.2) — all asserted`);
 }
@@ -1639,52 +1649,39 @@ function checkState(g) {
   // (b57 late cut: the Phantom and Hunt Mark sub-tests are retired with the
   // cards — the player wanted the dash kept to three effects.)
 
-  // --- Parry (skill; b59.23 "only the Warden throws"): a dash SHATTERS
-  //     every WARDEN shot in a radius — the ring-breaker. Level = radius +
-  //     pay: a wider ring per level, each shatter pays drive. Non-boss shots
-  //     are the reserved channel: after b59.23 no basic enemy fires, so a
-  //     hand-made non-boss shot must survive a parry untouched (the contract
-  //     guard if a world ever re-adds an enemy shooter).
+  // --- Slipstream (skill; b59.28, replaces Parry — player device call:
+  //     "only the Warden does projectiles, it's not as valuable"): a dash
+  //     leaves a WAKE — +30% move speed for a while (L2: longer). The dash
+  //     itself is unchanged (its own speedMul); the wake is what the
+  //     seconds AFTER the dash inherit.
   {
     const { g } = makeGame();
     g.start();
     const p = g.player;
     p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
     p.stats.fireRate = 0; // hermetic: no auto-fire
-    g.glow = 10;
-    const R1 = CFG.parry.radius + 0 * CFG.parry.rStep + p.radius;
-    const R2 = CFG.parry.radius + 1 * CFG.parry.rStep + p.radius;
-    p.stats.parry = 1;
-    // L1: five WARDEN shots inside the L1 ring — all shatter, 5 × +1 pay.
-    const eps = [];
-    for (let i = 0; i < 5; i++) {
-      const d = R1 * (0.2 + 0.15 * i); // 0.2R .. 0.8R — inside, spread
-      const ep = makeEProj(p.x + d, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88', boss: true });
-      g.enemyProjectiles.push(ep); eps.push(ep);
-    }
-    // The reserved-channel guard: a non-boss shot dead centre survives.
-    const epNB = makeEProj(p.x + R1 * 0.5, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88' });
-    g.enemyProjectiles.push(epNB);
+    p.stats.slipstream = 1;
     g.input.up = g.input.down = g.input.left = g.input.right = false;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(eps.every((e) => e.dead && e.parried), 'R: parry — L1 shatters every Warden shot in the ring');
-    assert(!epNB.dead && !epNB.parried, 'R: parry — non-boss shots are the reserved channel: untouched by the ring');
-    assert(g.glow > 14.8 && g.glow < 15.2, `R: parry — 5 shatters pay 5 × +1 drive (${g.glow.toFixed(2)})`);
-    // L2: the RING grew — shots between R1 and R2 (out of reach at L1)
-    // shatter now, and the pay doubles.
-    p.stats.parry = 2;
-    g.enemyProjectiles.length = 0;
-    const eps2 = [];
-    for (let i = 0; i < 4; i++) {
-      const d = R1 + 6 + i * ((R2 - 12 - (R1 + 6)) / 3); // just outside R1, inside R2
-      const ep = makeEProj(p.x + d, p.y, Math.PI, { speed: 190, dmg: 10, radius: 6, life: 3, color: '#f88', boss: true });
-      g.enemyProjectiles.push(ep); eps2.push(ep);
-    }
-    const g0 = g.glow;
-    p.dashCd = 0; p.dashActive = false;
+    assert(p.slipT > CFG.slipstream.dur[0] - dt * 2 && p.slipT <= CFG.slipstream.dur[0],
+      `R: slipstream — the dash arms the wake (slipT ${p.slipT.toFixed(2)})`);
+    g.input.up = true;
+    let guard = 0;
+    while (p.dashActive && guard++ < 30) g.update(dt); // let the dash's own burst finish
+    let v1 = 0;
+    for (let i = 0; i < 60; i++) { g.update(dt); v1 = Math.max(v1, Math.hypot(p.vx, p.vy)); }
+    assert(v1 > p.stats.speed * 1.15, `R: slipstream — the wake carries the 1.3× (${v1.toFixed(0)} px/s vs base ${p.stats.speed})`);
+    // The wake expires — plain speed returns to base.
+    p.slipT = 0.02;
+    for (let i = 0; i < 80; i++) g.update(dt);
+    const v2 = Math.hypot(p.vx, p.vy);
+    assert(p.slipT <= 0 && v2 < p.stats.speed * 1.05, `R: slipstream — the wake fades (slipT ${p.slipT.toFixed(2)}, ${v2.toFixed(0)} px/s)`);
+    // L2: the wake is LONGER (the dash itself still unchanged).
+    p.stats.slipstream = 2;
+    p.dashCd = 0; p.dashActive = false; p.slipT = 0;
     g.input.dash = true; g.update(dt); g.input.dash = false;
-    assert(eps2.every((e) => e.dead && e.parried), 'R: parry — level 2 ring reaches past R1 (the ring grew)');
-    assert(g.glow - g0 > 7.8 && g.glow - g0 < 8.2, `R: parry — level 2 pays 4 × +2 (${(g.glow - g0).toFixed(2)})`);
+    assert(p.slipT > CFG.slipstream.dur[1] - dt * 2 && p.slipT <= CFG.slipstream.dur[1],
+      `R: slipstream — level 2's wake is longer (slipT ${p.slipT.toFixed(2)})`);
   }
 
   // --- Spitter lunge (b59.23): the windup (fireCd + mouth tell) ends in a
@@ -1763,7 +1760,7 @@ function checkState(g) {
     assert(far2Dmg > 50 && far2Dmg < 65, `R: long shot — level 2 climbs to ×3 (${far2Dmg.toFixed(1)})`);
   }
 
-  console.log('R new mechanics| fuse, arc, boomerang, well, parry, long shot — all asserted');
+  console.log('R new mechanics| fuse, arc, boomerang, well, slipstream, long shot — all asserted');
 }
 
 // --- S: theme acts (R59.20) — each act fires at its phase, never at phase 0 ---
@@ -2181,7 +2178,298 @@ function checkState(g) {
     assert(g.cracks.length === 0, 'S: the descent takes the floor with it — no crack burns the next world');
   }
   checkState(g);
-  console.log('S theme acts  | strike / statues / scoop / well / ball / stomp — phase-gated, world-owned, all asserted');
+
+  // --- b59.28 (FE theme-act completion): the campaign's 13 remaining
+  //     Warden acts. Same contract as the six above: a gate assert (its
+  //     phase, never phase 0, world-owned) + a forced-state assert (the act
+  //     actually does what it claims).
+  const { g: gb } = makeGame();
+  gb.start();
+  const pb = gb.player;
+  pb.maxHp = 1e6; pb.hp = 1e6; pb.stats.damage = 0; pb.stats.regen = 0; pb.xpNext = 1e9;
+  const gateB = (theme, phase, verb, twist) => {
+    gb.theme = theme;
+    return actAvailable(gb, { phase, kind: 'warden' }, verb, twist);
+  };
+  const boss = (x, y, phase = 0) => {
+    const w = makeEnemy('warden', x, y, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = phase;
+    gb.enemies.push(w);
+    return w;
+  };
+
+  // ember — the Molten Rush: the lunge leaves its path as a molten seam.
+  assert(!gateB('ember', 0, 'charge', 'embertrail') && gateB('ember', 1, 'charge', 'embertrail'), 'S: embertrail from phase 1, never at 0');
+  assert(!gateB('frost', 1, 'charge', 'embertrail') && !gateB('neon', 3, 'charge', 'embertrail'), 'S: the seam is world-owned');
+  {
+    gb.theme = 'ember';
+    gb.enemies.length = 0; gb.cracks = [];
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.emberTrail = true;
+    w.state = 'telegraph'; w.stateT = 0.05;
+    let guard = 0;
+    while (w.state === 'telegraph' && guard++ < 10) gb.update(1 / 60);
+    assert(w.state === 'charge', `S: ember — the rush runs (charge at ${w.state})`);
+    guard = 0;
+    while (w.state !== 'chase' && guard++ < 90) gb.update(1 / 60);
+    assert(gb.cracks.length === 1 && gb.cracks[0].band === CFG.warden.acts.embertrail.band,
+      `S: ember — the lunge line lands as a molten seam (${gb.cracks.length} crack, band ${gb.cracks[0] && gb.cracks[0].band})`);
+  }
+
+  // frost — the Glacial Ring: a slow ice ring; shards chill the floor where they die.
+  assert(!gateB('frost', 0, 'radial', 'frost') && gateB('frost', 1, 'radial', 'frost'), 'S: the frost ring from phase 1, never at 0');
+  {
+    gb.theme = 'frost';
+    gb.enemies.length = 0; gb.enemyProjectiles.length = 0; gb.chillZones = [];
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.state = 'radial';
+    gb.update(1 / 60);
+    const shards = gb.enemyProjectiles.filter((p) => p.frostShard);
+    assert(shards.length === CFG.warden.acts.frost.n && shards.every((p) => p.color === CFG.warden.acts.frost.color),
+      `S: frost — the ring wears the ice (${shards.length} shards, the world's hue)`);
+    for (const p of gb.enemyProjectiles) p.life = 0; // the ring dies at once — every shard drops its patch
+    gb.update(1 / 60);
+    assert(gb.chillZones.length === CFG.warden.acts.frost.n, `S: frost — the floor remembers where the ice landed (${gb.chillZones.length} patches)`);
+    const z = gb.chillZones[0];
+    pb.x = z.x; pb.y = z.y;
+    assert(gb.chillFactor(pb) === CFG.warden.acts.frost.slowMul, 'S: frost — standing in the patch drags the feet (the slow applies)');
+  }
+
+  // abyss — the Deep Convenes: summoned motes condense out of a shimmer.
+  assert(!gateB('abyss', 0, 'summon', 'darkspawn') && !gateB('abyss', 1, 'summon', 'darkspawn') && gateB('abyss', 2, 'summon', 'darkspawn'), 'S: the darkspawn from phase 2, never at 0/1');
+  {
+    gb.theme = 'abyss';
+    gb.enemies.length = 0;
+    const w = boss(pb.x + 400, pb.y, 2);
+    w.state = 'summon';
+    let guard = 0;
+    while (w.state !== 'chase' && guard++ < 20) gb.update(1 / 60);
+    const faders = gb.enemies.filter((e) => !e.boss && e.fadeT > 0);
+    assert(faders.length > 0, `S: abyss — the summoned motes condense (fade tell) — ${faders.length} fading`);
+  }
+
+  // inkwell — the Nib Splashes: the ring goes fat and slow in the ink's violet.
+  assert(!gateB('inkwell', 0, 'radial', 'splash') && gateB('inkwell', 1, 'radial', 'splash'), 'S: the splash from phase 1, never at 0');
+  {
+    gb.theme = 'inkwell';
+    gb.enemies.length = 0; gb.enemyProjectiles.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.state = 'radial';
+    gb.update(1 / 60);
+    const blobs = gb.enemyProjectiles;
+    assert(blobs.length === CFG.warden.acts.splash.n && blobs.every((p) => p.radius === CFG.warden.acts.splash.radius && p.color === CFG.warden.acts.splash.color),
+      `S: inkwell — the ring is fat ink (${blobs.length} blobs, r${blobs[0] && blobs[0].radius})`);
+  }
+
+  // candy — the Peppermint Spins: the ring uncoils into a two-arm spiral.
+  assert(!gateB('candy', 0, 'radial', 'vortex') && gateB('candy', 1, 'radial', 'vortex'), 'S: the vortex from phase 1, never at 0');
+  {
+    gb.theme = 'candy';
+    gb.enemies.length = 0; gb.enemyProjectiles.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.state = 'radial';
+    let guard = 0;
+    while (w.state !== 'candySpiral' && guard++ < 10) gb.update(1 / 60);
+    assert(w.state === 'candySpiral', 'S: candy — the ring uncoils into the spiral');
+    guard = 0;
+    while (w.state !== 'chase' && guard++ < 100) gb.update(1 / 60);
+    const n = gb.enemyProjectiles.length;
+    assert(n >= 20 && n <= 28, `S: candy — the spiral throws the ring's volume spread over a second (${n} shots)`);
+    const a0 = Math.atan2(gb.enemyProjectiles[0].vy, gb.enemyProjectiles[0].vx);
+    const a1 = Math.atan2(gb.enemyProjectiles[1].vy, gb.enemyProjectiles[1].vx);
+    let dAng = Math.abs(a1 - a0) % (Math.PI * 2); if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
+    assert(dAng > Math.PI - 0.4 && dAng < Math.PI + 0.4, `S: candy — the two arms throw opposite (Δ${dAng.toFixed(2)} ≈ π)`);
+  }
+
+  // starlight — the Pulsar Sheds Its Stars: marked tells, a fall, an AoE.
+  assert(!gateB('starlight', 0, 'meteor') && gateB('starlight', 1, 'meteor'), 'S: the meteor from phase 1, never at 0');
+  {
+    // a FRESH game: the shared gb has been running through the whole case,
+    // and its director has seeded mobs that would reach the sitting player
+    // mid-storm and muddle the damage read (contact ≠ meteor).
+    const { g: gmx } = makeGame();
+    gmx.start();
+    const pm = gmx.player;
+    pm.maxHp = 1e6; pm.hp = 1e6; pm.stats.damage = 0; pm.stats.regen = 0; pm.xpNext = 1e9;
+    const px0 = pm.x, py0 = pm.y;
+    const w = makeEnemy('warden', px0 + 500, py0, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    gmx.enemies.push(w);
+    const mt = CFG.warden.acts.meteor;
+    w.state = 'meteor';
+    w.stateT = (mt.n - 1) * 0.25 + mt.tele + mt.fall + 0.3;
+    w.meteorT = 0;
+    w.meteorHitSnd = false;
+    w.meteors = [];
+    for (let i = 0; i < mt.n; i++) {
+      if (i === 0) w.meteors.push({ x: px0, y: py0, t0: 0, falling: false, landed: false }); // mark 0 ON the player
+      else { const a = (i / (mt.n - 1)) * Math.PI * 2; w.meteors.push({ x: px0 + Math.cos(a) * 260, y: py0 + Math.sin(a) * 260, t0: i * 0.25, falling: false, landed: false }); }
+    }
+    const hp0 = pm.hp;
+    let guard = 0;
+    while (w.state !== 'chase' && guard++ < 160) gmx.update(1 / 60);
+    const dmg = hp0 - pm.hp;
+    assert(Math.abs(dmg - w.dmg * mt.dmgMul) < 1, `S: meteor — standing on the mark takes the star (${dmg.toFixed(1)} = tier × ${mt.dmgMul})`);
+    assert(w.state === 'chase' && w.meteors === null, 'S: meteor — all stars land, the state clears');
+  }
+
+  // circuit — the Corrupt Core Overclocks: windup → frenzy → cool.
+  assert(!gateB('circuit', 0, 'overclock') && gateB('circuit', 1, 'overclock'), 'S: the overclock from phase 1, never at 0');
+  {
+    gb.theme = 'circuit';
+    gb.enemies.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.state = 'ocWindup'; w.stateT = CFG.warden.acts.overclock.windup;
+    let guard = 0;
+    while (w.state === 'ocWindup' && guard++ < 70) gb.update(1 / 60);
+    assert(w.frenzyT > CFG.warden.acts.overclock.dur - 0.1 && w.frenzyT <= CFG.warden.acts.overclock.dur,
+      `S: overclock — the windup arms the frenzy (frenzyT ${w.frenzyT.toFixed(2)})`);
+    w.frenzyT = 0.001;
+    gb.update(1 / 60);
+    assert(w.state === 'ocCooldown', `S: overclock — the burnout is the cool (state ${w.state})`);
+    guard = 0;
+    while (w.state === 'ocCooldown' && guard++ < 90) gb.update(1 / 60);
+    assert(w.state === 'chase', 'S: overclock — the cool ends back in the hunt');
+  }
+
+  // garden — the Hornet Calls the Bloom: seed pods mark the spots, then the motes break ground.
+  assert(!gateB('garden', 0, 'summon', 'bloom') && gateB('garden', 1, 'summon', 'bloom'), 'S: the bloom from phase 1, never at 0');
+  {
+    gb.theme = 'garden';
+    gb.enemies.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.state = 'summon';
+    gb.update(1 / 60);
+    assert(w.state === 'bloomTell' && w.bloomPts.length === CFG.warden.acts.bloom.n,
+      `S: bloom — the summon becomes ${CFG.warden.acts.bloom.n} marked pods (${w.state})`);
+    // one-frame delta (the statues precedent): the sprouts resolve into
+    // motes on the same frame the tell ends — deterministic against the
+    // director's clock. (bloomTell is stateT-gated, so arm it to fire next.)
+    const n0 = gb.enemies.filter((e) => !e.boss && e.kind === 'mote').length;
+    w.stateT = 0;
+    gb.update(1 / 60);
+    const nMotes = gb.enemies.filter((e) => !e.boss && e.kind === 'mote').length;
+    assert(w.state === 'chase' && nMotes === n0 + CFG.warden.acts.bloom.n,
+      `S: bloom — the motes break ground where the pods stood (${nMotes - n0} motes)`);
+  }
+
+  // numbers — the Lemniscate Splits Its Path: double lunge, same line, once.
+  assert(!gateB('numbers', 0, 'charge', 'double') && gateB('numbers', 1, 'charge', 'double'), 'S: the double lunge from phase 1, never at 0');
+  {
+    gb.theme = 'numbers';
+    gb.enemies.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.double = true; w.doubleUsed = false;
+    w.state = 'telegraph'; w.stateT = 0.05;
+    let guard = 0;
+    while (w.state === 'telegraph' && guard++ < 10) gb.update(1 / 60);
+    const a1 = w.charge;
+    guard = 0;
+    while (w.state === 'charge' && guard++ < 90) gb.update(1 / 60);
+    assert(w.state === 'telegraph' && w.holdAng !== undefined, `S: double — the lunge HOLDS for the second pass (state ${w.state})`);
+    guard = 0;
+    while (w.state === 'telegraph' && guard++ < 40) gb.update(1 / 60);
+    assert(w.state === 'charge' && Math.abs(w.charge - a1) < 1e-6, 'S: double — the second pass re-runs the SAME line');
+    guard = 0;
+    while (w.state === 'charge' && guard++ < 90) gb.update(1 / 60);
+    assert(w.state === 'chase' && w.doubleUsed, 'S: double — the ∞ has two strokes, not an endless one');
+  }
+
+  // desert — the Scorpion Stings: a fast short lunge, the same readable tell.
+  assert(!gateB('desert', 0, 'charge', 'thrust') && gateB('desert', 1, 'charge', 'thrust'), 'S: the sting from phase 1, never at 0');
+  {
+    gb.theme = 'desert';
+    gb.enemies.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.thrust = true;
+    w.state = 'telegraph'; w.stateT = 0.05;
+    let guard = 0;
+    while (w.state === 'telegraph' && guard++ < 10) gb.update(1 / 60);
+    assert(w.state === 'charge' && Math.abs(w.stateT - CFG.warden.acts.thrust.dur) < 1 / 60,
+      `S: thrust — the sting is SHORT (lunge ${w.stateT.toFixed(2)}s vs 0.55 base)`);
+  }
+
+  // microbe — the Dish Fissions: a summoned cell that dies splits (one generation).
+  assert(!gateB('microbe', 0, 'summon', 'fission') && gateB('microbe', 1, 'summon', 'fission'), 'S: the fission from phase 1, never at 0');
+  {
+    gb.theme = 'microbe';
+    gb.enemies.length = 0;
+    const w = boss(pb.x + 400, pb.y, 1);
+    w.state = 'summon';
+    let guard = 0;
+    while (w.state !== 'chase' && guard++ < 20) gb.update(1 / 60);
+    const cell = gb.enemies.find((e) => !e.boss && e.kind === 'mote' && e.fission === 1);
+    assert(!!cell, 'S: fission — the phage summons live cells (fission flagged)');
+    // count the living only — the killed cell is dead-but-unfiltered until
+    // the next update (killEnemy already threw the daughters).
+    const before = gb.enemies.filter((e) => !e.boss && !e.dead).length;
+    gb.damageEnemy(cell, 1e9);
+    const after = gb.enemies.filter((e) => !e.boss && !e.dead).length;
+    assert(after === before - 1 + CFG.warden.acts.fission.n, `S: fission — the dying cell splits into two daughters (${after - before + 1} net)`);
+    const daughter = gb.enemies.find((e) => !e.boss && e.kind === 'mote' && e !== cell && !e.fission);
+    assert(!!daughter && daughter.fission !== 1, 'S: fission — ONE generation: daughters never split');
+  }
+
+  // swamp — the Heron Drops the Bog-Spore: a slow lob that puffs, bursts, and splits darts.
+  assert(!gateB('swamp', 0, 'spore') && gateB('swamp', 1, 'spore'), 'S: the spore bomb from phase 1, never at 0');
+  {
+    gb.theme = 'swamp';
+    gb.enemies.length = 0; gb.enemyProjectiles.length = 0;
+    const w = boss(pb.x + 200, pb.y - 200, 1);
+    w.state = 'sporeWind'; w.stateT = CFG.warden.acts.spore.windup;
+    w.sporeX = pb.x + 320; w.sporeY = pb.y; // the aim-lock: far from the player — safe to watch
+    let guard = 0;
+    while (w.state === 'sporeWind' && guard++ < 70) gb.update(1 / 60);
+    assert(gb.enemyProjectiles.some((p) => p.spore), 'S: spore — the windup lobs the blob');
+    const hp0 = pb.hp;
+    guard = 0;
+    while (gb.enemyProjectiles.some((p) => p.spore) && guard++ < 150) gb.update(1 / 60);
+    // the darts come OUT OF THE MUD at the lock point — a position filter
+    // keeps the count exact even if the director drops a dart on the far
+    // side of the room mid-flight.
+    const burstX = pb.x + 320, burstY = pb.y;
+    const burstDarts = gb.enemies.filter((e) => !e.boss && e.kind === 'dart' && Math.hypot(e.x - burstX, e.y - burstY) < 120);
+    assert(burstDarts.length === CFG.warden.acts.spore.darts, `S: spore — the puff splits ${CFG.warden.acts.spore.darts} darts out of the mud (${burstDarts.length})`);
+    assert(pb.hp === hp0, 'S: spore — the burst is local: a player who read the lock is safe');
+  }
+
+  // crystal — the Geode Raises the Facet Ward: a dps-down window that breaks early, then releases.
+  assert(!gateB('crystal', 0, 'aegis') && !gateB('crystal', 1, 'aegis') && gateB('crystal', 2, 'aegis'), 'S: the aegis from phase 2, never at 0/1');
+  {
+    // a FRESH game: the shared gb has banked enough glow to ride OVERDRIVE,
+    // which would scale the test's flat 50-damage hit (dmg × overdriveDmgMul)
+    // and muddle the exact ward/body split read.
+    const { g: gcy } = makeGame();
+    gcy.start();
+    const py2 = gcy.player;
+    py2.maxHp = 1e6; py2.hp = 1e6; py2.stats.damage = 0; py2.stats.regen = 0; py2.xpNext = 1e9;
+    gcy.theme = 'crystal';
+    gcy.enemies.length = 0; gcy.enemyProjectiles.length = 0;
+    const w = makeEnemy('warden', py2.x + 400, py2.y, 2);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 2;
+    gcy.enemies.push(w);
+    w.state = 'aeWindup'; w.stateT = CFG.warden.acts.aegis.windup;
+    let guard = 0;
+    while (w.state === 'aeWindup' && guard++ < 50) gcy.update(1 / 60);
+    assert(w.state === 'aegis' && Math.abs(w.aegisT - CFG.warden.acts.aegis.dur) < 0.2 && w.aegisHp === CFG.warden.acts.aegis.hp,
+      `S: aegis — the ward assembles (aegisT ${w.aegisT.toFixed(2)}, hp ${w.aegisHp})`);
+    // The run starts at full glow (100 ≥ overdriveAt 60), so OVERDRIVE is on
+    // from frame one and would scale the flat 50. Pin it off: this assert
+    // measures the ward/body split, not the overdrive multiplier.
+    gcy.glow = 0; gcy.overdrive = false;
+    const hp0 = w.hp;
+    gcy.damageEnemy(w, 50);
+    assert(w.aegisHp === CFG.warden.acts.aegis.hp - 50 && Math.abs((hp0 - w.hp) - 50 * CFG.warden.acts.aegis.dmgMul) < 0.01,
+      `S: aegis — hits count FULL against the ward, the body takes ${CFG.warden.acts.aegis.dmgMul}×`);
+    gcy.damageEnemy(w, 1e5); // the focused burst BREAKS the ward
+    guard = 0;
+    while (w.state === 'aegis' && guard++ < 10) gcy.update(1 / 60);
+    assert(w.state === 'chase' && gcy.enemyProjectiles.length === CFG.warden.acts.aegis.burstN,
+      `S: aegis — the break RELEASES the stored light (${gcy.enemyProjectiles.length}-shot radial)`);
+  }
+
+  checkState(gb);
+  console.log('S theme acts  | the b59.28 dozen — embertrail / frost / darkspawn / splash / vortex / meteor / overclock / bloom / double / thrust / fission / spore / aegis — phase-gated, world-owned, all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

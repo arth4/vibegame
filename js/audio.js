@@ -410,16 +410,8 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.5, gain: 0.2, type: 'highpass', f0: 2500, q: 0.8 });
           this._tone({ t, type: 'sine', f0: 2400, f1: 420, dur: 0.7, gain: 0.08, attack: 0.004 });
           break;
-        case 'parry':
-          // b59.23 (FE directive #2): the ring-break's payoff — ONE clean
-          // metallic ring per dash, the moment the Warden's ring breaks.
-          // Struck-chime identity a band BELOW 'shatter's' glass (2.5-5kHz)
-          // so the two never share a frame muddy: a G6 ping decaying with
-          // its own overtone + a short bandpass strike transient.
-          this._tone({ t, type: 'sine', f0: 1975, f1: 1760, dur: 0.4, gain: 0.11, attack: 0.002 });
-          this._tone({ t, type: 'triangle', f0: 3950, dur: 0.12, gain: 0.04, attack: 0.002 });
-          this._noiseHit({ t, dur: 0.09, gain: 0.06, type: 'bandpass', f0: 1975, q: 2 });
-          break;
+        // (b59.28: the 'parry' cue is retired with the card — Slipstream
+        // rides the 'dash' hit; a speed card that needs no own sound.)
         // (R48: the blind Warden's 'search'/'searchNear' cues are gone with
         // the dim — the Warden sees in every state now.)
         case 'upgrade':
@@ -911,17 +903,33 @@ export class GameAudio {
     // Low roots stay at the 1.15 ceiling exactly as before (mecha/abyss
     // were already clamped there — their chords are below the phone's band
     // and need the full boost, which the player has never complained about).
+    // b59.28 (device, b59.27 playtest): "the chords are still too loud
+    // when they are not the lower sounds from neon" — two misses in this
+    // table, both found by the player: (1) the LOW pad (root/fifth/
+    // octave) ran at FULL gain in every key, so in the high-root worlds
+    // (circuit A2: 110-220Hz) the low chord sat at full gain in the
+    // phone's most-efficient band — it now gets the same per-key
+    // normalization (lowMul); (2) the air triad's 55/root "boost" for
+    // sub-55 roots assumed the air was sub-band — but the air sits at
+    // 4×root, so ember's air (196-294Hz) is IN the band and was running
+    // 12% ABOVE the neon reference. The boost belongs to the LOW voices
+    // only; the air is flat at the neon anchor for roots ≤ 55.
     const TRI_REF = 55; // A2: neon's root — the world where the level is right
     const TRI_HOT = 98; // G2: above this the triad is IN the phone's hot band
-    const triMul = th.root <= TRI_HOT
-      ? Math.min(1.15, Math.max(0.45, TRI_REF / th.root))
-      : (TRI_REF / TRI_HOT) * Math.pow(TRI_HOT / th.root, 2);
+    const triMul = th.root <= TRI_REF
+      ? 1.0 // the air at 4×root is in-band for every root that exists — the neon anchor, no boost
+      : th.root <= TRI_HOT
+        ? TRI_REF / th.root
+        : (TRI_REF / TRI_HOT) * Math.pow(TRI_HOT / th.root, 2);
+    const lowMul = th.root <= TRI_REF
+      ? Math.min(1.15, Math.max(0.45, TRI_REF / th.root)) // the sub-band room: the low chord IS the room in the deep roots (unchanged)
+      : triMul; // in-band roots: the same per-key normalization as the air
     const notes = [
-      [r, th.pad, 0.5],                        // the world's root
-      [r * 1.0045, th.pad, 0.4],               // detuned copy: slow beating, warm thickness
-      [r * 1.5, th.pad, 0.3],                  // the fifth
-      [r * 2, 'triangle', 0.26],               // the octave
-      [r * 2 * Math.pow(2, third / 12), 'sine', 0.16], // the mode's colour note
+      [r, th.pad, 0.5 * lowMul],               // the world's root (b59.28: per-key normalized — the circuit's low chord was full-gain in the phone's hot band)
+      [r * 1.0045, th.pad, 0.4 * lowMul],      // detuned copy: slow beating, warm thickness
+      [r * 1.5, th.pad, 0.3 * lowMul],         // the fifth
+      [r * 2, 'triangle', 0.26 * lowMul],      // the octave
+      [r * 2 * Math.pow(2, third / 12), 'sine', 0.16 * lowMul], // the mode's colour note
       // b57 (device): the AIR — the chord up two octaves, in the band a
       // phone speaker can render. R58.3 player call (device): "if there are
       // multiple parts to the music I can't hear them, only the single
