@@ -212,7 +212,7 @@ export const MUTATIONS = [
     // spend grammar as Flare Dash (with 40+... costs 20), so the rule is
     // one the deck already knows.
     id: 'overload', name: 'Overload', icon: '⋔', max: 10, tint: '#fff0b6', hue: 48,
-    desc: 'Every 9th shot: if you have 20+ drive, it becomes a beam — it pierces the whole arena for 3× shot damage. Costs 20 drive.',
+    desc: 'Every 9th shot becomes a beam: 3× shot damage, it pierces the whole arena. Costs 20 drive.', // b59.50 (device: "text too long") — 117 → 85, the doubled "20 drive" gone
     up: 'Beam +0.25× damage, cost −1.',
     apply: (g) => { g.player.stats.overload += 1; },
     apex: [
@@ -510,7 +510,7 @@ export const DEEP_CARDS = [
     // (set-and-forget presence) while Nova Step is the skill answer.
     // (b59.31 player: the text must not read as "your build is void" —
     // the nova IS your shot damage, so the damage cards still land.)
-    desc: 'Your pulse blasts out of you, striking everything near for 2.4× your shot — your damage cards and Heavy Shot still count. Feeds your drive: +1 per creature struck (up to +3 per nova).',
+    desc: 'Your pulse: 2.4× shot to everything near — damage cards count. Feeds drive +1 per creature struck (max +3 per nova).', // b59.50 (device: the long descs scrolled the deep screen) — 170 → 111, the b59.31 "your build is not void" clause kept
     apply: (g) => { g.player.stats.nova = 1; g.novaT = 0; },
   },
   {
@@ -596,7 +596,7 @@ export const DEEP_CARDS = [
     // b59.32 FE P2-1: "lives on" alone reads as a backup body (Second Wind
     // trained the eye). The clause says the price out loud: the survivor
     // keeps ITS half — a body lost is toughness lost, forever.
-    desc: 'You are two: a second you stands beside you — split health, its own aim, its own wounds. When one of you falls, the other lives on — with the half it carries.',
+    desc: 'A second you stands beside you — split health, its own aim and wounds. The survivor keeps the half it carries.', // b59.50 (device: the long descs scrolled the deep screen) — 152 → 108, the b59.32 FE price clause kept
     apply: (g) => {
       const p = g.player, E = CFG.deep.simulacrum;
       p.stats.simulacrum = 1;

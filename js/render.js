@@ -3289,6 +3289,19 @@ export class Renderer {
       ctx.beginPath(); ctx.moveTo(sx(bl.x1), sy(bl.y1)); ctx.lineTo(sx(bl.x2), sy(bl.y2)); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
     }
+    // Seismic Dash (b59.50, device: "no indicator for the player doing
+    // shockwave dash"): the ground wave, drawn — a warm ring blooming out of
+    // the feet over 0.35s at the wave's true radius (the Warden's shockwave
+    // grammar, from the player's side). Same colour as the dash's burst.
+    if (g.dashShocks) for (const d of g.dashShocks) {
+      const k = Math.max(0, d.t / 0.35); // 1 → 0 over the life
+      const rr = d.r * (0.25 + 0.75 * (1 - k)); // blooms 25% → 100% of R
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#e8b070', k * 0.7);
+      ctx.lineWidth = Math.max(1.5, (1.5 + 4 * k) * S);
+      ctx.beginPath(); ctx.arc(sx(d.x), sy(d.y), Math.max(1, rr * S), 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
 
     // THE DESCENT (R41; R57 forked): the fourth universal legibility cue.
     // Opened on a Warden's death — a gate, not a pickup. Theme-neutral cool

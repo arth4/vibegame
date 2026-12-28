@@ -174,9 +174,10 @@ export class Game {
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
-    this.shotN = 0;       // b59.44 Overload: shots fired this run (the 9th is the beam)
+    this.shotN = 0;       // b59.44 Overload: SHOTS fired this run (the 9th is the beam — b59.50: per shot, not per projectile)
     this.beams = [];      // b59.44 Overload: live beam lines (the render fades them)
     this.burnLines = [];  // b59.44 Overload/Afterlight: the lingering cuts (burn, then fade)
+    this.dashShocks = []; // b59.50 Seismic Dash: the ground-wave rings (the render blooms them)
     // (R48: firstLightArmed/feverT removed with the re-light; b57: First
     // Light's crossing-burst is gone with the card — the crossing now only
     // ticks, Fever is a while-OVERDRIVE bonus.)
@@ -540,6 +541,10 @@ export class Game {
       for (const b of this.beams) b.t -= dt;
       this.beams = this.beams.filter((b) => b.t > 0);
     }
+    if (this.dashShocks.length) {
+      for (const d of this.dashShocks) d.t -= dt;
+      this.dashShocks = this.dashShocks.filter((d) => d.t > 0);
+    }
     // Player projectiles
     for (const p of this.projectiles) {
       updateProjectile(p, this, dt);
@@ -702,6 +707,10 @@ export class Game {
         }
         this.addShake(5);
         burst(this, p.x, p.y, '#e8b070', 14, 260, 0.4);
+        // b59.50 (device: "no indicator for the player doing shockwave dash"):
+        // the wave is DRAWN — a ring blooming out of the feet at the wave's
+        // own radius (the Warden's shockwave grammar, from the player's side).
+        this.dashShocks.push({ x: p.x, y: p.y, r: R, t: 0.35 });
       }
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
       // b59.31 Blade Dash/Rephase apex: a dash phases you through for 0.4s.
@@ -1201,18 +1210,18 @@ export class Game {
     // The counter is game-level: the Simulacrum's second gun feeds the same
     // pool (one worm, one pulse). If the meter can't pay, the shot goes
     // out plain — the cost is the card (feed the meter, the beat comes).
-    let beamAt = -1;
+    // b59.50 (player): the counter runs per SHOT, not per projectile — a
+    // split/homing volley is ONE shot however many bolts it throws, so the
+    // beam's cadence is set by fire rate alone, never by bolt count.
+    let beamShot = false, firedBeam = false;
     if (s.overload > 0) {
       const cost = CFG.overload.cost - (s.overload - 1) * CFG.overload.costStep;
       const free = this.overdrive && this.apex('overload') === 'freeburn';
-      if (free || this.glow >= cost) {
-        for (let k = 0; k < n + s.seeker; k++)
-          if ((this.shotN + k) % CFG.overload.every === CFG.overload.every - 1) { beamAt = k; break; }
-      }
+      if ((this.shotN + 1) % CFG.overload.every === 0 && (free || this.glow >= cost)) beamShot = true;
     }
     const from = this.projectiles.length;
     for (let i = 0; i < n; i++) {
-      if (beamAt === i) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); this.shotN++; continue; }
+      if (beamShot) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); beamShot = false; firedBeam = true; continue; }
       // b59.31 Split/Tight Apex: the fan closes to 40% width.
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
       // b59.31 Executioner/Overclock apex: +15% crit chance while OVERDRIVE.
@@ -1220,21 +1229,19 @@ export class Game {
       const pr = makeProjectile(fx, fy, base + off, s, crit);
       pr.dmg = s.damage * dmgBoost;
       this.projectiles.push(pr);
-      this.shotN++;
     }
     for (let i = 0; i < s.seeker; i++) {
-      if (beamAt === n + i) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); this.shotN++; continue; }
       const pr = makeProjectile(fx, fy, base + rand(-0.5, 0.5), s, false);
       pr.seeker = true;
       // b59.31 Seeker/Hunter apex: homing bolts deal double.
       pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 2 : 1);
       this.projectiles.push(pr);
-      this.shotN++;
     }
+    this.shotN++; // b59.50: ONE shot, however many bolts it threw
     // b59.31 Long Shot/Long Fuse apex: every shot lives 35% longer.
     if (this.apex('range') === 'longfuse') for (let i = from; i < this.projectiles.length; i++) this.projectiles[i].life *= 1.35;
     if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
-    if (beamAt < 0) this.audio.play('shoot'); // the beam has its own voice (fireBeam)
+    if (!firedBeam) this.audio.play('shoot'); // the beam has its own voice (fireBeam)
   }
 
   // b59.44 Overload: the meter-gated big swing. A line through the whole

@@ -595,6 +595,23 @@ function checkState(g) {
     const onBurn = on0 - on.hp, offBurn = off0 - off.hp;
     assert(onBurn > 19 && onBurn < 23, `F: overload/afterlight — the cut burns what's on the line (${onBurn.toFixed(1)} over 3.5s vs ~21)`);
     assert(offBurn < 1, `F: overload/afterlight — off the line nothing burns (${offBurn.toFixed(1)})`);
+    // b59.50 (player): the counter runs per SHOT, not per projectile — a
+    // split/homing volley is ONE shot however many bolts it throws, so the
+    // beam's cadence is set by fire rate alone, never by bolt count.
+    go.apexChosen.overload = null;
+    po.stats.overload = 1;
+    po.stats.projCount = 3;
+    go.glow = 30;
+    for (const t of row) t.hp = 1e4;
+    go.projectiles.length = 0;
+    go.shotN = 8; // the next shot is the 9th
+    go.fireSalvo(row[0]);
+    assert(go.projectiles.length === 2, 'F: overload — the 9th SHOT is a beam however many bolts the volley throws (3 → beam + 2)');
+    go.shotN = 0;
+    go.projectiles.length = 0;
+    go.fireSalvo(row[0]);
+    assert(go.shotN === 1 && go.projectiles.length === 3, 'F: overload — a 3-bolt volley is ONE shot (the cadence follows fire rate, not bolt count)');
+    po.stats.projCount = 1;
   }
 
   // b59.44 Presence (replaces Burrow): the proximity field — creatures

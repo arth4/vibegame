@@ -75,7 +75,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.49</div>
+      <div class="build-tag">b59.50</div>
     </div>
   </div>
 
@@ -116,7 +116,7 @@ export function createUI(root, game) {
   <div id="deepchoice" class="overlay hidden">
     <div class="deep-halo"></div>
     <h2 class="deep-title">THE DEEP OFFERS</h2>
-    <p class="lsub deep-sub">the deep opens its hand — take one, or pass <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
+    <p class="lsub deep-sub">the deep opens its hand — take one, or pass <span class="keys hint-keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
     <div class="cards deepcards"></div>
   </div>
 
