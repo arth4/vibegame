@@ -6,6 +6,7 @@ import { Renderer } from './render.js';
 import { createUI } from './ui.js';
 import { GameAudio } from './audio.js';
 import { input, initInput, initTouch, clearEdges } from './input.js';
+import { titleForDepth, newTitle, sanitizeName, insertScore } from './scores.js';
 
 const canvas = document.getElementById('game');
 const root = document.getElementById('ui-root');
@@ -111,17 +112,52 @@ const loadBest = () => {
 const saveBest = (v) => { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} };
 game.best = loadBest();
 
+// b59.47 (player idea): run records — the last name, the top-5 list, and
+// the titles earned (the ceremony is first-time-only). Same guarded
+// localStorage as the best score (privacy mode drops them silently).
+const NAME_KEY = 'deepdimensions.name';
+const SCORES_KEY = 'deepdimensions.scores';
+const TITLES_KEY = 'deepdimensions.titles';
+const loadJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+// QA B2 (b59.47): valid-JSON-wrong-shape (a hand-edited "foo", an entry
+// missing score) must not brick boot or kill the ceremony — shape the
+// loads, not just the parse.
+const asList = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e === 'object' && Number.isFinite(e.score));
+const asObj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+let lastName = loadJSON(NAME_KEY, '');
+let scoreList = asList(loadJSON(SCORES_KEY, []));
+let earnedTitles = asObj(loadJSON(TITLES_KEY, {}));
+ui.updateScores(scoreList);
+
 // b59.41 (device: "as my run ended I tapped the screen… which skipped the
 // end screen"): the end screen is a moment to READ, not a door. It waits
 // out the death (GO_WAIT) and answers to its own button — or ENTER — only
 // after the wait. The button reads dim and dead until the wait is up.
 const GO_WAIT = 1800;
 let overAt = 0;
+
+// The death flow (b59.47): on death, the run's title is computed (clearing
+// depth 10/15/20 = being on 11/16/21) and, if it is a NEW highest, the
+// ceremony is OWED — the name prompt's REMEMBER button pulses, the retry
+// stays dead, and the ceremony plays after the name is committed. Runs
+// with no ceremony owed keep the one-tap retry exactly (the name commits
+// on exit, prefilled — one tap is still one tap). QA B1 (b59.47): this is
+// the ONLY gameover handler — an older one ran second and wiped the name
+// prefill + the ceremony's affordances on every death.
+let pendingRun = null; // { stats, runTitle, owed }
+let runCommitted = false;
+let ceremonyDone = true;
 game.on('gameover', (stats) => {
   const prev = game.best;
   const isNew = stats.score > prev;
   if (isNew) { game.best = stats.score; saveBest(stats.score); }
-  ui.showGameOver(stats, game.best, isNew);
+  const runTitle = titleForDepth(stats.depth);
+  const owed = newTitle(earnedTitles, runTitle);
+  pendingRun = { stats, runTitle, owed };
+  runCommitted = false;
+  ceremonyDone = true;
+  ui.showGameOver(stats, game.best, isNew, { lastName, owed: !!owed });
   overAt = performance.now();
 });
 // Portal acts (R39): depth advances through the portal, not the old 90s
@@ -134,12 +170,84 @@ game.on('bossdown', () => audio.setBoss(false));
 // A new run starts with a clean bed: the last run's intensity/dim/boss don't carry.
 game.on('start', () => { audio.setIntensity(0); audio.setDim(false); audio.setBoss(false); audio.setTheme(game.theme); });
 
+// b59.47: commit the run record — name (prefilled, letters only, max 12;
+// an empty field falls back to 'Nameless'), score, depth, the title the
+// run earned (if any) — into the top-5 list. Once per run. When a
+// ceremony is owed, this is also what plays it.
+const goName = document.getElementById('go-name');
+const goConfirm = document.getElementById('go-confirm');
+function commitRun() {
+  if (!pendingRun || runCommitted) return;
+  runCommitted = true;
+  const name = sanitizeName(goName.value) || 'Nameless';
+  lastName = name; saveJSON(NAME_KEY, name);
+  const entry = {
+    name,
+    title: pendingRun.runTitle ? pendingRun.runTitle.name : null,
+    score: pendingRun.stats.score,
+    depth: pendingRun.stats.depth,
+    ts: Date.now(),
+  };
+  scoreList = insertScore(scoreList, entry); saveJSON(SCORES_KEY, scoreList);
+  if (pendingRun.runTitle) { earnedTitles[pendingRun.runTitle.id] = 1; saveJSON(TITLES_KEY, earnedTitles); }
+  ui.updateScores(scoreList);
+  if (pendingRun.owed) {
+    ceremonyDone = false;
+    ui.startCeremony({ n: pendingRun.owed.clear, title: pendingRun.owed.name, name }, {
+      onStart: () => audio.play('deep'),
+      onReveal: () => audio.play('levelup'),
+      onDone: () => { ceremonyDone = true; },
+    });
+  }
+}
+goConfirm.addEventListener('pointerdown', (e) => e.stopPropagation());
+goConfirm.addEventListener('click', (e) => { e.stopPropagation(); commitRun(); });
+// ENTER in the name field: when a title is owed and unclaimed, it is the
+// ceremony's door — stopPropagation so it is NOT also the retry.
+// Otherwise it bubbles to the window handler and is the retry, as always
+// (b59.41) — QA B3 (b59.47): an unconditional stopPropagation left a dead
+// ENTER on the common (no-ceremony) path.
+goName.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (pendingRun && pendingRun.owed && !runCommitted) {
+    e.stopPropagation();
+    commitRun();
+  }
+});
+
 function startGame() {
-  if (game.mode === 'title') { game.start(); ui.setMode(); return; }
+  if (game.mode === 'title') {
+    // b59.47: the ledger page is open — its BACK is the only door.
+    if (ui.isScoresOpen()) return;
+    game.start(); ui.setMode(); return;
+  }
   // b59.41: game-over answers only after the wait (button or ENTER — the
   // tap-anywhere door is gone; that's how the end screen got skipped).
-  if (game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT) { game.start(); ui.setMode(); }
+  // b59.47: when a title is owed, it also waits for the ceremony (the
+  // name is confirmed, the title is claimed) — one confirm, one moment,
+  // then the door opens.
+  const doorOpen = !pendingRun || !pendingRun.owed || ceremonyDone;
+  if (game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT && doorOpen) {
+    commitRun();
+    // b59.47 (player flow): CONTINUE retires the finished run to the
+    // LEDGER page — the player sees their named run in the list, then
+    // BACK to the menu and PLAY again.
+    game.toTitle(); ui.openScores(); ui.setMode();
+  }
 }
+
+// b59.47 (player flow): the menu doors. The ledger page is a UI layer
+// over the title screen (the sim is idle at 'title' behind it), so its
+// buttons only ever toggle the page — never start a run.
+const btnPlay = document.getElementById('btn-play');
+const btnScores = document.getElementById('btn-scores');
+const btnBack = document.getElementById('btn-back');
+for (const b of [btnPlay, btnScores, btnBack]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+btnPlay.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+btnScores.addEventListener('click', (e) => { e.stopPropagation(); if (game.mode === 'title') ui.openScores(); });
+btnBack.addEventListener('click', (e) => { e.stopPropagation(); ui.closeScores(); });
+// Esc is BACK on PC (the page has no other keys).
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.isScoresOpen()) ui.closeScores(); });
 
 // The retry button is the end screen's only door (pointerdown is
 // stopped so the title's tap-anywhere and the dash zone can't touch it).
@@ -163,10 +271,13 @@ function frame(now) {
   ui.setMode();
   ui.updateHud();
   ui.updateDash();
+  ui.tick(now); // b59.47: the ceremony's beats (no-op when it isn't playing)
   // b59.41: the retry button reads DEAD (dim, no pointer) until the
   // end screen's wait is up, then it answers — and pulses once it's
-  // live, so the eye knows the door is open.
-  goRetry.classList.toggle('ready', game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT);
+  // live, so the eye knows the door is open. b59.47: when a title is
+  // owed, the door also waits for the ceremony (claim the name first).
+  const doorOpen = !pendingRun || !pendingRun.owed || ceremonyDone;
+  goRetry.classList.toggle('ready', game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT && doorOpen);
 
   requestAnimationFrame(frame);
 }

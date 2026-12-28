@@ -132,8 +132,10 @@ independent verdict: *beauty and visual identity*.
 - **Fun** — the Fun Evaluator has seen the current build and rates it
   genuinely enjoyable (not just "works").
 - **Stable** — QA is clean and `node test/smoke.mjs` passes in Node.
-- **Complete** — the full loop works: title → play → evolve (pick mutations)
-  → death → game-over with stats + best → one-tap retry.
+- **Complete** — the full loop works: title (menu: PLAY / HIGH SCORES)
+  → play → evolve (pick mutations) → death → game-over with stats + the
+  run's name → CONTINUE to the high-score page → BACK to the menu
+  (the player-directed flow, b59.47 — it replaced the old one-tap retry).
 - **Deployable** — pure static site (GitHub Pages). No backend, no build step,
   no external CDNs, no image/audio assets (everything procedural). System fonts.
 - **Committed** — changes committed with a message that says what changed and,

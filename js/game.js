@@ -289,6 +289,19 @@ export class Game {
     this.emit('start');
   }
 
+  // b59.47 (player flow): a FINISHED run retires to the main menu — the
+  // title screen's PLAY / HIGH SCORES doors take it from there. Only a
+  // dead run may retire (a live run keeps running). QA B3 (b59.47): the
+  // retire RE-RESETS — the death burst has played its moment on the end
+  // screen (the 1.8s wait), so the menu is the boot menu: a clean neon
+  // cave, not the frozen battlefield (frozen particles mid-burst read
+  // as a bug at 35% veil opacity).
+  toTitle() {
+    if (this.mode !== 'gameover') return;
+    this.reset();
+    this.mode = 'title';
+  }
+
   togglePause() {
     if (this.mode === 'playing') { this.mode = 'paused'; this.audio.stopMusic(); }
     else if (this.mode === 'paused') { this.mode = 'playing'; this.audio.startMusic(); }

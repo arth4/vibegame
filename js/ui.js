@@ -60,6 +60,13 @@ export function createUI(root, game) {
       <h1><span class="h1a">DEEP</span><span class="h1b">DIMENSIONS</span></h1>
       <div class="best-title">BEST <span class="tb"></span></div>
     </div>
+    <!-- b59.47 (player flow): the title screen is a MENU — the run's
+         ledger got its own page (HIGH SCORES), and after a run the
+         player lands on that page, not back on the menu. -->
+    <div class="t-mid">
+      <button id="btn-play" class="menu-btn primary">PLAY</button>
+      <button id="btn-scores" class="menu-btn">HIGH SCORES</button>
+    </div>
     <div class="t-bottom">
       <p class="hint touch-only">drag to move &middot; tap right to dash</p>
       <p class="hint hint-keys">WASD move &middot; SPACE dash</p>
@@ -68,8 +75,21 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.46</div>
+      <div class="build-tag">b59.47</div>
     </div>
+  </div>
+
+  <!-- b59.47 (player flow): the LEDGER page — the top 5 named runs by
+       score, the title worn by the name. Reached from the menu's HIGH
+       SCORES button AND as the destination of a finished run (CONTINUE
+       on the end screen); BACK (or Esc) returns to the menu. -->
+  <div id="highscores" class="overlay hidden">
+    <h2 class="scores-head">THE DEEP REMEMBERS</h2>
+    <div class="scorelist scorelist-page">
+      <ol class="scorelist-rows" id="score-rows"></ol>
+      <div class="lsub scores-empty hidden" id="scores-empty">no names yet — the deep is waiting</div>
+    </div>
+    <button id="btn-back" class="menu-btn">BACK</button>
   </div>
 
   <div id="pause" class="overlay hidden">
@@ -109,9 +129,29 @@ export function createUI(root, game) {
     <!-- b59.41 (device: a tap in the death's middle skipped the end
          screen): the end screen is a MOMENT, not a door — it waits out
          the death, and the retry is its own button (or ENTER). -->
-    <button id="go-retry" class="go-retry">DESCEND AGAIN</button>
+    <!-- b59.47 (player idea): the run gets a NAME — letters only, max 12,
+         prefilled with the last name (one tap confirms). main.js commits
+         it on exit (or on the REMEMBER tap when a title is owed). -->
+    <div class="namerow">
+      <input id="go-name" class="goname" type="text" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="YOUR NAME">
+      <button id="go-confirm" class="goname-confirm">REMEMBER</button>
+    </div>
+    <div id="go-titlehint" class="go-titlehint hidden">confirm your name — the deep has a title for you</div>
+    <!-- b59.47 (player flow): the end screen's door is CONTINUE — the
+         finished run lands on the HIGH SCORES page (the ledger), not
+         straight into a new run; the menu's PLAY takes it from there. -->
+    <button id="go-retry" class="go-retry">CONTINUE</button>
     <div class="cta go-hint">or press <b>ENTER</b></div>
     <button id="fs-btn-over" class="fs-btn">&#9974; FULLSCREEN</button>
+  </div>
+
+  <!-- b59.47: THE TITLE CEREMONY — plays once per device, the first time a
+       run earns a title. A moment: the screen goes dark, the recognition
+       lands in two lines (3s / 4s), the title reveals. Unskippable. -->
+  <div id="ceremony" class="overlay ceremony hidden">
+    <div class="cer-line cer-l1" id="cer-l1"></div>
+    <div class="cer-line cer-l2 hidden" id="cer-l2"></div>
+    <div class="cer-title hidden" id="cer-title"></div>
   </div>
   `;
 
@@ -134,7 +174,17 @@ export function createUI(root, game) {
     deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goDims: q('#go-dims'), goPath: q('#go-path'), stats: q('.stats'),
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
+    // b59.47: the name prompt, the title ceremony, the ledger page.
+    goName: q('#go-name'), goConfirm: q('#go-confirm'), goTitleHint: q('#go-titlehint'),
+    ceremony: q('#ceremony'), cerL1: q('#cer-l1'), cerL2: q('#cer-l2'), cerTitle: q('#cer-title'),
+    highscores: q('#highscores'), scoresEmpty: q('#scores-empty'), scoreRows: q('#score-rows'),
   };
+  // b59.47: the ledger page's open state (it is NOT a game mode — the sim
+  // is idle at 'title' behind it; setMode just mirrors the flag).
+  let scoresOpen = false;
+  const openScores = () => { scoresOpen = true; el.highscores.classList.remove('hidden'); };
+  const closeScores = () => { scoresOpen = false; el.highscores.classList.add('hidden'); };
+  const isScoresOpen = () => scoresOpen;
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
@@ -182,6 +232,10 @@ export function createUI(root, game) {
     show(el.levelup, m === 'levelup' || m === 'apex'); // the apex branch reuses the EVOLVE frame
     show(el.deepchoice, m === 'deepchoice');
     show(el.gameover, m === 'gameover');
+    // b59.47: the ledger page sits over the title screen. QA B3: the
+    // mirror is mode-conditional — a future run-start path with the page
+    // open must not be able to paint it over a live game.
+    show(el.highscores, m === 'title' && scoresOpen);
     // The hold itself is set synchronously in game.start() (main.js); here
     // we only show the line. Gated on the same static touch check so the
     // line and the hold always agree.
@@ -349,9 +403,20 @@ export function createUI(root, game) {
     });
   }
 
-  function showGameOver(stats, best, newBest) {
+  function showGameOver(stats, best, newBest, info) {
     el.goTitle.textContent = newBest ? 'A new record in the deep' : 'You faded into the dark';
     el.goCause.textContent = stats.cause ? '— ' + stats.cause : '';
+    // b59.47: the name prompt — prefilled with the last name (one tap
+    // confirms). When a title is owed, the REMEMBER button pulses: the
+    // ceremony waits for the name, and the retry stays dead until it's
+    // been claimed (main.js owns the commit + the ceremony gate).
+    // FE (b59.47), PROTECT: never auto-focus this field — a keyboard
+    // slapping open on a landscape death screen turns the signature
+    // into a tax in one commit. The player taps the field only if they
+    // want to sign.
+    el.goName.value = (info && info.lastName) || '';
+    el.goTitleHint.classList.toggle('hidden', !info || !info.owed);
+    el.goConfirm.classList.toggle('owed', !!(info && info.owed));
     // The world-path line (R41 FE): name the route you fell through, last
     // entry = where you died. "the Neon Cave → the Ember Deep → the Study".
     const path = stats.path && stats.path.length ? stats.path : [game.theme];
@@ -464,5 +529,79 @@ export function createUI(root, game) {
   game.on('descend', ({ depth, theme }) => toast('DEPTH ' + depth + ' — ' + CFG.themes.names[theme]));
   game.on('start', setMode);
 
-  return { setMode, updateHud, updateDash, showGameOver, setMuted };
+  // --- b59.47: the run list (title screen) ---------------------------------
+  // Top-5 named runs by score. A row wears the title the run earned
+  // ("Depths Dweller Arthu"); a run with no title shows the name alone.
+  // Hidden until the first saved run.
+  function updateScores(list) {
+    el.scoreRows.innerHTML = '';
+    if (!list || !list.length) { el.scoresEmpty.classList.remove('hidden'); return; }
+    el.scoresEmpty.classList.add('hidden');
+    for (const e of list) {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.className = 'sc-name';
+      if (e.title) {
+        const t = document.createElement('span');
+        t.className = 'sc-title';
+        t.textContent = e.title + ' ';
+        name.appendChild(t);
+      }
+      name.appendChild(document.createTextNode(e.name));
+      const meta = document.createElement('span');
+      meta.className = 'sc-meta';
+      // QA B3 (b59.47): a hand-edited entry without ts renders no date,
+      // not "Invalid Date".
+      const date = e.ts ? new Date(e.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+      meta.textContent = `${e.score.toLocaleString()} · depth ${e.depth}${date ? ' · ' + date : ''}`;
+      li.appendChild(name); li.appendChild(meta);
+      el.scoreRows.appendChild(li);
+    }
+  }
+
+  // --- b59.47: the title ceremony -------------------------------------------
+  // The player's script, on the beats they set: the screen goes dark,
+  // "In recognition of your brave venture through {N} depth", 3s,
+  // "we award you the title of", 4s, the title. Unskippable — a moment,
+  // the end screen's grammar (b59.41). main.js drives tick() each frame
+  // and pays the voice through the hooks.
+  const CER = { l2: 3000, reveal: 7000, out: 10500 };
+  let cer = null;
+  function startCeremony({ n, title, name }, hooks) {
+    cer = { t0: performance.now(), hooks, shownL2: false, shownTitle: false, done: false };
+    el.cerL1.textContent = `In recognition of your brave venture through ${n} depth`;
+    el.cerL2.textContent = 'we award you the title of';
+    el.cerTitle.textContent = `${title} ${name}`;
+    el.cerL1.classList.remove('on');
+    el.cerL2.classList.add('hidden'); el.cerL2.classList.remove('on');
+    el.cerTitle.classList.add('hidden'); el.cerTitle.classList.remove('on');
+    el.ceremony.classList.remove('hidden');
+    void el.ceremony.offsetWidth; // reflow: the first fade needs a start frame
+    el.cerL1.classList.add('on');
+    hooks.onStart && hooks.onStart();
+  }
+  function tick(now) {
+    if (!cer || cer.done) return;
+    const t = now - cer.t0;
+    if (t >= CER.l2 && !cer.shownL2) {
+      cer.shownL2 = true;
+      el.cerL2.classList.remove('hidden');
+      void el.cerL2.offsetWidth; // reflow: the fade needs a start frame
+      el.cerL2.classList.add('on');
+    }
+    if (t >= CER.reveal && !cer.shownTitle) {
+      cer.shownTitle = true;
+      el.cerTitle.classList.remove('hidden');
+      void el.cerTitle.offsetWidth;
+      el.cerTitle.classList.add('on');
+      hooks.onReveal && hooks.onReveal();
+    }
+    if (t >= CER.out) {
+      cer.done = true;
+      el.ceremony.classList.add('hidden');
+      hooks.onDone && hooks.onDone();
+    }
+  }
+
+  return { setMode, updateHud, updateDash, showGameOver, setMuted, updateScores, startCeremony, tick, openScores, closeScores, isScoresOpen };
 }

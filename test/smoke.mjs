@@ -21,6 +21,7 @@ import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
+import { cleared, titleForDepth, highestTitle, newTitle, sanitizeName, insertScore, MAX_SCORES } from '../js/scores.js';
 import { measureAll, scaleInvarianceGuard } from './size-probe.mjs';
 import { readFileSync } from 'fs';
 
@@ -3784,6 +3785,56 @@ function checkState(g) {
 
   checkState(g);
   console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit/heart land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (7.5k / 15k / 24k / 34k) — + sap mends off the light');
+}
+
+// --- Z: run records (b59.47) — names, titles, the top-5 list --------------
+{
+  // The player's rule: CLEARING depth 10/15/20 earns the title — clearing
+  // depth N means passing its portal, i.e. being ON depth N+1.
+  assert(cleared(1) === 0 && cleared(11) === 10 && cleared(21) === 20, `Z: being on depth N has cleared N-1 (${cleared(11)}/${cleared(21)})`);
+  assert(!titleForDepth(1) && !titleForDepth(10), 'Z: death on depth 10 has cleared 9 — no title yet');
+  assert(titleForDepth(11) && titleForDepth(11).id === 'dweller', 'Z: clear 10 → Depths Dweller (death on 11)');
+  assert(titleForDepth(15) && titleForDepth(15).id === 'dweller', 'Z: death on 15 has cleared 14 — still Dweller');
+  assert(titleForDepth(16) && titleForDepth(16).id === 'master', 'Z: clear 15 → Depths Master (death on 16)');
+  assert(titleForDepth(20) && titleForDepth(20).id === 'master', 'Z: death on 20 has cleared 19 — the Reaper needs all 20');
+  assert(titleForDepth(21) && titleForDepth(21).id === 'reaper', 'Z: clear all 20 → Depths Reaper (death on 21)');
+  assert(titleForDepth(40) && titleForDepth(40).id === 'reaper', 'Z: past the campaign the summit title holds');
+  // first-time-only: the ceremony plays only when the run's title is
+  // HIGHER than the highest title already earned.
+  assert(!newTitle({}, titleForDepth(5)), 'Z: no title, no ceremony');
+  assert(newTitle({}, titleForDepth(11)) && newTitle({}, titleForDepth(11)).id === 'dweller', 'Z: the first title is always new');
+  assert(!newTitle({ dweller: 1 }, titleForDepth(12)), 'Z: re-earning Dweller — no ceremony');
+  assert(newTitle({ dweller: 1 }, titleForDepth(16)) && newTitle({ dweller: 1 }, titleForDepth(16)).id === 'master', 'Z: Dweller → Master is new');
+  assert(!newTitle({ master: 1 }, titleForDepth(11)), 'Z: a lower run after Master — no ceremony');
+  assert(newTitle({ master: 1 }, titleForDepth(21)) && newTitle({ master: 1 }, titleForDepth(21)).id === 'reaper', 'Z: the summit is still new after Master');
+  assert(!newTitle({ reaper: 1 }, titleForDepth(40)), 'Z: once Reaper, nothing is new');
+  assert(!newTitle({ dweller: 1, master: 1, reaper: 1 }, titleForDepth(99)), 'Z: all three earned — the deep is quiet');
+  assert(highestTitle({ dweller: 1, master: 1 }) && highestTitle({ dweller: 1, master: 1 }).id === 'master', 'Z: the highest-title read');
+  assert(!highestTitle({}) && !highestTitle(null), 'Z: nothing earned, nothing owed');
+  // the name: letters only (case kept), max 12, empty stays empty.
+  assert(sanitizeName('Arthu') === 'Arthu', 'Z: a clean name passes');
+  assert(sanitizeName('Deep Diver!') === 'DeepDiver', 'Z: spaces and specials are stripped');
+  assert(sanitizeName('a'.repeat(30)) === 'a'.repeat(12), 'Z: 12 letters is the cap');
+  assert(sanitizeName('') === '' && sanitizeName(null) === '' && sanitizeName('!!!') === '', 'Z: nothing left, nothing saved');
+  // the list: top 5 by score, the floor drops the tail.
+  let L = [];
+  for (let i = 1; i <= 7; i++) L = insertScore(L, { name: 'N' + i, title: null, score: i * 100, depth: 1, ts: i });
+  assert(MAX_SCORES === 5 && L.length === MAX_SCORES, `Z: the list keeps ${MAX_SCORES} rows (got ${L.length})`);
+  assert(L[0].score === 700 && L[4].score === 300, `Z: sorted by score, the tail drops (${L[0].score}..${L[4].score})`);
+  L = insertScore(L, { name: 'low', title: null, score: 1, depth: 1, ts: 8 });
+  assert(L.length === 5 && L.every((e) => e.score >= 300), 'Z: a score below the floor never lands');
+  L = insertScore(L, { name: 'new', title: 'Depths Dweller', score: 1000, depth: 11, ts: 9 });
+  assert(L[0].name === 'new' && L.length === 5 && L.every((e) => e.score >= 300), 'Z: a new best takes the top row');
+  // the menu door (b59.47 player flow): only a FINISHED run retires to
+  // the title screen; a live run keeps running.
+  const gz = new Game();
+  gz.start();
+  gz.toTitle();
+  assert(gz.mode === 'playing', 'Z: toTitle never yanks a LIVE run back to the menu');
+  gz.mode = 'gameover';
+  gz.toTitle();
+  assert(gz.mode === 'title', 'Z: a finished run retires to the menu (the PLAY / HIGH SCORES doors)');
+  console.log('Z run records | the title thresholds (clear 10/15/20), the first-time-only ceremony, the name rule, the top-5 list, the menu door — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
