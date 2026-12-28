@@ -205,10 +205,16 @@ body.touch #pause-btn { display: flex; }
 /* b59.58 (device: "make the menu screen its own screen (not have the game
    behind it)"): the title is an OPAQUE surface — the deep above the first
    descent. The idle world no longer bleeds through the old 0.35–0.82
-   translucent veil, and the ledger page (#highscores, stacked on top)
-   inherits the same solid backdrop. The canvas keeps drawing behind it
-   (one invisible frame), so PLAY's hand-off into the world is unbroken. */
-#title { background: radial-gradient(ellipse at 50% 32%, #0b0e1e 0%, #05060f 62%, #020308 100%); }
+   translucent veil. b59.60 (device: "highscores opens a transparent
+   window, doesn't read as a separate page"): the ledger page stacked on
+   top wore the shared translucent veil too, so the MENU showed through
+   behind the list — it is now its own opaque surface in the same deep
+   family, fully hiding the menu beneath. The canvas keeps drawing behind
+   it (one invisible frame), so PLAY's hand-off into the world is
+   unbroken. */
+#title, #highscores {
+  background: radial-gradient(ellipse at 50% 32%, #0b0e1e 0%, #05060f 62%, #020308 100%);
+}
 
 /* R46 lockup: DEEP (big, the old GLOWWORM treatment) over DIMENSIONS
    (wide-tracked subline). Two lines fit the 360px band at every --us. */
