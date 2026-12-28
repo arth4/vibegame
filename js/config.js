@@ -216,12 +216,19 @@ export const CFG = {
     active: ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'starlight', 'circuit', 'ocean', 'garden', 'myth', 'pantry', 'numbers', 'desert', 'microbe', 'space', 'storm', 'swamp', 'crystal', 'mecha'],
     // Place nouns (FE's R40 condition): a name you can die "in". The R43
     // object batch gets real places — "the Myth" was an abstraction.
+    // b59.30 (player, device): "the name above portals is different to the
+    // actual name of the stage — why have two names? Consolidate." This is
+    // now the ONE place-name table: the portal gate signs, the depth toast,
+    // and the game-over route line all read it (flavor.js placeName
+    // delegates here). The R58 device call stands — no "the" prefix, the
+    // names read as PROPER places ("Open Water", not "the Open Water"),
+    // and the R58 renames (abyss → Hadal, inkwell → Study) are kept.
     names: {
-      neon: 'the Neon Cave', ember: 'the Ember Deep', garden: 'the Undergrowth', abyss: 'the Abyss',
-      candy: 'the Candyland', frost: 'the Frost Hollow', circuit: 'the Circuit', myth: 'the Marble Temple',
-      pantry: 'the Picnic', starlight: 'the Starlight', inkwell: 'the Inkwell', ocean: 'the Open Water',
-      numbers: 'the Blackboard', desert: 'the Dune Sea', microbe: 'the Petri Dish', space: 'the Asteroid Belt',
-      storm: 'the Tempest', swamp: 'the Bog', crystal: 'the Geode', mecha: 'the Foundry',
+      neon: 'Neon Cave', ember: 'Ember Deep', garden: 'Undergrowth', abyss: 'Hadal',
+      candy: 'Candyland', frost: 'Frost Hollow', circuit: 'Circuit', myth: 'Marble Temple',
+      pantry: 'Picnic', starlight: 'Starlight', inkwell: 'Study', ocean: 'Open Water',
+      numbers: 'Blackboard', desert: 'Dune Sea', microbe: 'Petri Dish', space: 'Asteroid Belt',
+      storm: 'Tempest', swamp: 'Bog', crystal: 'Geode', mecha: 'Foundry',
     },
     // Per-world environment (R41 Art spec, probe-verified on the phone
     // model): brightness is IDENTITY — center pocket L* 26-41, abyss 15-20.
@@ -747,18 +754,21 @@ export const CFG = {
         // 560 is a 1.09x upscale of its 512 bake (sub-10%, invisible); fracB
         // stays a downscale of 1024. (Baking fracA at 1024 was considered and
         // rejected: 4x the first-draw cost on the world every run starts in.)
-        // b59.29 (player device call): "make the 2nd fractal layer further away
-        // in parallax, and make both less transparent." fracA is the CLOSE
-        // fractal — it stays at z=1.0, the solid 1:1 floor reference (R59.8,
-        // the player's movement gauge). fracB is the SECOND/far fractal —
-        // pushed back to z=0.6 so it scrolls at 60% of world speed: a slower,
-        // deeper wall behind the 1:1 floor (parallax only SLOWS layers, R59.7 —
-        // 0.6 is below the world and above the far dust band's 0.15-0.5, so the
-        // depth order reads floor > far-fractal > dust). Both come up less
-        // transparent (alpha) so the cave walls read on device. drift stays
+        // b59.29 (player device call): "make the 2nd fractal layer further
+        // away in parallax, and make both less transparent." b59.30 (player
+        // device call — correction): the WRONG layer was pushed back. The
+        // BOLD fractal (fracB, the more opaque one) is the solid 1:1 floor —
+        // it goes BACK to z=1.0, the close reference the eye measures its
+        // own speed against (R59.8). The FAINTER fractal (fracA, the fine
+        // dense pattern) is the one that sits FURTHER: z=0.6, scrolling at
+        // 60% of world speed — a slower, deeper wall behind the floor
+        // (parallax only SLOWS layers, R59.7 — 0.6 is below the world and
+        // above the far dust band's 0.15-0.5: floor > far-fractal > dust).
+        // Both come up less transparent (alpha) so the cave walls read on
+        // device, incl. the faint far layer (0.11 -> 0.22). drift stays
         // [0,0] on both — camera-driven only, no autonomous slide (b59.27).
-        { tile: 'fracA', alpha: 0.18, s: 560, z: 1.0, drift: [0, 0], add: true },   // b59.27 (player: "the close fractal looks like the parallax is sped up"): the [5, 3.2] drift was a z=0.06 far-haze leftover — b59.22 moved the layer to floor speed but kept the drift, so the close pattern slid ~6px/s over the fixed floor, faking a closer layer. Floor-drift class now: the cave still breathes, it doesn't slide. b59.29: alpha 0.11 -> 0.18 (less transparent).
-        { tile: 'fracB', alpha: 0.40, s: 950, z: 0.6, drift: [0, 0], add: true },   // b59.29 (player): the 2nd fractal sits FURTHER in parallax (z 1.0 -> 0.6) and less transparent (0.30 -> 0.40).
+        { tile: 'fracA', alpha: 0.22, s: 560, z: 0.6, drift: [0, 0], add: true },   // b59.27 (player: "the close fractal looks like the parallax is sped up"): the [5, 3.2] drift was a z=0.06 far-haze leftover — b59.22 moved the layer to floor speed but kept the drift, so the pattern slid ~6px/s over the fixed floor, faking a closer layer. Floor-drift class now: the cave still breathes, it doesn't slide. b59.29/30: alpha 0.11 -> 0.22 (less transparent) and the FAINTER fractal is the far one (z 1.0 -> 0.6).
+        { tile: 'fracB', alpha: 0.40, s: 950, z: 1.0, drift: [0, 0], add: true },   // b59.30 (player): the BOLD fractal is back at z=1.0 — the solid 1:1 floor reference (b59.29 had pushed the wrong layer). Less transparent (0.30 -> 0.40, b59.29).
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
       wall: {

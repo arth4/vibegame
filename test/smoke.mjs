@@ -17,7 +17,7 @@ import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngl
 import { wardenPhasePlan, spawnBatch, depthScale } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, rollOptions } from '../js/mutations.js';
-import { CARD_FLAVOR, PLACE_NAMES } from '../js/flavor.js';
+import { CARD_FLAVOR, placeName } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
 import { measureAll, scaleInvarianceGuard } from './size-probe.mjs';
@@ -363,10 +363,12 @@ function checkState(g) {
   assert(g.shockwave === null, `E: the ring expires after r > max (${frames} frames)`);
   // depthScale.dmg creeps up with time, so compare with a small tolerance
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
-  // b59.27 (player, device): the 1→2 cliff — the per-level rate step is
-  // +0.35 (was +0.45) and the batch steps 1→2→3→4 (was 1→3→4), so the
-  // descent can at most DOUBLE the batch, never triple it
-  assert(Math.abs(depthScale(2, 0).rate - 1.35) < 1e-9, `E: the per-level rate step is +0.35 (depth 2 → ${depthScale(2, 0).rate})`);
+  // b59.27 (player, device): the 1→2 cliff — the batch steps 1→2→3→4
+  // (was 1→3→4), so the descent can at most DOUBLE the batch, never
+  // triple it. b59.30 (player, device): the per-level rate step is
+  // QUARTERED — +0.0875 (was +0.35, from +0.45) — the descent no longer
+  // reads as "more things"; the within-level time ramp does the work.
+  assert(Math.abs(depthScale(2, 0).rate - 1.0875) < 1e-9, `E: the per-level rate step is +0.0875 (depth 2 → ${depthScale(2, 0).rate})`);
   assert(spawnBatch(1.9) === 1 && spawnBatch(2.1) === 2 && spawnBatch(3.1) === 3 && spawnBatch(4.6) === 4 && spawnBatch(10) === 4,
     'E: the batch steps 1→2→3→4 at rate 2 / 3 / 4.5 — no 3× jump at any step');
   // R59.19: the PHASE SPINE — a 4-phase Warden (d10+) shifts at 3/4, 2/4,
@@ -1191,7 +1193,13 @@ function checkState(g) {
   // The game-over path line: every active world has a place-noun name
   // ("the Frost Hollow", not "the Frost" — FE R40 condition c). A world
   // added to `active` without a name lands here, not on a player's tombstone.
-  for (const w of CFG.themes.active) assert(typeof PLACE_NAMES[w] === 'string' && PLACE_NAMES[w].length > 0, `N: ${w} has a place-noun name`);
+  // b59.30: the one place-name table (CFG.themes.names, via placeName) —
+  // the portal signs, the depth toast, and the route line all read it, so
+  // every world must name itself there.
+  for (const w of CFG.themes.active) {
+    assert(typeof CFG.themes.names[w] === 'string' && CFG.themes.names[w].length > 0, `N: ${w} has a place-noun name (CFG.themes.names)`);
+    assert(placeName(w) === CFG.themes.names[w], `N: ${w} — placeName delegates to the ONE table (no second name table may exist)`);
+  }
   // R59.4 (device): "the enemies in undergrowth/bog are too small — you need
   // a global design-rule test to make sure enemies aren't too small, should
   // take into account their scale factor but also the actual size of the
@@ -1378,6 +1386,78 @@ function checkState(g) {
   for (const m of BG_MOTES) assert(Number.isFinite(m.z) && m.z <= 1.0 && m.z > 0,
     `T: BG_MOTE z ${m.z} in (0, 1.0] — the far band stays far, and parallax never moves a layer faster than the world`);
   console.log(`T parallax rule | ${CFG.themes.active.length} worlds × depth contract (far = faded+soft, floor = solid 1:1, nothing faster than the world) — all asserted`);
+}
+
+// Case U — COLOUR LEGIBILITY (b59.30, player device: "still sometimes the
+// player or enemy colour too hard to see against the background, or the
+// enemy colour too similar to the motes or player projectile colour").
+// The analytical guard: for every world, pairwise CIE76 ΔE (Lab) between
+// the OBJECT TYPES that must stay tellable apart at a glance —
+//   player vs background, Warden vs background, and every enemy kind vs
+//   background / player / projectile / pickup.
+// Enemy-vs-enemy is NOT checked (player: several enemies of similar colour
+// is fine) — only DIFFERENT object types. The floors sit above "just
+// perceptible" (ΔE~10) because colour is the first filter at phone scale,
+// before motion and shape get a vote.
+{
+  const hex2rgb = (h) => { const s = h.replace('#', ''); return [0, 1, 2].map((i) => parseInt(s.slice(i * 2, i * 2 + 2), 16)); };
+  const srgb2lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  const lab = (h) => {
+    const [r, g, b] = hex2rgb(h).map(srgb2lin);
+    let x = (r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047;
+    let y = r * 0.2126 + g * 0.7152 + b * 0.0722;
+    let z = (r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883;
+    const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+    x = f(x); y = f(y); z = f(z);
+    return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+  };
+  const dE = (a, b) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  const FLOOR = { playerVsBg: 25, wardenVsBg: 18, enemyVsBg: 12, enemyVsPlayer: 10, enemyVsProj: 10, enemyVsPickup: 10 };
+  // Documented exemption: INKWELL is ink-on-paper — a deliberate
+  // shape-carried world (render.js: "the cast differentiates by SHAPE, not
+  // colour — the paper is the backdrop"). Its enemy-vs-player /
+  // enemy-vs-proj / warden-vs-bg pairs are close by design: the player
+  // wears the world's only warm gold bloom, the Warden is the un-inked nib
+  // (paper-coloured fill) whose silhouette rides a dark ring, and the shot
+  // carries the player's gold glint (b59.30).
+  const EXEMPT = { inkwell: ['enemyVsPlayer', 'enemyVsProj', 'wardenVsBg'] };
+  const worst = [];
+  for (const w of CFG.themes.active) {
+    const skin = SKINS[w] || NEON_SKIN;
+    const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
+    const bg0 = tw.bg0 || CFG.palette.bg0;
+    const bg1 = tw.bg1 || CFG.palette.bg1;
+    const player = (skin.player && skin.player.body) || CFG.palette.player;
+    const enemies = {};
+    for (const k of ['mote', 'dart', 'husk', 'spitter']) {
+      const c = (skin.enemy && skin.enemy[k]) || CFG.creatures[k].color;
+      if (c) enemies[k] = c;
+    }
+    const warden = (skin.warden && skin.warden.spore) || CFG.creatures.warden.color;
+    const proj = skin.proj || CFG.palette.proj;
+    const pickup = skin.mote || CFG.palette.mote;
+    const exempt = EXEMPT[w] || [];
+    const pair = (cat, a, b) => {
+      if (exempt.includes(cat)) return;
+      const d = dE(a, b);
+      worst.push([d, `${w} ${cat} ${a} vs ${b}`]);
+      assert(d >= FLOOR[cat], `U: ${w} ${cat}: ΔE ${d.toFixed(1)} < ${FLOOR[cat]} (${a} vs ${b}) — object types must stay tellable apart at a glance`);
+    };
+    pair('playerVsBg', player, bg0);
+    pair('playerVsBg', player, bg1);
+    pair('wardenVsBg', warden, bg0);
+    pair('wardenVsBg', warden, bg1);
+    for (const k of Object.keys(enemies)) {
+      const c = enemies[k];
+      pair('enemyVsBg', c, bg0);
+      pair('enemyVsBg', c, bg1);
+      pair('enemyVsPlayer', c, player);
+      pair('enemyVsProj', c, proj);
+      pair('enemyVsPickup', c, pickup);
+    }
+  }
+  worst.sort((a, b) => a[0] - b[0]);
+  console.log(`U colour legibility | ${CFG.themes.active.length} worlds × cross-type ΔE floors (worst: ${worst[0][1]} = ${worst[0][0].toFixed(1)}) — all asserted`);
 }
 
 // Case P — the music bed (b55, R55 PLAYER FEEDBACK: "literally one single

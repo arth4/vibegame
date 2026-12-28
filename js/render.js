@@ -600,8 +600,13 @@ const SKINS = {
     // THE LIZARD — a gold reptile on sun-bleached sand.
     player: { body: '#ffc84d', core: '#fff0c0', heart: '#fff7e0', head: '#fffdf4' },
     // dark beetles on the light sand — the strongest threat contrast of the
-    // batch (the swarm is DARK, the world is BRIGHT).
-    enemy: { mote: '#5a4028', dart: '#6a4c30', husk: '#4c3420', spitter: '#64482c' },
+    // batch (the swarm is DARK, the world is BRIGHT). b59.30 (player,
+    // device): the beetles sank into the SHADOWED dune (bg0 #5f3d1c) —
+    // ΔE 5.5–10.9, invisible on device in the dark ground pockets. Lifted
+    // a step so every kind clears ΔE ≥ 12 from BOTH ground tones while
+    // staying the dark channel against the bright sand (bg1 ΔE 17–24).
+    // Case U now guards this floor analytically.
+    enemy: { mote: '#7a5a34', dart: '#8a683c', husk: '#8a5c30', spitter: '#82582e' },
     warden: { spore: '#e8c890', ring: '#2a1408', void: '#180a04' },
     // b51 FE fold: the pale cream pebble read as ground debris on the
     // sun-bleached sand (your shot vanishing against your own ground — a
@@ -689,7 +694,11 @@ const SKINS = {
     // the enemy channel. The pickup must never share this channel — R59.14.)
     enemy: { mote: '#c8e0e8', dart: '#d8ecf2', husk: '#a8c8d8', spitter: '#e0f0f8' },
     warden: { spore: '#8a92a8', ring: '#1c2030', void: '#12141c' },
-    proj: '#cfe8f0',
+    // b59.30 (player, device): the bolt sat INSIDE the enemy channel —
+    // ΔE 2.6–4.6 from the pale ice rain, so your shot vanished among your
+    // own threats. WARM LIGHTNING (warm = you, the wisp's gold channel):
+    // ΔE ≥ 27 from every rain kind. Case U now guards this floor.
+    proj: '#fff2c8',
     // R59.14 (device): "hard to tell the difference between enemies and
     // pickups — same colour and similar shape." The pickup was #e8f4f8 (the
     // palest cool blue in the file — the enemy's own colour) as a teardrop
@@ -6302,7 +6311,7 @@ export class Renderer {
         const pts = [[f * 1.15, 0], [f * 0.3, -f * 0.55], [-f * 0.85, -f * 0.38],
           [-f * 1.0, 0], [-f * 0.85, f * 0.38], [f * 0.3, f * 0.55]];
         fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, f * 0.16), edge, 0.9);
-        corePx(ctx, f * 0.35, -f * 0.1, f * 0.16, '#f2ecda', 0.9); // the page glint
+        corePx(ctx, f * 0.35, -f * 0.1, f * 0.16, '#ffd166', 0.9); // b59.30 (player, device): the page-white glint read as a 5th ink (the dart is the same ink). Now the player's bloom gold — the only warm thing in the ink world is yours.
         break; }
       // ---- candy: the wrapper ----
       case 'gummyShot': { // a flying wrapped candy: body + wrapper wings

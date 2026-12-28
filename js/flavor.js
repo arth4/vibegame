@@ -613,31 +613,13 @@ export function cardFlavor(theme, id) {
 // route you fell through; the gate labels (R57) wear the same names.
 // R58 player call (device): the "the " prefix is cut — as gate signs and
 // route entries the names read as PROPER places ("Open Water", "the Open
-// Water" read as a description). Content only — the sim tracks theme ids,
-// never these.
-export const PLACE_NAMES = {
-  neon: 'Neon Cave',
-  ember: 'Ember Deep',
-  frost: 'Frost Hollow',
-  abyss: 'Hadal',
-  inkwell: 'Study',
-  candy: 'Candyland',
-  starlight: 'Starlight',
-  circuit: 'Circuit',
-  ocean: 'Open Water',
-  garden: 'Undergrowth',
-  myth: 'Marble Temple',
-  pantry: 'Picnic',
-  numbers: 'Blackboard',
-  desert: 'Dune Sea',
-  microbe: 'Petri Dish',
-  space: 'Asteroid Belt',
-  storm: 'Tempest',
-  swamp: 'Bog',
-  crystal: 'Geode',
-  mecha: 'Foundry',
-};
+// Water" read as a description).
+// b59.30 (player, device): "why have two names for everything?
+// Consolidate." The table above was retired — CFG.themes.names (config.js)
+// is the ONE place-name table, and this is now a pure delegation into it.
+// The gate signs, the depth toast, and the route line can never diverge.
+import { CFG } from './config.js';
 
 export function placeName(theme) {
-  return PLACE_NAMES[theme] || theme;
+  return CFG.themes.names[theme] || theme;
 }

@@ -33,8 +33,13 @@ export function depthScale(depth, time) {
     // b59.27 (player, device): the 1→2 descent felt like a cliff. The
     // per-level rate step was +0.45 — halved to +0.35 here, and the batch
     // step below goes 1→2→3→4 instead of 1→3→4, so the descent lands as
-    // a 2× batch step at most, not a 3× one.
-    rate: 1 + (depth - 1) * 0.35 + t * 0.5,
+    // a 2× batch step at most, not a 3× one. b59.30 (player, device):
+    // "the increase in creatures per level is still too extreme — maybe
+    // quarter it." The DEPTH term is quartered again: 0.35 → 0.0875. The
+    // per-level step now shortens the interval by ~8% and only nudges the
+    // batch dial — the arrival ramp within a level (the t*0.5 time term)
+    // does the real work, so a descent no longer reads as "more things".
+    rate: 1 + (depth - 1) * 0.0875 + t * 0.5,
   };
 }
 
