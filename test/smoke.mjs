@@ -415,7 +415,7 @@ function checkState(g) {
     assert(w3.phase === 0, `E: a 1-phase Warden never shifts (${w3.phase})`);
     // R59.19 (QA backfill): the REAL phase plan from director.js — not a
     // re-implemented copy. The depth → phase-count boundary table:
-    for (const [d, pc] of [[3, 1], [4, 2], [6, 2], [7, 3], [9, 3], [10, 4]]) {
+    for (const [d, pc] of [[1, 1], [2, 2], [3, 2], [6, 2], [7, 3], [9, 3], [10, 4]]) { // b59.42: the 2nd Warden (d2) already earns phase 1 — d1 alone stays the pure gate
       const plan = wardenPhasePlan(d);
       assert(plan.count === pc, `E: depth ${d} → ${pc} HP phase(s) (got ${plan.count})`);
     }
@@ -3657,6 +3657,30 @@ function checkState(g) {
     const hp3 = p.hp;
     step();
     assert(Math.abs((p.hp - hp3) - 6) < 0.5, `Y: sap/blood debt — below half HP, the mote mends double (${(p.hp - hp3).toFixed(1)} HP)`);
+    // b59.42: a mote mends by its WORTH — one big mote carries what the old
+    // spray's N motes carried, so the heal scales with the value.
+    delete g.apexChosen['leech'];
+    p.stats.moteHeal = 3;
+    p.hp = 500;
+    g.motes.length = 0;
+    g.motes.push(makeMote(p.x, p.y, 8));
+    const hp4 = p.hp;
+    step();
+    assert(Math.abs((p.hp - hp4) - 24) < 0.5, `Y: sap/worth — three levels × an 8-worth mote mend ${(p.hp - hp4).toFixed(1)} HP (the per-kill total survives the single-mote fold)`);
+  }
+
+  // --- b59.42: ONE mote per kill, carrying the full worth ---------------
+  {
+    gx();
+    g.motes.length = 0;
+    const husk = makeEnemy('husk', p.x + 400, p.y + 300, 1);
+    g.enemies.push(husk);
+    g.update(1 / 60); // let it settle into the sim, then kill it
+    g.motes.length = 0;
+    g.damageEnemy(husk, 1e9);
+    assert(g.motes.length === 1, `Y: single-mote — one kill drops exactly ONE mote (got ${g.motes.length})`);
+    assert(g.motes[0].value === CFG.creatures.husk.xp, `Y: single-mote — it carries the enemy's full worth (${g.motes[0].value} = husk xp)`);
+    assert(!g.motes[0].relight, 'Y: single-mote — it is a NORMAL mote (no relight paint)');
   }
 
   checkState(g);

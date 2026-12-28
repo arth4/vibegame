@@ -993,10 +993,11 @@ export class Game {
       if (dropped < cap) {
         const n = dropped < cap - 20 ? 2 : 1;
         for (let i = 0; i < n && dropped < cap; i++) {
-          // R41: these are the re-light field — the Warden's death lights
-          // the cave (they already carry the +1 glow every mote does; the
-          // flag is render-only, so the field reads HOTTER than XP motes).
-          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 7, color: CFG.palette.mote, bob: rand(0, TAU), relight: true }); // R59.4 (device): "the motes are too small" — 5 → 7
+          // b59.42 (player): the dissolve is NORMAL motes now — the white
+          // "relight" look read as "what is that?", and picking one up felt
+          // like nothing happened. Same value (2), same glow feed, same cap
+          // — only the special paint is gone.
+          this.motes.push({ x: e.x, y: e.y, vx: rand(-50, 50), vy: rand(-50, 50), value: 2, radius: 6, color: CFG.palette.mote, bob: rand(0, TAU) });
           dropped++;
         }
       }
@@ -1270,6 +1271,14 @@ export class Game {
           let kb = pl.stats.knockback;
           if (this.apexChosen.repulse === 'bulldoze' && e.kind === 'husk') kb *= 2;
           if (this.apexChosen.repulse === 'riot' && pl.riotT > 0) kb *= 3;
+          // b59.42 (player: "kill the creatures current momentum before
+          // applying the push"): the push was additive while the creature
+          // kept walking back, so at low levels it was eaten. Now a landed
+          // push FLINCHES the target for a beat — its AI stops running
+          // (the stunT gate below the knockback lunge) while the lunge
+          // flies out, so the shove lands unopposed. 0.06s reads as a
+          // flinch, not a lock.
+          e.stunT = Math.max(e.stunT || 0, 0.06);
           const d = Math.hypot(dx, dy) || 1;
           e.kbx += (dx / d) * kb; e.kby += (dy / d) * kb;
           if (this.apexChosen.repulse === 'skitter' && this.arena) {
@@ -2149,14 +2158,14 @@ export class Game {
   }
 
   dropMotes(e) {
+    // b59.42 (player): ONE mote per kill, carrying the enemy's full worth —
+    // the old spray (one mote per XP point, up to 28) read as clutter, and
+    // the value travels in the mote now, not its count.
     const xp = Math.max(1, Math.round(e.xp * (1 + (this.depth - 1) * CFG.xp.depthXpScale)));
-    const n = Math.min(28, xp);
-    for (let i = 0; i < n; i++) {
-      const a = rand(0, TAU);
-      const r = rand(0, 14);
-      const m = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: rand(-30, 30), vy: rand(-30, 30), value: 1, radius: 6, color: CFG.palette.mote, bob: rand(0, TAU) }; // R59.4 (device): "the motes are too small" — 4 → 6
-      this.motes.push(m);
-    }
+    const a = rand(0, TAU);
+    const r = rand(0, 10);
+    const m = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: rand(-20, 20), vy: rand(-20, 20), value: xp, radius: 6, color: CFG.palette.mote, bob: rand(0, TAU) }; // R59.4 (device): "the motes are too small" — 4 → 6
+    this.motes.push(m);
   }
 
   checkLevel() {

@@ -892,7 +892,7 @@ export const CFG = {
     // thresholds are 3/4, 2/4, 1/4 — EXACTLY the existing 75/50/25 beat
     // marks, so the cosmetic beat and the shift land together.
     phases: {
-      count: [[3, 1], [6, 2], [9, 3], [1e9, 4]], // depth → number of HP phases
+      count: [[1, 1], [6, 2], [9, 3], [1e9, 4]], // depth → number of HP phases — b59.42 (player: "let's have the wardens be phase 0 and 1 starting at the 2nd warden"): d1 stays the pure learnable gate (the b59.15 contract), every fight from the 2nd Warden on crosses a threshold (50%) and EARNS the world signature + the phase-1 room-verbs
       // rest = the shift breath (FE b59.19: tapered — a full 0.9s free
       // window right before the desperate phase would undercut "no mercy
       // left"; the exhale stays, the finale lands hot).

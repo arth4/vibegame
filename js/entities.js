@@ -2167,7 +2167,10 @@ export function updateMote(m, game, dt) {
     // b59.41 Sap: the mote is also MEND — the light you walk to is the
     // light that knits you (the lifesteal rework: heal off the light, not
     // off the damage). A tiny green tick marks the heal when it lands.
-    const mh = game.moteHealValue();
+    // b59.42: a mote mends by its WORTH — the single-mote economy means one
+    // big mote carries what the old spray's N motes carried, so the heal
+    // scales with the value (Sap's per-kill total is unchanged by the fold).
+    const mh = game.moteHealValue() * m.value;
     if (mh > 0 && p.hp > 0 && p.hp < p.maxHp) {
       p.hp = Math.min(p.maxHp, p.hp + mh);
       spawnParticle(game, p.x, p.y, '#7dffa8', 2, 40, 0.35);

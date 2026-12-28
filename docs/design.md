@@ -26,7 +26,9 @@ skill still matters (kiting, saving the dash, baiting packs).
 
 ## Loop
 1. Wave director spawns creatures from the edges, scaling with time ("depth").
-2. Kills drop light-motes → magnet pulls them in → level up.
+2. Kills drop ONE light-mote carrying the kill's full worth (b59.42,
+   player — the old one-mote-per-XP-point spray read as clutter) → magnet
+   pulls it in → level up.
 3. On level up: the world freezes; pick 1 of 3 **mutations**.
 4. **Portal acts** (R39): each act is 90 s long and ends on a **Warden** at
    the 90s mark. The cave falls quiet while the Warden lives; when it dies
@@ -195,8 +197,11 @@ skill still matters (kiting, saving the dash, baiting packs).
   different at different depth levels (getting harder), with different
   phases depending on health left; late wardens have more phases to pick
   from and are more powerful"): the fight is split into HP bands — the
-  deeper you go, the MORE bands (d1-3: one, the learnable first gate;
-  d4-6: two; d7-9: three; d10+: four). Each band threshold the Warden
+  deeper you go, the MORE bands (d1: one, the learnable first gate;
+  d2-6: two — b59.42, player: "the wardens be phase 0 and 1 starting at the
+   2nd warden", so every fight after the first crosses a threshold (50%)
+   and EARNS the world signature + the phase-1 room-verbs; d7-9: three;
+   d10+: four). Each band threshold the Warden
   crosses (for a 4-phase Warden: 75/50/25 — the existing beat marks)
   drops it into a hotter phase: the between-verb tempo tightens
   (×0.85 / ×0.72 / ×0.58), its damage and speed step up off the fight's
@@ -298,8 +303,9 @@ skill still matters (kiting, saving the dash, baiting packs).
   Dash burns 20 (FE b48: 30 ejected a stashed player out of BRIGHT —
   spending from the bank now keeps you lit). The Warden's death re-lights
   the cave for free (the
-  clearField motes already carry the +1 glow every mote does; they render
-  hotter) — the climax pays in the game's own currency.
+  clearField motes already carry the +1 glow every mote does, at double
+  value; b59.42: rendered as NORMAL motes now — the white relight paint
+   read as "what is that?") — the climax pays in the game's own currency.
 - **Run texture** (R40/41): a world never repeats the depth after next
   (A-B-A reads as a loop, not a descent), and Frost never follows Neon
   (both cool-dark caves read as the same place side by side).
@@ -442,7 +448,8 @@ skill still matters (kiting, saving the dash, baiting packs).
   are retired.
 - **Mutations** (38): the core stat lanes (damage, fire rate,
   +projectile, pierce, projectile size, max HP, Sap (b59.41: +1 HP per
-   MOTE collected, per level — the rework of the old lifesteal, which the
+   MOTE collected, per level, × the mote's worth — b59.42's single-mote
+   fold keeps the per-kill total; the rework of the old lifesteal, which the
    device called "way too powerful"; apexes: Drain +2/mote, Thirst ×4 at
    empty, Blood Debt ×2 below half), crit, homing
   bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow

@@ -125,8 +125,8 @@ export const MUTATIONS = [
     // the card pays for the same walking the run already demands, and a
     // shot that misses heals nothing.
     id: 'leech', name: 'Sap', icon: '⌬', max: 10, tint: '#d0fbb6', hue: 214,
-    desc: 'Motes you collect heal you: +1 HP each.',
-    up: '+1 HP per mote per level.',
+    desc: 'Motes you collect heal you: +1 HP each, by the mote\'s worth.',
+    up: '+1 HP per mote per level, by the mote\'s worth.',
     apply: (g) => { g.player.stats.moteHeal += 1; },
     apex: [
       { id: 'drain', name: 'Drain', desc: '+2 HP per collected mote.', apply: (g) => { g.player.stats.moteHeal += 2; } },
