@@ -954,9 +954,10 @@ export const CFG = {
     // phone (~11px), and a plainly-two read in the narrow worlds. tint:
     // b59.33 PLAYER CALL — the echo BODY is now the same warm-gold as the main
     // (no tint; the 112 gap says "two", not the colour). `tint` survives ONLY
-    // as the echo's EVENT identity: the mint death-shatter + pick beat
-    // (game.js/mutations.js) and the HUD echo bar — the "that's the echo, not
-    // you" channel, never the body itself.
+    // as the echo's EVENT identity: the mint death-shatter burst + the screen
+    // flash + the pick beat (game.js/mutations.js) — event identity, never the
+    // body itself and never a HUD channel (b59.33: the HP bar is two RED
+    // halves — equally real; the old mint echo bar is gone).
     simulacrum: { offset: 112, tint: '#b8fbc6' },
     shatters: 3,          // Remembered: shatters per run
     shatterGlow: 20,      // Remembered: minimum drive to shatter (not die)

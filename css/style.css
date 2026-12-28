@@ -68,8 +68,10 @@ html, body {
 /* b59.33 Simulacrum (PLAYER CALL): the HP bar splits in TWO — the left half
    is the LEFT body's pool, the right half the RIGHT body's. Both the same red
    (equally real — no "real" vs "echo"); the wounded half flashes white
-   (.hurt). No second body: the right half is .hidden and the left half takes
-   the whole bar (exactly the old single-bar look). b57: HP is red, always. */
+   (b59.35: the flash color is set inline per frame in ui.js — a .hurt class
+   lost to the inline write and the readout was dead). No second body: the
+   right half is .hidden and the left half takes the whole bar (exactly the
+   old single-bar look). b57: HP is red, always. */
 .hpbar {
   display: flex; gap: max(2px, calc(3px * var(--us, 1)));
   width: max(80px, calc(240px * var(--us, 1))); height: max(8px, calc(16px * var(--us, 1)));
@@ -82,7 +84,6 @@ html, body {
   overflow: hidden;
 }
 .hplfill, .hprfill { height: 100%; width: 100%; background: var(--red); transition: width 0.1s linear; }
-.hplfill.hurt, .hprfill.hurt { background: #ffffff; }
 .hpltext, .hprtext {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: flex-end;
@@ -381,7 +382,10 @@ body.small .keys { display: none; }            /* no keyboard on touch */
      0deg          — ready: the ring is empty, the faint static border IS
                      the ready state. */
 .dash-btn {
-  position: fixed; right: calc(10px * var(--us, 1)); bottom: calc(26px * var(--us, 1)); width: max(48px, calc(84px * var(--us, 1))); height: max(48px, calc(84px * var(--us, 1))); border-radius: 50%;
+  /* b59.35 FE P1: the offsets carry the ring's own 9px reach, so the full
+     circle stays ON screen at phone scale (at us≈0.33 the old 10px offset
+     left ~6px of the ring off-screen and the "full ring" read as a broken C). */
+  position: fixed; right: calc(10px * var(--us, 1) + 9px); bottom: calc(26px * var(--us, 1) + 9px); width: max(48px, calc(84px * var(--us, 1))); height: max(48px, calc(84px * var(--us, 1))); border-radius: 50%;
   display: block; z-index: 20;
   border: 2px solid rgba(95,215,255,0.16); background: transparent;
   pointer-events: none;
@@ -395,6 +399,13 @@ body.small .keys { display: none; }            /* no keyboard on touch */
   pointer-events: none;
 }
 .dash-btn.chain { --arc-color: rgba(255,209,102,0.95); }
+/* b59.35 FE P2: the ready beat — one ~200 ms warm-gold pulse the moment the
+   ring hits 0 (set in ui.js updateDash on the not-ready → ready crossing). */
+.dash-btn.ready-pulse { animation: dashReadyPulse 0.2s ease-out; }
+@keyframes dashReadyPulse {
+  0%   { border-color: rgba(255,209,102,0.95); box-shadow: 0 0 18px rgba(255,209,102,0.45); }
+  100% { border-color: rgba(95,215,255,0.16); box-shadow: none; }
+}
 .dash-btn.active { border-color: rgba(95,215,255,0.85); box-shadow: 0 0 22px rgba(95,215,255,0.35); }
 
 /* The title is taller than a LANDSCAPE phone's short band (playtest: the

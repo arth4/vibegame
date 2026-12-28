@@ -393,13 +393,18 @@ skill still matters (kiting, saving the dash, baiting packs).
     normally during the window (skipping it costs nothing — the card is
     never worse than not having it); chaining it restarts the cooldown. One
     follow-up per dash (the window opens when the burst ends; the chain
-    consumes it — no infinite chaining). It's a full dash (i-frames, wake,
-    seismic, flare, nova, bomb all inherited) and works with both Simulacrum
-    bodies. HUD (b59.34, player — no labeled PHASE bar): the dash pad itself
-    wears a ring that TICKS DOWN — full the moment a dash lands, burning to
-    empty; warm gold while the window is open (the ring is the 1.0 s
-    deadline of the free dash), cyan for the normal cooldown, empty when
-    ready, so the free dash reads at a glance.
+    consumes it — no infinite chaining). Chaining needs a FRESH press — a
+    held key or a single tap never auto-chains (b59.35, QA MAJOR: one 180 ms
+    touch tap would otherwise double-dash at 60/90/120 Hz). It's a full dash
+    (i-frames, wake, seismic, flare, nova, bomb all inherited) and works with
+    both Simulacrum bodies; the window also clears if the body that armed it
+    falls (no inherited free chain on promotion). HUD (b59.34/35, player —
+    no labeled PHASE bar): the dash pad itself wears a ring that TICKS DOWN —
+    full the moment a dash lands, burning to empty; warm gold while the
+    window is open (the ring is the 1.0 s deadline of the free dash), cyan
+    for the normal cooldown, empty when ready — and the moment the ring
+    empties the pad does a one-beat warm-gold pulse, so "ready" is a signal,
+    not an absence (b59.35 FE).
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; the pad's arc ring shows the cooldown ticking down), pause
   button; the game targets any screen size and zooms out on small ones.

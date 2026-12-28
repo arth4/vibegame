@@ -193,13 +193,21 @@ the index past the end.
   (the standard `dashCd = dashCdMax`) — one follow-up per dash, no infinite
   chaining. The cooldown ticks normally during the window (skipping the
   follow-up costs nothing — the card is never worse than not having it).
+  Chaining needs a FRESH press (b59.35, QA MAJOR): the trigger is edge-
+  gated, so a held Space/Shift or a single 180 ms touch tap never auto-
+  chains — one tap is one dash, and the free second phase is a CHOICE made
+  inside the gold window. If the body that armed the window falls, the
+  window clears with it (no inherited free chain on promotion, b59.35 QA).
   It is a full dash (i-frames, wake, seismic, flare, nova, bomb all
-  inherited) and works with both Simulacrum bodies. HUD (b59.34, player —
+  inherited) and works with both Simulacrum bodies. HUD (b59.34/35, player —
   the labeled PHASE bar is gone): the dash pad itself wears a ring that
   TICKS DOWN — full the moment a dash lands, burning to empty; warm gold
   (`.dash-btn.chain`) while the window is open (the ring is the 1.0 s
   deadline of the free dash), cyan for the normal cooldown, empty when
-  ready — so the free dash reads at a glance.
+  ready — and the moment the ring empties the pad does a one-beat warm-gold
+  pulse (`.ready-pulse`, b59.35 FE), so "ready" is a signal, not an
+  absence. The pad's offsets carry the ring's 9 px reach so the full circle
+  stays on screen at phone scale (b59.35 FE P1).
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives

@@ -68,7 +68,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.34</div>
+      <div class="build-tag">b59.35</div>
     </div>
   </div>
 
@@ -195,14 +195,15 @@ export function createUI(root, game) {
     el.hplfill.style.width = (mFrac * 100) + '%';
     // Absent (shattered) reads steel, not alarm red (R37 QA M2). b57 device
     // call: HP is ALWAYS red — the low-HP signal moved to the screen-edge pulse.
-    el.hplfill.style.background = p.absentT > 0 ? '#5b6b8c' : '#ff5252';
-    el.hplfill.classList.toggle('hurt', p.hurtT > 0);
+    // b59.35 QA MAJOR: the wounded-half white flash lives in the inline color —
+    // the old `.hurt` class lost to this per-frame inline write, and the
+    // "which half paid" readout never actually showed.
+    el.hplfill.style.background = p.absentT > 0 ? '#5b6b8c' : (p.hurtT > 0 ? '#ffffff' : '#ff5252');
     el.hpltext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
     if (split) {
       show(el.hpr, true);
       el.hprfill.style.width = (Math.max(0, ec.hp / ec.maxHp) * 100) + '%';
-      el.hprfill.style.background = '#ff5252';
-      el.hprfill.classList.toggle('hurt', ec.hurtT > 0);
+      el.hprfill.style.background = ec.hurtT > 0 ? '#ffffff' : '#ff5252';
       el.hprtext.textContent = `${Math.ceil(Math.max(0, ec.hp))}/${ec.maxHp}`;
     } else show(el.hpr, false);
     // GLOW bar (R37, R48): the core resource has a readout, and the bar is
@@ -243,6 +244,7 @@ export function createUI(root, game) {
     if (showBoss) el.bossfill.style.width = (Math.max(0, w.hp / w.maxHp) * 100) + '%';
   }
 
+  let dashPrevReady = true; // b59.35: the ready-pulse fires on the crossing, not every frame
   function updateDash() {
     const p = game.player;
     const pad = el.dashbtn;
@@ -259,6 +261,16 @@ export function createUI(root, game) {
       : (Math.max(0, p.dashCd) / p.stats.dashCdMax) * 360;
     pad.classList.toggle('chain', chain);
     pad.style.setProperty('--arc', deg.toFixed(0));
+    // b59.35 FE P2: "ready" is a signal, not an absence — the moment the ring
+    // hits 0, the pad's border does one ~200 ms warm-gold pulse, so "empty"
+    // is felt instead of deduced ("is dash broken?").
+    const ready = !chain && p.dashCd <= 0;
+    if (ready && !dashPrevReady) {
+      pad.classList.remove('ready-pulse');
+      void pad.offsetWidth; // restart the animation on back-to-back ready beats
+      pad.classList.add('ready-pulse');
+    }
+    dashPrevReady = ready;
   }
 
   function setMuted(m) { el.muteTag.classList.toggle('hidden', !m); }

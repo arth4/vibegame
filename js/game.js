@@ -549,9 +549,16 @@ export class Game {
     if (moving) { const l = Math.hypot(mx, my); mx /= l; my /= l; }
 
     // Dash trigger
+    // b59.35 QA MAJOR: the CHAIN dash needs a FRESH press (an edge), not a
+    // held key — a single 180 ms touch tap holds input.dash through the whole
+    // burst, and a held Space/Shift would otherwise auto-fire the free second
+    // dash (one tap = a double). The normal dash keeps the base level
+    // behavior (dash on ready while the key is down).
+    const dashEdge = inp.dash && !this.dashHeld;
+    this.dashHeld = inp.dash;
     // b59.33 Afterstep: the follow-up dash (dashChainT > 0) is allowed even
     // while the normal cooldown still runs — that IS the free second phase.
-    const chainReady = p.dashChainT > 0;
+    const chainReady = p.dashChainT > 0 && dashEdge;
     if (inp.dash && (p.dashCd <= 0 || chainReady) && !p.dashActive) {
       p.dashActive = true;
       p.dashT = CFG.dash.time;
@@ -1964,6 +1971,10 @@ export class Game {
         p.x = ec.x; p.y = ec.y;
         p.hp = ec.hp; p.maxHp = ec.maxHp;
         p.invuln = CFG.player.invuln; // a re-forming beat — the killer that dropped the main can't double-tap the survivor
+        // b59.35 QA MINOR: the window belonged to the body that armed it —
+        // that body fell. The survivor starts clean (the re-forming i-frame
+        // beat already is the escape); no inherited free chain.
+        p.dashChainT = 0; p.dashChainPending = false;
         p.echo = null;
         return;
       }
