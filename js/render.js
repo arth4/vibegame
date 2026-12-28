@@ -3185,7 +3185,9 @@ export class Renderer {
 
     // b53: the streak readout moved to the HUD (BEACON ×N label) — the ring
     // shared the Warden's hazard-ring shape (FE b50 first-class finding).
-    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / CFG.glow.max);
+    // b59.31: the meter's fullness is measured against the CAP (the Bank
+    // apex grows it), and the OVERDRIVE flag is the sim's own verdict.
+    this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive);
 
     for (const pt of g.particles) {
       if (!vis(pt.x, pt.y)) continue;
@@ -3207,7 +3209,7 @@ export class Renderer {
     // Glow: as your light fails, the dark closes in — meter feedback, not a
     // state (R48: the dim breathing is gone with the dim; the fade is a
     // smooth function of the fuel, visible and proportional).
-    const gf = g.glow / CFG.glow.max;
+    const gf = g.glow / g.glowCap(); // b59.31: Bank apex grows the cap
     if (gf < 1) {
       const va = (1 - gf) * 0.65;
       const grad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.15 + 0.3 * gf), W / 2, H / 2, Math.max(W, H) * 0.72);
@@ -4264,7 +4266,7 @@ export class Renderer {
     ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
   }
 
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1) {
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, odOn = false) {
     if (p.absentT > 0) return; // Remembered: the shattered worm doesn't exist
     const ctx = this.ctx;
     const S = this.ss; // world->screen scale
@@ -4278,7 +4280,7 @@ export class Renderer {
     // Bar = player = +20% reads as one system with no word for the resource.
     // (No ring: b53 retired rings from the protagonist — rings are the
     // Warden's threat vocabulary. A bloom, not a circle.)
-    const od = glowFrac >= CFG.glow.overdriveAt / CFG.glow.max;
+    const od = odOn; // b59.31: the sim's own verdict (a Bank-cap meter can sit "full-ish" below the old ratio)
     const odC = '#fff3c4'; // the bar's OVERDRIVE colour — the shared visual
     const odPulse = od ? 1 + 0.10 * Math.sin(this.bgTime * 6) : 1;
     // (R48: the dim recede — the dark-steel ghost blend, the gutter flicker —

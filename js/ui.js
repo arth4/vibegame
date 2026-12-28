@@ -69,8 +69,8 @@ export function createUI(root, game) {
   </div>
 
   <div id="levelup" class="overlay hidden">
-    <h2>EVOLVE</h2>
-    <p class="lsub">choose a mutation <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span></p>
+    <h2 id="lv-title">EVOLVE</h2>
+    <p class="lsub" id="lv-sub">choose a mutation <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span></p>
     <div class="cards"></div>
   </div>
 
@@ -105,6 +105,7 @@ export function createUI(root, game) {
     title: q('#title'), titleBest: q('.tb'),
     glowfill: q('.glowfill'), glowtext: q('.glowtext'), odtag: q('.odtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
+    lvTitle: q('#lv-title'), lvSub: q('#lv-sub'),
     deepchoice: q('#deepchoice'), deepcards: q('.deepcards'),
     gameover: q('#gameover'), goTitle: q('#go-title'), goCause: q('#go-cause'), goDims: q('#go-dims'), goPath: q('#go-path'), stats: q('.stats'),
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
@@ -147,13 +148,13 @@ export function createUI(root, game) {
     const m = game.mode;
     if (m === lastMode) return;
     lastMode = m;
-    const inRun = m === 'playing' || m === 'paused' || m === 'levelup' || m === 'deepchoice';
+    const inRun = m === 'playing' || m === 'paused' || m === 'levelup' || m === 'deepchoice' || m === 'apex';
     show(el.hud, inRun);
     show(el.dash, m === 'playing');
     show(el.pauseBtn, m === 'playing' || m === 'paused');
     show(el.title, m === 'title');
     show(el.pause, m === 'paused');
-    show(el.levelup, m === 'levelup');
+    show(el.levelup, m === 'levelup' || m === 'apex'); // the apex branch reuses the EVOLVE frame
     show(el.deepchoice, m === 'deepchoice');
     show(el.gameover, m === 'gameover');
     // The hold itself is set synchronously in game.start() (main.js); here
@@ -182,7 +183,7 @@ export function createUI(root, game) {
     // the meter — gold when OVERDRIVE (60+), plain below. No dim state exists
     // to bind to (R48: the pale dim fill + the DIM/RELIGHTED tags are gone;
     // the tag now names the bonus, not a penalty).
-    const gf = Math.max(0, game.glow / CFG.glow.max);
+    const gf = Math.max(0, game.glow / game.glowCap()); // b59.31: Bank apex grows the cap
     el.glowfill.style.width = (gf * 100) + '%';
     el.glowtext.textContent = String(Math.ceil(game.glow));
     el.glowfill.classList.toggle('overdrive', game.overdrive);
@@ -240,16 +241,20 @@ export function createUI(root, game) {
   }
 
   function showLevelUp(options) {
+    // b59.31 (player): the body text is UNIVERSAL and mechanical — the
+    // themed NAME is the only per-world bit (R41), the world's vocabulary
+    // (neon has no table — the base name IS neon's word for it).
+    el.lvTitle.textContent = 'EVOLVE';
+    el.lvSub.innerHTML = 'choose a mutation <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span>';
     el.cards.innerHTML = '';
     options.forEach((m, i) => {
       const taken = game.mutCount[m.id] || 0;
-      // Per-world card names (R41): same effect, the world's vocabulary
-      // (neon has no table — the base name IS neon's word for it).
       const fl = cardFlavor(game.theme, m.id);
-      // b59.28 (player: "for improvement cards state the improvement, don't
-      // need to restate the effect"): a repeat pick shows WHAT CHANGES at
-      // this level, not the effect again. First pick keeps the themed line.
-      const desc = (taken > 0 && m.up) ? m.up : (fl ? fl.desc : m.desc);
+      // A repeat pick shows WHAT CHANGES at this level, not the effect
+      // again (b59.28). The 10th pick shows the branch itself.
+      const desc = taken === 9 && m.max === 10
+        ? 'LEVEL 10 — choose its final form.'
+        : (taken > 0 && m.up) ? m.up : m.desc;
       const card = document.createElement('button');
       card.className = 'card';
       card.innerHTML = `
@@ -259,6 +264,27 @@ export function createUI(root, game) {
         <div class="card-key">${i + 1}</div>`;
       card.addEventListener('click', () => game.chooseMutation(i));
       el.cards.appendChild(card);
+    });
+  }
+
+  // b59.31 (player): the Level-10 branch. The card sat at level 9; its three
+  // mutually-exclusive APEX upgrades are the choice. One pick, the card is
+  // maxed for the run.
+  function showApex(card) {
+    const fl = cardFlavor(game.theme, card.id);
+    el.lvTitle.textContent = 'ASCEND';
+    el.lvSub.innerHTML = `your <b>${fl ? fl.name : card.name}</b> reaches its apex — choose its final form <span class="keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3]</span>`;
+    el.cards.innerHTML = '';
+    card.apex.forEach((a, i) => {
+      const node = document.createElement('button');
+      node.className = 'card';
+      node.innerHTML = `
+        <div class="card-icon">${a.icon || card.icon}</div>
+        <div class="card-name">${a.name} <span class="lvbadge">APEX</span></div>
+        <div class="card-desc">${a.desc}</div>
+        <div class="card-key">${i + 1}</div>`;
+      node.addEventListener('click', () => game.chooseApex(i));
+      el.cards.appendChild(node);
     });
   }
 
@@ -288,6 +314,13 @@ export function createUI(root, game) {
     if (e.code === 'Digit1') game.chooseMutation(0);
     else if (e.code === 'Digit2') game.chooseMutation(1);
     else if (e.code === 'Digit3') game.chooseMutation(2);
+  });
+  // number keys pick an apex (the Level-10 branch)
+  window.addEventListener('keydown', (e) => {
+    if (game.mode !== 'apex' || e.repeat) return;
+    if (e.code === 'Digit1') game.chooseApex(0);
+    else if (e.code === 'Digit2') game.chooseApex(1);
+    else if (e.code === 'Digit3') game.chooseApex(2);
   });
   // number keys answer the deep (4 = decline)
   window.addEventListener('keydown', (e) => {
@@ -363,6 +396,7 @@ export function createUI(root, game) {
     });
   }
   game.on('deepchoice', showDeepChoice);
+  game.on('apex', showApex); // b59.31: the Level-10 branch
 
   game.on('levelup', showLevelUp);
   // Portal acts (R39): depth advances through the portal, not the old 90s
