@@ -346,6 +346,21 @@ body.touch .hint-keys { display: none; }
   line-height: 1.5; color: var(--muted);
   min-height: max(36px, calc(81px * var(--us, 1)));   /* 1.5× of 54, floored at 2 lines so cards stay even */
 }
+/* b59.66 (device: "still scrollbars on depth cards"): the card screens
+   (EVOLVE / THE DEEP OFFERS / ASCEND) were TALLER than the phone's
+   landscape band — worst case ~309px of content vs ~300–320px of
+   viewport (a 116-char desc at 18px/line on a 91px column is 9 lines
+   alone), so the overlay's overflow-y scrolled. On touch devices the
+   cards compress vertically so the whole screen FITS: tighter padding
+   (the wider desc column also drops a line off long descs), a smaller
+   icon, a tighter inner gap, 1.35 desc leading, no desc min-height,
+   smaller title. PC keeps the roomy b33 cards untouched. Legibility
+   floors survive: name 12px, desc 12px. */
+body.touch .card { padding: calc(16px * var(--us, 1)) calc(14px * var(--us, 1)) calc(12px * var(--us, 1)); gap: calc(9px * var(--us, 1)); }
+body.touch .card-icon { font-size: max(14px, calc(44px * var(--us, 1))); }
+body.touch .card-desc { line-height: 1.35; min-height: 0; }
+body.touch .cards { gap: calc(16px * var(--us, 1)); margin-top: calc(10px * var(--us, 1)); }
+body.touch #levelup h2, body.touch #deepchoice h2 { font-size: max(14px, calc(34px * var(--us, 1))); }
 /* THE DEEP OFFERS (R37): the decline slot reads as a non-choice, not a
    dimmed card — the three offers stay warm, the refusal stays steel. */
 .card.decline .card-icon, .card.decline .card-name { color: var(--muted); text-shadow: none; }
