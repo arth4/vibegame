@@ -2538,10 +2538,13 @@ function checkState(g) {
     p.invuln = 0; p.hurtChain = 0;
     const hp0 = p.hp; // the player STAYS at the centre (inside the ball)
     g.update(1 / 60);
-    assert(w.state === 'ballLoop', `S: the loop is the tell — no marker, the shark IS the announcement (${w.state})`);
+    assert(w.state === 'ballLoop', `S: the loop is the tell — the shark stirs the school (b59.46: the locked spot is drawn at the centre, render-only) (${w.state})`);
     let guard = 0;
     while (w.state === 'ballLoop' && guard++ < 70) g.update(1 / 60);
     assert(w.state === 'ballClose', `S: the loop resolves into the closing ring (${w.state})`);
+    // b59.46: the drawn lock mark is at ballX/ballY — the sim must honour
+    // the mark it draws (a drifting centre would make the tell a lie).
+    assert(w.ballX === p.x && w.ballY === p.y, 'S: the centre never re-centers — the drawn mark is the truth');
     const inRing = g.enemies.filter((e) => e.ball && !e.dead).length;
     assert(inRing >= 8, `S: the shoal turns — the field's own sardines join the ring (${inRing} of 10)`);
     // QA MAJOR regression: the join frame is a SWIM, not a teleport. The
@@ -3380,6 +3383,7 @@ function checkState(g) {
     const w = boss(px - 400, py, 2);
     w.state = 'gazeLock'; w.stateT = 0.01; // expired in frame one: the bolt flies this step
     w.gazeAng = 0; // aimed at the player
+    w.gazeX = px; w.gazeY = py; // b59.46: the locked point (the roll sets it; the marker is drawn there)
     step();
     const bolt = g.enemyProjectiles.find((q) => q.gaze);
     assert(bolt && Math.abs(bolt.dmg - w.dmg * gz.dmgMul) < 0.01, `X: gaze — the bolt rides the tier × ${gz.dmgMul} (${bolt && bolt.dmg.toFixed(1)})`);

@@ -467,7 +467,11 @@ function updateWarden(e, game, dt, ang) {
           // b59.26 (FE act): THE BALL CLOSES — a closing boundary made of
           // bodies. The centre locks ONCE, at the tell, on where the
           // player WAS — it never re-centers (a ring that follows is a
-          // gotcha). The tell IS the Warden: the shark's loop, no marker.
+          // gotcha). b59.46 (device fold): the "shark IS the announcement,
+          // no marker" tell failed on device ("no telegraph, it just spun
+          // around me — stand still?") — the locked spot is now DRAWN
+          // (the danger ring at the final close radius, render.js) and the
+          // tell has the standard telegraph voice.
           const b = CFG.warden.acts.ball;
           e.state = 'ballLoop';
           e.stateT = b.loop;
@@ -476,6 +480,7 @@ function updateWarden(e, game, dt, ang) {
           e.loopT = 0;
           e.loopR0 = Math.max(60, Math.hypot(e.x - p.x, e.y - p.y)); // ease from where the shark IS
           e.ballR = b.r0;
+          game.audio.play('shockwaveTelegraph'); // b59.46: the tell is HEARD, not just swam at
         }
         else if (k === 'stomp') {
           // b59.27 (FE act): THE FOUNDRY SLAMS — the ring is the
@@ -738,6 +743,7 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'gazeLock';
           e.stateT = gz.lock;
           e.gazeAng = angleTo(e.x, e.y, p.x, p.y);
+          e.gazeX = p.x; e.gazeY = p.y; // b59.46: the locked POINT (where the player was) — the marker is drawn here, and the line runs to it
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'cooking') {

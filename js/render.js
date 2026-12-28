@@ -3060,6 +3060,32 @@ export class Renderer {
         ctx.beginPath(); ctx.arc(x - pr * 0.22, y - pr * 0.28, pr * 0.2, 0, TAU); ctx.fill();
         continue;
       }
+      if (p.gaze) {
+        // THE IDOL'S BOLT (b59.46 device fold: "I didn't see any
+        // projectile"). The old draw was the default enemy puff — r·0.9·S
+        // ≈ 3px of soft gold at 520 px/s, invisible at phone scale. Now:
+        // a GREEN dart (the Gorgon's snakes, not the player's gold arrows),
+        // stretched along its flight with a streaked tail and a white-hot
+        // head — a bolt you can track. The dark rim is the value step.
+        const ba = Math.atan2(p.vy, p.vx);
+        const L = 22 * S, W = 4 * S;
+        ctx.strokeStyle = withAlpha('#9fe8a8', 0.4);
+        ctx.lineWidth = Math.max(1, W * 0.7);
+        ctx.beginPath();
+        ctx.moveTo(x - Math.cos(ba) * L * 2.4, y - Math.sin(ba) * L * 2.4);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ba);
+        ctx.fillStyle = withAlpha('#0a140a', 0.9);
+        ctx.beginPath(); ctx.ellipse(0, 0, L, W * 1.9, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = withAlpha('#9fe8a8', 0.95);
+        ctx.beginPath(); ctx.ellipse(0, 0, L * 0.82, W, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+        this.core(x, y, W * 0.9, '#ffffff');
+        continue;
+      }
       this.glow(x, y, r * 3.2, pc, 0.85);
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = withAlpha(pc, 0.55);
@@ -5744,18 +5770,66 @@ export class Renderer {
         ctx.beginPath(); ctx.ellipse(nx, ny - h - 2 * S, (3 + 6 * u) * S, (2 + 4 * u) * S, 0, 0, TAU); ctx.fill();
       }
       if (e.state === 'gazeLock') {
-        // THE IDOL'S GAZE — the locked line (the strike's grammar: a
-        // channel you can watch). It charges as the lock winds down;
-        // the bolt is already flying by the time it hits white.
+        // THE IDOL'S GAZE — the locked line AND the locked SPOT
+        // (b59.46 device fold: "no telegraph, it just damages me"). The
+        // old 1–2px line was unreadable at phone scale. Now: a dark
+        // underlay for value contrast on any floor, a bright red core
+        // that charges white-hot at the end, and a pulsing marker at the
+        // locked point (where the player WAS — the line does not follow).
+        // Step off the line, or dash out of the spot.
         const gz = CFG.warden.acts.gaze;
         const u = 1 - Math.max(0, e.stateT) / gz.lock;
-        const L = 520 * S;
-        ctx.strokeStyle = withAlpha(u > 0.75 ? '#ffffff' : '#ff5252', (0.3 + 0.5 * u) * ph);
-        ctx.lineWidth = Math.max(1, (2 + 3 * u) * S);
+        const hot = u > 0.75; // the bolt is already flying by the time it hits white
+        const ax = sx(e.gazeX), ay = sy(e.gazeY);
+        // the channel: underlay + core
+        ctx.strokeStyle = withAlpha('#140a0a', 0.55 * ph);
+        ctx.lineWidth = Math.max(3, (6 + 5 * u) * S);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ax, ay); ctx.stroke();
+        ctx.strokeStyle = withAlpha(hot ? '#ffffff' : '#ff5252', (0.55 + 0.45 * u) * ph);
+        ctx.lineWidth = Math.max(1.5, (3 + 3 * u) * S);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(ax, ay); ctx.stroke();
+        // the locked spot (the player's position at the tell — it doesn't follow)
+        const pu = 1 + 0.25 * Math.sin(this.bgTime * 14);
+        ctx.strokeStyle = withAlpha(hot ? '#ffffff' : '#ff5252', (0.5 + 0.4 * u) * ph);
+        ctx.lineWidth = Math.max(1.5, 2 * S);
+        ctx.beginPath(); ctx.arc(ax, ay, 11 * S * pu, 0, TAU); ctx.stroke();
+        const cr = (15 * pu) * S;
         ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x + Math.cos(e.gazeAng) * L, y + Math.sin(e.gazeAng) * L);
+        ctx.moveTo(ax - cr, ay); ctx.lineTo(ax + cr, ay);
+        ctx.moveTo(ax, ay - cr); ctx.lineTo(ax, ay + cr);
         ctx.stroke();
+      }
+      if (e.state === 'ballLoop' || e.state === 'ballClose' || e.state === 'ballPack') {
+        // THE BALL CLOSES (b59.46 device fold) — the LOCKED SPOT. The
+        // tell was "the shark's loop, no marker" (b59.26) and it failed on
+        // device: "no telegraph, it just spun around me — stand still?".
+        // The dashed ring is drawn at the FINAL close radius on where the
+        // player WAS when the loop began (universal hazard red — the spot
+        // that gets squashed): swim OUT of it. During the close, the
+        // sardine band is drawn as a circle at its current radius — the
+        // shrinking ring is the clock, the bodies are the spectacle.
+        const bb = CFG.warden.acts.ball;
+        const bx2 = sx(e.ballX), by2 = sy(e.ballY);
+        const lu = e.state === 'ballLoop' ? 1 - Math.max(0, e.stateT) / bb.loop : 1; // fades in across the loop
+        const da = (0.3 + 0.5 * Math.min(1, lu)) * ph;
+        ctx.strokeStyle = withAlpha('#ff5252', da);
+        ctx.lineWidth = Math.max(1.5, (2 + 2 * Math.min(1, lu)) * S);
+        ctx.setLineDash([Math.max(4, 7 * S), Math.max(3, 5 * S)]);
+        ctx.beginPath(); ctx.arc(bx2, by2, bb.r1 * S, 0, TAU); ctx.stroke();
+        ctx.setLineDash([]);
+        const cc = (4 + 3 * Math.min(1, lu)) * S;
+        ctx.strokeStyle = withAlpha('#ff8080', da);
+        ctx.lineWidth = Math.max(1.5, 2 * S);
+        ctx.beginPath();
+        ctx.moveTo(bx2 - cc, by2); ctx.lineTo(bx2 + cc, by2);
+        ctx.moveTo(bx2, by2 - cc); ctx.lineTo(bx2, by2 + cc);
+        ctx.stroke();
+        if (e.state === 'ballClose') {
+          // the ring itself (a sardine-teal circle: the school's own colour)
+          ctx.strokeStyle = withAlpha('#b8ecf5', 0.4 * ph);
+          ctx.lineWidth = Math.max(1, 2 * S);
+          ctx.beginPath(); ctx.arc(bx2, by2, e.ballR * S, 0, TAU); ctx.stroke();
+        }
       }
       if (e.bubble) {
         // THE COOKING — the inflating bubble (the grow is the clock):
