@@ -971,7 +971,12 @@ export class GameAudio {
     // continuous music at ~1/5 of a kill thock. Pad up to 0.16 + the bus
     // lift below: the bed now runs ~2x — present under the SFX, which keep
     // their peaks (the master compressor is the ceiling, not the balance).
-    const padGain = ctx.createGain(); padGain.gain.value = 0.16;
+    // b59.40 (device): "the pad chords are still too loud… half them at
+    // least" — 0.16 → 0.08. The R58 lift (0.14→0.16) fixed "music quieter
+    // than the SFX" by lifting the whole bed, but the sustained chord is
+    // what the ear sums over time — halved, the plucks and the act's
+    // pressure/release sit ON TOP of the chord instead of in it.
+    const padGain = ctx.createGain(); padGain.gain.value = 0.08;
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass'; padFilter.Q.value = 0.6;
     padFilter.frequency.value = th.bright;
