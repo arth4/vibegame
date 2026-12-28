@@ -57,7 +57,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.27</div>
+      <div class="build-tag">b59.28</div>
     </div>
   </div>
 
@@ -246,12 +246,16 @@ export function createUI(root, game) {
       // Per-world card names (R41): same effect, the world's vocabulary
       // (neon has no table — the base name IS neon's word for it).
       const fl = cardFlavor(game.theme, m.id);
+      // b59.28 (player: "for improvement cards state the improvement, don't
+      // need to restate the effect"): a repeat pick shows WHAT CHANGES at
+      // this level, not the effect again. First pick keeps the themed line.
+      const desc = (taken > 0 && m.up) ? m.up : (fl ? fl.desc : m.desc);
       const card = document.createElement('button');
       card.className = 'card';
       card.innerHTML = `
         <div class="card-icon">${m.icon}</div>
         <div class="card-name">${fl ? fl.name : m.name}${taken && isFinite(m.max) ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
-        <div class="card-desc">${fl ? fl.desc : m.desc}</div>
+        <div class="card-desc">${desc}</div>
         <div class="card-key">${i + 1}</div>`;
       card.addEventListener('click', () => game.chooseMutation(i));
       el.cards.appendChild(card);
