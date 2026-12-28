@@ -660,6 +660,9 @@ export class Game {
       p.dashCd = p.stats.dashCdMax;
       p.dashHit = new Set(); // creatures already hit by this dash
       p.novaFired = false;   // b59.31: the Nova Step burst is ONCE per dash (dashHit ticks every frame)
+      // b59.51 (player): this dash is BOTH bodies' dash — the echo gets its
+      // own hit ledger and its own Nova Step gate (first-class, not a ghost).
+      if (p.echo && p.echo.alive) { p.echo.dashHit = new Set(); p.echo.novaFired = false; }
       // b59.33 Afterstep: a NORMAL dash arms the follow-up window (it opens
       // when this burst ends); a CHAIN dash consumes it — one follow-up per
       // dash, never an infinite chain.
@@ -687,30 +690,35 @@ export class Game {
       if (p.stats.seismic > 0) {
         const R = 120 + (p.stats.seismic - 1) * 8;
         const slowF = Math.min(0.8, 0.35 + (p.stats.seismic - 1) * 0.02);
-        for (const e of this.enemies) {
-          if (e.dead || e.boss) continue;
-          if (dist2(p.x, p.y, e.x, e.y) <= (R + e.radius) ** 2) {
-            let wd = p.stats.damage;
-            if (this.apex('seismic') === 'shatter' && this.wellSlowAt(e.x, e.y) > 0) wd *= 2;
-            this.damageEnemy(e, wd, false);
-            e.slowT = Math.max(e.slowT || 0, 1);
-            e.slowF = Math.max(e.slowF || 0, slowF);
-            if (this.apex('seismic') === 'stomp') e.stunT = Math.max(e.stunT || 0, 0.35);
-            // b59.31 FE: Tremor COMPOUNDS — each wave hit stacks (+10% each,
-            // max 3) so a dash-rhythm build feels the rhythm, and the mark
-            // is drawn (render.js) — an invisible apex poisons the moment.
-            if (this.apex('seismic') === 'tremor') {
-              e.tremorN = Math.min(3, (e.tremorN || 0) + 1);
-              e.markT = 2;
+        // b59.51 (player): the wave rolls out of BOTH bodies — each foot is
+        // first-class. One tremor, one shake: the pair stomps once.
+        for (const b of [p, p.echo && p.echo.alive ? p.echo : null]) {
+          if (!b) continue;
+          for (const e of this.enemies) {
+            if (e.dead || e.boss) continue;
+            if (dist2(b.x, b.y, e.x, e.y) <= (R + e.radius) ** 2) {
+              let wd = p.stats.damage;
+              if (this.apex('seismic') === 'shatter' && this.wellSlowAt(e.x, e.y) > 0) wd *= 2;
+              this.damageEnemy(e, wd, false);
+              e.slowT = Math.max(e.slowT || 0, 1);
+              e.slowF = Math.max(e.slowF || 0, slowF);
+              if (this.apex('seismic') === 'stomp') e.stunT = Math.max(e.stunT || 0, 0.35);
+              // b59.31 FE: Tremor COMPOUNDS — each wave hit stacks (+10%
+              // each, max 3) so a dash-rhythm build feels the rhythm, and
+              // the mark is drawn (render.js).
+              if (this.apex('seismic') === 'tremor') {
+                e.tremorN = Math.min(3, (e.tremorN || 0) + 1);
+                e.markT = 2;
+              }
             }
           }
+          burst(this, b.x, b.y, '#e8b070', 14, 260, 0.4);
+          // b59.50 (device: "no indicator for the player doing shockwave
+          // dash"): the wave is DRAWN — a ring blooming out of the feet at
+          // the wave's own radius (the Warden's grammar, player's side).
+          this.dashShocks.push({ x: b.x, y: b.y, r: R, t: 0.35 });
         }
         this.addShake(5);
-        burst(this, p.x, p.y, '#e8b070', 14, 260, 0.4);
-        // b59.50 (device: "no indicator for the player doing shockwave dash"):
-        // the wave is DRAWN — a ring blooming out of the feet at the wave's
-        // own radius (the Warden's shockwave grammar, from the player's side).
-        this.dashShocks.push({ x: p.x, y: p.y, r: R, t: 0.35 });
       }
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
       // b59.31 Blade Dash/Rephase apex: a dash phases you through for 0.4s.
@@ -738,13 +746,18 @@ export class Game {
         // Shrapnel (×2 scatter), Timed Fuse (half the fuse).
         const AB = this.apex('dashbomb');
         const fuse = D.fuse * (AB === 'timedfuse' ? 0.5 : 1);
-        if (this.bombs.length >= D.maxLive) this.bombs.shift(); // the oldest burns out
-        this.bombs.push({
-          x: p.x, y: p.y, fuse, fuseMax: fuse, // fuseMax: the render's countdown (R59)
-          radius: D.radius + (n - 1) * D.radiusStep + (AB === 'artillery' ? 100 : 0),
-          dmg: D.dmg + (n - 1) * D.dmgStep + (AB === 'artillery' ? 200 : 0),
-          kb: D.knockback * (AB === 'shrapnel' ? 2 : 1),
-        });
+        const bomb = (x, y) => {
+          if (this.bombs.length >= D.maxLive) this.bombs.shift(); // the oldest burns out
+          this.bombs.push({
+            x, y, fuse, fuseMax: fuse, // fuseMax: the render's countdown (R59)
+            radius: D.radius + (n - 1) * D.radiusStep + (AB === 'artillery' ? 100 : 0),
+            dmg: D.dmg + (n - 1) * D.dmgStep + (AB === 'artillery' ? 200 : 0),
+            kb: D.knockback * (AB === 'shrapnel' ? 2 : 1),
+          });
+        };
+        bomb(p.x, p.y);
+        // b59.51 (player): the echo dashes too — the floor it WAS is live too.
+        if (p.echo && p.echo.alive) bomb(p.echo.x, p.echo.y);
       }
       // (b57 late cut: Phantom and Hunt Mark are retired — the player wanted
       // the dash kept simple. It now owns exactly three effects: the dash
@@ -943,7 +956,19 @@ export class Game {
     }
   }
 
+  // b59.51 (player): the echo is a first-class body — "your HP is low"
+  // checks (Death Throes, Ember Dash) read TRUE when EITHER body is wounded.
+  bodyLow(frac) {
+    const p = this.player;
+    if (p.hp > 0 && p.hp < p.maxHp * frac) return true;
+    const ec = p.echo;
+    return !!(ec && ec.alive && ec.hp < ec.maxHp * frac);
+  }
+
   // Dashing is a tool: phase through creatures to damage + scatter them.
+  // b59.51 (player): with Simulacrum the dash is BOTH bodies' dash — the
+  // edge hit, the flare, and the Nova Step detonation all run around each
+  // body, each with its own hit ledger and its own once-per-dash gate.
   dashHit() {
     const p = this.player;
     if (!p.dashActive || !p.dashHit) return;
@@ -957,37 +982,47 @@ export class Game {
     const kb = big ? 620 : CFG.dash.knockback;
     // b59.31 Blade Dash: the dash itself hits harder (+20%/level, max 10).
     const edge = 1 + (p.stats.dashEdge || 0);
-    for (const e of this.enemies) {
-      if (e.dead || p.dashHit.has(e)) continue;
-      const rr = e.radius + reach;
-      const dx = e.x - p.x, dy = e.y - p.y;
-      if (dx * dx + dy * dy <= rr * rr) {
-        p.dashHit.add(e);
-        // b59.31 Flare Dash/Inferno apex: the flare burns twice as hot.
-        // Bloodfurnace/Ember Dash apex: a lit furnace makes the dash burn +50%.
-        const flareDmg = F.baseDmg + (p.stats.dashFlare - 1) * F.dmgStep;
-        const ember = this.apex('furnace') === 'emberdash' && p.hp < p.maxHp * 0.5 ? 1.5 : 1;
-        // b59.31 Blade Dash/Deadly Edge apex: low-vitality creatures take +150%.
-        const deadly = this.apex('phase') === 'deathedge' && e.hp < e.maxHp * 0.5 ? 2.5 : 1;
-        this.damageEnemy(e, p.stats.damage * (big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 1.5) * ember * edge * deadly); // scales with your weapon, so it never becomes the flat "safe" answer
-        const d = Math.hypot(dx, dy) || 1;
-        e.kbx += (dx / d) * kb;
-        e.kby += (dy / d) * kb;
-        e.hitFlash = 1;
-        spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
+    // b59.31 Flare Dash/Inferno apex: the flare burns twice as hot.
+    const flareDmg = F.baseDmg + (p.stats.dashFlare - 1) * F.dmgStep;
+    // Bloodfurnace/Ember Dash apex: a lit furnace makes the dash burn +50%
+    // (b59.51: a wounded body — either one — lights the furnace).
+    const ember = this.apex('furnace') === 'emberdash' && this.bodyLow(0.5) ? 1.5 : 1;
+    const bodies = [p, p.echo && p.echo.alive ? p.echo : null].filter(Boolean);
+    for (const b of bodies) {
+      const hits = b === p ? p.dashHit : (b.dashHit || (b.dashHit = new Set()));
+      for (const e of this.enemies) {
+        if (e.dead || hits.has(e)) continue;
+        const rr = e.radius + reach;
+        const dx = e.x - b.x, dy = e.y - b.y;
+        if (dx * dx + dy * dy <= rr * rr) {
+          hits.add(e);
+          // b59.31 Blade Dash/Deadly Edge apex: low-vitality creatures take +150%.
+          const deadly = this.apex('phase') === 'deathedge' && e.hp < e.maxHp * 0.5 ? 2.5 : 1;
+          this.damageEnemy(e, p.stats.damage * (big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 1.5) * ember * edge * deadly); // scales with your weapon, so it never becomes the flat "safe" answer
+          const d = Math.hypot(dx, dy) || 1;
+          e.kbx += (dx / d) * kb;
+          e.kby += (dy / d) * kb;
+          e.hitFlash = 1;
+          spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
+        }
       }
     }
     // b59.31 Nova Step (deep card): the dash DETONATES — a wide nova of 6×
     // shot damage. The dash cooldown is the rate limit; skill is the aim.
     // dashHit() ticks EVERY frame of the dash, so the burst is gated to
     // once per dash (FE round 3: ungated it shipped ~10× per dash).
-    if (p.stats.novaStep && !p.novaFired) {
-      p.novaFired = true;
-      const NS = CFG.deep.novaStep;
+    // b59.51 (player): each body detonates on its OWN gate — two dashes,
+    // two bombs.
+    const NS = CFG.deep.novaStep;
+    for (const b of bodies) {
+      if (!p.stats.novaStep) break;
+      const fired = b === p ? p.novaFired : (b.novaFired || false);
+      if (fired) continue;
+      if (b === p) p.novaFired = true; else b.novaFired = true;
       for (const e of this.enemies) {
         if (e.dead) continue;
         if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost
-        const dx = e.x - p.x, dy = e.y - p.y;
+        const dx = e.x - b.x, dy = e.y - b.y;
         if (dx * dx + dy * dy <= NS.radius * NS.radius) {
           this.damageEnemy(e, p.stats.damage * NS.dmgMul);
           const d = Math.hypot(dx, dy) || 1;
@@ -1296,12 +1331,18 @@ export class Game {
     const R = N.radius * (s.projRadius / 5); // base projRadius is 5 → 160px
     const boost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
     const dmg = s.damage * N.dmgMul * boost;
+    // b59.51 (player): the worm IS the weapon — with Simulacrum there are
+    // TWO worms. Each body novas on its own centre; a creature caught by
+    // both takes both (two first-class players, one run).
     let hit = 0;
-    for (const e of this.enemies) {
-      if (e.dead) continue;
-      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue;
-      const rr = R + e.radius;
-      if (dist2(p.x, p.y, e.x, e.y) <= rr * rr) { this.damageEnemy(e, dmg); hit++; }
+    for (const b of [p, p.echo && p.echo.alive ? p.echo : null]) {
+      if (!b) continue;
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue;
+        const rr = R + e.radius;
+        if (dist2(b.x, b.y, e.x, e.y) <= rr * rr) { this.damageEnemy(e, dmg); hit++; }
+      }
     }
     if (hit) {
       this.flash(0.1, '#fff3c4');
@@ -1724,8 +1765,9 @@ export class Game {
     // b59.31 deep cards that ride every hit:
     // War Drum — while a Warden lives, the drums play (flag set per frame).
     if (this.warDrum) dmg *= 1.5;
-    // Death Throes — below 10% HP, the endgame spike.
-    if (S.deathThroes && this.player.hp > 0 && this.player.hp < this.player.maxHp * 0.1) dmg *= 2;
+    // Death Throes — below 10% HP, the endgame spike (b59.51: EITHER body
+    // on its last fumes lights the spike — the pair is one player).
+    if (S.deathThroes && this.bodyLow(0.1)) dmg *= 2;
     // Finisher (b57): the killing blow — creatures below half vitality take
     // +75% per level. Checked BEFORE the hit lands (wounded, not just-killed).
     // b59.31 Finisher/Hunger apex: the wounded band widens to 75%.

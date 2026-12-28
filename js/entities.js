@@ -2135,7 +2135,16 @@ export function makeMote(x, y, value, color) {
 }
 export function updateMote(m, game, dt) {
   const p = game.player;
-  const dx = p.x - m.x, dy = p.y - m.y;
+  // b59.51 (player: "only one can pick up motes"): the echo is a
+  // first-class body with its OWN magnet and its own belly. A mote commits
+  // to the NEAREST body that catches it and homes there (the R38 rule still
+  // holds: a pull that started is a pull that finishes).
+  const ec = p.echo;
+  const dP = Math.hypot(p.x - m.x, p.y - m.y);
+  const dE = (ec && ec.alive) ? Math.hypot(ec.x - m.x, ec.y - m.y) : Infinity;
+  let tx = p.x, ty = p.y;
+  if (dE < dP) { tx = ec.x; ty = ec.y; }
+  const dx = tx - m.x, dy = ty - m.y;
   const d = Math.hypot(dx, dy) || 1;
   const magnet = p.stats.magnet;
   if (m.locked) {
@@ -2149,11 +2158,12 @@ export function updateMote(m, game, dt) {
     m.vx = (dx / d) * CFG.xp.magnetLockSpeed;
     m.vy = (dy / d) * CFG.xp.magnetLockSpeed;
   } else {
-    if (d < magnet) {
+    if (dP < magnet || dE < magnet) {
       m.locked = true;
-      const pull = CFG.xp.magnetPull * (1 - d / magnet) + 200;
-      m.vx += (dx / d) * pull * dt;
-      m.vy += (dy / d) * pull * dt;
+      const dd = d; // distance to the catching body (the nearer one)
+      const pull = CFG.xp.magnetPull * (1 - dd / magnet) + 200;
+      m.vx += (dx / dd) * pull * dt;
+      m.vy += (dy / dd) * pull * dt;
     }
     // damping so they don't rocket
     m.vx *= Math.pow(0.9, dt * 60);
@@ -2190,9 +2200,12 @@ export function updateMote(m, game, dt) {
     // big mote carries what the old spray's N motes carried, so the heal
     // scales with the value (Sap's per-kill total is unchanged by the fold).
     const mh = game.moteHealValue() * m.value;
-    if (mh > 0 && p.hp > 0 && p.hp < p.maxHp) {
-      p.hp = Math.min(p.maxHp, p.hp + mh);
-      spawnParticle(game, p.x, p.y, '#7dffa8', 2, 40, 0.35);
+    // b59.51 (player): the body that EATS is the body that MENDS — the
+    // echo's light knits the echo (dE is Infinity when the echo is down).
+    const hb = (ec && dE < dP) ? ec : p;
+    if (mh > 0 && hb.hp > 0 && hb.hp < hb.maxHp) {
+      hb.hp = Math.min(hb.maxHp, hb.hp + mh);
+      spawnParticle(game, hb.x, hb.y, '#7dffa8', 2, 40, 0.35);
     }
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
     // Motes still collect during THE DEEP OFFERS (pending level-ups queue

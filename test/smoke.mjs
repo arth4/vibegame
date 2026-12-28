@@ -1176,6 +1176,62 @@ function checkState(g) {
     assert(w5.hp === w5.maxHp, 'J: nova step — a phased Warden is a ghost');
   }
 
+  // b59.51 (player: "check in all cases the copy is treated as a first
+  // class player"): the echo is a full body — its own wave, its own
+  // detonation, its own magnet and belly, its own throes, its own floor bomb.
+  {
+    const { g: g6 } = makeGame();
+    g6.start();
+    const p6 = g6.player;
+    p6.maxHp = 1e6; p6.hp = 1e6; p6.stats.presence = 0; p6.stats.overload = 0; p6.xpNext = 1e9; p6.stats.damage = 10;
+    g6.glow = 50; g6.motes.length = 0;
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g6);
+    const e6 = p6.echo;
+    const dash6 = () => { p6.dashCd = 0; p6.dashActive = false; g6.input.dash = true; g6.update(dt); g6.input.dash = false; };
+    // (a) Seismic: the wave rolls out of BOTH feet — a mote inside ONLY the
+    // echo's radius is hit, and two rings bloom.
+    p6.stats.seismic = 1;
+    const sw = makeEnemy('mote', e6.x + 60, e6.y, 1); sw.hp = sw.maxHp = 1e4; sw.speed = 0;
+    g6.enemies.push(sw);
+    const rings0 = g6.dashShocks.length;
+    dash6();
+    assert(sw.hp < 1e4, `J: simulacrum/first-class — the seismic wave reaches around the ECHO (${(1e4 - sw.hp).toFixed(0)} dmg)`);
+    assert(g6.dashShocks.length === rings0 + 2, `J: simulacrum/first-class — BOTH feet draw their shockwave ring (${g6.dashShocks.length - rings0} rings)`);
+    p6.stats.seismic = 0;
+    // (b) Nova Step: each body detonates on its OWN gate — a mote inside
+    // ONLY the echo's nova takes the echo's 6×.
+    p6.stats.novaStep = 1;
+    const nv = makeEnemy('mote', e6.x + 150, e6.y, 1); nv.hp = nv.maxHp = 1e4; nv.speed = 0;
+    g6.enemies.push(nv);
+    dash6();
+    assert(Math.abs(nv.hp - (1e4 - 60)) < 0.01, `J: simulacrum/first-class — the ECHO detonates its own Nova Step (${nv.hp})`);
+    assert(p6.novaFired && e6.novaFired, 'J: simulacrum/first-class — one burst per body, each on its own gate');
+    p6.stats.novaStep = 0;
+    // (c) Delayed Fuse: both floor spots go live — two bombs.
+    p6.stats.dashBomb = 1;
+    const bombs0 = g6.bombs.length;
+    dash6();
+    assert(g6.bombs.length === bombs0 + 2, `J: simulacrum/first-class — BOTH floor spots arm (${g6.bombs.length - bombs0} bombs)`);
+    p6.stats.dashBomb = 0;
+    // (d) Motes: the echo has its OWN magnet and belly — a mote beside the
+    // echo (182px from the main, outside the 90px magnet) is eaten.
+    for (const e of g6.enemies) e.dead = true;
+    const mo = makeMote(e6.x + 70, e6.y, 1, CFG.palette.mote);
+    g6.motes.push(mo);
+    for (let i = 0; i < 180 && !mo.dead; i++) g6.update(dt);
+    assert(mo.dead, 'J: simulacrum/first-class — the echo magnets and eats a mote the main cannot reach');
+    // (e) Death Throes: EITHER body on its last fumes lights the spike.
+    p6.stats.deathThroes = 1;
+    const th = makeEnemy('mote', p6.x + 40, p6.y, 1); th.hp = th.maxHp = 1e6;
+    g6.enemies.push(th);
+    p6.hp = 1e6;               // the main is full
+    e6.hp = 1; e6.maxHp = 1e6; // the echo is on its last fumes
+    const before = th.hp;
+    g6.damageEnemy(th, 100);
+    assert(before - th.hp > 190, `J: simulacrum/first-class — Death Throes lights on the ECHO's last fumes (${(before - th.hp).toFixed(0)} vs 100 base)`);
+    p6.stats.deathThroes = 0;
+  }
+
   // b59.31: the five new deep cards, headless sanity.
   {
     const { g: g7 } = makeGame();
