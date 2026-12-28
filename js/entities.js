@@ -197,6 +197,17 @@ function moveToward(e, p, speed, dt, aOverride) {
   e.y += Math.sin(a) * speed * dt;
 }
 
+// b59.37 (player: "tune the time between attacks"): the inter-verb rest,
+// read from CFG.warden.rest so the difficulty dial is ONE knob (× the
+// phase tempo, which still tightens the fight as the Warden shifts).
+// The old scattered 1.4/1.5/1.6/1.8/2.0 taste ranges were unified here —
+// the designed specials keep their own numbers (the overclock's 0.6
+// "the frenzy opens hot", the entrance beat, the defensive fallback).
+function restInterval(tempo) {
+  const rs = CFG.warden.rest;
+  return rand(rs.min, rs.max) * tempo;
+}
+
 // ---------------------------------------------------------------------------
 // Warden theme acts (R59.20, FE): the world's per-phase behaviours.
 // A world CLAIMS an act in its tune — `acts: { <minPhase>: { verb, twist? } }`
@@ -220,6 +231,50 @@ export function actAvailable(game, e, verb, twist) {
   return false;
 }
 
+// b59.37: the Warden's verb pool, one place — the archetype's base
+// weights, the world's acts at their phase, the base pool's moving-zone
+// verbs by their phase LOCK, and the cooldown filter. Exported pure so
+// the smoke pins the difficulty dials (what the pool owns at each phase,
+// what's cooling, the empty-pool guard) without driving the random roll.
+export function wardenVerbPool(game, e) {
+  const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
+  const acc = (tw && tw.tune && tw.tune.verbs) || {};
+  const W = e.arch >= 3
+    ? { phase: 0.15, charge: 0.25, radial: 0.20, shock: 0.20, summon: 0.20 }
+    : e.arch === 2
+      ? { charge: 0.30, radial: 0.25, shock: 0.20, summon: 0.25 }
+      : { charge: 0.40, radial: 0.30, summon: 0.30 };
+  const acts = wardenActs(game);
+  for (const key in acts) {
+    const a = acts[key];
+    if (a && !a.twist && (e.phase || 0) >= +key && W[a.verb] === undefined && CFG.warden.acts[a.verb]) {
+      W[a.verb] = CFG.warden.acts[a.verb].weight;
+    }
+  }
+  // b59.37 (player: "some moves should be locked until certain phases"):
+  // the phase spine is the unlock ladder — a new move is never part of
+  // the phase-0 read (the b59.15 learnability contract, held in full),
+  // and each zone verb joins exactly on its phase shift.
+  const ph = e.phase || 0;
+  if (ph >= CFG.warden.acts.sweep.minPhase) W.sweep = CFG.warden.acts.sweep.weight;
+  if (ph >= CFG.warden.acts.field.minPhase) W.field = CFG.warden.acts.field.weight;
+  if (ph >= CFG.warden.acts.echo.minPhase) W.echo = CFG.warden.acts.echo.weight;
+  // b59.37 (player: "tune the ... cooldowns"): a verb that just fired
+  // sits out the pool for its cooldown — the Warden cannot repeat
+  // itself. If the WHOLE pool is cooling (a fast desperate phase), the
+  // guard clears the cds and rolls the full pool: a boss that freezes on
+  // an empty pool reads as a bug; a fresh rotation doesn't.
+  if (e.cds) {
+    const W2 = {};
+    for (const k in W) if (!(e.cds[k] > 0)) W2[k] = W[k];
+    let s = 0;
+    for (const k in W2) s += W2[k] * (acc[k] || 1);
+    if (s > 0) return W2;
+    e.cds = {};
+  }
+  return W;
+}
+
 // --- Warden boss: telegraphed, readable patterns --------------------------
 // R48: the BLIND WARDEN is gone with the dim. The old "hunts by light" state
 // (orbit the last-sighted spot, spore the orbit centre, the swallow-blend,
@@ -229,6 +284,10 @@ export function actAvailable(game, e, verb, twist) {
 // light and runs the same chase/verb state machine, always.
 function updateWarden(e, game, dt, ang) {
   e.stateT -= dt;
+  // b59.37 (player: "tune the ... cooldowns for the different attack
+  // types"): the verb cooldowns tick down every frame — after a verb
+  // fires it sits out the roll's pool for its cooldown.
+  if (e.cds) for (const k in e.cds) { e.cds[k] -= dt; if (e.cds[k] <= 0) delete e.cds[k]; }
   const p = game.player;
   // R59.19: the PHASE SPINE — the current phase's tempo multiplies every
   // "back to chase" interval (phase 0 = 1.0 = the pre-b59.19 values), and
@@ -257,7 +316,7 @@ function updateWarden(e, game, dt, ang) {
 
   if (e.state === 'enter') {
     moveToward(e, p, e.speed * rest, dt);
-    if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = rand(1.5, 2.5) * tempo; }
+    if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;
   }
 
@@ -281,29 +340,21 @@ function updateWarden(e, game, dt, ang) {
       // .20), but each world's tune.verbs multiplies the verbs its character
       // owns — the Tempest charges, the Open Water summons the shoal, the
       // Foundry slams, the peppermint spins — then the roll normalizes.
-      // Same machine, twenty accents.
+      // Same machine, twenty accents. b59.37: the pool is built in
+      // wardenVerbPool (the phase locks + the cooldown filter live there).
       const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
       const acc = (tw && tw.tune && tw.tune.verbs) || {};
-      const W = e.arch >= 3
-        ? { phase: 0.15, charge: 0.25, radial: 0.20, shock: 0.20, summon: 0.20 }
-        : e.arch === 2
-          ? { charge: 0.30, radial: 0.25, shock: 0.20, summon: 0.25 }
-          : { charge: 0.40, radial: 0.30, summon: 0.30 };
-      // R59.20 (FE theme acts): the world's named verbs join the pool at
-      // their phase — the same weighted mechanism the accents use.
-      const acts = wardenActs(game);
-      for (const key in acts) {
-        const a = acts[key];
-        if (a && !a.twist && (e.phase || 0) >= +key && W[a.verb] === undefined && CFG.warden.acts[a.verb]) {
-          W[a.verb] = CFG.warden.acts[a.verb].weight;
-        }
-      }
+      const W = wardenVerbPool(game, e);
       let sum = 0;
       for (const k in W) sum += W[k] * (acc[k] || 1);
       let r = Math.random() * sum;
       for (const k in W) {
         r -= W[k] * (acc[k] || 1);
         if (r > 0) continue;
+        // b59.37: the verb sits out the pool for its cooldown — the
+        // Warden cannot repeat itself (the rhythm dial, per attack type).
+        e.cds = e.cds || {};
+        e.cds[k] = CFG.warden.cooldowns[k] || 3.5;
         if (k === 'charge') {
           // R59.20: the Spoon's ladle — set at the READ so the windup can
           // wear it (longer telegraph; the body widens when the charge starts).
@@ -428,6 +479,61 @@ function updateWarden(e, game, dt, ang) {
           e.stateT = ae.windup;
           game.audio.play('phase');
         }
+        else if (k === 'sweep') {
+          // b59.37: THE CAVE SWEEPS — a big slab appears at the arena's
+          // far edge (aimed at where the player IS — the aim-lock grammar:
+          // it aims at the reader, never at the reader's corpse) and
+          // glides across the room; where it stops it flares, then
+          // DETONATES. Riding it while it glides is safe — the flash is
+          // the last call, and the read is the whole slide.
+          const sw = CFG.warden.acts.sweep;
+          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+          let dx = p.x - ac.x, dy = p.y - ac.y;
+          const dd = Math.hypot(dx, dy);
+          if (dd < 1) { const a = rand(0, TAU); dx = Math.cos(a); dy = Math.sin(a); }
+          else { dx /= dd; dy /= dd; }
+          e.sweep = {
+            x: ac.x - dx * ac.r * 0.8, y: ac.y - dy * ac.r * 0.8,
+            dx, dy,
+            size: ac.r * sw.sizeMul,
+            dist: ac.r * 1.65,
+            speed: ac.r * sw.speedMul,
+          };
+          e.state = 'sweepMark';
+          e.stateT = sw.mark;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'field') {
+          // b59.37: THE CAVE SETS THE FLOOR — a 0.6s press, then five
+          // zones pop up scattered across the arena, each with its own
+          // pie-clock countdown. The one NEAREST the player ticks out
+          // first — the triage order is written on the floor, and you
+          // can't leave all five at once.
+          const fd = CFG.warden.acts.field;
+          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+          const pts = [];
+          for (let i = 0; i < fd.n; i++) {
+            const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * ac.r * 0.75;
+            pts.push({ x: ac.x + Math.cos(a) * rr, y: ac.y + Math.sin(a) * rr });
+          }
+          pts.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+          e.fieldZones = pts.map((z, i) => ({ x: z.x, y: z.y, t: fd.first + i * fd.step, popped: false, popT: 0 }));
+          e.fieldPopSnd = false;
+          e.state = 'fieldSlam';
+          e.stateT = fd.slam;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'echo') {
+          // b59.37: THE CAVE REMEMBERS — a normal charge (a 0.7s tell,
+          // the base lunge) that PLANTS its path: four zones stay on
+          // the lunge line and pop staggered after it ends. Crossing
+          // the line to dodge is fine; lingering on it is not.
+          const ec = CFG.warden.acts.echo;
+          e.echo = true;
+          e.scoop = false; e.emberTrail = false; e.thrust = false; e.double = false; e.doubleUsed = false; // a clean base lunge
+          e.state = 'telegraph';
+          e.stateT = ec.telegraph;
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -468,6 +574,25 @@ function updateWarden(e, game, dt, ang) {
     if (chance(dt * 40)) spawnParticle(game, e.x, e.y, e.color, 2, 40, 0.5);
     if (e.stateT <= 0) {
       if (e.scoop && e.radius0) { e.radius = e.radius0; e.scoop = false; }
+      // b59.37: THE CAVE REMEMBERS — the lunge PLANTS its path: four
+      // zones stay on the line it just took (staggered from `first`),
+      // and the fight hands the floor over to them.
+      if (e.echo) {
+        const ec = CFG.warden.acts.echo;
+        e.echo = false;
+        e.echoZones = [];
+        for (let i = 0; i < ec.n; i++) {
+          const u = (i + 1) / ec.n; // ¼, ½, ¾, the end of the line
+          e.echoZones.push({
+            x: e.trailX + (e.x - e.trailX) * u, y: e.trailY + (e.y - e.trailY) * u,
+            t: ec.first + i * ec.step, popped: false, popT: 0,
+          });
+        }
+        e.echoPopSnd = false;
+        e.state = 'echoTrail';
+        e.stateT = ec.first + (ec.n - 1) * ec.step + 0.3;
+        return;
+      }
       // b59.28 (FE act): THE EMBER SUN RUSHES — the lunge line lands as a
       // molten seam (the crack system: the foundry's tear wearing the cave's
       // magma — dark gap, white-hot rim, the cooling hiss). The lunge was
@@ -493,7 +618,7 @@ function updateWarden(e, game, dt, ang) {
         e.stateT = CFG.warden.acts.double.pause;
         return;
       }
-      e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo;
+      e.state = 'chase'; e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -510,7 +635,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = rand(1.8, 2.8) * tempo;
+      e.stateT = restInterval(tempo);
       return;
     }
     if (actAvailable(game, e, 'radial', 'splash')) {
@@ -521,7 +646,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = rand(1.8, 2.8) * tempo;
+      e.stateT = restInterval(tempo);
       return;
     }
     if (actAvailable(game, e, 'radial', 'vortex')) {
@@ -542,7 +667,7 @@ function updateWarden(e, game, dt, ang) {
     game.audio.play('boss');
     game.addShake(8);
     e.state = 'chase';
-    e.stateT = rand(1.8, 2.8) * tempo;
+    e.stateT = restInterval(tempo);
     return;
   }
 
@@ -563,7 +688,7 @@ function updateWarden(e, game, dt, ang) {
         spawnEProj(game, e.x, e.y, a, { speed: v.speed, dmg: e.dmg, radius: v.radius, life: 2.6, color: '#ff8a8a', boss: true });
       }
     }
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.8, 2.8) * tempo; }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;
   }
 
@@ -589,7 +714,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = rand(2, 3) * tempo;
+      e.stateT = restInterval(tempo);
       return;
     }
     if (actAvailable(game, e, 'summon', 'bloom')) {
@@ -650,7 +775,7 @@ function updateWarden(e, game, dt, ang) {
     }
     game.audio.play('boss');
     e.state = 'chase';
-    e.stateT = rand(2, 3) * tempo;
+    e.stateT = restInterval(tempo);
     return;
   }
 
@@ -672,7 +797,7 @@ function updateWarden(e, game, dt, ang) {
       e.bloomPts = null;
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = rand(2, 3) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -701,7 +826,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.meteors = null;
       e.state = 'chase';
-      e.stateT = rand(1.8, 2.8) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -724,7 +849,7 @@ function updateWarden(e, game, dt, ang) {
     // (render reads e.state); it throws nothing. Free shots land on the
     // cooling mass — the release beat of the pressure.
     moveToward(e, p, e.speed * 0.5 * rest, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo; }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;
   }
 
@@ -741,7 +866,7 @@ function updateWarden(e, game, dt, ang) {
       });
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = rand(1.8, 2.8) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -782,7 +907,7 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('boss');
       game.addShake(8);
       e.state = 'chase';
-      e.stateT = rand(1.8, 2.8) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -796,7 +921,7 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';
-      e.stateT = rand(1.6, 2.6) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -825,7 +950,7 @@ function updateWarden(e, game, dt, ang) {
         spawnParticle(game, e.strikeX + Math.cos(e.strikeAng) * i * 70, e.strikeY + Math.sin(e.strikeAng) * i * 70, '#dff4ff', 2, 70, 0.4);
       }
       e.state = 'chase';
-      e.stateT = rand(1.6, 2.4) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -860,7 +985,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.wellAmt = 0;
       e.state = 'chase';
-      e.stateT = rand(1.6, 2.6) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -951,7 +1076,7 @@ function updateWarden(e, game, dt, ang) {
       }
       e.ballR = 0;
       e.state = 'chase';
-      e.stateT = rand(1.8, 2.8) * tempo;
+      e.stateT = restInterval(tempo);
     }
     return;
   }
@@ -990,7 +1115,126 @@ function updateWarden(e, game, dt, ang) {
     // settle, the Foundry stands on the point it just broke and throws
     // nothing (the ring was the verb's delivery — one thing at a time).
     moveToward(e, p, e.speed * 0.3 * rest, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.6, 2.6) * tempo; }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
+    return;
+  }
+
+  // --- b59.37: the base pool's moving zones (sweep / field / echo) ----
+  // The shape the old menu lacked: a ZONE that MOVES. Same fairness
+  // grammar as every act — the tell is visible from frame one, and a
+  // reader has a clean answer (leave the slab, triage the field, keep
+  // moving off the trail).
+
+  if (e.state === 'sweepMark') {
+    // THE SLAB IS UP (the tell). The Warden holds at the far edge —
+    // still and vulnerable (free shots land on the mass). The slab's
+    // rim pulses and the arrow says which way it's going.
+    if (e.stateT <= 0) {
+      e.state = 'sweepGlide';
+      e.stateT = e.sweep.dist / e.sweep.speed;
+    }
+    return;
+  }
+
+  if (e.state === 'sweepGlide') {
+    // the slab crosses the room (0.85× the arena radius per second).
+    // NO DAMAGE while it glides — the glide is the cross window, the
+    // way the charge's line is its own telegraph.
+    e.sweep.x += e.sweep.dx * e.sweep.speed * dt;
+    e.sweep.y += e.sweep.dy * e.sweep.speed * dt;
+    if (e.stateT <= 0) {
+      e.state = 'sweepFlash';
+      e.stateT = CFG.warden.acts.sweep.flash;
+    }
+    return;
+  }
+
+  if (e.state === 'sweepFlash') {
+    // the flare — the final "out NOW" beat (render burns it white).
+    if (e.stateT <= 0) {
+      const sw = CFG.warden.acts.sweep;
+      const s = e.sweep;
+      const half = s.size / 2 + p.radius;
+      if (Math.abs(p.x - s.x) < half && Math.abs(p.y - s.y) < half && p.invuln <= 0 && !p.dashActive) {
+        game.threatHit(p.x, p.y, e.dmg * sw.dmgMul, null, true, 'sweep');
+      }
+      game.audio.play('shockwave');
+      game.addShake(12);
+      spawnParticle(game, s.x, s.y, '#ffd7d7', 16, 140, 0.5);
+      e.sweep = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'fieldSlam') {
+    // the press. The zones are already marked (visible from frame one
+    // of the slam) and every pie clock is already running — the 0.6s
+    // crouch is the Warden's committed, vulnerable beat.
+    if (e.stateT <= 0) {
+      const fd = CFG.warden.acts.field;
+      e.state = 'field';
+      e.stateT = fd.first + (fd.n - 1) * fd.step + 0.3;
+    }
+    return;
+  }
+
+  if (e.state === 'field') {
+    // the floor ticks: each zone pops on its own clock (the nearest to
+    // the player first — the triage order). The Warden drifts (0.3×):
+    // the floor is the verb, not the body.
+    moveToward(e, p, e.speed * 0.3 * rest, dt);
+    const fd = CFG.warden.acts.field;
+    let anyPop = false;
+    for (const z of e.fieldZones) {
+      if (z.popT > 0) { z.popT -= dt; continue; }
+      z.t -= dt;
+      if (!z.popped && z.t <= 0) {
+        z.popped = true;
+        z.popT = 0.25;
+        anyPop = true;
+        if (Math.hypot(p.x - z.x, p.y - z.y) < fd.r + p.radius && p.invuln <= 0 && !p.dashActive) {
+          game.threatHit(z.x, z.y, e.dmg * fd.dmgMul, null, true, 'field');
+        }
+        spawnParticle(game, z.x, z.y, '#ffb27a', 6, 90, 0.35);
+      }
+    }
+    if (anyPop && !e.fieldPopSnd) { e.fieldPopSnd = true; game.audio.play('shockwave'); game.addShake(5); }
+    if (e.stateT <= 0) {
+      e.fieldZones = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'echoTrail') {
+    // the lunge's path is still ticking: the four zones pop staggered
+    // down the line. The Warden resumes its hunt at 0.5× (the trail,
+    // not the body, is the verb).
+    moveToward(e, p, e.speed * 0.5 * rest, dt);
+    const ec = CFG.warden.acts.echo;
+    let anyPop = false;
+    for (const z of e.echoZones) {
+      if (z.popT > 0) { z.popT -= dt; continue; }
+      z.t -= dt;
+      if (!z.popped && z.t <= 0) {
+        z.popped = true;
+        z.popT = 0.25;
+        anyPop = true;
+        if (Math.hypot(p.x - z.x, p.y - z.y) < ec.r + p.radius && p.invuln <= 0 && !p.dashActive) {
+          game.threatHit(z.x, z.y, e.dmg * ec.dmgMul, null, true, 'echo');
+        }
+        spawnParticle(game, z.x, z.y, '#ff8a8a', 5, 80, 0.3);
+      }
+    }
+    if (anyPop && !e.echoPopSnd) { e.echoPopSnd = true; game.audio.play('shockwave'); game.addShake(4); }
+    if (e.stateT <= 0) {
+      e.echoZones = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
     return;
   }
 
@@ -999,7 +1243,7 @@ function updateWarden(e, game, dt, ang) {
     // drifts at 0.4x toward the player rather than freezing — a frozen
     // untargetable boss reads as a bug, a drifting one reads as evading.
     moveToward(e, p, e.speed * 0.4 * rest, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = rand(1.4, 2.4) * tempo; }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;
   }
 

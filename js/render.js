@@ -5360,6 +5360,100 @@ export class Renderer {
             ctx.beginPath(); ctx.arc(bx, by - h - 2 * S, (2 + 3 * u) * S, 0, TAU); ctx.fill();
           }
         }
+        // b59.37: the base pool's moving zones — the slab, the floor
+        // fields, the lunge trail. The universal red hazard code carries
+        // all three (a Warden telegraph is always red; white = the last
+        // call).
+        if (e.sweep) {
+          const sw = CFG.warden.acts.sweep;
+          const s = e.sweep;
+          const x0 = sx(s.x - s.size / 2), x1 = sx(s.x + s.size / 2);
+          const y0 = sy(s.y - s.size / 2), y1 = sy(s.y + s.size / 2);
+          const mark = e.state === 'sweepMark';
+          const glid = e.state === 'sweepGlide';
+          const flash = e.state === 'sweepFlash';
+          const fl = flash ? 1 - Math.max(0, e.stateT) / sw.flash : 0; // 0→1 across the flare
+          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * (mark ? 6 : 10));
+          // the slab body: faint while marked, a bit more present while
+          // it crosses, WHITE-HOT on the flash (the last call is bright).
+          ctx.fillStyle = withAlpha(flash ? '#ffd7d7' : '#ff5252',
+            (mark ? 0.05 + 0.05 * pulse : glid ? 0.09 : 0.12 + 0.30 * fl) * ph);
+          ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+          ctx.strokeStyle = withAlpha(flash ? '#ffffff' : '#ff5252',
+            (mark ? 0.30 + 0.30 * pulse : glid ? 0.55 : 0.6 + 0.4 * fl) * ph);
+          ctx.lineWidth = Math.max(1, (flash ? 4 : 2.5) * S);
+          ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+          // the direction: a chevron on the LEADING edge — the slab is
+          // going THAT way, and it stops and DETONATES.
+          if (mark || glid) {
+            const cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
+            let ex, ey;
+            if (Math.abs(s.dx) > Math.abs(s.dy)) { ex = s.dx > 0 ? x1 : x0; ey = cym; }
+            else { ex = cxm; ey = s.dy > 0 ? y1 : y0; }
+            const cz = 10 * S;
+            const dirAng = Math.atan2(s.dy, s.dx);
+            ctx.strokeStyle = withAlpha('#ff8a8a', (0.5 + 0.4 * pulse) * ph);
+            ctx.lineWidth = Math.max(1, 2.5 * S);
+            ctx.beginPath();
+            ctx.moveTo(ex + Math.cos(dirAng + 2.6) * cz, ey + Math.sin(dirAng + 2.6) * cz);
+            ctx.lineTo(ex + Math.cos(dirAng) * cz * 1.6, ey + Math.sin(dirAng) * cz * 1.6);
+            ctx.lineTo(ex + Math.cos(dirAng - 2.6) * cz, ey + Math.sin(dirAng - 2.6) * cz);
+            ctx.stroke();
+          }
+        }
+        if (e.fieldZones) {
+          const fd = CFG.warden.acts.field;
+          const maxT = fd.first + (fd.n - 1) * fd.step;
+          for (const z of e.fieldZones) {
+            const zx = sx(z.x), zy = sy(z.y);
+            if (z.popped) {
+              if (z.popT > 0) { // the pop: a white flash ring off the zone
+                const u = 1 - z.popT / 0.25;
+                ctx.strokeStyle = withAlpha('#ffffff', 0.7 * (1 - u) * ph);
+                ctx.lineWidth = Math.max(1, 3 * S);
+                ctx.beginPath(); ctx.arc(zx, zy, fd.r * (0.5 + 0.8 * u) * S, 0, TAU); ctx.stroke();
+              }
+              continue;
+            }
+            // the countdown: a pie clock that DRAINS as the zone's t runs
+            // out — you can tell at a glance which one pops first (the
+            // triage order is written on the floor).
+            const frac = Math.max(0, Math.min(1, z.t / maxT));
+            ctx.fillStyle = withAlpha('#ff5252', (0.08 + 0.10 * (1 - frac)) * ph);
+            ctx.beginPath(); ctx.arc(zx, zy, fd.r * S, 0, TAU); ctx.fill();
+            ctx.strokeStyle = withAlpha('#ff5252', 0.45 * ph);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.beginPath(); ctx.arc(zx, zy, fd.r * S, 0, TAU); ctx.stroke();
+            ctx.strokeStyle = withAlpha('#ffe9b0', 0.8 * ph);
+            ctx.lineWidth = Math.max(1, 2.5 * S);
+            ctx.beginPath();
+            ctx.arc(zx, zy, fd.r * 0.72 * S, -Math.PI / 2, -Math.PI / 2 + TAU * frac, false);
+            ctx.stroke();
+          }
+        }
+        if (e.echoZones) {
+          const ec = CFG.warden.acts.echo;
+          for (const z of e.echoZones) {
+            const zx = sx(z.x), zy = sy(z.y);
+            if (z.popped) {
+              if (z.popT > 0) {
+                const u = 1 - z.popT / 0.25;
+                ctx.strokeStyle = withAlpha('#ffffff', 0.6 * (1 - u) * ph);
+                ctx.lineWidth = Math.max(1, 2.5 * S);
+                ctx.beginPath(); ctx.arc(zx, zy, ec.r * (0.5 + 0.8 * u) * S, 0, TAU); ctx.stroke();
+              }
+              continue;
+            }
+            // the trail zone: a small red ring that BLINKS in its final
+            // beat (the "it pops NEXT" call).
+            const bl = z.t < 0.3 ? 0.5 + 0.5 * Math.sin(this.bgTime * 24) : 0;
+            ctx.fillStyle = withAlpha('#ff5252', (0.07 + 0.15 * bl) * ph);
+            ctx.beginPath(); ctx.arc(zx, zy, ec.r * S, 0, TAU); ctx.fill();
+            ctx.strokeStyle = withAlpha(bl > 0.9 ? '#ffffff' : '#ff5252', (0.4 + 0.5 * bl) * ph);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.beginPath(); ctx.arc(zx, zy, ec.r * S, 0, TAU); ctx.stroke();
+          }
+        }
         // A2+ shockwave telegraph: the final-radius zone, charging as stateT winds down.
         if (e.state === 'shockwave') {
           const swT = 1 - Math.max(0, e.stateT) / CFG.warden.shockwave.telegraph;

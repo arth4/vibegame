@@ -68,7 +68,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.36</div>
+      <div class="build-tag">b59.37</div>
     </div>
   </div>
 

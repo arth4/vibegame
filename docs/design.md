@@ -112,6 +112,32 @@ skill still matters (kiting, saving the dash, baiting packs).
    holds: the tell is visible from frame one and a reader clears the line
    (0.55s × 290 = 159px of crossing vs a 46px-wide line); the theme acts
    keep their own device-verified tells (the Scoop's 1.0s ladle etc.).
+ - **The Warden's moving zones** (b59.37, player - "add some additional
+   attacks the warden can do... a big telegraph AoE moves... then it
+   explodes", "tune the time between attacks and the cooldowns", "some
+   moves should be locked until certain phases"): three new BASE verbs
+   (every Warden, not world-true), each a MOVING ZONE - the shape the old
+   menu lacked (everything before was instant, a line, or a ring that
+   appears where you are). The **Sweep**: a big slab appears at the arena's
+   far edge (aimed at where you ARE), glides across the room over ~1.9s
+   (safe to ride - the glide is the cross window), flares 0.5s, and
+   DETONATES where it stopped (1.8x the tier dmg) - full tell 3.2s vs a
+   sub-1s clear. The **Field**: five zones scattered across the arena, each
+   with its own pie-clock countdown; the one nearest you ticks out first -
+   triage, not escape. The **Echo**: a normal charge (0.7s tell) that PLANTS
+   its path - four zones stay on the lunge line and pop staggered after it
+   ends; crossing is fine, lingering is the tax. **Phase-locked** so the
+   fight earns them one threat at a time (the b59.15 learnability contract
+   held in full - no new move in the phase-0 read): sweep at phase 1 ("it
+   commits"), field at phase 2 ("it hunts"), echo at phase 3 ("it is
+   desperate"). 1-phase Wardens (d1-3) play byte-identical to b59.36;
+   4-phase Wardens (d10+) climb the whole ladder. **The rhythm dials**: the
+   inter-verb rest is one knob (CFG.warden.rest 1.6-2.6s x phase tempo -
+   the old scattered 1.4/1.5/1.6/1.8/2.0 taste ranges were unified), and
+   every verb sits OUT of the pool for its own cooldown after it fires
+   (CFG.warden.cooldowns - the big zones sit out longest: sweep 6s, field
+   7s, echo 5s, vs charge 2.5s): the Warden cannot repeat itself, and a
+   fully-cooling pool clears and rolls full (a frozen boss reads as a bug).
 - **Warden phase spine** (R59.19, player directive — "wardens should feel
   different at different depth levels (getting harder), with different
   phases depending on health left; late wardens have more phases to pick

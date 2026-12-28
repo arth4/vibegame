@@ -14,7 +14,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle } from '../js/entities.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle, wardenVerbPool } from '../js/entities.js';
 import { wardenPhasePlan, spawnBatch, depthScale } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
@@ -3012,6 +3012,153 @@ function checkState(g) {
   assert(m2.x - pt.x < -A * 0.9, `V: the arena room never wraps (offset ${(m2.x - pt.x).toFixed(0)})`);
   checkState(gt);
   console.log('V device folds | the swarm torus (2-screen wrap, room-exempt, Warden-exempt) + the 50 cap + the Warden threat dial — all asserted');
+}
+
+// --- W: b59.37 — the Warden's moving zones (sweep / field / echo) + the
+//       rhythm dials (the rest knob + the per-verb cooldowns) -----------
+{
+  const swc = CFG.warden.acts.sweep, fdc = CFG.warden.acts.field, ecc = CFG.warden.acts.echo;
+  assert(swc && fdc && ecc, 'W: the base pool grew three moving-zone verbs (sweep / field / echo)');
+  assert(CFG.warden.rest.min > 0 && CFG.warden.rest.min < CFG.warden.rest.max, `W: the rest dial is one knob (CFG.warden.rest ${CFG.warden.rest.min}–${CFG.warden.rest.max}s × tempo)`);
+  assert(CFG.warden.cooldowns.sweep > CFG.warden.cooldowns.charge && CFG.warden.cooldowns.field >= CFG.warden.cooldowns.sweep,
+    'W: the cooldown dial — the big zones sit out the pool longer than the core verbs');
+
+  // the phase locks, pinned pure (player: "some moves should be locked
+  // until certain phases"): the b59.15 contract holds in full — a new
+  // move is never in the phase-0 read — and the fight earns each verb
+  // on its own phase shift.
+  const fake = { theme: 'neon' };
+  assert(!wardenVerbPool(fake, { arch: 1, phase: 0 }).sweep, 'W: the phase-0 read is untouched (no new move in the learnable gate)');
+  assert(wardenVerbPool(fake, { arch: 1, phase: 1 }).sweep !== undefined, 'W: phase 1 unlocks the sweep (it commits)');
+  const p2 = wardenVerbPool(fake, { arch: 1, phase: 2 });
+  assert(p2.sweep !== undefined && p2.field !== undefined && p2.echo === undefined, 'W: phase 2 adds the field (it hunts)');
+  assert(wardenVerbPool(fake, { arch: 1, phase: 3 }).echo !== undefined, 'W: phase 3 adds the echo (it is desperate)');
+  // the cooldown filter: a cooling verb sits out; a fully-cooling pool
+  // clears its cds and rolls full (no frozen boss).
+  const pcd = wardenVerbPool(fake, { arch: 1, phase: 3, cds: { sweep: 4 } });
+  assert(pcd.sweep === undefined && pcd.echo !== undefined, 'W: a cooling verb sits out of the pool');
+  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9 } };
+  assert(wardenVerbPool(fake, eAll).sweep !== undefined && Object.keys(eAll.cds).length === 0, 'W: a fully-cooling pool clears its cds and rolls full');
+
+  // the sweep's fairness invariant (config math, scale-free): the full
+  // tell (mark + glide + flash) must outrun the clear — the slab ends
+  // where the player IS, and the reader has to cross at most half the slab.
+  const tell = swc.mark + 1.65 / swc.speedMul + swc.flash;
+  const clear = (swc.sizeMul / 2) * 900 / CFG.player.speed;
+  assert(tell > clear + 1.0, `W: the sweep's tell (${tell.toFixed(2)}s) beats the clear (${clear.toFixed(2)}s) with >1s margin`);
+
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  const ax = p.x, ay = p.y;
+  g.arena = { x: ax, y: ay, r: 900, t: 0 };
+  const ster = () => { for (const e of g.enemies) if (!e.boss) e.dead = true; }; // the asserts are about the verb, not the swarm
+
+  // --- the sweep: mark → glide (safe) → flash → detonate --------------
+  {
+    for (const e of g.enemies) e.dead = true;
+    p.x = ax; p.y = ay;
+    const w = makeEnemy('warden', ax, ay - 720, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    w.cds = { sweep: CFG.warden.cooldowns.sweep }; // what the roll would arm
+    g.enemies.push(w);
+    // declare it the way the roll would: aimed at where the player IS
+    w.sweep = { x: ax, y: ay - 720, dx: 0, dy: 1, size: 900 * swc.sizeMul, dist: 900 * 1.65, speed: 900 * swc.speedMul };
+    w.state = 'sweepMark'; w.stateT = swc.mark;
+    g.update(1 / 60);
+    assert(w.state === 'sweepMark', `W: the sweep opens with the slab up (the mark is the tell) — ${w.state}`);
+    let guard = 0;
+    while (w.state === 'sweepMark' && guard++ < 60) g.update(1 / 60);
+    assert(w.state === 'sweepGlide', `W: the mark resolves into the glide — ${w.state}`);
+    const hp0 = p.hp, y0 = w.sweep.y;
+    let guard2 = 0;
+    while (w.state === 'sweepGlide' && guard2++ < 130) { ster(); g.update(1 / 60); }
+    assert(w.state === 'sweepFlash', `W: the glide ends in the flare — ${w.state}`);
+    assert(w.sweep.y > y0 + 700, `W: the slab crossed the room (${(w.sweep.y - y0).toFixed(0)}px of travel)`);
+    assert(p.hp === hp0, "W: the glide owes nothing — the slab crossed the player's row and nothing was charged");
+    // a player who lingers at the slab's STOP position eats the detonation
+    p.x = w.sweep.x; p.y = w.sweep.y;
+    const hp1 = p.hp;
+    let guard3 = 0;
+    while (w.state === 'sweepFlash' && guard3++ < 40) { ster(); g.update(1 / 60); }
+    assert(w.state === 'chase' && w.sweep === null, `W: the flare detonates and the fight resumes — ${w.state}`);
+    assert(Math.abs((hp1 - p.hp) - w.dmg * swc.dmgMul) < 1, `W: the detonation costs ${(hp1 - p.hp).toFixed(1)} (tier dmg × ${swc.dmgMul})`);
+    assert(w.cds && w.cds.sweep > 0, `W: the sweep sat down its cooldown (${w.cds.sweep.toFixed(1)}s)`);
+  }
+
+  // --- the field: the press, the scattered pie-clocks, triage ---------
+  {
+    for (const e of g.enemies) e.dead = true;
+    p.hurtChain = 0; p.hurtChainT = 0; // the sweep's pain must not tax this exact-hit assert (R32 chain escalation)
+    p.x = ax; p.y = ay;
+    const w = makeEnemy('warden', ax - 300, ay, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 2;
+    w.cds = { field: CFG.warden.cooldowns.field }; // what the roll would arm
+    g.enemies.push(w);
+    // declare it the way the roll would: 5 scattered, nearest-first clocks
+    w.fieldZones = [
+      { x: ax + 120, y: ay, t: fdc.first, popped: false, popT: 0 },
+      { x: ax + 250, y: ay - 100, t: fdc.first + fdc.step, popped: false, popT: 0 },
+      { x: ax - 200, y: ay + 180, t: fdc.first + 2 * fdc.step, popped: false, popT: 0 },
+      { x: ax + 300, y: ay + 220, t: fdc.first + 3 * fdc.step, popped: false, popT: 0 },
+      { x: ax - 320, y: ay - 260, t: fdc.first + 4 * fdc.step, popped: false, popT: 0 },
+    ];
+    w.fieldPopSnd = false;
+    w.state = 'fieldSlam'; w.stateT = fdc.slam;
+    let guard = 0;
+    while (w.state === 'fieldSlam' && guard++ < 50) g.update(1 / 60);
+    assert(w.state === 'field', `W: the press resolves into the ticking floor — ${w.state}`);
+    // the player stands in the NEAREST zone (the shortest clock) — it pops on them
+    p.x = ax + 120; p.y = ay;
+    const hp0 = p.hp;
+    let guard2 = 0;
+    while (!w.fieldZones[0].popped && guard2++ < 80) { ster(); g.update(1 / 60); }
+    assert(Math.abs((hp0 - p.hp) - w.dmg * fdc.dmgMul) < 1, `W: the nearest zone popped on the player — the triage order is written on the floor (${(hp0 - p.hp).toFixed(1)})`);
+    // a player who triaged is owed nothing by the remaining pops
+    const hp1 = p.hp;
+    let guard3 = 0;
+    while (w.state === 'field' && guard3++ < 240) { ster(); g.update(1 / 60); }
+    assert(w.state === 'chase' && w.fieldZones === null, `W: the field clears (no relic) — ${w.state}`);
+    assert(p.hp === hp1, 'W: the remaining pops owed nothing to a player who triaged');
+    assert(w.cds && w.cds.field > 0, `W: the field sat down its cooldown (${w.cds.field.toFixed(1)}s)`);
+  }
+
+  // --- the echo: the lunge that plants its path -------------------------
+  {
+    for (const e of g.enemies) e.dead = true;
+    p.hurtChain = 0; p.hurtChainT = 0; // the field's pain must not tax this exact-hit assert
+    p.x = ax; p.y = ay - 200; // off the line — the dodge is the right answer
+    const w = makeEnemy('warden', ax - 800, ay, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 3;
+    w.cds = { echo: CFG.warden.cooldowns.echo }; // what the roll would arm
+    g.enemies.push(w);
+    // declare it the way the roll would: a clean base lunge with e.echo
+    w.echo = true;
+    w.scoop = false; w.emberTrail = false; w.thrust = false; w.double = false; w.doubleUsed = false;
+    w.state = 'telegraph'; w.stateT = ecc.telegraph;
+    let guard = 0;
+    while (w.state !== 'echoTrail' && guard++ < 90) { ster(); g.update(1 / 60); }
+    assert(w.state === 'echoTrail', `W: the lunge ends and PLANTS its path — ${w.state}`);
+    assert(w.echoZones && w.echoZones.length === ecc.n, `W: four zones stay on the lunge line (${w.echoZones ? w.echoZones.length : 0})`);
+    // a player who dodged (off the line) is owed nothing by the trail
+    const hp0 = p.hp;
+    let guard2 = 0;
+    while (!w.echoZones[0].popped && guard2++ < 50) { ster(); g.update(1 / 60); }
+    assert(p.hp === hp0, 'W: crossing the line to dodge is free — the trail popped off the player');
+    // ...but a player who LINGERS on the line eats the pop
+    p.x = w.echoZones[1].x; p.y = w.echoZones[1].y;
+    const hp1 = p.hp;
+    let guard3 = 0;
+    while (!w.echoZones[1].popped && guard3++ < 60) { ster(); g.update(1 / 60); }
+    assert(Math.abs((hp1 - p.hp) - w.dmg * ecc.dmgMul) < 1, `W: lingering on the line is the tax (${(hp1 - p.hp).toFixed(1)})`);
+    let guard4 = 0;
+    while (w.state === 'echoTrail' && guard4++ < 120) { ster(); g.update(1 / 60); }
+    assert(w.state === 'chase' && w.echoZones === null, `W: the trail clears (no relic) — ${w.state}`);
+    assert(w.cds && w.cds.echo > 0, `W: the echo sat down its cooldown (${w.cds.echo.toFixed(1)}s)`);
+  }
+  checkState(g);
+  console.log('W moving zones | the Warden earns three moving-zone verbs by phase (sweep p1 / field p2 / echo p3) — all told, all dodgeable, all dear — + the rest knob + the per-verb cooldowns');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

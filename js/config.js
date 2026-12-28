@@ -891,6 +891,23 @@ export const CFG = {
         { tempo: 0.58, dmg: 1.40, speed: 1.12, rest: 0.6 },  // phase 3 — it is desperate
       ],
     },
+    // b59.37 (player: "tune the time between attacks and the cooldowns for
+    // the different attack types to tune the difficulty"): the two rhythm
+    // dials. `rest` is the chase interval between verbs (× phase tempo —
+    // the phase spine still tightens the fight as the Warden shifts); the
+    // scattered 1.4/1.6/1.8/2.0 taste ranges were unified into this one
+    // knob. `cooldowns` is the wall-clock seconds a verb sits OUT of the
+    // pool after it fires — the Warden cannot repeat itself, and the big
+    // moving zones sit out the longest. Together they are the pressure
+    // dial: shorter rest = a tighter fight, longer cooldowns = more
+    // variety between hits.
+    rest: { min: 1.6, max: 2.6 },
+    cooldowns: {
+      charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, phase: 3.5,
+      sweep: 6.0, field: 7.0, echo: 5.0,
+      strike: 4.5, well: 5.5, ball: 5.5, stomp: 5.5,
+      meteor: 5.5, overclock: 5.5, spore: 5.5, aegis: 4.5,
+    },
     // R59.20 (FE theme acts): the mechanics of the per-world ACTS. A world
     // CLAIMS an act in its tune (`acts: { <minPhase>: { verb, twist? } }`);
     // this table is what the act DOES. Named verbs join the roll's weighted
@@ -923,6 +940,23 @@ export const CFG = {
       overclock: { weight: 0.25, windup: 0.8, dur: 3.0, speedMul: 1.5, tempoMul: 0.65, cooldown: 1.2 }, // circuit: THE CORRUPT CORE OVERCLOCKS — a 0.8s windup (the Core stands still and runs white-hot), then a 3s FRENZY: it moves 1.5× and its verb clock runs 0.65× — the pressure beat. The frenzy is visible on the body (the white-hot lerp) and the clock (you can feel the tempo). When it burns out the Core COOLS (a 1.2s drift at 0.5×, the vulnerable exhale — the fight's pressure/release hinge, worn by the boss instead of the phase shift).
       spore: { weight: 0.25, windup: 0.8, speed: 200, radius: 11, color: '#b9bec9', burstR: 80, dmgMul: 1.15, darts: 2 }, // swamp: THE HERON DROPS THE BOG-SPORE — a 0.8s windup (the heron dips its head, the aim-lock grammar: the blob locks on where you WERE), then a heavy slow spore lobbed at the locked spot. In flight it hits like any Warden shot; on landing it PUFFS, bursts (burstR × dmgMul, the Warden's tier) and splits TWO darts out of the mud. The arc is slow (200) — the read is "step off the puff", and the darts are the tax for staying close.
       aegis: { weight: 0.25, windup: 0.6, dur: 2.2, dmgMul: 0.35, hp: 240, burstN: 18, burstDmg: 1.2, burstSpeed: 190 }, // crystal: THE GEODE RAISES THE FACET WARD — a 0.6s windup (the facets assemble, visible), then a 2.2s SHIELD: damage taken drops to dmgMul while the ward holds hp (each hit counts full against it, so a focused burst BREAKS the ward early — the shield is a window to spend your tools on, or kite). When it drops (time or break) the gem RELEASES its stored light: a full radial ring (burstN × burstDmg) — the stored pressure finds an outlet. The campaign's first defensive verb: the boss gets harder for a beat, and the beat has a cost.
+      // --- b59.37 (player: "add some additional attacks the warden can do" +
+      // "some moves should be locked until certain phases") ------------------
+      // The base pool's moving-zone verbs — world-invariant (like charge /
+      // radial / shockwave: EVERY Warden owns them), but PHASE-LOCKED so the
+      // fight earns them one threat at a time: the phase spine is the unlock
+      // ladder. minPhase 1/2/3 — the b59.15 learnability contract holds in
+      // full: a new move is never part of the phase-0 read, so the 1-phase
+      // Wardens (d1-3, the learnable first gate) play byte-identical, and a
+      // 4-phase Warden (d10+) climbs the whole ladder: sweep when it
+      // commits, field when it hunts, echo when it is desperate.
+      // Same fairness grammar as every act: the tell is visible from frame
+      // one and a reader has a clean answer (leave the slab, triage the
+      // field, keep moving off the trail). All three are the shape the old
+      // menu lacked — a MOVING ZONE (nothing before was a zone that moved).
+      sweep: { weight: 0.14, minPhase: 1, mark: 0.8, speedMul: 0.85, sizeMul: 0.55, flash: 0.5, dmgMul: 1.8 }, // THE CAVE SWEEPS — a big slab appears at the arena's far edge (aimed at where you ARE — the aim-lock grammar), glides across the room over ~1.9s (safe to ride — the glide is the cross window), flares 0.5s, and DETONATES where it stopped (1.8× the tier dmg). Full tell 3.2s vs a sub-1s clear
+      field: { weight: 0.14, minPhase: 2, slam: 0.6, n: 5, r: 65, first: 1.0, step: 0.45, dmgMul: 1.2 }, // THE CAVE SETS THE FLOOR — a 0.6s press, then five zones pop up scattered across the arena, each with its own pie-clock countdown; the one NEAREST you ticks out first (1.0s), the farthest 2.8s. Triage: you can't leave all five at once — the order is written on the floor
+      echo:  { weight: 0.14, minPhase: 3, telegraph: 0.7, n: 4, r: 55, first: 0.7, step: 0.4, dmgMul: 1.0 }, // THE CAVE REMEMBERS — a normal charge (a 0.7s tell, the base lunge) that PLANTS its path: four zones stay on the lunge line and pop staggered after it ends. Crossing the line to dodge is fine; lingering on it is the tax
     },
     warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
                       // suddenly appeared" — the last 4s before the 90s mark carry a

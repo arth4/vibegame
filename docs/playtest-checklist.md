@@ -53,6 +53,8 @@ chaining it restarts your cooldown).
 - [ ] *(b59.36, device)* **Candy cave:** is it quiet now — the jimmies whisper (0.25) and the drifting lollipops are gone? Any other world where the background fights the actors?
 - [ ] *(b59.36, device)* **The swarm torus:** when you run, do the enemies come back around to in front of you (the field never empties)? Does the capped-50 swarm feel dense-enough but not a wall?
 - [ ] *(b59.36, device)* **Enemy HP (depth-only):** does the new ladder (d2 1.6× → d10 6.4× → d20 12.4×) feel fair — kills still take a bit of work, no sponge wall, and no "time penalty" for a slow descent?
+- [ ] *(b59.37, device)* **The Warden's moving zones** (they unlock as the Warden gets hurt — watch for them in later depths, once a Warden's HP drops below ¾ / ½): the **Sweep** (a big slab glides across the arena, flares white, detonates where it stops), the **Field** (five pie-clock circles scattered across the floor — the nearest to you runs out first), the **Echo** (a charge that leaves a ticking trail behind it). Do all three read as threats with a clean answer (leave the slab / pick which circle to leave first / keep moving off the line) — or does any of them read as noise, or as a gotcha you couldn't see coming?
+- [ ] *(b59.37, device)* **The Warden's rhythm:** with the shorter, tunable rest between moves and each move sitting out on its own cooldown, does the fight breathe right — big move, a few smaller moves, big move again — and does the Warden ever feel like it's just repeating itself (it shouldn't — a move can't fire twice in a row)?
 
 ## 4. The dark, legibly (R37 dim/glow state)
 
