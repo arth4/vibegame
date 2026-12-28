@@ -424,6 +424,10 @@ body.small .keys { display: none; }            /* no keyboard on touch */
    (pointercancel killed the stick). R46: the strand is gone and the
    minimal title fits the band — the rule stays, harmless. */
 body.touch #title { touch-action: pan-y; }
+/* b59.59: the pause overlay's tap-anywhere-resume (ui.js) was dead for the
+   same inherited-none reason — the overlay re-enables, the fullscreen
+   button inside it keeps its stopPropagation. */
+#pause { pointer-events: auto; }
 
 /* The fullscreen landscape band is 2.1:1 (360px tall). With the --us
    scale the minimal title stack is ~200px — it fits. Keep it TOP-anchored
@@ -538,6 +542,7 @@ body.touch .touch-only { display: block; }
   width: calc(280px * var(--us, 1)); min-width: 216px; max-width: 88vw;
 }
 .goname {
+  pointer-events: auto; /* b59.59: must re-enable — inherits none from #ui-root */
   font: inherit; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--ink); background: rgba(255,255,255,0.04);
   border: 1px solid rgba(255,211,106,0.35); border-radius: 10px;
@@ -547,6 +552,7 @@ body.touch .touch-only { display: block; }
 }
 .goname:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 14px rgba(255,211,106,0.25); }
 .goname-confirm {
+  pointer-events: auto; /* b59.59: re-enabled here, re-dead by :not(.ready) below — the GO_WAIT gate still holds */
   font: inherit; font-weight: 800; letter-spacing: 0.16em;
   font-size: max(15px, calc(20px * var(--us, 1)));
   color: var(--amber); background: rgba(255,211,106,0.06);
@@ -568,7 +574,16 @@ body.touch .touch-only { display: block; }
 /* The menu doors (b59.47 player flow): the title screen is a MENU —
    PLAY (primary) + HIGH SCORES (secondary), the ledger on its own page. */
 .t-mid { display: flex; flex-direction: column; gap: calc(12px * var(--us, 1)); align-items: center; }
+/* b59.59 (device: "I can't press the buttons" — the menu's PLAY / HIGH
+   SCORES / BACK, and the game-over's name box + REMEMBER, were DEAD):
+   #ui-root is pointer-events: none (since the first commit) and that
+   property INHERITS — every interactive child must re-enable it (.card
+   and .fs-btn did, which is why the fullscreen button still worked while
+   the menu buttons did not). Taps fell through the dead buttons to the
+   window touch handler — the original "it just activates the touch
+   joystick" report was this same bug, wearing a different face. */
 .menu-btn {
+  pointer-events: auto;
   font: inherit; font-weight: 800; letter-spacing: 0.22em; text-indent: 0.22em;
   font-size: max(13px, calc(20px * var(--us, 1)));
   color: var(--ink);
