@@ -75,7 +75,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.56</div>
+      <div class="build-tag">b59.57</div>
     </div>
   </div>
 
@@ -130,19 +130,19 @@ export function createUI(root, game) {
          screen): the end screen is a MOMENT, not a door — it waits out
          the death, and the retry is its own button (or ENTER). -->
     <!-- b59.47 (player idea): the run gets a NAME — letters only, max 12,
-         prefilled with the last name (one tap confirms). main.js commits
-         it on exit (or on the REMEMBER tap when a title is owed). -->
+         prefilled with the last name (one tap confirms). b59.57: main.js
+         commits it on the REMEMBER tap — the screen's only door. -->
+    <!-- b59.57 (device): the end screen is ONE door — REMEMBER. The
+         CONTINUE button and the fullscreen button are gone; the name box
+         and REMEMBER are a v-stack, bigger. REMEMBER tap = commit the run's
+         name → (the ceremony, if a title is owed) → the HIGH SCORES page;
+         the menu's PLAY takes it from there. -->
     <div class="namerow">
       <input id="go-name" class="goname" type="text" maxlength="12" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="YOUR NAME">
       <button id="go-confirm" class="goname-confirm">REMEMBER</button>
     </div>
     <div id="go-titlehint" class="go-titlehint hidden">confirm your name — the deep has a title for you</div>
-    <!-- b59.47 (player flow): the end screen's door is CONTINUE — the
-         finished run lands on the HIGH SCORES page (the ledger), not
-         straight into a new run; the menu's PLAY takes it from there. -->
-    <button id="go-retry" class="go-retry">CONTINUE</button>
     <div class="cta go-hint">or press <b>ENTER</b></div>
-    <button id="fs-btn-over" class="fs-btn">&#9974; FULLSCREEN</button>
   </div>
 
   <!-- b59.47: THE TITLE CEREMONY — plays once per device, the first time a
@@ -470,7 +470,9 @@ export function createUI(root, game) {
   // document fullscreen for web pages, so the button hides itself there.
   // Title, game-over AND pause: a mid-run fullscreen exit (Android back
   // button) must have a way back in, and pause is always reachable.
-  const fsBtns = [q('#fs-btn-title'), q('#fs-btn-over'), q('#fs-btn-pause')];
+  // b59.57 (device): the game-over screen keeps no fullscreen button — the
+  // title and pause screens do.
+  const fsBtns = [q('#fs-btn-title'), q('#fs-btn-pause')];
   const fsSupported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   function syncFs() {

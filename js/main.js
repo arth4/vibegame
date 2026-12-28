@@ -196,12 +196,30 @@ function commitRun() {
     ui.startCeremony({ n: pendingRun.owed.clear, title: pendingRun.owed.name, name }, {
       onStart: () => audio.play('deep'),
       onReveal: () => audio.play('levelup'),
-      onDone: () => { ceremonyDone = true; },
+      // b59.57: with CONTINUE gone, the ceremony's end IS the door — the
+      // moment finishes, the ledger opens, no second button to hunt for.
+      onDone: () => { ceremonyDone = true; advanceToLedger(); },
     });
   }
 }
+// b59.57 (device: "remove ... the continue button" + "I can click the
+// buttons because it just activates the touch joystick"): REMEMBER is the
+// end screen's ONE door — commit the run's name, then the ledger (the
+// ceremony first, if a title is owed). Dead until the death's wait (GO_WAIT)
+// is out, so a panicked tap can't skip the moment (b59.41's ruling holds).
+function advanceToLedger() {
+  if (game.mode !== 'gameover') return;
+  game.toTitle(); ui.openScores(); ui.setMode();
+}
+function doorTap() {
+  if (game.mode !== 'gameover') return;
+  if (performance.now() - overAt < GO_WAIT) return;
+  if (pendingRun && pendingRun.owed && !ceremonyDone) return; // the ceremony is playing; its end advances
+  if (!runCommitted) commitRun();
+  if (!pendingRun || !pendingRun.owed) advanceToLedger(); // owed: commitRun armed the ceremony; onDone advances
+}
 goConfirm.addEventListener('pointerdown', (e) => e.stopPropagation());
-goConfirm.addEventListener('click', (e) => { e.stopPropagation(); commitRun(); });
+goConfirm.addEventListener('click', (e) => { e.stopPropagation(); doorTap(); });
 // ENTER in the name field: when a title is owed and unclaimed, it is the
 // ceremony's door — stopPropagation so it is NOT also the retry.
 // Otherwise it bubbles to the window handler and is the retry, as always
@@ -221,19 +239,11 @@ function startGame() {
     if (ui.isScoresOpen()) return;
     game.start(); ui.setMode(); return;
   }
-  // b59.41: game-over answers only after the wait (button or ENTER — the
-  // tap-anywhere door is gone; that's how the end screen got skipped).
-  // b59.47: when a title is owed, it also waits for the ceremony (the
-  // name is confirmed, the title is claimed) — one confirm, one moment,
-  // then the door opens.
-  const doorOpen = !pendingRun || !pendingRun.owed || ceremonyDone;
-  if (game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT && doorOpen) {
-    commitRun();
-    // b59.47 (player flow): CONTINUE retires the finished run to the
-    // LEDGER page — the player sees their named run in the list, then
-    // BACK to the menu and PLAY again.
-    game.toTitle(); ui.openScores(); ui.setMode();
-  }
+  // b59.41: game-over answers only after the wait (ENTER — the tap-anywhere
+  // door is gone; that's how the end screen got skipped). b59.57: the ENTER
+  // door and the REMEMBER button share doorTap — commit, ceremony if owed,
+  // then the ledger.
+  if (game.mode === 'gameover') doorTap();
 }
 
 // b59.47 (player flow): the menu doors. The ledger page is a UI layer
@@ -249,11 +259,8 @@ btnBack.addEventListener('click', (e) => { e.stopPropagation(); ui.closeScores()
 // Esc is BACK on PC (the page has no other keys).
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.isScoresOpen()) ui.closeScores(); });
 
-// The retry button is the end screen's only door (pointerdown is
-// stopped so the title's tap-anywhere and the dash zone can't touch it).
-const goRetry = document.getElementById('go-retry');
-goRetry.addEventListener('pointerdown', (e) => e.stopPropagation());
-goRetry.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
+// (b59.57: the CONTINUE button is gone — REMEMBER's listeners are above,
+// where doorTap lives.)
 
 let last = performance.now();
 function frame(now) {
@@ -272,12 +279,12 @@ function frame(now) {
   ui.updateHud();
   ui.updateDash();
   ui.tick(now); // b59.47: the ceremony's beats (no-op when it isn't playing)
-  // b59.41: the retry button reads DEAD (dim, no pointer) until the
-  // end screen's wait is up, then it answers — and pulses once it's
-  // live, so the eye knows the door is open. b59.47: when a title is
-  // owed, the door also waits for the ceremony (claim the name first).
+  // b59.41: the end screen's door reads DEAD (dim, no pointer) until the
+  // wait is up, then it answers — and pulses, so the eye knows the door is
+  // open. b59.57: the door is REMEMBER (CONTINUE is gone); b59.47's
+  // ceremony hold still applies (claim the name first, then the moment).
   const doorOpen = !pendingRun || !pendingRun.owed || ceremonyDone;
-  goRetry.classList.toggle('ready', game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT && doorOpen);
+  goConfirm.classList.toggle('ready', game.mode === 'gameover' && performance.now() - overAt >= GO_WAIT && doorOpen);
 
   requestAnimationFrame(frame);
 }

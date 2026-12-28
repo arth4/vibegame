@@ -124,6 +124,12 @@ export function initTouch(isPlaying) {
   window.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return;
     showTouchUI();
+    // b59.57 (device: "I can click the buttons because it just activates the
+    // touch joystick"): the stick is a PLAY control — the dash zone was
+    // already gated to isPlaying(), the left-half stick was not, so any
+    // left-half touch over an overlay (game-over, title, pause, evolve)
+    // spawned the joystick and the screen's buttons read as dead. Same gate.
+    if (!isPlaying()) return;
     if (e.clientX < window.innerWidth / 2) {
       if (stickId !== null) return;
       stickId = e.pointerId; stickOX = e.clientX; stickOY = e.clientY;

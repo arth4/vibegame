@@ -507,54 +507,52 @@ body.touch .touch-only { display: block; }
 .deepcards .card.decline:hover { border-color: var(--muted); box-shadow: none; }
 
 /* ----------------------------------------------------------- GAME OVER (b59.41) */
-/* The end screen is a MOMENT to read, not a door: the retry is its own
-   button (tap-anywhere is gone — that's how it got skipped), and it waits
-   out the death before it answers. Dead (dim, no pointer) until the wait
-   is up, then it pulses so the eye knows the door is open. */
-.go-retry {
-  margin-top: calc(10px * var(--us, 1));
-  padding: calc(14px * var(--us, 1)) calc(34px * var(--us, 1));
-  font: inherit; font-weight: 800; letter-spacing: 0.18em;
-  font-size: max(13px, calc(20px * var(--us, 1)));
-  color: var(--amber);
-  background: rgba(255,211,106,0.06);
-  border: 1px solid rgba(255,211,106,0.5);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: transform 0.12s ease, box-shadow 0.25s ease, background 0.25s ease, opacity 0.4s ease;
-}
-.go-retry:not(.ready) { opacity: 0.35; pointer-events: none; }
-.go-retry.ready { animation: goPulse 1.6s ease-in-out infinite; }
+/* The end screen is a MOMENT to read (tap-anywhere is gone — that's how it
+   got skipped). b59.57 (device): the door is ONE button — REMEMBER — and
+   the fullscreen + CONTINUE buttons are gone. Dead (dim, no pointer) until
+   the wait is up, then it pulses so the eye knows the door is open. */
 @keyframes goPulse {
   0%,100% { box-shadow: 0 0 0 rgba(255,211,106,0); background: rgba(255,211,106,0.06); }
   50%      { box-shadow: 0 0 26px rgba(255,211,106,0.35); background: rgba(255,211,106,0.12); }
 }
-.go-retry.ready:hover { transform: translateY(-2px); }
 .go-hint { opacity: 0.7; }
 
 /* --------------------------------------------------- RUN NAME + TITLES (b59.47) */
 /* The end screen asks the run's name: letters only, max 12, prefilled with
    the last name (one tap confirms). When a title is owed the REMEMBER
    button pulses — the ceremony is waiting on the name. */
-.namerow { display: flex; gap: calc(8px * var(--us, 1)); align-items: stretch; margin-top: calc(10px * var(--us, 1)); }
+/* b59.57 (device: "make name box and remember button v stack and bigger"):
+   the v-stack — name box on top, REMEMBER beneath, both full column width.
+   REMEMBER is the end screen's door, so it carries the door's states:
+   dead until the wait (the .ready toggle in main.js), pulsing once live. */
+.namerow {
+  display: flex; flex-direction: column; gap: calc(10px * var(--us, 1));
+  margin-top: calc(14px * var(--us, 1));
+  width: calc(280px * var(--us, 1)); min-width: 216px; max-width: 88vw;
+}
 .goname {
   font: inherit; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--ink); background: rgba(255,255,255,0.04);
-  border: 1px solid rgba(255,211,106,0.35); border-radius: 8px;
-  padding: calc(10px * var(--us, 1)) calc(14px * var(--us, 1));
-  font-size: max(12px, calc(18px * var(--us, 1)));
-  width: calc(170px * var(--us, 1)); min-width: 96px; text-align: center;
+  border: 1px solid rgba(255,211,106,0.35); border-radius: 10px;
+  padding: calc(14px * var(--us, 1)) calc(16px * var(--us, 1));
+  font-size: max(16px, calc(24px * var(--us, 1)));
+  width: 100%; box-sizing: border-box; text-align: center;
 }
 .goname:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 14px rgba(255,211,106,0.25); }
 .goname-confirm {
-  font: inherit; font-weight: 800; letter-spacing: 0.14em;
-  font-size: max(11px, calc(15px * var(--us, 1)));
+  font: inherit; font-weight: 800; letter-spacing: 0.16em;
+  font-size: max(15px, calc(20px * var(--us, 1)));
   color: var(--amber); background: rgba(255,211,106,0.06);
-  border: 1px solid rgba(255,211,106,0.5); border-radius: 8px;
-  padding: calc(10px * var(--us, 1)) calc(16px * var(--us, 1));
+  border: 1px solid rgba(255,211,106,0.5); border-radius: 10px;
+  padding: calc(14px * var(--us, 1)) calc(20px * var(--us, 1));
+  width: 100%; box-sizing: border-box;
   cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.25s ease, background 0.25s ease, opacity 0.4s ease;
 }
-.goname-confirm.owed { animation: goPulse 1.6s ease-in-out infinite; }
+.goname-confirm:not(.ready) { opacity: 0.35; pointer-events: none; }
+.goname-confirm.ready { animation: goPulse 1.6s ease-in-out infinite; }
+.goname-confirm.ready:hover { transform: translateY(-2px); }
+.goname-confirm.owed { border-color: var(--amber); }
 .go-titlehint {
   margin-top: calc(6px * var(--us, 1));
   font-size: max(10px, calc(13px * var(--us, 1))); letter-spacing: 0.12em;
