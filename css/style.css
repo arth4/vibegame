@@ -332,7 +332,12 @@ body.touch .hint-keys { display: none; }
 }
 .card-icon { font-size: max(18px, calc(60px * var(--us, 1))); line-height: 1; color: var(--amber); text-shadow: 0 0 18px rgba(255,211,106,0.5); }
 .card-name { font-size: max(12px, calc(22.5px * var(--us, 1))); font-weight: 700; letter-spacing: 0.06em; }
-.lvbadge { font-size: max(8px, calc(10px * var(--us, 1))); color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
+/* b59.61 (device: "the level part gets a line break in the middle and
+   looks bad like (LV ⏎ 2)"): the badge is an inline span with a space
+   inside it — the browser was breaking BETWEEN "LV" and the number.
+   nowrap makes the badge one atomic token: it can wrap to the next line
+   as a whole, never split. */
+.lvbadge { white-space: nowrap; font-size: max(8px, calc(10px * var(--us, 1))); color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
 /* b59.31 FE: an apex whose partner card you don't own — dimmed and tagged,
    a dependency trap becomes an informed choice. */
 .card-dim { opacity: 0.55; }
