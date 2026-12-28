@@ -747,8 +747,18 @@ export const CFG = {
         // 560 is a 1.09x upscale of its 512 bake (sub-10%, invisible); fracB
         // stays a downscale of 1024. (Baking fracA at 1024 was considered and
         // rejected: 4x the first-draw cost on the world every run starts in.)
-        { tile: 'fracA', alpha: 0.11, s: 560, z: 1.0, drift: [0, 0], add: true },   // b59.27 (player: "the close fractal looks like the parallax is sped up"): the [5, 3.2] drift was a z=0.06 far-haze leftover — b59.22 moved the layer to floor speed but kept the drift, so the close pattern slid ~6px/s over the fixed floor, faking a closer layer. Floor-drift class now: the cave still breathes, it doesn't slide.
-        { tile: 'fracB', alpha: 0.30, s: 950, z: 1.0, drift: [0, 0], add: true },
+        // b59.29 (player device call): "make the 2nd fractal layer further away
+        // in parallax, and make both less transparent." fracA is the CLOSE
+        // fractal — it stays at z=1.0, the solid 1:1 floor reference (R59.8,
+        // the player's movement gauge). fracB is the SECOND/far fractal —
+        // pushed back to z=0.6 so it scrolls at 60% of world speed: a slower,
+        // deeper wall behind the 1:1 floor (parallax only SLOWS layers, R59.7 —
+        // 0.6 is below the world and above the far dust band's 0.15-0.5, so the
+        // depth order reads floor > far-fractal > dust). Both come up less
+        // transparent (alpha) so the cave walls read on device. drift stays
+        // [0,0] on both — camera-driven only, no autonomous slide (b59.27).
+        { tile: 'fracA', alpha: 0.18, s: 560, z: 1.0, drift: [0, 0], add: true },   // b59.27 (player: "the close fractal looks like the parallax is sped up"): the [5, 3.2] drift was a z=0.06 far-haze leftover — b59.22 moved the layer to floor speed but kept the drift, so the close pattern slid ~6px/s over the fixed floor, faking a closer layer. Floor-drift class now: the cave still breathes, it doesn't slide. b59.29: alpha 0.11 -> 0.18 (less transparent).
+        { tile: 'fracB', alpha: 0.40, s: 950, z: 0.6, drift: [0, 0], add: true },   // b59.29 (player): the 2nd fractal sits FURTHER in parallax (z 1.0 -> 0.6) and less transparent (0.30 -> 0.40).
       ],
       dust: { color: '#8fb4ff', alpha: 0.07 },
       wall: {

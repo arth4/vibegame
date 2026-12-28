@@ -1304,10 +1304,19 @@ function checkState(g) {
     const tw = (w === 'neon') ? CFG.themes.neonEnv : CFG.themes.worlds[w];
     assert(tw && Array.isArray(tw.ground) && tw.ground.length > 0,
       `O: ${w} declares a ground stack`);
-    // b59.22: the close reference is the floor — EVERY ground layer at
-    // exactly z = 1.0 (the stack locks into one solid 1:1 plane).
-    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z === 1.0,
-      `O: ${w} ground layer '${L.tile}' z === 1.0 — the solid floor moves at world speed (the 1:1 reference)`);
+    // b59.22 -> b59.29: the 1:1 reference is the load-bearing rule. b59.22
+    // locked the WHOLE stack at z = 1.0; b59.29 (player device call, neon:
+    // "make the 2nd fractal layer further away in parallax") generalizes it
+    // to the two invariants the device calls actually require: at least ONE
+    // ground layer at exactly z = 1.0 (R59.8 — the solid 1:1 floor the eye
+    // measures its own speed against) and NO ground layer faster than the
+    // world (R59.7 — parallax only slows; the far fractal layers sit in
+    // (0, 1.0)). A far ground layer must also be clean parallax: camera-
+    // driven only (drift gated below), never a streaking wall.
+    assert(tw.ground.some((L) => Number.isFinite(L.z) && L.z === 1.0),
+      `O: ${w} has a ground layer at exactly z === 1.0 — the solid 1:1 floor (the close reference the player's eye measures against)`);
+    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z > 0 && L.z <= 1.0,
+      `O: ${w} ground layer '${L.tile}' z ${L.z} in (0, 1.0] — parallax slows layers, never speeds them up (R59.7)`);
     // b59.22 (QA NOTE N2): the floor must stay a STABLE 1:1 reference — the
     // ambient drift is texture, not travel. |drift| is gated so a layer
     // can't pass as "the floor" while streaking off at 1:1 + 1000 px/s.
@@ -1353,8 +1362,15 @@ function checkState(g) {
     assert(tw && tw.dust, `T: ${w} declares the far dust band (env.dust)`);
     assert(tw.dust.alpha <= 0.10,
       `T: ${w} — the far dust stays faded (alpha ${tw.dust.alpha} <= 0.10): fade is the far layer's job`);
-    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z === 1.0,
-      `T: ${w} — ground layer '${L.tile}' (z ${L.z}) sits at world speed: the floor is the close reference, not a slow wall`);
+    // b59.29: generalized with Case O — the depth order is now
+    //   far dust (z 0.15-0.5) <= far ground layers (z in (0, 1.0)) < the 1:1 floor (z = 1.0, always present)
+    // and nothing ever exceeds world speed. The far = faded rule still holds
+    // for the dust band; a far GROUND layer (neon's fracB) is a solid tile
+    // bake and keeps its own alpha — it is depth, not fade.
+    assert(tw.ground.some((L) => Number.isFinite(L.z) && L.z === 1.0),
+      `T: ${w} — at least one ground layer at exactly z === 1.0 (R59.8: the true 1:1 reference the player gets from the background)`);
+    for (const L of tw.ground) assert(Number.isFinite(L.z) && L.z > 0 && L.z <= 1.0,
+      `T: ${w} — ground layer '${L.tile}' (z ${L.z}) in (0, 1.0]: the floor is the close reference, far ground layers slow down, and nothing moves faster than the world (R59.7)`);
   }
   // R59.7 (device): the global speed ceiling — parallax SLOWS layers, never
   // speeds them up. z=1.0 is the speed the player moves relative to the
