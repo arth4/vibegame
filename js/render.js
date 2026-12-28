@@ -5819,30 +5819,35 @@ export class Renderer {
         ctx.lineWidth = Math.max(1, 2.5 * S);
         ctx.beginPath(); ctx.arc(x, y, r * (1 + 1.6 * u) * S, 0, TAU); ctx.stroke();
         // b59.62 (device: "indicate where the warden will reappear") +
-        // b59.63 (device: "have the ring start where it disappeared and
-        // have it move to where it will reappear — as if you can see it
-        // burrowed"): the LURE burrows. The angler's identity is its
-        // lure light, so the light itself TRAVELS the vanish → reappearance
-        // line across the 0.8s, with a dashed seam behind it (the path
-        // already travelled) and the surfacing pool at the destination
-        // brightening as the light closes in. You watch the journey; the
-        // end of the line is where it comes up. Watch the light, leave
-        // the spot.
+        // b59.63 ("have it move to where it will reappear — as if you
+        // can see it burrowed") + b59.64 ("let it chase you a bit"):
+        // the LURE burrows AND CHASES. The angler's lure light IS the
+        // reappearance mark — it leaves the vanish point and pursues the
+        // "behind the player" point (entities.js e.cloakX/Y), with its
+        // trail drawn as a dashed seam. When you run, the seam curves:
+        // you watch it try to catch you. The surfacing pool sits on the
+        // light — that's where it comes up, and it's always current.
+        // Watch the light, run the other way.
         if (e.cloakX !== undefined) {
           const mx = sx(e.cloakX), my = sy(e.cloakY);
-          const bx = x + (mx - x) * u, by = y + (my - y) * u;
-          // the seam already burrowed (a dashed line in the ground)
-          ctx.strokeStyle = withAlpha(e.color, 0.28 * ph);
-          ctx.lineWidth = Math.max(1, 2 * S);
-          ctx.setLineDash([6 * S, 9 * S]);
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(bx, by); ctx.stroke();
-          ctx.setLineDash([]);
-          // the surfacing pool at the locked mark, deepening as it nears
+          // the seam already burrowed — the mark's own trail (it curves
+          // when the player runs; the old fixed-line lerp is gone)
+          if (e.cloakTrail && e.cloakTrail.length > 1) {
+            ctx.strokeStyle = withAlpha(e.color, 0.28 * ph);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.setLineDash([6 * S, 9 * S]);
+            ctx.beginPath();
+            ctx.moveTo(sx(e.cloakTrail[0].x), sy(e.cloakTrail[0].y));
+            for (const t of e.cloakTrail) ctx.lineTo(sx(t.x), sy(t.y));
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          // the surfacing pool under the light, deepening as the vanish ends
           ctx.fillStyle = withAlpha(e.color, (0.06 + 0.2 * u) * ph);
           ctx.beginPath(); ctx.arc(mx, my, (16 + 22 * u) * S, 0, TAU); ctx.fill();
           // the burrowing light at the head of the seam
           ctx.fillStyle = withAlpha(e.color, (0.45 + 0.5 * u) * ph);
-          ctx.beginPath(); ctx.arc(bx, by, (5 + 5 * u) * S, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(mx, my, (5 + 5 * u) * S, 0, TAU); ctx.fill();
         }
       }
       if (e.pinballs) {

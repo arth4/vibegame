@@ -697,18 +697,18 @@ function updateWarden(e, game, dt, ang) {
           // reappears behind the player. The sting fires from the
           // new position.
           // b59.62 (device: "should indicate where the warden will
-          // reappear, not just have it suddenly pop onto you"): the
-          // reappearance point is LOCKED at the vanish and telegraphed
-          // for the whole vanish window (render.js draws the mark) —
-          // the same mark-then-strike contract as the bleed / nest /
-          // seam, instead of a silent teleport onto the live player.
+          // reappear") + b59.64 (device: "let it chase you a bit —
+          // doesn't have to have a predetermined end point, just
+          // telegraph it"): the reappearance mark is a LAGGING PURSUIT.
+          // It starts where the Deep One vanished and chases the live
+          // "150px behind the player" point (see the cloak state below),
+          // telegraphed the whole time as the burrowing lure light
+          // (render.js draws e.cloakX/Y + e.cloakTrail).
           const cl = CFG.warden.acts.cloak;
           e.state = 'cloak';
           e.stateT = cl.vanish;
-          const kdx = e.x - p.x, kdy = e.y - p.y;
-          const kd = Math.hypot(kdx, kdy) || 1;
-          e.cloakX = p.x - (kdx / kd) * cl.gap;
-          e.cloakY = p.y - (kdy / kd) * cl.gap;
+          e.cloakX = e.x; e.cloakY = e.y; // the light starts where it vanished
+          e.cloakTrail = [];
           game.audio.play('phase');
         }
         else if (k === 'bleed') {
@@ -1659,12 +1659,25 @@ function updateWarden(e, game, dt, ang) {
 
   if (e.state === 'cloak') {
     // THE CLOAK — the Deep One is GONE (untargetable: the body fades
-    // out in the render, shots pass through in game.js). When the
-    // vanish runs out it reappears at its MARKED point (b59.62: locked
-    // at the vanish, telegraphed the whole time) and stings. The
-    // fallback (no mark — forced state in tests) keeps the old
-    // live-behind-the-player resolution.
+    // out in the render, shots pass through in game.js). Its reappearance
+    // mark CHASES the player (b59.64): each frame it steps toward the
+    // live "150px behind the player" point at rate `track` — standing
+    // still lets it settle behind you (the old ambush), running puts the
+    // sting out of reach. The burrowing light in render.js draws exactly
+    // this mark, so the telegraph is the truth. When the vanish runs out
+    // it reappears at the mark and stings. The fallback (no mark — forced
+    // state in tests) keeps the old live-behind-the-player resolution.
     const cl = CFG.warden.acts.cloak;
+    if (e.cloakX !== undefined) {
+      const cdx = e.x - p.x, cdy = e.y - p.y;
+      const cd = Math.hypot(cdx, cdy) || 1;
+      const ix = p.x - (cdx / cd) * cl.gap, iy = p.y - (cdy / cd) * cl.gap;
+      const f = Math.min(1, (cl.track || 3) * dt);
+      e.cloakX += (ix - e.cloakX) * f;
+      e.cloakY += (iy - e.cloakY) * f;
+      e.cloakTrail.push({ x: e.cloakX, y: e.cloakY });
+      if (e.cloakTrail.length > 40) e.cloakTrail.shift();
+    }
     if (e.stateT <= 0) {
       const ox = e.x, oy = e.y;
       if (e.cloakX !== undefined) {
