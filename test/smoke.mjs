@@ -2999,8 +2999,20 @@ function checkState(g) {
   // the old minutes terms are provably gone: calling with a large `time`
   // arg (still accepted, now ignored) must not move a single dial.
   assert(depthScale(10).hp === 1 + 9 * 0.6 && depthScale(10).speed === 1 + 9 * 0.06 &&
-         depthScale(10).dmg === 1 + 9 * 0.3 && depthScale(10).rate === 1 + 9 * 0.2,
-    `V: every dial is a pure depth ladder (hp +0.6, speed +0.06, dmg +0.3, rate +0.2 per depth — the rate's t=0 door baseline, b59.54)`);
+         depthScale(10).dmg === 1 + 9 * 0.2 && depthScale(10).rate === 1 + 9 * 0.2,
+    `V: every dial is a pure depth ladder (hp +0.6, speed +0.06, dmg +0.2, rate +0.2 per depth — the rate's t=0 door baseline, b59.54)`);
+  // b59.55 (player: "max dmg warden depth 20 most powerful hits are around
+  // 100hp" + "phase should give better moves not increased dmg"): the d20
+  // Warden's heaviest verb lands around a bare pool, a plain touch stays
+  // under it, and no phase tier touches damage.
+  {
+    const d20w = CFG.creatures.warden.dmg * depthScale(20).dmg;
+    assert(Math.abs(d20w * CFG.warden.acts.sweep.dmgMul - 100) < 10,
+      `V: b59.55 — the d20 Warden's heaviest hit (the drop) lands around 100 (${(d20w * CFG.warden.acts.sweep.dmgMul).toFixed(1)})`);
+    assert(d20w < 100, `V: b59.55 — a plain d20 Warden touch is under a bare pool (${d20w.toFixed(1)})`);
+    assert(CFG.warden.phases.tiers.every((t) => t.dmg === 1),
+      'V: b59.55 — phases are moves and tempo, not damage (every tier ×1)');
+  }
   assert(depthScale(1).hp === 1 && Math.abs(depthScale(20).hp - 12.4) < 1e-9,
     `V: the depth ladder is +0.6/depth (d1 ${depthScale(1).hp}×, d10 ${depthScale(10).hp}×, d20 ${depthScale(20).hp}× — was ~12×/~24× with the minutes term)`);
   // b59.54 (player): the rate LERPS within the level — t = depthTimer/90

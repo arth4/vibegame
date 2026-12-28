@@ -861,7 +861,7 @@ export const CFG = {
     // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
     // was dead — no consumer; the comment carries the meaning now.)
     spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 },
-    warden:  { hp: 7500, speed: 120, dmg: 26, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): dmg 22 → 26 — a hit must COST
+    warden:  { hp: 7500, speed: 120, dmg: 12, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): 22 → 26 — a hit must COST. b59.55 (player: "max dmg warden depth 20 most powerful hits are around 100hp"): 26 → 12 — with the 0.2 damage step (d20 = 4.8×), a plain touch is 57.6 and the heaviest verb (the drop, ×1.8) is 103.7: the d20 Warden's peak hit costs about a bare pool, and its body is a real hit, not a mine. The shockwave's own base (20 × 4.8 = 96) lands on the same line
   },
 
   warden: {
@@ -912,11 +912,15 @@ export const CFG = {
       // rest = the shift breath (FE b59.19: tapered — a full 0.9s free
       // window right before the desperate phase would undercut "no mercy
       // left"; the exhale stays, the finale lands hot).
+      // b59.55 (player: "phase should give better moves not increased dmg"):
+      // every tier's dmg is ×1 — the shift steps the fight up with TEMPO
+      // (the clock tightens), SPEED (it moves faster), and the VERBS it
+      // unlocks (the minPhase gates), never with raw damage.
       tiers: [
         { tempo: 1.00, dmg: 1.00, speed: 1.00, rest: 0.0 },  // phase 0 — full-HP baseline
-        { tempo: 0.85, dmg: 1.12, speed: 1.05, rest: 0.9 },  // phase 1 — it commits
-        { tempo: 0.72, dmg: 1.25, speed: 1.08, rest: 0.75 }, // phase 2 — it hunts
-        { tempo: 0.58, dmg: 1.40, speed: 1.12, rest: 0.6 },  // phase 3 — it is desperate
+        { tempo: 0.85, dmg: 1.00, speed: 1.05, rest: 0.9 },  // phase 1 — it commits
+        { tempo: 0.72, dmg: 1.00, speed: 1.08, rest: 0.75 }, // phase 2 — it hunts
+        { tempo: 0.58, dmg: 1.00, speed: 1.12, rest: 0.6 },  // phase 3 — it is desperate
       ],
     },
     // b59.37 (player: "tune the time between attacks and the cooldowns for

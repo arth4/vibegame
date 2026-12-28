@@ -45,7 +45,12 @@ export function depthScale(depth) {
     // the depth-only call held for every dial): a depth-5 fight is the
     // same fight at minute 3 or minute 20.
     speed: 1 + (depth - 1) * 0.06,
-    dmg: 1 + (depth - 1) * 0.3,
+    // b59.55 (player, option 2 of the damage audit): the damage step is
+    // 0.3 → 0.2 — the whole ladder (Warden AND swarm) climbs gentler:
+    // d14 4.9× → 3.6×, d20 6.7× → 4.8×. Paired with the Warden base
+    // 26 → 12 and the phase tiers' dmg ×1, the d20 Warden's heaviest hit
+    // (the drop, ×1.8) lands around 100 — a bare pool.
+    dmg: 1 + (depth - 1) * 0.2,
     // b59.54 (player: "increase the coefficient on the depth but also
     // lerp it"): this is the level's t=0 BASELINE — directorUpdate rewrites
     // .rate every frame with t = depthTimer/90, so the rate ramps within
