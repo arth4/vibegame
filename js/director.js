@@ -163,6 +163,9 @@ export function directorUpdate(d, game, dt) {
     const win = CFG.depth.every - start;
     if (game.depthTimer - start >= CFG.rhythm.siegeAt * win) {
       d.sieged = true;
+      // b59.39: the wall you break is HEARD in the floor before you see it
+      // close — one low gathering rumble per siege (4s guard in the audio).
+      game.audio.play('siege');
       const kind = siegeKind(game);
       const n = Math.round(CFG.rhythm.siegeN * rand(0.8, 1.2)); // 4-6
       for (let i = 0; i < n && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d, kind);

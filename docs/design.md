@@ -87,6 +87,21 @@ skill still matters (kiting, saving the dash, baiting packs).
   so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
   the one mid-depth siege, the Warden finale at 90 s).
+- **The cave breathes with the act** (b59.39): the music runs on the SAME
+  rhythm envelope as the spawns — the bed loosens into the post-kill
+  exhale (a low cave sigh arrives 0.5s after the bossdown boom — the
+  payoff first, the breath after) and tightens
+  again through the surge (pad level + brightness follow pressure,
+  quiet 0.5 → surge 1.25 → hold 1.1 mapped to 0 → 1 → 0.8). The one
+  mid-depth siege is HEARD in the floor before the wall closes (a low
+  gathering rumble, one per depth). A thick field (24+ live enemies)
+  thickens the melody — the bar's rhythm grid borrows the NEXT tier's
+  pocket (same world seed, so the world's pocket holds; only the note
+  count grows; the boss tier ignores it — the fight is tuned, not
+  crowded). A death at point-blank — a body, or the Warden, on top of
+  you — lands CLOSE: a body-on-body thud under the power-down (ranged
+  kills keep the quiet power-down). Scope call (player): the overdrive
+  audio state and the Deep's voice rework were ruled OUT of this build.
 - **The open field is a torus around you** (b59.36, player device: "keep
    enemies within 2 screens of the player… if player is running away
    eventually it will be moved in front of the player"): a non-boss enemy

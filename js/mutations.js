@@ -99,7 +99,7 @@ export const MUTATIONS = [
     // cooldown doubled this build; five levels of −10% (additive) buy the
     // classic 0.9s back.
     id: 'coolant', name: 'Coolant', icon: '⟳', max: 5, tint: '#c9e2fb', hue: 200,
-    desc: 'Dash cooldown −10%. Five levels restore the classic cooldown.',
+    desc: 'Dash cooldown −10% per level.',
     up: 'Dash cooldown −10% more.',
     apply: (g) => {
       const p = g.player;

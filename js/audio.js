@@ -131,7 +131,7 @@ function degNear(scale, semi) {
   return best;
 }
 
-export function buildBar(worldKey, tier, barNo = 0, variant = 0) {
+export function buildBar(worldKey, tier, barNo = 0, variant = 0, dens = 0) {
   const th = MUSIC_THEMES[worldKey] || MUSIC_THEMES.neon;
   const T = TIERS[tier] || TIERS.calm;
   // R58.5 player call (device): "one fixed run of notes over and over,
@@ -152,7 +152,13 @@ export function buildBar(worldKey, tier, barNo = 0, variant = 0) {
   const gridRng = mulberry32(hashSeed(worldKey + ':' + tier + ':g'));
   const rng = mulberry32(hashSeed(worldKey + ':' + tier + ':v' + (variant >>> 0) + ':p' + phrase));
   const nDeg = th.scale.length;
-  const grids = RHYTHMS[tier] || RHYTHMS.calm;
+  // b59.39: the swarm's density — a thick field (the host passes dens=1
+  // at 24+ live enemies) thickens the melody: the rhythm grid comes from
+  // the NEXT tier's pocket (calm→active→intense; boss stays its drive —
+  // the Warden's fight is tuned, not crowded). Same grid seed, so the
+  // world's pocket holds; only the note count grows.
+  const DENS_NEXT = { calm: 'active', active: 'intense' };
+  const grids = (dens && DENS_NEXT[tier]) ? (RHYTHMS[DENS_NEXT[tier]] || RHYTHMS.calm) : (RHYTHMS[tier] || RHYTHMS.calm);
   const iA = (gridRng() * grids.length) | 0;
   const iB = (iA + 1 + ((gridRng() * (grids.length - 1)) | 0)) % grids.length; // B gets a DIFFERENT grid
   const stepsA = grids[iA], stepsB = grids[iB];
@@ -248,6 +254,10 @@ export class GameAudio {
     this._ballDrone = null;
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
+    this._pressure = 0; // b59.39: the cave's pressure (0..1) — the act's rhythm envelope
+    this._dens = 0;     // b59.39: the swarm's density (0/1) — a thick field thickens the melody
+    this._lastSiege = -1; // b59.39: the siege's ground rumble — one per siege, guarded anyway
+    this._lastDieClose = -1; // b59.39: the close-death thud — 1.0s floor against a double call
     this._lastOverdrive = -1; // OVERDRIVE-crossing chime (b57 rename): 1.2s floor against threshold flapping
     this._lastShock = -1;    // shockwave boom: one per ring
   }
@@ -531,6 +541,68 @@ export class GameAudio {
           this._tone({ t, type: 'sine', f0: 220, f1: 27.5, dur: 1.8, gain: 0.1, attack: 0.01, filterFreq: 2500, filterF1: 140 });
           this._tone({ t: t + 1.35, type: 'sine', f0: 50, f1: 30, dur: 0.55, gain: 0.22, attack: 0.01 });
           break;
+        case 'exhale': {
+          // b59.39 (FE "the cave exhales"): the Warden is dead and the room
+          // releases its held breath. A long low SIGH — a lowpass noise
+          // swell that blooms then slowly falls — under a sub that settles.
+          // It FOLLOWS the 'bossdown' boom by 0.5s (FE SHIP-WITH-CHANGES:
+          // the payoff first, the breath AFTER — same-instant, the boom
+          // buries the quiet low swell on phone speakers; offset, it is
+          // "you win… and the room exhales"). The music's pressure drops
+          // on the same frame the boom lands, so the bed has already
+          // loosened when the sigh arrives. ~2.2s, quiet: a relief, not an event.
+          const te = t + 0.5;
+          const ctx = this._ctx;
+          const src = ctx.createBufferSource(); src.buffer = this._noise();
+          const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.6;
+          f.frequency.setValueAtTime(220, te);
+          f.frequency.exponentialRampToValueAtTime(900, te + 0.3);  // the breath opens
+          f.frequency.exponentialRampToValueAtTime(180, te + 2.2); // then falls
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, te);
+          g.gain.linearRampToValueAtTime(0.16, te + 0.35);
+          g.gain.exponentialRampToValueAtTime(0.0001, te + 2.2);
+          src.connect(f); f.connect(g); g.connect(this._sfxGain);
+          src.start(te); src.stop(te + 2.3);
+          this._tone({ t: te, type: 'sine', f0: 66, f1: 41, dur: 2.0, gain: 0.12, attack: 0.3 });
+          break;
+        }
+        case 'siege': {
+          // b59.39: the one heavy batch per depth crosses the floor — the
+          // "wall you break". The room answers before the wave arrives: a
+          // low gathering RUMBLE (a rising 30→70Hz bed) under a faint high
+          // murmur (many small things moving). It is a warning you feel in
+          // the floor, not an alarm: one per siege, guarded.
+          if (t - this._lastSiege < 4) return;
+          this._lastSiege = t;
+          this._tone({ t, type: 'sine', f0: 30, f1: 70, dur: 2.4, gain: 0.30, attack: 0.5, filterFreq: 200, filterQ: 0.5 });
+          this._tone({ t: t + 0.1, type: 'triangle', f0: 33, f1: 76, dur: 2.2, gain: 0.05, attack: 0.6 });
+          const ctx = this._ctx;
+          const src = ctx.createBufferSource(); src.buffer = this._noise();
+          const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1;
+          f.frequency.setValueAtTime(700, t);
+          f.frequency.linearRampToValueAtTime(1600, t + 2.2);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(0.045, t + 1.0);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+          src.connect(f); f.connect(g); g.connect(this._sfxGain);
+          src.start(t); src.stop(t + 2.5);
+          break;
+        }
+        case 'dieClose': {
+          // b59.39: a death at point-blank (an enemy body, or the Warden,
+          // on top of you) lands CLOSE — a heavy, near, body-on-body
+          // thud with a short low crunch, distinct from the far 'gameover'
+          // power-down. The host fires it when the killing blow was a
+          // contact/boss hit, so a ranged kill keeps the quiet power-down.
+          if (t - this._lastDieClose < 1.0) return;
+          this._lastDieClose = t;
+          this._tone({ t, type: 'sine', f0: 90, f1: 34, dur: 0.5, gain: 0.6, attack: 0.002, filterFreq: 500, filterQ: 0.6 });
+          this._noiseHit({ t, dur: 0.22, gain: 0.3, type: 'lowpass', f0: 600, f1: 120 });
+          this._noiseHit({ t: t + 0.02, dur: 0.12, gain: 0.1, type: 'bandpass', f0: 900, f1: 400, q: 1.2 });
+          break;
+        }
       }
     } catch (e) { /* one bad voice must never break the game */ }
   }
@@ -647,6 +719,36 @@ export class GameAudio {
     } catch (e) {}
     if (this._tier() !== prevTier) this._restartSeq();
   }
+
+  // b59.39: the CAVE's pressure (0..1) — the depth act's own envelope,
+  // independent of the run's depth: the host passes the director's rhythm
+  // envelope (quiet 0.5 → surge 1.25 → hold 1.1, normalized to 0..1), so
+  // the bed LOOSENS into the exhale after a Warden's death and TIGHTENS as
+  // the surge builds — sound carrying the same pressure/release rhythm the
+  // spawn director already drives the swarm with. Called per frame; the
+  // no-op skip keeps the hold steady and the ramps glide (τ 1.0-1.2s — a
+  // pressure you feel settle, not a switch). State-aware like setIntensity:
+  // the dim bed (deep choice) halves the result; the boss bed keeps its own
+  // drive (the fight is tuned, not envelope-driven).
+  setPressure(x) {
+    const v = Math.max(0, Math.min(1, Number(x) || 0));
+    if (v === this._pressure) return; // called per frame; only act on change
+    this._pressure = v;
+    if (!this._ok || !this._musicOn || !this._ctx) return;
+    const t = this._ctx.currentTime;
+    try {
+      this._pad.padFilter.frequency.setTargetAtTime(this._filterTarget(), t, 1.2);
+      this._musicGain.gain.setTargetAtTime(this._musicLevel() * (this._dimmed ? 0.5 : 1), t, 1.0);
+    } catch (e) {}
+  }
+
+  // b59.39: the swarm's DENSITY (0/1) — a thick field thickens the melody.
+  // The host passes 1 at 24+ live enemies; buildBar takes the rhythm grid
+  // from the next tier's pocket (same seed, so the world's pocket holds —
+  // only the note count grows). It applies on the next bar rebuild (every
+  // 4 bars) — density is a texture, not an event, so the latency is a
+  // feature: the music thickens as the field stays thick.
+  setDensity(on) { this._dens = on ? 1 : 0; }
 
   // The deep choice's theatrical bed (R48: the dim state is gone, this is its
   // only owner — game.js sets it up for the offer and down on the choice):
@@ -1015,7 +1117,10 @@ export class GameAudio {
   // R58 (device): 0.3+0.25i → 0.5+0.3i — the bus lift that puts the bed in
   // conversation with the SFX (calm 0.5, deep run 0.8; the boss dim x0.75
   // still lets the heartbeat own the Warden's frame).
-  _musicLevel() { return 0.5 + 0.3 * this._intensity; }
+  // b59.39: +0.1*pressure — the act's own envelope (the quiet after a
+  // Warden's death loosens the bed, the surge tightens it) rides on top of
+  // the depth's intensity without touching the R58-tuned 0.5+0.3i base.
+  _musicLevel() { return 0.5 + 0.3 * this._intensity + 0.1 * this._pressure; }
 
   // calm (<0.35) / active (0.35-0.7) / intense (0.7+) — the Warden forces boss.
   _tier() {
@@ -1034,14 +1139,17 @@ export class GameAudio {
     // the hats/bass (see _stepTick) live in the upper band the old 300Hz
     // cap was deleting.
     if (this._boss) return Math.min(2400, b * 1.5);
-    return b + b * 1.6 * this._intensity;
+    // b59.39: +0.4b*pressure — the surge brightens the pad as it builds;
+    // restrained on purpose (the R58 brightness is intensity's, this is the
+    // act's tension on top of it).
+    return b + b * 1.6 * this._intensity + b * 0.4 * this._pressure;
   }
 
   // (Re)start the 16-step sequencer at the current tier's tempo.
   _restartSeq() {
     if (!this._ok || !this._musicOn || !this._ctx) return;
     clearInterval(this._seqTimer);
-    this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0);
+    this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0, this._dens);
     if (this._well) this._pattern.bpm *= Math.pow(2, -1 / 12); // b59.25: the drive drops the step with the pitch
     this._stepIdx = 0;
     this._seqTimer = setInterval(() => this._stepTick(), Math.max(90, 60000 / (this._pattern.bpm * 4)));
@@ -1055,7 +1163,7 @@ export class GameAudio {
     if (!this._musicOn || !this._ctx) return;
     const t = this._ctx.currentTime;
     const th = MUSIC_THEMES[this._themeKey] || MUSIC_THEMES.neon;
-    const bar = this._pattern || buildBar(this._themeKey, this._tier(), this._barNo);
+    const bar = this._pattern || buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0, this._dens);
     const idx = this._stepIdx;
     const swing = (th.swing && idx % 2 === 1) ? th.swing * 0.12 : 0;
     const wr = this._well ? Math.pow(2, -1 / 12) : 1; // b59.25: the red-shift (a semitone down)
@@ -1127,7 +1235,7 @@ export class GameAudio {
     this._stepIdx = (idx + 1) % 16;
     if (this._stepIdx === 0) {
       this._barNo++;
-      this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0);
+      this._pattern = buildBar(this._themeKey, this._tier(), this._barNo, this._tuneVar || 0, this._dens);
       const want = this._prog[Math.floor(this._barNo / 2) % this._prog.length];
       if (want !== this._chordIdx) { this._chordIdx = want; this._setChord(want); }
     }

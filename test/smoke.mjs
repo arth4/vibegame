@@ -617,7 +617,7 @@ function checkState(g) {
   p.dashCd = 0; p.dashActive = false; p.dashT = 0;
   const shots = { n: 0 };
   const oldAudio = g.audio;
-  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, startCrackHiss() { return () => {}; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
+  g.audio = { play: (n) => { if (n === 'shoot') shots.n++; }, startCrackHiss() { return () => {}; }, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
   const ft = makeEnemy('mote', p.x + 300, p.y, 1);
   ft.hp = 1e9; ft.maxHp = 1e9;
   g.enemies.push(ft);
@@ -1925,10 +1925,22 @@ function checkState(g) {
     // on quarters), so the same bar carries twice the hits.
     assert(boss.pulse[2] && boss.pulse[6] && boss.pulse[10], `P: ${w} boss drive runs the eighth-note pulse (the felt tempo change)`);
   }
+  // b59.39: the swarm's density thickens the melody — dens=1 borrows the
+  // NEXT tier's rhythm pocket (same world seed, so the pocket holds; only
+  // the note count grows). The boss tier ignores it (the fight is tuned,
+  // not crowded).
+  for (const w of ['neon', 'ocean', 'frost']) {
+    const nS = buildBar(w, 'calm', 0, 0, 0).pluck.filter((d) => d != null).length;
+    const nT = buildBar(w, 'calm', 0, 0, 1).pluck.filter((d) => d != null).length;
+    assert(nT > nS, `P: ${w} a thick swarm (24+ live) thickens the calm melody (${nS} → ${nT} notes)`);
+    assert(JSON.stringify(buildBar(w, 'boss', 0, 0, 0)) === JSON.stringify(buildBar(w, 'boss', 0, 0, 1)),
+      `P: ${w} the boss bar ignores swarm density (the fight is tuned, not crowded)`);
+  }
   // headless safety: the class must no-op cleanly in Node (no AudioContext)
   const g = new GameAudio();
   g.setTheme('swamp'); g.setIntensity(0.5); g.setBoss(true); g.setBoss(false); g.setTheme('mecha');
-  assert(true, 'P: GameAudio no-ops headless (setTheme/setIntensity/setBoss safe without a context)');
+  g.setPressure(0.5); g.setPressure(1); g.setDensity(1); // b59.39: the per-frame feeds
+  assert(true, 'P: GameAudio no-ops headless (setTheme/setIntensity/setBoss/setPressure/setDensity safe without a context)');
   console.log(`P music bed | ${CFG.themes.active.length} worlds × musical identity + deterministic bounded bars + boss drive — all asserted`);
 }
 

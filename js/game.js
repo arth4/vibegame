@@ -10,10 +10,10 @@ import {
   updateEnemy, makeEnemy, makeProjectile, updateProjectile,
   updateEProj, updateMote, updateParticle, burst, spawnParticle,
 } from './entities.js';
-import { makeDirector, directorUpdate, depthScale } from './director.js';
+import { makeDirector, directorUpdate, depthScale, depthEnv } from './director.js';
 import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
-const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setIntensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
+const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
 
 // beaconTint reads every held card for build identity — the deep's ten are
 // rule-inversions too and must telegraph like the pool's (looked up once, not
@@ -187,6 +187,7 @@ export class Game {
     this.particles = [];
     this.director = makeDirector();
     this.lastCause = null; // a new run names no death until one happens
+    this.lastHitClose = false; // b59.39: the killing blow was a body-on-body hit (contact/Warden)
     this.player = this.freshPlayer();
   }
 
@@ -365,6 +366,14 @@ export class Game {
     }
 
     directorUpdate(this.director, this, dt);
+    // b59.39: the music breathes with the same act the spawns run on — the
+    // director's rhythm envelope (quiet 0.5 → surge 1.25 → hold 1.1) maps to
+    // pressure 0 → 1 → 0.8, so after a Warden's death the bed LOOSENS into
+    // the exhale and TIGHTENS again through the surge. Density: a thick
+    // field (24+ live) thickens the melody's rhythm grid.
+    const env = depthEnv(this.director, this);
+    this.audio.setPressure((env - CFG.rhythm.quietMul) / (CFG.rhythm.surgeMul - CFG.rhythm.quietMul));
+    this.audio.setDensity(this.enemies.length >= 24);
     // Arena (R41): the Warden's arrival closes the room. It stands through
     // the kill + the waiting room and ends only at the descent.
     if (this.arena) this.arena.t += dt;
@@ -1742,6 +1751,13 @@ export class Game {
     this.audio.play(e.boss ? 'bossdown' : 'kill');
 
     if (e.boss) {
+      // b59.39 (FE "the cave exhales"): the Warden is down and the room
+      // releases its held breath — the sigh arrives 0.5s AFTER the boom
+      // (the payoff first, the breath after; same-instant the boom buries
+      // it on phone speakers), and the music's pressure drops with the
+      // same frame (bossDownAt → quiet → setPressure(0)), so the bed has
+      // already loosened when the sigh lands.
+      this.audio.play('exhale');
       if (e.state === 'stompLift') {
         // b59.27 (FE ticket §10.10): killed in the air — gravity doesn't
         // care. The mass still lands (the delivery ring, the biggest
@@ -1978,6 +1994,7 @@ export class Game {
     p.hurtChainT = CFG.player.hurtChainWindow;
     const pain = 1 + Math.min(CFG.player.hurtChainCap, (p.hurtChain - 1) * CFG.player.hurtChainStep);
     this.lastCause = this.causeOf(src, bossHit, cause);
+    this.lastHitClose = !!(src || bossHit); // b59.39: a body or the Warden ON you = a close death
     const wasSafe = b.hp >= b.maxHp * 0.5;
     b.hp -= amount * pain;
     b.hurtT = 0.25; // b59.33: the split HP bar — the wounded HALF flashes white (either body)
@@ -2078,6 +2095,10 @@ export class Game {
     this.addShake(20);
     this.flash(0.4, '#ff4d6d');
     this.audio.stopMusic();
+    // b59.39: a death at point-blank — a body, or the Warden, on top of you —
+    // lands CLOSE: a body-on-body thud under the power-down. Ranged kills
+    // (the crack, the shockwave, the closing shoal) keep the quiet power-down.
+    if (this.lastHitClose) this.audio.play('dieClose');
     this.audio.play('gameover');
     this.emit('gameover', {
       score: this.score, kills: this.kills,
