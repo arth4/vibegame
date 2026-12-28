@@ -990,7 +990,14 @@ export class GameAudio {
     // than the SFX" by lifting the whole bed, but the sustained chord is
     // what the ear sums over time — halved, the plucks and the act's
     // pressure/release sit ON TOP of the chord instead of in it.
-    const padGain = ctx.createGain(); padGain.gain.value = 0.08;
+    // b59.42-DIAG (player: "can we test just turning that element off") —
+    // CHORD OFF: both chord paths (this low pad + the air triad at line
+    // ~1087) are muted at their buses. The chord cycle, LFOs, and filter
+    // all keep running so restoring = deleting these two zeroed lines and
+    // the zeroed breathing LFO. Everything else (plucks, pulse, SFX) is
+    // untouched — whatever the player STILL hears with the chord off is
+    // not the chord.
+    const padGain = ctx.createGain(); padGain.gain.value = 0;
     const padFilter = ctx.createBiquadFilter();
     padFilter.type = 'lowpass'; padFilter.Q.value = 0.6;
     padFilter.frequency.value = th.bright;
@@ -1084,7 +1091,7 @@ export class GameAudio {
       [r * 4 * Math.pow(2, third / 12), 'sine', 0.035 * triMul],
       [r * 6, 'sine', 0.025 * triMul],        // the fifth, up two octaves
     ];
-    const airGain = ctx.createGain(); airGain.gain.value = 1.0;
+    const airGain = ctx.createGain(); airGain.gain.value = 0; // b59.42-DIAG: chord OFF (see padGain comment)
     airGain.connect(this._musicGain); // unfiltered air path (R58.3)
     const oscs = notes.map(([f, ty, gv], i) => {
       const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f;
@@ -1097,7 +1104,7 @@ export class GameAudio {
     const lfoG = ctx.createGain(); lfoG.gain.value = 180;
     lfo.connect(lfoG); lfoG.connect(padFilter.frequency); lfo.start(t); // shimmer
     const lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.09;
-    const lfo2G = ctx.createGain(); lfo2G.gain.value = 0.035;
+    const lfo2G = ctx.createGain(); lfo2G.gain.value = 0; // b59.42-DIAG: padGain is muted — the breathing LFO must not leak into it
     lfo2.connect(lfo2G); lfo2G.connect(padGain.gain); lfo2.start(t); // breathing
 
     padGain.connect(padFilter);
