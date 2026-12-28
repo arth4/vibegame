@@ -853,14 +853,20 @@ export const CFG = {
   },
 
   creatures: {
-    mote:    { hp: 16,  speed: 94,  dmg: 14, radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
-    dart:    { hp: 9,   speed: 172, dmg: 8,  radius: 12, xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 }, // R59.4: 9 → 12 — the global enemy-size floor (16px diameter at the 0.70 microbe scale) forced the smallest body up; the dart stays the smallest AND fastest
-    husk:    { hp: 85,  speed: 55,  dmg: 18, radius: 20, xp: 4,  color: '#b48bff', weight: 6,  unlock: 90 },
+    // b59.56 (player: "let's aim for 50 max on those" — the swarm's ceiling,
+    // the d20 husk, was 86.4: under the Warden's drop (104) but ABOVE its
+    // own body (57.6) late in the run). Bases rescaled ~0.58×, relative
+    // shape kept (husk > mote > dart ≈ spitter): the d20 husk now tops out
+    // at 48 ≈ 50, and the Warden's body (12 → 57.6) is the heaviest swarm-
+    // adjacent number at EVERY depth again.
+    mote:    { hp: 16,  speed: 94,  dmg: 8,   radius: 12, xp: 1,  color: '#5fd7ff', weight: 11 },
+    dart:    { hp: 9,   speed: 172, dmg: 4.5, radius: 12, xp: 1,  color: '#8dff9a', weight: 9,  unlock: 40 }, // R59.4: 9 → 12 — the global enemy-size floor (16px diameter at the 0.70 microbe scale) forced the smallest body up; the dart stays the smallest AND fastest
+    husk:    { hp: 85,  speed: 55,  dmg: 10, radius: 20, xp: 4,  color: '#b48bff', weight: 6,  unlock: 90 },
     // b59.23: keeps its range and attacks ACROSS it — the windup (mouth-glow
     // tell) ends in an overshoot LUNGE, not a shot. The contact-only rule
     // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
     // was dead — no consumer; the comment carries the meaning now.)
-    spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 },
+    spitter: { hp: 32,  speed: 88,  dmg: 4.5, radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 }, // b59.56: 8 → 4.5 with the rest of the swarm (d20 touch 38.4 → 21.6)
     warden:  { hp: 7500, speed: 120, dmg: 12, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): 22 → 26 — a hit must COST. b59.55 (player: "max dmg warden depth 20 most powerful hits are around 100hp"): 26 → 12 — with the 0.2 damage step (d20 = 4.8×), a plain touch is 57.6 and the heaviest verb (the drop, ×1.8) is 103.7: the d20 Warden's peak hit costs about a bare pool, and its body is a real hit, not a mine. The shockwave's own base (20 × 4.8 = 96) lands on the same line
   },
 

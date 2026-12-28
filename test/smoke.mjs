@@ -3012,6 +3012,13 @@ function checkState(g) {
     assert(d20w < 100, `V: b59.55 — a plain d20 Warden touch is under a bare pool (${d20w.toFixed(1)})`);
     assert(CFG.warden.phases.tiers.every((t) => t.dmg === 1),
       'V: b59.55 — phases are moves and tempo, not damage (every tier ×1)');
+    // b59.56 (player: "let's aim for 50 max on those"): the swarm's
+    // ceiling is the d20 husk — around 50, and the Warden's plain body
+    // stays above every swarm number at every depth.
+    const swarm = ['mote', 'dart', 'husk', 'spitter'].map((k) => CFG.creatures[k].dmg * depthScale(20).dmg);
+    assert(Math.abs(Math.max(...swarm) - 50) < 5, `V: b59.56 — the swarm's d20 ceiling is around 50 (husk ${Math.max(...swarm).toFixed(1)})`);
+    const wBody = CFG.creatures.warden.dmg * depthScale(20).dmg;
+    assert(swarm.every((d) => d < wBody), `V: b59.56 — a d20 Warden body (${wBody.toFixed(1)}) out-hits every swarm touch`);
   }
   assert(depthScale(1).hp === 1 && Math.abs(depthScale(20).hp - 12.4) < 1e-9,
     `V: the depth ladder is +0.6/depth (d1 ${depthScale(1).hp}×, d10 ${depthScale(10).hp}×, d20 ${depthScale(20).hp}× — was ~12×/~24× with the minutes term)`);
