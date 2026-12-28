@@ -372,7 +372,15 @@ export class Game {
     this.updateFiring(dt);
 
     // Enemies
-    for (const e of this.enemies) updateEnemy(e, this, dt);
+    // b59.38 (frost): THE STILLNESS — the Warden's hold FREEZES the whole
+    // swarm for `frozenT` seconds (the room holds its breath; the Warden
+    // itself keeps running its state machine — it is the stillness).
+    const frozen = this.frozenT > 0;
+    if (frozen) this.frozenT -= dt;
+    for (const e of this.enemies) {
+      if (frozen && !e.boss) continue;
+      updateEnemy(e, this, dt);
+    }
     // b59.36 (player, device): "keep enemies within 2 screens of the player,
     // if enemy goes out, wrap around like periodic boundary (if player is
     // running away eventually it will be moved in front of the player)".
@@ -490,6 +498,11 @@ export class Game {
       const pl = this.player;
       if (p.life > 0 && !p.dead && dist(p.x, p.y, pl.x, pl.y) < p.radius + pl.radius) {
         if (pl.invuln <= 0 && !pl.dashActive) { this.threatHit(p.x, p.y, p.dmg, null, !!p.boss, 'spore'); } // b59.32: the shot's point of impact chooses the body
+        // b59.38 (myth): THE IDOL'S GAZE — the bolt ROOTS the player (the
+        // control is the verb). Applied even on i-frames (it is not the
+        // damage that matters); DASHING through is the break (the counter
+        // costs the dash you already pay).
+        if (p.gaze && !pl.dashActive) pl.rootT = CFG.warden.acts.gaze.root;
         p.dead = true;
       }
       // b59.28 (FE act): THE GLACIER RINGS — a shard that dies drops a
@@ -581,6 +594,9 @@ export class Game {
     const chainReady = p.dashChainT > 0 && dashEdge;
     if (inp.dash && (p.dashCd <= 0 || chainReady) && !p.dashActive) {
       p.dashActive = true;
+      // b59.38 (myth): THE IDOL'S GAZE — DASHING breaks the root (the
+      // counter costs the dash you already pay).
+      if (p.rootT > 0) p.rootT = 0;
       p.dashT = CFG.dash.time;
       p.dashCd = p.stats.dashCdMax;
       p.dashHit = new Set(); // creatures already hit by this dash
@@ -694,6 +710,9 @@ export class Game {
       // remembers, it does not bite); DASHING stays free — the counter
       // costs the dash you already pay.
       let sp = p.stats.speed;
+      // b59.38 (myth): THE IDOL'S GAZE — rooted: the feet are stone for
+      // `rootT` (the dash branch above is unaffected — dash is the break).
+      if (p.rootT > 0) sp = 0;
       sp *= (p.slipT > 0 ? CFG.slipstream.speedBase + (p.stats.slipstream - 1) * CFG.slipstream.speedStep : 1) * this.chillFactor(p) * (this.warDrum ? 1.25 : 1);
       tvx = mx * sp;
       tvy = my * sp;
@@ -748,6 +767,7 @@ export class Game {
     if (p.dashChainT > 0) p.dashChainT -= dt; // b59.33 Afterstep: the follow-up window
     if (p.slipT > 0) p.slipT -= dt;
     if (p.invuln > 0) p.invuln -= dt;
+    if (p.rootT > 0) p.rootT -= dt; // b59.38: the GAZE's root runs out
     if (p.hurtChainT > 0) { p.hurtChainT -= dt; if (p.hurtChainT <= 0) p.hurtChain = 0; }
     // b59.31 transient windows: frenzy / berserk / riot / xp-echo all
     // burn down here.
@@ -896,7 +916,7 @@ export class Game {
       const NS = CFG.deep.novaStep;
       for (const e of this.enemies) {
         if (e.dead) continue;
-        if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost
+        if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost
         const dx = e.x - p.x, dy = e.y - p.y;
         if (dx * dx + dy * dy <= NS.radius * NS.radius) {
           this.damageEnemy(e, p.stats.damage * NS.dmgMul);
@@ -1092,7 +1112,7 @@ export class Game {
     let best = null, bestD2 = range * range;
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost: auto-fire must not burn bullets on it
+      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost: auto-fire must not burn bullets on it
       const dx = e.x - ax, dy = e.y - ay;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD2) { bestD2 = d2; best = e; }
@@ -1151,7 +1171,7 @@ export class Game {
     let hit = 0;
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (e.kind === 'warden' && e.state === 'phase') continue;
+      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue;
       const rr = R + e.radius;
       if (dist2(p.x, p.y, e.x, e.y) <= rr * rr) { this.damageEnemy(e, dmg); hit++; }
     }
@@ -1169,9 +1189,21 @@ export class Game {
 
   projectileCollide(p) {
     const pl = this.player;
+    // b59.38 (pantry): THE COOKING — a shot POPS the bubble early: the
+    // threat is cancelled for a spent bullet (the counter is the tool).
+    for (const e of this.enemies) {
+      if (e.dead || !e.boss || !e.bubble) continue;
+      const b = e.bubble;
+      if (dist(p.x, p.y, b.x, b.y) < b.r + p.radius) {
+        b.popped = true;
+        p.dead = true; // the shot is spent on the pop
+        this.audio.play('shatter'); // the bubble's glass
+        break;
+      }
+    }
     for (const e of this.enemies) {
       if (e.dead || p.hit.has(e)) continue;
-      if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is untargetable — a shot passes through
+      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is untargetable — a shot passes through
       const rr = p.radius + e.radius;
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
@@ -1438,7 +1470,7 @@ export class Game {
     let best = null, bestD = arcR * arcR;
     for (const e of this.enemies) {
       if (e.dead || e === src || p.hit.has(e)) continue;
-      if (e.kind === 'warden' && e.state === 'phase') continue; // phased Warden is a ghost
+      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost
       const dx = e.x - src.x, dy = e.y - src.y;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD) { bestD = d2; best = e; }

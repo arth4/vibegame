@@ -265,7 +265,7 @@ export const CFG = {
     worlds: {
       ember: {
         bg0: '#3a1a08', bg1: '#7a3610', hue: 20, vign: '#120400',
-        tune: { spawn: 1.10, scale: 1.0, verbs: { charge: 1.3 }, acts: { 1: { verb: 'charge', twist: 'embertrail' } } },   // R56: frantic pace; R58.8: the embers LUNGE (frantic); R59.21 (N.2 perceived floor): 0.88 → 1.0 — the dart clears half the player's drawn body
+        tune: { spawn: 1.10, scale: 1.0, verbs: { charge: 1.3 }, acts: { 0: { verb: 'sunsets' } } },   // b59.38 (player): the accent (the ember seam) is REPLACED by the world's signature — THE SUN SETS. Claim phase 0: the ember Warden (d2) is a 1-phase Warden (depth bands: d1-3 get ONE phase) — a phase-1 claim could never fire in the world it belongs to, so the signature leads from the start (the user's "peppered in" directive; the lunge is a known read, the pool is the new thing)   // R56: frantic pace; R58.8: the embers LUNGE (frantic); R59.21 (N.2 perceived floor): 0.88 → 1.0 — the dart clears half the player's drawn body
         // Ground layers: the tile bake (render.js makeTiles) owns the color —
         // it is baked into the canvas pixels; the table carries layout only.
         ground: [
@@ -282,7 +282,7 @@ export const CFG = {
       },
       frost: {
         bg0: '#16233c', bg1: '#3a5c8c', hue: 215, vign: '#050a12',
-        tune: { spawn: 0.70, scale: 1.15, verbs: { shock: 1.3, summon: 0.7 }, acts: { 1: { verb: 'radial', twist: 'frost' } } },   // R56: deliberate freeze; R58.8: cold HEAVY freeze-rings, little spawning
+        tune: { spawn: 0.70, scale: 1.15, verbs: { shock: 1.3, summon: 0.7 }, acts: { 0: { verb: 'stillness' } } },   // b59.38 (player): the accent (the ice ring) is REPLACED by the world's signature — THE STILLNESS, claim 0 (the frost Warden is d3, 1-phase — same reasoning as the ember)   // R56: deliberate freeze; R58.8: cold HEAVY freeze-rings, little spawning
         ground: [
           // R41 FE: the geode pockets are the farthest, biggest layer — the
           // non-repeating anchors that break the lattice's wallpaper grid.
@@ -323,7 +323,7 @@ export const CFG = {
       },
       abyss: {
         bg0: '#050e10', bg1: '#0e2b30', hue: 190, vign: '#010404',
-        tune: { spawn: 0.80, scale: 1.45, verbs: { phase: 1.5 }, acts: { 2: { verb: 'summon', twist: 'darkspawn' } } },   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent); R59.21 (N.2 perceived floor): 1.25 → 1.45 — the angler is a long body, the deep's motes grow with it
+        tune: { spawn: 0.80, scale: 1.45, verbs: { phase: 1.5 }, acts: { 1: { verb: 'cloak' } } },   // b59.38 (player): the accent (the condensing motes) is REPLACED by the world's signature — THE CLOAK. Claim 1 (not 2): the abyss Warden is d4, a 2-phase Warden (phases 0-1) — a phase-2 claim could never fire in the world it belongs to   // R56: deep-dwellers; R58.8: the deep one SLIPS (A3 phase accent); R59.21 (N.2 perceived floor): 1.25 → 1.45 — the angler is a long body, the deep's motes grow with it
         ground: [
           // re-shoot catch: like duneRipples, the flip mirrored the soft
           // blob field between cells (faint but visible density patch) —
@@ -347,7 +347,7 @@ export const CFG = {
       // contrast: dark things on a light ground, legible at a glance.
       inkwell: {
         bg0: '#cfc3a6', bg1: '#e8dfc8', hue: 42, vign: '#544628',
-        tune: { spawn: 0.85, scale: 1.15, verbs: { radial: 1.3 }, acts: { 1: { verb: 'radial', twist: 'splash' } } },   // R56: heavy blots; R58.8: the nib SPLASHES (radial)
+        tune: { spawn: 0.85, scale: 1.15, verbs: { radial: 1.3 }, acts: { 1: { verb: 'bleed' } } },   // b59.38 (player): the accent (the fat blots) is REPLACED by the world's signature — THE BLEED   // R56: heavy blots; R58.8: the nib SPLASHES (radial)
         ground: [
           // oversized like the blots (clears the 1440 roster width): a
           // 700px mottle lattice on BRIGHT paper would be the next
@@ -376,7 +376,7 @@ export const CFG = {
       // white-hot charging body + striped FORM do the rest).
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
-        tune: { spawn: 1.25, scale: 1.0, verbs: { radial: 1.6 }, acts: { 1: { verb: 'radial', twist: 'vortex' } } },   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
+        tune: { spawn: 1.25, scale: 1.0, verbs: { radial: 1.6 }, acts: { 1: { verb: 'pinball' } } },   // b59.38 (player): the accent (the pinwheel ring) is REPLACED by the world's signature — THE GUMDROP PINBALL   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
         ground: [
           // R46 re-shoot: the per-cell FLIP on a tile whose cells are
           // dome-dominated left a lockable tone step at the cell boundary
@@ -483,7 +483,7 @@ export const CFG = {
         // R59.2 (device): "the enemies in undergrowth are tiny" — 0.95
         // read as specks of pollen at phone scale. Up to the frost/inkwell
         // tier: bigger + tougher + slower, balanced by construction.
-        tune: { spawn: 1.15, scale: 1.4, acts: { 1: { verb: 'summon', twist: 'bloom' } } },   // R56 FE fold: more quick bugs; R59.2 device: bigger; R59.21 (N.2 perceived floor): 1.2 → 1.4 — the aphids grow real bodies (the ladybug trims a touch to pay for it)
+        tune: { spawn: 1.15, scale: 1.4, acts: { 2: { verb: 'nest' } } },   // b59.38 (player): the accent (the seed pods) is REPLACED by the world's signature — THE NEST, at phase 2 (a shootable object is an escalation)   // R56 FE fold: more quick bugs; R59.2 device: bigger; R59.21 (N.2 perceived floor): 1.2 → 1.4 — the aphids grow real bodies (the ladybug trims a touch to pay for it)
         ground: [
           { tile: 'meadow', alpha: 0.30, s: 800, z: 1.0, drift: [0, 0], add: false, noflip: true }, // grass mottle (anchor)
           { tile: 'dirtPath', alpha: 0.40, s: 900, z: 1.0, drift: [0, 0], add: false },    // dirt mottle (source-over)
@@ -504,7 +504,7 @@ export const CFG = {
       // meander with column anchors. Warm stone + gold: classical, sculpted.
       myth: {
         bg0: '#1c1510', bg1: '#4a3a28', hue: 36, vign: '#0a0604',
-        tune: { spawn: 0.65, scale: 1.40, verbs: { charge: 1.4, summon: 0.6 }, acts: { 1: { verb: 'summon', twist: 'statues' } } },   // R56: statuary; R58.8: the sentinel COMMITS (long lunge), it does not spawn; R59.20 (FE): from phase 1 its summon CONSCRIPTS THE STATUES — two giant slow sentinels instead of the mote ring
+        tune: { spawn: 0.65, scale: 1.40, verbs: { charge: 1.4, summon: 0.6 }, acts: { 2: { verb: 'gaze' } } },   // b59.38 (player): the accent (the conscripted statues) is REPLACED by the world's signature — THE IDOL'S GAZE, at phase 2 (a root is a control verb, earned)   // R56: statuary; R58.8: the sentinel COMMITS (long lunge), it does not spawn; R59.20 (FE): from phase 1 its summon CONSCRIPTS THE STATUES — two giant slow sentinels instead of the mote ring
         ground: [
           // b43 self-review hierarchy: the MARBLE is the floor (v1 buried it
           // under bright column bars + gold dashed rails); the key is a faint
@@ -525,7 +525,7 @@ export const CFG = {
       // with plate/utensil anchors. Warm wood: domestic, every-day objects.
       pantry: {
         bg0: '#241408', bg1: '#5e3a1a', hue: 28, vign: '#0c0502',
-        tune: { spawn: 0.90, scale: 1.45, acts: { 1: { verb: 'charge', twist: 'scoop' } } },   // R56 FE fold: the larder: fewer, chunkier, slower; R59.20 (FE): from phase 1 the Spoon SCOOPS — the lunge becomes a slow wide ladle; R59.21 (N.2 perceived floor): 1.10 → 1.45 — the crumbs are COOKIE CHUNKS now (the ant player trims to pay for it)
+        tune: { spawn: 0.90, scale: 1.45, acts: { 1: { verb: 'cooking' } } },   // b59.38 (player): the accent (the wide ladle) is REPLACED by the world's signature — THE COOKING   // R56 FE fold: the larder: fewer, chunkier, slower; R59.20 (FE): from phase 1 the Spoon SCOOPS — the lunge becomes a slow wide ladle; R59.21 (N.2 perceived floor): 1.10 → 1.45 — the crumbs are COOKIE CHUNKS now (the ant player trims to pay for it)
         ground: [
           // b43 self-review: the cloth is the SURFACE (v1's 8-cell 0.16/0.5
           // grid read as a giant chessboard); crumbs rise to the mid layer;
@@ -554,7 +554,7 @@ export const CFG = {
         // itself disappeared. Now dark slate (abyss-adjacent, the dark end
         // of the band) with the chalk layer pushed to real contrast.
         bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
-        tune: { spawn: 1.05, scale: 1.0, verbs: { charge: 1.4 }, acts: { 1: { verb: 'charge', twist: 'double' } } },   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
+        tune: { spawn: 1.05, scale: 1.0, verbs: { charge: 1.4 }, acts: { 2: { verb: 'chalk' } } },   // b59.38 (player): the accent (the double lunge) is REPLACED by the world's signature — THE CHALK CIRCLE, at phase 2 (a precise kill-zone is an escalation)   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
         ground: [
           // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
           // the phone viewport in BOTH directions (1440 was still 2.2
@@ -589,7 +589,7 @@ export const CFG = {
         // base sand was one notch too dark for the "brightest ground in the
         // campaign" promise; true sun-bleached now (the dune arcs carry it).
         bg0: '#5f3d1c', bg1: '#b08a48', hue: 38, vign: '#1a0e04',
-        tune: { spawn: 0.60, scale: 0.95, acts: { 1: { verb: 'charge', twist: 'thrust' } } },   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
+        tune: { spawn: 0.60, scale: 0.95, acts: { 1: { verb: 'whip' } } },   // b59.38 (player): the accent (the fast sting) is REPLACED by the world's signature — THE TAIL WHIP, from phase 1 (a close-range tax on the world that is ALL open distance)   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
         ground: [
           // re-shoot catch: the global per-cell FLIP mirrored the broad arcs
           // between cells — a soft-brightness cell patch (visible rectangle
@@ -616,7 +616,7 @@ export const CFG = {
       // kill the Garden↔Microbe "red-on-green" first-glance rhyme).
       microbe: {
         bg0: '#0d1a0c', bg1: '#2c4a22', hue: 110, vign: '#040a03',
-        tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 }, acts: { 1: { verb: 'summon', twist: 'fission' } } },   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
+        tune: { spawn: 1.50, scale: 1.05, verbs: { summon: 1.6 }, acts: { 2: { verb: 'carrier' } } },   // b59.38 (player): the accent (the fission) is REPLACED by the world's signature — THE CARRIER, at phase 2 (a marked cell you must SHOOT is an escalation)   // R56: dense swarm; R58.8: the dish SWARMS (summon accent); R59.21 (N.2 perceived floor): 0.70 → 1.05 — the campaign's most-shrunk world; the rods fatten (0.6 → 0.9r girth) so the swarm is cells, not ink specks (1.05: the vibrio's whip-minimum clears the floor with margin)
         ground: [
           { tile: 'agarBase', alpha: 0.30, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // agar gel mottle (anchor)
           { tile: 'agarRings', alpha: 0.12, s: 900, z: 1.0, drift: [0, 0], add: false },      // growth rings (faint)
@@ -764,6 +764,10 @@ export const CFG = {
     // The Neon Cave (reference): same visibility pass, NO shape change.
     // Base comes from CFG.palette (brightened; the per-depth ramp stands).
     neonEnv: {
+      // b59.38 (player): neon was the only world without a Warden act. THE BODY
+      // UNRAVELS — claim 0: the neon Warden (d1) is a 1-phase Warden, so the
+      // signature leads from the start (same reasoning as the ember's).
+      tune: { acts: { 0: { verb: 'unravel' } } },
       vign: '#03040c',
       ground: [
         // R47 PLAYER CALL (device): "make the fractal lines thicker, still a bit
@@ -905,8 +909,17 @@ export const CFG = {
     cooldowns: {
       charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, phase: 3.5,
       sweep: 6.0, field: 7.0, echo: 5.0,
-      strike: 4.5, well: 5.5, ball: 5.5, stomp: 5.5,
-      meteor: 5.5, overclock: 5.5, spore: 5.5, aegis: 4.5,
+      // b59.38 (player): the signature-lead system - the Warden leads with
+      // the highest-cooldown move it's allowed in that phase, and runs the
+      // weighted pool until it's back. Strong moves are balanced by LONGER
+      // cooldowns, not rarity: the world signatures (8-10s) always outrank
+      // the base zones (5-7s), so every world's big move is its heartbeat
+      // (neon, signatureless, hearts on the field at 7s).
+      strike: 9.0, well: 9.0, ball: 8.0, stomp: 8.0,
+      meteor: 8.0, overclock: 8.0, spore: 8.0, aegis: 8.0,
+      unravel: 8.0, sunsets: 8.0, stillness: 10.0, cloak: 10.0,
+      bleed: 8.0, pinball: 8.0, nest: 9.0, gaze: 10.0,
+      cooking: 8.0, chalk: 9.0, whip: 8.0, carrier: 10.0,
     },
     // R59.20 (FE theme acts): the mechanics of the per-world ACTS. A world
     // CLAIMS an act in its tune (`acts: { <minPhase>: { verb, twist? } }`);
@@ -957,6 +970,29 @@ export const CFG = {
       sweep: { weight: 0.14, minPhase: 1, mark: 0.8, speedMul: 0.85, sizeMul: 0.55, flash: 0.5, dmgMul: 1.8 }, // THE CAVE SWEEPS — a big slab appears at the arena's far edge (aimed at where you ARE — the aim-lock grammar), glides across the room over ~1.9s (safe to ride — the glide is the cross window), flares 0.5s, and DETONATES where it stopped (1.8× the tier dmg). Full tell 3.2s vs a sub-1s clear
       field: { weight: 0.14, minPhase: 2, slam: 0.6, n: 5, r: 65, first: 1.0, step: 0.45, dmgMul: 1.2 }, // THE CAVE SETS THE FLOOR — a 0.6s press, then five zones pop up scattered across the arena, each with its own pie-clock countdown; the one NEAREST you ticks out first (1.0s), the farthest 2.8s. Triage: you can't leave all five at once — the order is written on the floor
       echo:  { weight: 0.14, minPhase: 3, telegraph: 0.7, n: 4, r: 55, first: 0.7, step: 0.4, dmgMul: 1.0 }, // THE CAVE REMEMBERS — a normal charge (a 0.7s tell, the base lunge) that PLANTS its path: four zones stay on the lunge line and pop staggered after it ends. Crossing the line to dodge is fine; lingering on it is the tax
+      // --- b59.38 (player: "all wardens should have their own move unique to
+      // the theme... those that already have one but it's too subtle replace
+      // with something truly unique") -------------------------------
+      // The twelve WORLD SIGNATURES: every world now owns a NAMED move that
+      // no other world has — a real verb with its own state and shape, not a
+      // costume on a shared move. The signature-lead system (the Warden
+      // leads with the highest-cooldown move it's allowed in that phase)
+      // makes each one the fight's heartbeat: these cooldowns (8-10s) always
+      // outrank the base zones (5-7s), so the world's big move is the move
+      // that keeps coming back. minPhase 1 = the fight earns it when it
+      // commits; minPhase 2 = when it hunts (the control/infection verbs).
+      unravel:  { weight: 0.25, minPhase: 0, tell: 0.7, stagger: 0.25, speed: 430, radius: 13, life: 1.1, dmgMul: 0.9 }, // neon: THE BODY UNRAVELS — the Warden splits into THREE light segments that each lunge on their OWN line: three tells at once, three fast darts staggered off them. The answer is the same as any charge line (leave the line) ×3 — the read is "three ghosts, three lines, each one real".
+      sunsets:  { weight: 0.30, minPhase: 0, telegraph: 0.7, poolR: 70, life: 3.2, tick: 0.8, dmgMul: 1.2 }, // ember: THE SUN SETS — a normal lunge that ENDS in the verb: where the impact point lands, a molten pool stays and burns on contact (tier × 1.2, a 0.8s burn cadence) for 3.2s. The lunge was the tell; the pool is the tax. Leave the impact point and the sun has set.
+      stillness: { weight: 0.30, minPhase: 0, hold: 2.0, speedMul: 1.6, dur: 0.5 }, // frost: THE STILLNESS — the whole swarm FREEZES for 2.0s (the room holds its breath — the pressure/release hinge worn by the boss: a full 2s of free movement), the floor frosts, and THEN the Glacier lunges at 1.6× (0.5s). The calm IS the setup: the freeze is the tell, the fast lunge is the tax for the breathing room.
+      cloak:    { weight: 0.30, minPhase: 1, vanish: 0.8, gap: 150, stingN: 10, stingSpeed: 190, stingDmg: 0.7 }, // abyss: THE CLOAK — the Deep One VANISHES (untargetable: shots pass through it for 0.8s), reappears BEHIND the player (150px out, on the far side of them) and stings on the spot — a 10-shot radial at 0.7×. The answer is the old one (leave the centre, dash through), and the reappearance is a burst you can watch.
+      bleed:    { weight: 0.30, minPhase: 1, tele: 0.7, r0: 40, r1: 110, growT: 2.5, life: 4.0, tick: 0.8, dmgMul: 1.0 }, // inkwell: THE BLEED — a heavy blot lands (aim-locked on where you WERE, the stomp's grammar) and SLOWSLY SPREADS across the floor (40 → 110 over 2.5s) while it bites where it reaches (× 1.0, 0.8s cadence) for 4s. The ink does not stop: the answer is to keep moving off its edge, and the edge is the clock.
+      pinball:  { weight: 0.30, minPhase: 1, dur: 3.5, n: 3, speed: 170, r: 16, dmgMul: 1.0 }, // candy: THE GUMDROP PINBALL — three gumdrop balls leave the Warden and BOUNCE around the arena off its walls for 3.5s, biting on contact (× 1.0). They are bodies, not zones: they move, they ricochet, you weave the traffic. The walls are the clock.
+      nest:     { weight: 0.30, minPhase: 2, hatchEvery: 1.5, hatches: 4, hatchN: 3, nestHp: 60, nestR: 24 }, // garden: THE NEST — the hornet builds a nest on a marked spot (0.8s sprout, the garden's grammar: you watched it appear) that HATCHES a wave of bugs every 1.5s — and the nest is a real, SHOOTABLE body: break it and the move ends (the campaign's first boss-owned object you can answer with your tool, not your legs). It withers on its own after 4 hatches.
+      gaze:     { weight: 0.25, minPhase: 2, lock: 0.7, boltSpeed: 520, boltR: 10, boltLife: 0.8, root: 0.8, dmgMul: 0.5 }, // myth: THE IDOL'S GAZE — the sentinel LOCKS a line (0.7s, the aim-lock grammar) and FIRES a bolt down it: a hit ROOTS the player in place for 0.8s (× 0.5 dmg — the control is the verb, the damage is the garnish). DASHING breaks the root (the counter costs the dash you already pay); stepping off the line is the free answer.
+      cooking:  { weight: 0.30, minPhase: 1, inflate: 2.6, r0: 30, r1: 85, dmgMul: 1.4 }, // pantry: THE COOKING — the Spoon ladles a bubble on where you WERE that INFLATES (30 → 85 over 2.6s): let it finish and it bursts in a wide splash (× 1.4 at its full reach); SHOOT it to pop it early (a spent bullet for a cancelled threat — the second shootable counter in the menu).
+      chalk:    { weight: 0.25, minPhase: 2, mark: 0.4, shrink: 1.0, r0: 150, r1: 25, dmgMul: 1.6 }, // numbers: THE CHALK CIRCLE — one PRECISE circle locks on your position and SHRIKS (150 → 25 over 1.0s), then detonates at its final radius (× 1.6 — the deadliest small hit in the menu). The whole shrink is the tell and the 150px is trivially clearable in 1.4s: the numbers' instrument punishes the player who stands still in the middle of the math.
+      whip:     { weight: 0.30, minPhase: 1, windup: 0.5, swing: 0.4, r: 200, arc: 2.0944, sweep: Math.PI, dmgMul: 1.3 }, // desert: THE TAIL WHIP — the scorpion raises its tail (0.5s, a 120° crescent around its OWN body aimed at where you are) and SWINGS it through 180° (0.4s, × 1.3, one hit per swing): a CLOSE-RANGE arc that punishes standing on top of the Warden — the only verb in the menu that is a tax for being NEAR the boss.
+      carrier:  { weight: 0.25, minPhase: 2, mark: 1.0, dartN: 6, dartSpeed: 210, dartR: 8, dartLife: 1.0, dartDmg: 0.6, puffR: 60, puffDmg: 0.8 }, // microbe: THE CARRIER — the phage MARKS a swarm cell (it visibly SWELLS for 1.0s — shoot the marked cell and the move fizzles: the third shootable counter), then the cell BURSTS into a puff (× 0.8) and six darts. It infects the mob: the field you are killing becomes the threat, and the swelling cell is the tell you can answer with bullets.
     },
     warn: 4,          // R47 PLAYER CALL (device): "enemies less and less then a warden
                       // suddenly appeared" — the last 4s before the 90s mark carry a

@@ -218,7 +218,9 @@ function restInterval(tempo) {
 // never part of the phase-0 read (the learnability contract, FE b59.15).
 // ---------------------------------------------------------------------------
 export function wardenActs(game) {
-  const tw = CFG.themes.worlds[game.theme] || {};
+  // b59.38: neon lives in `neonEnv`, not `worlds` — fall back to it (like
+  // wardenVerbPool does) so the neon Warden owns THE BODY UNRAVELS.
+  const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv || {};
   return (tw.tune && tw.tune.acts) || {};
 }
 export function actAvailable(game, e, verb, twist) {
@@ -236,7 +238,7 @@ export function actAvailable(game, e, verb, twist) {
 // verbs by their phase LOCK, and the cooldown filter. Exported pure so
 // the smoke pins the difficulty dials (what the pool owns at each phase,
 // what's cooling, the empty-pool guard) without driving the random roll.
-export function wardenVerbPool(game, e) {
+export function wardenVerbPool(game, e, applyCds = true) {
   const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
   const acc = (tw && tw.tune && tw.tune.verbs) || {};
   const W = e.arch >= 3
@@ -264,7 +266,7 @@ export function wardenVerbPool(game, e) {
   // itself. If the WHOLE pool is cooling (a fast desperate phase), the
   // guard clears the cds and rolls the full pool: a boss that freezes on
   // an empty pool reads as a bug; a fresh rotation doesn't.
-  if (e.cds) {
+  if (applyCds && e.cds) {
     const W2 = {};
     for (const k in W) if (!(e.cds[k] > 0)) W2[k] = W[k];
     let s = 0;
@@ -273,6 +275,22 @@ export function wardenVerbPool(game, e) {
     e.cds = {};
   }
   return W;
+}
+
+// b59.38 (player): the Warden's SIGNATURE for the current phase - the
+// highest-cooldown verb it's allowed to use (cooldowns aside: a cooling
+// signature is still the signature, just not ready). This is the move
+// that leads the fight: the roll takes it the moment it's back, and runs
+// the weighted pool until then. Exported pure so the smoke pins the
+// heartbeat per world and per phase.
+export function wardenSignature(game, e) {
+  const full = wardenVerbPool(game, e, false);
+  let sig = null, sigCd = 0;
+  for (const k in full) {
+    const cd = CFG.warden.cooldowns[k] || 3.5;
+    if (cd > sigCd) { sigCd = cd; sig = k; }
+  }
+  return sig;
 }
 
 // --- Warden boss: telegraphed, readable patterns --------------------------
@@ -289,6 +307,26 @@ function updateWarden(e, game, dt, ang) {
   // fires it sits out the roll's pool for its cooldown.
   if (e.cds) for (const k in e.cds) { e.cds[k] -= dt; if (e.cds[k] <= 0) delete e.cds[k]; }
   const p = game.player;
+  // b59.38: the world signatures' POOLS — the ember's molten sun-set pool,
+  // the inkwell's spreading bleed. Warden-owned floor zones that BURN ON
+  // CONTACT (a tick every `z.tick` while the player stands in them, gated
+  // by the game's i-frames so a lingerer eats a cadence, not a shred).
+  // They outlive the verb (like the foundry's cracks) — the floor is the
+  // aftermath, and the fight moves on around it.
+  if (e.pools) {
+    for (const z of e.pools) {
+      z.life -= dt;
+      if (z.growT > 0) { z.growT -= dt; z.r = z.r0 + (z.growTo - z.r0) * (1 - Math.max(0, z.growT) / z.growT0); }
+      if (z.tickT > 0) z.tickT -= dt;
+      if (z.life > 0 && z.tickT <= 0 && p.invuln <= 0 && !p.dashActive &&
+          Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.radius * 0.6) {
+        z.tickT = z.tick;
+        game.threatHit(z.x, z.y, e.dmg * z.dmgMul, null, true, z.cause);
+      }
+    }
+    e.pools = e.pools.filter(z => z.life > 0);
+    if (!e.pools.length) e.pools = null;
+  }
   // R59.19: the PHASE SPINE — the current phase's tempo multiplies every
   // "back to chase" interval (phase 0 = 1.0 = the pre-b59.19 values), and
   // restT (the post-shift breath, set by game.damageEnemy on a phase
@@ -345,12 +383,24 @@ function updateWarden(e, game, dt, ang) {
       const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
       const acc = (tw && tw.tune && tw.tune.verbs) || {};
       const W = wardenVerbPool(game, e);
+      // b59.38 (player): the Warden LEADS with its signature - the
+      // highest-cooldown move it's allowed in this phase. When it's back
+      // from cooldown the Warden takes it (strong moves are balanced by
+      // long cooldowns, not rarity); while it's cooling the fight runs
+      // the weighted random pool (which already excludes cooling verbs)
+      // until it's back. Every fight has a heartbeat: the big move, a few
+      // smaller moves, the big move again.
+      const sig = wardenSignature(game, e);
+      const sigReady = !!(sig && !(e.cds && e.cds[sig] > 0) && W[sig] !== undefined);
       let sum = 0;
       for (const k in W) sum += W[k] * (acc[k] || 1);
       let r = Math.random() * sum;
       for (const k in W) {
-        r -= W[k] * (acc[k] || 1);
-        if (r > 0) continue;
+        if (sigReady) { if (k !== sig) continue; } // the big move is back: it leads (pick it, then fall through to the dispatch below)
+        else {
+          r -= W[k] * (acc[k] || 1);
+          if (r > 0) continue;
+        }
         // b59.37: the verb sits out the pool for its cooldown — the
         // Warden cannot repeat itself (the rhythm dial, per attack type).
         e.cds = e.cds || {};
@@ -534,6 +584,154 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'telegraph';
           e.stateT = ec.telegraph;
         }
+        // b59.38: the twelve WORLD SIGNATURES — the world's named move
+        // (each a different SHAPE, not a costume). The signature-lead
+        // roll above takes the world's when it's back from cooldown.
+        else if (k === 'unravel') {
+          // THE BODY UNRAVELS — three light segments, three lines,
+          // three darts. The phantom anchors lock at the tell (each
+          // aims at where the player IS — the aim-lock grammar ×3).
+          const un = CFG.warden.acts.unravel;
+          e.state = 'unravel';
+          e.stateT = un.tell;
+          e.unravelT = 0;
+          e.unravelPhants = [];
+          for (let i = 0; i < 3; i++) {
+            const oa = (i / 3) * TAU + rand(0, TAU);
+            const px = e.x + Math.cos(oa) * 90, py = e.y + Math.sin(oa) * 90;
+            e.unravelPhants.push({ x: px, y: py, ang: angleTo(px, py, p.x, p.y), t: i * un.stagger, fired: false });
+          }
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'sunsets') {
+          // THE SUN SETS — a normal lunge (the base read) whose
+          // IMPACT POINT becomes the verb: a molten pool that stays.
+          const su = CFG.warden.acts.sunsets;
+          e.sunset = true;
+          e.scoop = false; e.emberTrail = false; e.thrust = false; e.double = false; e.doubleUsed = false;
+          e.state = 'telegraph';
+          e.stateT = su.telegraph;
+        }
+        else if (k === 'stillness') {
+          // THE STILLNESS — the room holds its breath: the whole
+          // swarm FREEZES (game.frozenT — the enemies' loop skips
+          // non-boss bodies), the Warden stands still in the quiet,
+          // then the fast lunge. The calm is the setup.
+          const st = CFG.warden.acts.stillness;
+          game.frozenT = Math.max(game.frozenT || 0, st.hold);
+          e.state = 'stillness';
+          e.stateT = st.hold;
+          game.audio.play('phase');
+        }
+        else if (k === 'cloak') {
+          // THE CLOAK — the Deep One vanishes (untargetable while
+          // e.state === 'cloak' — the game.js shot/aim skips) and
+          // reappears behind the player. The sting fires from the
+          // new position.
+          const cl = CFG.warden.acts.cloak;
+          e.state = 'cloak';
+          e.stateT = cl.vanish;
+          game.audio.play('phase');
+        }
+        else if (k === 'bleed') {
+          // THE BLEED — a heavy blot lands aim-locked on where the
+          // player WAS (the stomp's grammar) and SLOWSLY SPREADS,
+          // biting where it reaches.
+          const bl = CFG.warden.acts.bleed;
+          e.state = 'bleed';
+          e.stateT = bl.tele;
+          e.bleedX = p.x; e.bleedY = p.y;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'pinball') {
+          // THE GUMDROP PINBALL — three balls leave the body and
+          // ricochet off the arena walls for `dur` seconds, biting
+          // on contact. They are bodies: they move and bounce.
+          const pb = CFG.warden.acts.pinball;
+          e.state = 'pinball';
+          e.stateT = pb.dur;
+          e.pinballs = [];
+          for (let i = 0; i < pb.n; i++) {
+            const a = rand(0, TAU);
+            e.pinballs.push({ x: e.x, y: e.y, vx: Math.cos(a) * pb.speed, vy: Math.sin(a) * pb.speed });
+          }
+          game.audio.play('boss');
+        }
+        else if (k === 'nest') {
+          // THE NEST — a marked spot sprouts for 0.8s (the garden's
+          // grammar: nothing appears that you did not watch appear),
+          // then the nest body is REAL and SHOOTABLE; it hatches
+          // waves of bugs and withers after `hatches` (or earlier,
+          // if the player breaks it — the counter is the tool).
+          const ns = CFG.warden.acts.nest;
+          e.state = 'nestTell';
+          e.stateT = 0.8;
+          const na = rand(0, TAU);
+          e.nestX = p.x + Math.cos(na) * 180;
+          e.nestY = p.y + Math.sin(na) * 180;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'gaze') {
+          // THE IDOL'S GAZE — the sentinel locks a line (0.7s,
+          // aimed at where the player IS) and fires a bolt down it:
+          // a hit roots the player in place (dashing breaks it).
+          const gz = CFG.warden.acts.gaze;
+          e.state = 'gazeLock';
+          e.stateT = gz.lock;
+          e.gazeAng = angleTo(e.x, e.y, p.x, p.y);
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'cooking') {
+          // THE COOKING — a bubble inflates on where the player
+          // WAS: let it finish and it bursts wide (1.4×); shoot it
+          // to pop it early (a spent bullet cancels the threat).
+          const ck = CFG.warden.acts.cooking;
+          e.state = 'cooking';
+          e.stateT = ck.inflate;
+          e.bubble = { x: p.x, y: p.y, r: ck.r0, t: 0, popped: false };
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'chalk') {
+          // THE CHALK CIRCLE — one precise circle locks on your
+          // position and SHRIKS; at its final radius it detonates
+          // deadlier than anything else in the menu. 1.4s to clear
+          // a 150px circle at 290 px/s: the math is generous.
+          const ch = CFG.warden.acts.chalk;
+          e.state = 'chalkMark';
+          e.stateT = ch.mark;
+          e.chalkX = p.x; e.chalkY = p.y;
+          e.chalkR = ch.r0;
+          game.audio.play('shockwaveTelegraph');
+        }
+        else if (k === 'whip') {
+          // THE TAIL WHIP — a 120° crescent around the Warden's
+          // own body, aimed at where the player is, then swung
+          // through 180°. A close-range arc: the tax for being
+          // NEAR the boss (the only verb that punishes proximity).
+          const wh = CFG.warden.acts.whip;
+          e.state = 'whipWind';
+          e.stateT = wh.windup;
+          e.whipAng0 = angleTo(e.x, e.y, p.x, p.y);
+          e.whipHit = false;
+          game.audio.play('stompLift');
+        }
+        else if (k === 'carrier') {
+          // THE CARRIER — mark the nearest swarm cell (it visibly
+          // SWELLS — shoot it and the move fizzles); when the mark
+          // runs out the cell bursts into a puff + six darts.
+          const cr = CFG.warden.acts.carrier;
+          let best = null, bd = 600 * 600;
+          for (const c of game.enemies) {
+            if (c.dead || c.boss) continue;
+            const d = (c.x - e.x) ** 2 + (c.y - e.y) ** 2;
+            if (d < bd) { bd = d; best = c; }
+          }
+          e.state = 'carrier';
+          e.stateT = cr.mark;
+          e.carrierCell = best;
+          if (best) best.infect = cr.mark; // the swell (render reads it)
+          game.audio.play('shockwaveTelegraph');
+        }
         else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
@@ -551,7 +749,9 @@ function updateWarden(e, game, dt, ang) {
       e.charge = e.holdAng !== undefined ? e.holdAng : angleTo(e.x, e.y, p.x, p.y);
       e.holdAng = undefined;
       // b59.28 (FE act): the sting is SHORT — same 0.7s read, 0.4s lunge.
-      e.stateT = e.thrust ? CFG.warden.acts.thrust.dur : 0.55;
+      // b59.38: the STILLNESS' lunge is the 0.5s fast one (1.6× below).
+      e.stateT = e.thrust ? CFG.warden.acts.thrust.dur
+        : e.stillLunge ? CFG.warden.acts.stillness.dur : 0.55;
       e.trailX = e.x; e.trailY = e.y; // the ember seam's ghost line starts HERE (the lunge's origin)
       if (e.scoop) { // R59.20: the ladle WIDENS — body and hitbox grow together
         if (!e.radius0) e.radius0 = e.radius;
@@ -568,6 +768,7 @@ function updateWarden(e, game, dt, ang) {
     const cs = e.scoop ? CFG.warden.acts.scoop.speedMul
       : e.thrust ? CFG.warden.acts.thrust.speedMul
       : e.emberTrail ? CFG.warden.acts.embertrail.speedMul
+      : e.stillLunge ? CFG.warden.acts.stillness.speedMul
       : 1;
     e.x += Math.cos(e.charge) * CFG.warden.chargeSpeed * cs * dt;
     e.y += Math.sin(e.charge) * CFG.warden.chargeSpeed * cs * dt;
@@ -592,6 +793,20 @@ function updateWarden(e, game, dt, ang) {
         e.state = 'echoTrail';
         e.stateT = ec.first + (ec.n - 1) * ec.step + 0.3;
         return;
+      }
+      // b59.38: THE SUN SETS — the lunge ENDS in the verb: the impact
+      // point becomes a molten pool that stays (a pool, not a seam —
+      // it burns where the sun landed, 3.2s, the tick cadence gated
+      // by the game's i-frames in the pools pass above).
+      if (e.sunset) {
+        const su = CFG.warden.acts.sunsets;
+        e.sunset = false;
+        e.pools = e.pools || [];
+        e.pools.push({
+          x: e.x, y: e.y, r: su.poolR, r0: su.poolR, growTo: su.poolR,
+          growT: 0, growT0: 0, life: su.life, tick: su.tick, tickT: 0,
+          dmgMul: su.dmgMul, cause: 'sunsets', kind: 'molten',
+        });
       }
       // b59.28 (FE act): THE EMBER SUN RUSHES — the lunge line lands as a
       // molten seam (the crack system: the foundry's tear wearing the cave's
@@ -618,6 +833,7 @@ function updateWarden(e, game, dt, ang) {
         e.stateT = CFG.warden.acts.double.pause;
         return;
       }
+      e.stillLunge = false;
       e.state = 'chase'; e.stateT = restInterval(tempo);
     }
     return;
@@ -1238,6 +1454,342 @@ function updateWarden(e, game, dt, ang) {
     return;
   }
 
+  // --- b59.38: the twelve world signatures --------------------------------
+  if (e.state === 'unravel') {
+    // THE BODY UNRAVELS — the three phantom anchors hold (the body is
+    // still and vulnerable: free shots land on the mass while the
+    // ghosts aim). Each line is locked at the tell.
+    if (e.stateT <= 0) {
+      const un = CFG.warden.acts.unravel;
+      e.state = 'unravelFire';
+      e.stateT = 2 * un.stagger + 0.6;
+      e.unravelT = 0;
+    }
+    return;
+  }
+
+  if (e.state === 'unravelFire') {
+    // the segments LUNGE: each phantom throws its dart on its own
+    // clock (staggered — the read is three separate lines, each with
+    // its own answer: leave the line).
+    const un = CFG.warden.acts.unravel;
+    e.unravelT += dt;
+    for (const ph of e.unravelPhants) {
+      if (!ph.fired && e.unravelT >= ph.t) {
+        ph.fired = true;
+        spawnEProj(game, ph.x, ph.y, ph.ang, { speed: un.speed, dmg: e.dmg * un.dmgMul, radius: un.radius, life: un.life, color: '#ff6a6a', boss: true });
+        spawnParticle(game, ph.x, ph.y, '#8fb4ff', 6, 90, 0.4);
+      }
+    }
+    if (e.stateT <= 0) {
+      e.unravelPhants = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'stillness') {
+    // THE STILLNESS — the Warden stands STILL in the frozen room (the
+    // swarm is locked by game.frozenT; the floor fogs over — the
+    // render's frost bloom). The 2s of quiet is the gift AND the tell:
+    // when it ends, the lunge is FAST.
+    if (e.stateT <= 0) {
+      e.stillLunge = true;
+      e.state = 'telegraph';
+      e.stateT = CFG.warden.chargeTelegraph;
+      game.audio.play('boss');
+    }
+    return;
+  }
+
+  if (e.state === 'cloak') {
+    // THE CLOAK — the Deep One is GONE (untargetable: the body fades
+    // out in the render, shots pass through in game.js). When the
+    // vanish runs out it reappears BEHIND the player and stings.
+    const cl = CFG.warden.acts.cloak;
+    if (e.stateT <= 0) {
+      const dx = e.x - p.x, dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const ox = e.x, oy = e.y;
+      // behind the player = the far side of them from where the Deep One
+      // was (the player is looking at the threat; its back is the far side).
+      e.x = p.x - (dx / d) * cl.gap;
+      e.y = p.y - (dy / d) * cl.gap;
+      spawnParticle(game, ox, oy, '#7a86a8', 10, 110, 0.5); // the fade-out settles
+      burst(game, e.x, e.y, e.color, 12, 150, 0.5);          // the reappearance
+      game.addShake(6);
+      const off = rand(0, TAU); // one shared rotation: a true radial, not ten random shots
+      for (let i = 0; i < cl.stingN; i++) {
+        const a = (i / cl.stingN) * TAU + off;
+        spawnEProj(game, e.x, e.y, a, { speed: cl.stingSpeed, dmg: e.dmg * cl.stingDmg, radius: 8, life: 1.0, color: e.color, boss: true });
+      }
+      game.audio.play('shockwave');
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'bleed') {
+    // THE BLEED — the blot falls. At the end of the tell it lands
+    // aim-locked and starts to SPREAD (the pools pass grows it and
+    // burns on contact for its life).
+    const bl = CFG.warden.acts.bleed;
+    if (e.stateT <= 0) {
+      e.pools = e.pools || [];
+      e.pools.push({
+        x: e.bleedX, y: e.bleedY, r: bl.r0, r0: bl.r0, growTo: bl.r1,
+        growT: bl.growT, growT0: bl.growT, life: bl.life, tick: bl.tick, tickT: 0,
+        dmgMul: bl.dmgMul, cause: 'bleed', kind: 'ink',
+      });
+      spawnParticle(game, e.bleedX, e.bleedY, '#4a3b7a', 10, 100, 0.5);
+      game.addShake(5);
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'pinball') {
+    // THE GUMDROP PINBALL — the balls move, bounce off the arena's
+    // wall, and bite on contact (the game's i-frames gate the cadence).
+    // The Warden kites them at 0.5×: the balls are the verb, not the body.
+    const pb = CFG.warden.acts.pinball;
+    const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+    moveToward(e, p, e.speed * 0.5 * rest, dt);
+    for (const b of e.pinballs) {
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      const ddx = b.x - ac.x, ddy = b.y - ac.y;
+      const d = Math.hypot(ddx, ddy);
+      if (d + pb.r > ac.r) { // ricochet off the arena wall
+        const nx = ddx / (d || 1), ny = ddy / (d || 1);
+        const dot = b.vx * nx + b.vy * ny;
+        if (dot > 0) { b.vx -= 2 * dot * nx; b.vy -= 2 * dot * ny; }
+        b.x = ac.x + nx * (ac.r - pb.r);
+        b.y = ac.y + ny * (ac.r - pb.r);
+      }
+      if (Math.hypot(p.x - b.x, p.y - b.y) < pb.r + p.radius && p.invuln <= 0 && !p.dashActive) {
+        game.threatHit(b.x, b.y, e.dmg * pb.dmgMul, null, true, 'pinball');
+      }
+    }
+    if (e.stateT <= 0) {
+      e.pinballs = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'nestTell') {
+    // THE NEST — the marked spot SPROUTS (0.8s, the garden's fairness
+    // grammar). Then the nest becomes a real body: shootable, hatching.
+    if (e.stateT <= 0) {
+      const ns = CFG.warden.acts.nest;
+      if (game.enemies.length < CFG.spawn.maxConcurrent) {
+        const ns_ = makeEnemy('husk', e.nestX, e.nestY, game.depthScale.hp);
+        ns_.speed = 0;                 // the nest does not walk
+        ns_.dmg = 0;                   // it does not bite — it HATCHES
+        ns_.radius = ns.nestR;
+        ns_.hp = CFG.creatures.husk.hp * game.depthScale.hp * (ns.nestHp / CFG.creatures.husk.hp);
+        ns_.maxHp = ns_.hp;
+        ns_.kbx = 0; ns_.kby = 0;
+        ns_.nest = true;
+        game.enemies.push(ns_);
+        e.nestRef = ns_;
+      }
+      e.hatchT = CFG.warden.acts.nest.hatchEvery;
+      e.hatches = 0;
+      e.state = 'nest';
+      e.stateT = CFG.warden.acts.nest.hatchEvery * CFG.warden.acts.nest.hatches;
+    }
+    return;
+  }
+
+  if (e.state === 'nest') {
+    // the nest HATCHES a wave of bugs every hatchEvery seconds — and it
+    // is a real enemy body: breaking it (or its 4th hatch) ends the move.
+    // The hornet kites at 0.5× while it tends the garden.
+    const ns = CFG.warden.acts.nest;
+    moveToward(e, p, e.speed * 0.5 * rest, dt);
+    if (e.nestRef && e.nestRef.dead) { // the player broke it: the move ends
+      e.nestRef = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+      return;
+    }
+    e.hatchT -= dt;
+    if (e.hatchT <= 0) {
+      e.hatchT = ns.hatchEvery;
+      e.hatches++;
+      if (e.nestRef) {
+        for (let i = 0; i < ns.hatchN && game.enemies.length < CFG.spawn.maxConcurrent; i++) {
+          const a = rand(0, TAU), rr = rand(30, 60);
+          const m = makeEnemy('mote', e.nestRef.x + Math.cos(a) * rr, e.nestRef.y + Math.sin(a) * rr, game.depthScale.hp);
+          m.kbx = Math.cos(a) * rand(60, 120); m.kby = Math.sin(a) * rand(60, 120);
+          game.enemies.push(m);
+        }
+        spawnParticle(game, e.nestRef.x, e.nestRef.y, '#9dff70', 8, 100, 0.4);
+        if (e.hatches >= ns.hatches) e.nestRef.dead = true; // it withers
+      }
+    }
+    if (e.stateT <= 0) {
+      e.nestRef = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'gazeLock') {
+    // THE IDOL'S GAZE — the sentinel HOLDS its line (still and
+    // vulnerable, the line locked at the tell). Then the bolt flies.
+    const gz = CFG.warden.acts.gaze;
+    if (e.stateT <= 0) {
+      spawnEProj(game, e.x, e.y, e.gazeAng, { speed: gz.boltSpeed, dmg: e.dmg * gz.dmgMul, radius: gz.boltR, life: gz.boltLife, color: e.color, boss: true, gaze: true });
+      game.audio.play('boss');
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'cooking') {
+    // THE COOKING — the bubble INFLATES (the grow is the clock: it is
+    // visibly getting close to full). A shot pops it early (game.js
+    // sets b.popped — the threat is cancelled for a spent bullet).
+    // Full = a wide splash at its full reach.
+    const ck = CFG.warden.acts.cooking;
+    moveToward(e, p, e.speed * 0.4 * rest, dt);
+    const b = e.bubble;
+    if (b) {
+      if (b.popped) {
+        spawnParticle(game, b.x, b.y, '#ffd9a0', 8, 90, 0.4);
+        e.bubble = null;
+        e.state = 'chase';
+        e.stateT = restInterval(tempo);
+        return;
+      }
+      b.t += dt;
+      b.r = ck.r0 + (ck.r1 - ck.r0) * Math.min(1, b.t / ck.inflate);
+    }
+    if (e.stateT <= 0 && b) {
+      burst(game, b.x, b.y, '#ffd9a0', 14, 140, 0.5);
+      if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.radius && p.invuln <= 0 && !p.dashActive) {
+        game.threatHit(b.x, b.y, e.dmg * ck.dmgMul, null, true, 'cooking');
+      }
+      game.addShake(6);
+      e.bubble = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'chalkMark') {
+    // THE CHALK CIRCLE — the full circle is drawn on your position
+    // (0.4s): the lock is visible from frame one.
+    if (e.stateT <= 0) {
+      e.state = 'chalkShrink';
+      e.stateT = CFG.warden.acts.chalk.shrink;
+    }
+    return;
+  }
+
+  if (e.state === 'chalkShrink') {
+    // the circle SHRINKS onto its final radius (the whole shrink is
+    // the tell — 1.4s total to clear a 150px lock, a 290 px/s walk).
+    // At the end it detonates at the final radius, deadlier than
+    // anything else in the menu (the precision is the point).
+    const ch = CFG.warden.acts.chalk;
+    const u = 1 - Math.max(0, e.stateT) / ch.shrink;
+    e.chalkR = ch.r0 + (ch.r1 - ch.r0) * u;
+    if (e.stateT <= 0) {
+      e.chalkR = ch.r1;
+      if (Math.hypot(p.x - e.chalkX, p.y - e.chalkY) < ch.r1 + p.radius && p.invuln <= 0 && !p.dashActive) {
+        game.threatHit(e.chalkX, e.chalkY, e.dmg * ch.dmgMul, null, true, 'chalk');
+      }
+      spawnParticle(game, e.chalkX, e.chalkY, '#f4f6ff', 12, 120, 0.4);
+      game.audio.play('shockwave');
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'whipWind') {
+    // THE TAIL WHIP — the tail rises (0.5s, the crescent drawn around
+    // the Warden's own body, aimed at where the player is). The read:
+    // it swings — get OFF it.
+    if (e.stateT <= 0) {
+      e.state = 'whipSwing';
+      e.stateT = CFG.warden.acts.whip.swing;
+    }
+    return;
+  }
+
+  if (e.state === 'whipSwing') {
+    // the tail SWINGS through 180° (0.4s): one hit for the whole swing
+    // (the i-frames would gate it anyway; the flag keeps the math clean).
+    // A close-range arc — the tax for standing on top of the boss.
+    const wh = CFG.warden.acts.whip;
+    const u = 1 - Math.max(0, e.stateT) / wh.swing;
+    e.whipCur = e.whipAng0 - wh.sweep / 2 + wh.sweep * u; // sweeps through the locked aim
+    const d = Math.hypot(p.x - e.x, p.y - e.y);
+    if (!e.whipHit && d < wh.r + p.radius) {
+      const pa = Math.atan2(p.y - e.y, p.x - e.x);
+      const da = Math.atan2(Math.sin(pa - e.whipCur), Math.cos(pa - e.whipCur));
+      if (Math.abs(da) < wh.arc / 2 && p.invuln <= 0 && !p.dashActive) {
+        e.whipHit = true;
+        game.threatHit(p.x, p.y, e.dmg * wh.dmgMul, null, true, 'whip');
+        game.addShake(6);
+      }
+    }
+    if (e.stateT <= 0) {
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
+  if (e.state === 'carrier') {
+    // THE CARRIER — the marked cell SWELLS (the infect countdown the
+    // render reads). If the player SHOTS it, the move fizzles (the
+    // counter worked). When the mark runs out the cell bursts.
+    const cr = CFG.warden.acts.carrier;
+    moveToward(e, p, e.speed * 0.4 * rest, dt);
+    if (e.carrierCell) {
+      if (e.carrierCell.infect > 0) e.carrierCell.infect -= dt;
+      if (e.carrierCell.dead) { // defused by the player: no burst
+        e.state = 'chase';
+        e.stateT = restInterval(tempo);
+        return;
+      }
+    }
+    if (e.stateT <= 0) {
+      const c = e.carrierCell;
+      if (c && !c.dead) {
+        const off = rand(0, TAU); // one shared rotation: a true radial, not six random shots
+        for (let i = 0; i < cr.dartN; i++) {
+          const a = (i / cr.dartN) * TAU + off;
+          spawnEProj(game, c.x, c.y, a, { speed: cr.dartSpeed, dmg: e.dmg * cr.dartDmg, radius: cr.dartR, life: cr.dartLife, color: e.color, boss: true });
+        }
+        burst(game, c.x, c.y, e.color, 12, 130, 0.5);
+        if (Math.hypot(p.x - c.x, p.y - c.y) < cr.puffR + p.radius && p.invuln <= 0 && !p.dashActive) {
+          game.threatHit(c.x, c.y, e.dmg * cr.puffDmg, null, true, 'carrier');
+        }
+        c.infect = 0;
+        c.dead = true; // the burst consumes the cell
+        game.addShake(4);
+      }
+      e.carrierCell = null;
+      e.state = 'chase';
+      e.stateT = restInterval(tempo);
+    }
+    return;
+  }
+
   if (e.state === 'phase') {
     // A3: untargetable for a moment (see game.js projectile/aim skips). It
     // drifts at 0.4x toward the player rather than freezing — a frozen
@@ -1379,6 +1931,7 @@ export function makeEProj(x, y, angle, o) {
     // silently vanishes.)
     frostShard: !!o.frostShard,
     spore: !!o.spore,
+    gaze: !!o.gaze, // b59.38 (myth): the idol's bolt roots the player on a hit
   };
 }
 export function spawnEProj(game, x, y, angle, o) {

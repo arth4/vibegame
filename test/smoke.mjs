@@ -14,7 +14,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle, wardenVerbPool } from '../js/entities.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
 import { wardenPhasePlan, spawnBatch, depthScale } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
@@ -2263,12 +2263,13 @@ function checkState(g) {
   console.log('R new mechanics| fuse, arc, boomerang, well, slipstream, long shot — all asserted');
 }
 
-// --- S: theme acts (R59.20) — each act fires at its phase, never at phase 0 ---
-// FE's three extremes: the storm's STRIKE (a phase-2+ verb of its own), the
-// myth's STATUES (a phase-1+ twist on summon), the pantry's SCOOP (a
-// phase-1+ twist on charge). Uniform per act: a gate assert (its phase,
-// never phase 0, never another world) + a forced-state assert (the act
-// actually does what it claims).
+// --- S: theme acts (R59.20) — the EIGHT surviving named verbs ---------
+// b59.38 (player): the eleven b59.28 twists were REPLACED by twelve
+// world-unique SIGNATURES (Case X) — this case pins the eight named
+// verbs that survive unchanged: strike, well, ball, stomp, meteor,
+// overclock, spore, aegis. Uniform per act: a gate assert (its phase,
+// never another world) + a forced-state assert (the act actually does
+// what it claims).
 {
   const { g } = makeGame();
   g.start();
@@ -2282,8 +2283,8 @@ function checkState(g) {
   assert(!gate('storm', 0, 'strike') && !gate('storm', 1, 'strike'), 'S: the strike is never in the phase-0/1 read');
   assert(gate('storm', 2, 'strike') && gate('storm', 3, 'strike'), 'S: the Tempest owns the strike from phase 2');
   assert(!gate('neon', 3, 'strike') && !gate('garden', 3, 'strike'), 'S: acts are world-owned — no other world gets the strike');
-  assert(!gate('myth', 0, 'summon', 'statues') && gate('myth', 1, 'summon', 'statues'), 'S: statues from phase 1, never at 0');
-  assert(!gate('pantry', 0, 'charge', 'scoop') && gate('pantry', 1, 'charge', 'scoop'), 'S: the scoop from phase 1, never at 0');
+  // b59.38: the myth's statues and the pantry's scoop twists are replaced
+  // by the world's signatures (the GAZE, the COOKING) — pinned in Case X.
 
   // the strike: a channel through the player's LAST position — on the line
   // it lands, off the line it doesn't (the CROSS window is the read).
@@ -2331,43 +2332,8 @@ function checkState(g) {
     const dmg3 = hp3 - p.hp;
     assert(Math.abs(dmg3 - w.dmg * CFG.warden.acts.strike.dmgMul) < 1, 'S: along the channel — the band is infinite, you cannot out-run it');
   }
-  // the statues: a phase-1 summon conscripts the sentinels, phase 0 does not
-  g.theme = 'myth';
-  {
-    const w = makeEnemy('warden', p.x, p.y - 400, 1);
-    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
-    w.state = 'summon'; w.stateT = 0.05;
-    g.enemies.push(w);
-    const husk0 = g.enemies.filter((e) => e.kind === 'husk').length;
-    g.update(1 / 60);
-    const husks = g.enemies.filter((e) => e.kind === 'husk');
-    assert(husks.length === husk0 + 2, `S: the temple conscripts 2 sentinels (${husks.length - husk0})`);
-    const s = husks[husks.length - 1];
-    assert(s.radius >= 27, `S: the sentinels are GIANTS (radius ${s.radius.toFixed(1)} vs the husk's 20)`);
-    assert(s.speed < 25, `S: the sentinels SHUFFLE (speed ${s.speed.toFixed(1)})`);
-    // phase 0: the plain shared verb — no statues
-    const w0 = makeEnemy('warden', p.x, p.y - 400, 1);
-    w0.maxHp = 1e9; w0.hp = 1e9; w0.phase = 0;
-    w0.state = 'summon'; w0.stateT = 0.05;
-    g.enemies.push(w0);
-    const husk1 = g.enemies.filter((e) => e.kind === 'husk').length;
-    g.update(1 / 60);
-    assert(g.enemies.filter((e) => e.kind === 'husk').length === husk1, 'S: phase 0 summons no statues (the shared verb stays shared)');
-  }
-  // the scoop: the Spoon's lunge — long windup, wide ladle
-  g.theme = 'pantry';
-  {
-    const w = makeEnemy('warden', p.x - 500, p.y, 1);
-    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
-    w.scoop = gate('pantry', 1, 'charge', 'scoop');
-    w.state = 'telegraph';
-    w.stateT = w.scoop ? CFG.warden.acts.scoop.telegraph : CFG.warden.chargeTelegraph; // what the roll would set (b59.36: the base read window moved to config)
-    assert(w.scoop && w.stateT === 1.0, 'S: the Spoon windup is the long ladle (1.0s)');
-    g.enemies.push(w);
-    for (let i = 0; i < 70; i++) g.update(1 / 60); // 1.17s: windup done, mid-scoop
-    assert(w.state === 'charge', `S: the long windup resolves into the scoop (${w.state})`);
-    assert(w.radius > w.radius0 * 1.3, `S: the ladle is WIDE (radius ${w.radius.toFixed(1)} vs ${w.radius0.toFixed(1)})`);
-  }
+  // b59.38: the statues + scoop forced-state blocks are gone with the
+  // twists (the world's signatures are pinned in Case X).
   // b59.25: the red giant's THE STAR FALLS — the new verb `well` (phase 2+).
   // The well NEVER damages: the player drifts (the room leans), motes and
   // stray shots witness it, and DASHING breaks the pull. The fairness
@@ -2698,88 +2664,12 @@ function checkState(g) {
     return w;
   };
 
-  // ember — the Molten Rush: the lunge leaves its path as a molten seam.
-  assert(!gateB('ember', 0, 'charge', 'embertrail') && gateB('ember', 1, 'charge', 'embertrail'), 'S: embertrail from phase 1, never at 0');
-  assert(!gateB('frost', 1, 'charge', 'embertrail') && !gateB('neon', 3, 'charge', 'embertrail'), 'S: the seam is world-owned');
-  {
-    gb.theme = 'ember';
-    gb.enemies.length = 0; gb.cracks = [];
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.emberTrail = true;
-    w.state = 'telegraph'; w.stateT = 0.05;
-    let guard = 0;
-    while (w.state === 'telegraph' && guard++ < 10) gb.update(1 / 60);
-    assert(w.state === 'charge', `S: ember — the rush runs (charge at ${w.state})`);
-    guard = 0;
-    while (w.state !== 'chase' && guard++ < 90) gb.update(1 / 60);
-    assert(gb.cracks.length === 1 && gb.cracks[0].band === CFG.warden.acts.embertrail.band,
-      `S: ember — the lunge line lands as a molten seam (${gb.cracks.length} crack, band ${gb.cracks[0] && gb.cracks[0].band})`);
-  }
-
-  // frost — the Glacial Ring: a slow ice ring; shards chill the floor where they die.
-  assert(!gateB('frost', 0, 'radial', 'frost') && gateB('frost', 1, 'radial', 'frost'), 'S: the frost ring from phase 1, never at 0');
-  {
-    gb.theme = 'frost';
-    gb.enemies.length = 0; gb.enemyProjectiles.length = 0; gb.chillZones = [];
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.state = 'radial';
-    gb.update(1 / 60);
-    const shards = gb.enemyProjectiles.filter((p) => p.frostShard);
-    assert(shards.length === CFG.warden.acts.frost.n && shards.every((p) => p.color === CFG.warden.acts.frost.color),
-      `S: frost — the ring wears the ice (${shards.length} shards, the world's hue)`);
-    for (const p of gb.enemyProjectiles) p.life = 0; // the ring dies at once — every shard drops its patch
-    gb.update(1 / 60);
-    assert(gb.chillZones.length === CFG.warden.acts.frost.n, `S: frost — the floor remembers where the ice landed (${gb.chillZones.length} patches)`);
-    const z = gb.chillZones[0];
-    pb.x = z.x; pb.y = z.y;
-    assert(gb.chillFactor(pb) === CFG.warden.acts.frost.slowMul, 'S: frost — standing in the patch drags the feet (the slow applies)');
-  }
-
-  // abyss — the Deep Convenes: summoned motes condense out of a shimmer.
-  assert(!gateB('abyss', 0, 'summon', 'darkspawn') && !gateB('abyss', 1, 'summon', 'darkspawn') && gateB('abyss', 2, 'summon', 'darkspawn'), 'S: the darkspawn from phase 2, never at 0/1');
-  {
-    gb.theme = 'abyss';
-    gb.enemies.length = 0;
-    const w = boss(pb.x + 400, pb.y, 2);
-    w.state = 'summon';
-    let guard = 0;
-    while (w.state !== 'chase' && guard++ < 20) gb.update(1 / 60);
-    const faders = gb.enemies.filter((e) => !e.boss && e.fadeT > 0);
-    assert(faders.length > 0, `S: abyss — the summoned motes condense (fade tell) — ${faders.length} fading`);
-  }
-
-  // inkwell — the Nib Splashes: the ring goes fat and slow in the ink's violet.
-  assert(!gateB('inkwell', 0, 'radial', 'splash') && gateB('inkwell', 1, 'radial', 'splash'), 'S: the splash from phase 1, never at 0');
-  {
-    gb.theme = 'inkwell';
-    gb.enemies.length = 0; gb.enemyProjectiles.length = 0;
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.state = 'radial';
-    gb.update(1 / 60);
-    const blobs = gb.enemyProjectiles;
-    assert(blobs.length === CFG.warden.acts.splash.n && blobs.every((p) => p.radius === CFG.warden.acts.splash.radius && p.color === CFG.warden.acts.splash.color),
-      `S: inkwell — the ring is fat ink (${blobs.length} blobs, r${blobs[0] && blobs[0].radius})`);
-  }
-
-  // candy — the Peppermint Spins: the ring uncoils into a two-arm spiral.
-  assert(!gateB('candy', 0, 'radial', 'vortex') && gateB('candy', 1, 'radial', 'vortex'), 'S: the vortex from phase 1, never at 0');
-  {
-    gb.theme = 'candy';
-    gb.enemies.length = 0; gb.enemyProjectiles.length = 0;
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.state = 'radial';
-    let guard = 0;
-    while (w.state !== 'candySpiral' && guard++ < 10) gb.update(1 / 60);
-    assert(w.state === 'candySpiral', 'S: candy — the ring uncoils into the spiral');
-    guard = 0;
-    while (w.state !== 'chase' && guard++ < 100) gb.update(1 / 60);
-    const n = gb.enemyProjectiles.length;
-    assert(n >= 20 && n <= 28, `S: candy — the spiral throws the ring's volume spread over a second (${n} shots)`);
-    const a0 = Math.atan2(gb.enemyProjectiles[0].vy, gb.enemyProjectiles[0].vx);
-    const a1 = Math.atan2(gb.enemyProjectiles[1].vy, gb.enemyProjectiles[1].vx);
-    let dAng = Math.abs(a1 - a0) % (Math.PI * 2); if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
-    assert(dAng > Math.PI - 0.4 && dAng < Math.PI + 0.4, `S: candy — the two arms throw opposite (Δ${dAng.toFixed(2)} ≈ π)`);
-  }
+  // b59.38: the eleven b59.28 TWISTS (embertrail / frost / darkspawn /
+  // splash / vortex / bloom / statues / scoop / double / thrust / fission)
+  // are REPLACED — the player's "too subtle (the same move with a different
+  // look)" call. Each of those worlds now owns a NAMED signature verb with
+  // its own state and shape; Case X pins the twelve signatures (gates +
+  // forced-state damage) and the signature-lead system.
 
   // starlight — the Pulsar Sheds Its Stars: marked tells, a fall, an AoE.
   assert(!gateB('starlight', 0, 'meteor') && gateB('starlight', 1, 'meteor'), 'S: the meteor from phase 1, never at 0');
@@ -2832,83 +2722,9 @@ function checkState(g) {
     assert(w.state === 'chase', 'S: overclock — the cool ends back in the hunt');
   }
 
-  // garden — the Hornet Calls the Bloom: seed pods mark the spots, then the motes break ground.
-  assert(!gateB('garden', 0, 'summon', 'bloom') && gateB('garden', 1, 'summon', 'bloom'), 'S: the bloom from phase 1, never at 0');
-  {
-    gb.theme = 'garden';
-    gb.enemies.length = 0;
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.state = 'summon';
-    gb.update(1 / 60);
-    assert(w.state === 'bloomTell' && w.bloomPts.length === CFG.warden.acts.bloom.n,
-      `S: bloom — the summon becomes ${CFG.warden.acts.bloom.n} marked pods (${w.state})`);
-    // one-frame delta (the statues precedent): the sprouts resolve into
-    // motes on the same frame the tell ends — deterministic against the
-    // director's clock. (bloomTell is stateT-gated, so arm it to fire next.)
-    const n0 = gb.enemies.filter((e) => !e.boss && e.kind === 'mote').length;
-    w.stateT = 0;
-    gb.update(1 / 60);
-    const nMotes = gb.enemies.filter((e) => !e.boss && e.kind === 'mote').length;
-    assert(w.state === 'chase' && nMotes === n0 + CFG.warden.acts.bloom.n,
-      `S: bloom — the motes break ground where the pods stood (${nMotes - n0} motes)`);
-  }
-
-  // numbers — the Lemniscate Splits Its Path: double lunge, same line, once.
-  assert(!gateB('numbers', 0, 'charge', 'double') && gateB('numbers', 1, 'charge', 'double'), 'S: the double lunge from phase 1, never at 0');
-  {
-    gb.theme = 'numbers';
-    gb.enemies.length = 0;
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.double = true; w.doubleUsed = false;
-    w.state = 'telegraph'; w.stateT = 0.05;
-    let guard = 0;
-    while (w.state === 'telegraph' && guard++ < 10) gb.update(1 / 60);
-    const a1 = w.charge;
-    guard = 0;
-    while (w.state === 'charge' && guard++ < 90) gb.update(1 / 60);
-    assert(w.state === 'telegraph' && w.holdAng !== undefined, `S: double — the lunge HOLDS for the second pass (state ${w.state})`);
-    guard = 0;
-    while (w.state === 'telegraph' && guard++ < 40) gb.update(1 / 60);
-    assert(w.state === 'charge' && Math.abs(w.charge - a1) < 1e-6, 'S: double — the second pass re-runs the SAME line');
-    guard = 0;
-    while (w.state === 'charge' && guard++ < 90) gb.update(1 / 60);
-    assert(w.state === 'chase' && w.doubleUsed, 'S: double — the ∞ has two strokes, not an endless one');
-  }
-
-  // desert — the Scorpion Stings: a fast short lunge, the same readable tell.
-  assert(!gateB('desert', 0, 'charge', 'thrust') && gateB('desert', 1, 'charge', 'thrust'), 'S: the sting from phase 1, never at 0');
-  {
-    gb.theme = 'desert';
-    gb.enemies.length = 0;
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.thrust = true;
-    w.state = 'telegraph'; w.stateT = 0.05;
-    let guard = 0;
-    while (w.state === 'telegraph' && guard++ < 10) gb.update(1 / 60);
-    assert(w.state === 'charge' && Math.abs(w.stateT - CFG.warden.acts.thrust.dur) < 1 / 60,
-      `S: thrust — the sting is SHORT (lunge ${w.stateT.toFixed(2)}s vs 0.55 base)`);
-  }
-
-  // microbe — the Dish Fissions: a summoned cell that dies splits (one generation).
-  assert(!gateB('microbe', 0, 'summon', 'fission') && gateB('microbe', 1, 'summon', 'fission'), 'S: the fission from phase 1, never at 0');
-  {
-    gb.theme = 'microbe';
-    gb.enemies.length = 0;
-    const w = boss(pb.x + 400, pb.y, 1);
-    w.state = 'summon';
-    let guard = 0;
-    while (w.state !== 'chase' && guard++ < 20) gb.update(1 / 60);
-    const cell = gb.enemies.find((e) => !e.boss && e.kind === 'mote' && e.fission === 1);
-    assert(!!cell, 'S: fission — the phage summons live cells (fission flagged)');
-    // count the living only — the killed cell is dead-but-unfiltered until
-    // the next update (killEnemy already threw the daughters).
-    const before = gb.enemies.filter((e) => !e.boss && !e.dead).length;
-    gb.damageEnemy(cell, 1e9);
-    const after = gb.enemies.filter((e) => !e.boss && !e.dead).length;
-    assert(after === before - 1 + CFG.warden.acts.fission.n, `S: fission — the dying cell splits into two daughters (${after - before + 1} net)`);
-    const daughter = gb.enemies.find((e) => !e.boss && e.kind === 'mote' && e !== cell && !e.fission);
-    assert(!!daughter && daughter.fission !== 1, 'S: fission — ONE generation: daughters never split');
-  }
+  // b59.38: the bloom / double / thrust / fission blocks are gone with the
+  // twists — the garden's NEST, the numbers' CHALK CIRCLE, the desert's
+  // TAIL WHIP and the microbe's CARRIER are pinned in Case X.
 
   // swamp — the Heron Drops the Bog-Spore: a slow lob that puffs, bursts, and splits darts.
   assert(!gateB('swamp', 0, 'spore') && gateB('swamp', 1, 'spore'), 'S: the spore bomb from phase 1, never at 0');
@@ -2969,7 +2785,7 @@ function checkState(g) {
   }
 
   checkState(gb);
-  console.log('S theme acts  | the b59.28 dozen — embertrail / frost / darkspawn / splash / vortex / meteor / overclock / bloom / double / thrust / fission / spore / aegis — phase-gated, world-owned, all asserted');
+  console.log('S theme acts  | the eight surviving named verbs — strike / well / ball / stomp / meteor / overclock / spore / aegis — phase-gated, world-owned, all asserted (the eleven twists are replaced by the b59.38 signatures, Case X)');
 }
 
 // --- V: b59.36 device folds — the swarm torus + the Warden's threat dial ----
@@ -3037,7 +2853,7 @@ function checkState(g) {
   // clears its cds and rolls full (no frozen boss).
   const pcd = wardenVerbPool(fake, { arch: 1, phase: 3, cds: { sweep: 4 } });
   assert(pcd.sweep === undefined && pcd.echo !== undefined, 'W: a cooling verb sits out of the pool');
-  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9 } };
+  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9 } }; // b59.38: the neon Warden owns the unravel, so the full pool is 7 verbs
   assert(wardenVerbPool(fake, eAll).sweep !== undefined && Object.keys(eAll.cds).length === 0, 'W: a fully-cooling pool clears its cds and rolls full');
 
   // the sweep's fairness invariant (config math, scale-free): the full
@@ -3159,6 +2975,366 @@ function checkState(g) {
   }
   checkState(g);
   console.log('W moving zones | the Warden earns three moving-zone verbs by phase (sweep p1 / field p2 / echo p3) — all told, all dodgeable, all dear — + the rest knob + the per-verb cooldowns');
+}
+
+// --- X: b59.38 — the twelve world-unique Warden signatures + the
+//       signature-lead system (the Warden leads with the highest-
+//       cooldown move it's allowed in that phase) ---------------------
+{
+  // 1) The table: every world owns exactly one NAMED signature (a real
+  //    verb, not a twist), its cooldown (8-10s) outranks the base zones
+  //    (5-7s) so the world's big move is the fight's heartbeat, and the
+  //    signature-lead picks it at its claim phase.
+  const SIG = {
+    neon: ['unravel', 0], ember: ['sunsets', 0], frost: ['stillness', 0],
+    abyss: ['cloak', 1], inkwell: ['bleed', 1], candy: ['pinball', 1],
+    garden: ['nest', 2], myth: ['gaze', 2], pantry: ['cooking', 1],
+    numbers: ['chalk', 2], desert: ['whip', 1], microbe: ['carrier', 2],
+  };
+  for (const [world, [verb, ph]] of Object.entries(SIG)) {
+    const acts = wardenActs({ theme: world });
+    assert(acts[ph] && acts[ph].verb === verb && !acts[ph].twist, `X: ${world} claims its signature (${verb}) at phase ${ph}`);
+    assert(CFG.warden.acts[verb] && CFG.warden.cooldowns[verb] >= 8,
+      `X: ${verb} has mechanics + a heartbeat cooldown (${CFG.warden.cooldowns[verb]}s ≥ 8)`);
+    assert(wardenSignature({ theme: world }, { arch: 3, phase: ph }) === verb,
+      `X: at phase ${ph} the ${world} Warden LEADS with ${verb} (the highest-cooldown move it's allowed)`);
+  }
+  // The claim fits the WARDEN'S phase budget at that world's depth (d1-3
+  // are 1-phase, d4-6 are 2-phase): a signature must be playable in the
+  // world it belongs to.
+  assert(wardenActs({ theme: 'neon' })[0].verb === 'unravel', 'X: neon (d1, 1-phase) earns the unravel from the start');
+  assert(wardenSignature({ theme: 'neon' }, { arch: 1, phase: 0 }) === 'unravel', 'X: the neon Warden leads with the unravel even at phase 0');
+
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.stats.regen = 0; p.xpNext = 1e9;
+  const px = p.x, py = p.y;
+  const gx = () => {
+    for (const e of g.enemies) e.dead = true;
+    g.enemyProjectiles.length = 0;
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0; // the reader stands home between reads
+    p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0; p.rootT = 0;
+  };
+  const boss = (x, y, phase = 0) => {
+    const w = makeEnemy('warden', x, y, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = phase;
+    g.enemies.push(w);
+    return w;
+  };
+  // step: one frame + the cull (the director seeds mobs that would reach
+  // the sitting player mid-assert and muddle the exact damage reads —
+  // `keep` marks the fixtures the asserts are about). A kill arms the
+  // hitstop (the world holds its breath for the burst) — drain it first so
+  // every step is a LIVE sim frame, not a frozen one.
+  const step = () => {
+    for (const e of g.enemies) if (!e.boss && !e.keep) e.dead = true;
+    while (g.hitstop > 0) g.update(1 / 60);
+    g.update(1 / 60);
+  };
+  const run = (w, state, frames) => { let guard = 0; while (w.state === state && guard++ < frames) step(); };
+
+  // 2) The signature-lead roll: a ready signature is taken over the
+  //    weighted pool (deterministic — no random to drive); a cooling
+  //    signature waits while the fillers run.
+  g.theme = 'neon';
+  {
+    gx();
+    const w = boss(px, py - 400, 0);
+    w.state = 'chase'; w.stateT = 0; w.cds = {};
+    step();
+    assert(w.state === 'unravel', `X: the roll takes the ready signature over the random pool (${w.state})`);
+    assert(w.cds.unravel > 0, `X: the signature sits out its cooldown (${w.cds.unravel.toFixed(1)}s)`);
+    gx();
+    const w2 = boss(px, py - 400, 0);
+    w2.state = 'chase'; w2.stateT = 0; w2.cds = { unravel: 8 };
+    step();
+    assert(w2.state !== 'unravel', `X: a cooling signature waits — the fillers run (${w2.state})`);
+  }
+
+  // 3) The twelve, one by one (forced state, exact numbers).
+  // --- neon: THE BODY UNRAVELS — three ghosts, three lines, one point ---
+  g.theme = 'neon';
+  {
+    const un = CFG.warden.acts.unravel;
+    // declare the phants the way the roll would — three anchors 90px
+    // about the Warden, each aimed at where the player IS (here: straight
+    // down at the player, 300px out — deterministic arrival math).
+    const phants = () => [
+      { x: px, y: py - 300, ang: Math.PI / 2, t: 0, fired: false },
+      { x: px - 90, y: py - 300, ang: Math.atan2(300, 90), t: un.stagger, fired: false },
+      { x: px + 90, y: py - 300, ang: Math.atan2(300, -90), t: 2 * un.stagger, fired: false },
+    ];
+    gx();
+    const w = boss(px, py - 300, 0);
+    w.state = 'unravel'; w.stateT = un.tell;
+    w.unravelPhants = phants();
+    run(w, 'unravel', 60);
+    assert(w.state === 'unravelFire' && w.unravelPhants.length === 3, `X: unravel — three segments split (${w.state})`);
+    const hp0 = p.hp; // the player stands where all three lines aim
+    run(w, 'unravelFire', 90);
+    assert(w.state === 'chase', `X: unravel — the fire resolves back to the hunt`);
+    assert(Math.abs((hp0 - p.hp) - w.dmg * un.dmgMul) < 1,
+      `X: unravel — standing where the lines aim costs exactly one tier hit (${(hp0 - p.hp).toFixed(1)}; the 0.6s i-frames gate the converging trio)`);
+    // the answer: leave the point the lines aim at
+    gx();
+    const w2 = boss(px, py - 300, 0);
+    w2.state = 'unravel'; w2.stateT = un.tell;
+    w2.unravelPhants = phants();
+    run(w2, 'unravel', 60);
+    p.y += 300; // off the point, before the darts land
+    const hp1 = p.hp;
+    run(w2, 'unravelFire', 90);
+    assert(p.hp === hp1, 'X: unravel — cross the point and the darts pass through the air you left');
+  }
+
+  // --- ember: THE SUN SETS — the lunge ends in a molten pool ----------
+  g.theme = 'ember';
+  {
+    gx();
+    const w = boss(px + 300, py, 0);
+    p.y += 300; // out from under the lunge (the charge runs along the home line)
+    w.sunset = true;
+    w.charge = Math.PI; w.trailX = px + 300; w.trailY = py;
+    w.state = 'charge'; w.stateT = 0.3;
+    run(w, 'charge', 60);
+    assert(w.pools && w.pools.length === 1 && w.pools[0].kind === 'molten' && w.state === 'chase',
+      `X: sunsets — the lunge PLANTS its impact point (${w.pools && w.pools[0].kind})`);
+    const z = w.pools[0];
+    w.x = z.x + 600; w.y = z.y + 600; // the body leaves; only the pool is under test
+    p.x = z.x; p.y = z.y;
+    const hp0 = p.hp;
+    step();
+    assert(Math.abs((hp0 - p.hp) - w.dmg * CFG.warden.acts.sunsets.dmgMul) < 1,
+      `X: sunsets — the pool burns on contact, exactly once (${(hp0 - p.hp).toFixed(1)})`);
+    assert(z.life < CFG.warden.acts.sunsets.life, 'X: sunsets — the pool ticks down (it is a moment, not a relic)');
+  }
+
+  // --- frost: THE STILLNESS — the swarm freezes, then the fast lunge --
+  g.theme = 'frost';
+  {
+    gx();
+    const w = boss(px + 500, py, 0);
+    const m1 = makeEnemy('mote', px - 300, py, 1);
+    m1.speed = 100; m1.keep = true;
+    g.enemies.push(m1);
+    g.frozenT = CFG.warden.acts.stillness.hold; // what the dispatch arms
+    w.state = 'stillness'; w.stateT = 0.3;
+    const mx = m1.x, my = m1.y;
+    step();
+    assert(m1.x === mx && m1.y === my, 'X: stillness — the whole swarm FREEZES (the room holds its breath)');
+    run(w, 'stillness', 30);
+    assert(w.state === 'telegraph' && w.stillLunge, `X: stillness — the calm resolves into the fast lunge (${w.state})`);
+    run(w, 'telegraph', 40);
+    assert(w.state === 'charge' && Math.abs(w.stateT - CFG.warden.acts.stillness.dur) < 1 / 60,
+      `X: stillness — the lunge is the ${CFG.warden.acts.stillness.dur}s one at ${CFG.warden.acts.stillness.speedMul}×`);
+    g.frozenT = 0;
+  }
+
+  // --- abyss: THE CLOAK — it vanishes and reappears behind you --------
+  g.theme = 'abyss';
+  {
+    gx();
+    const cl = CFG.warden.acts.cloak;
+    const w = boss(px - 400, py, 1);
+    w.state = 'cloak'; w.stateT = 0.01; // expired in frame one: the vanish resolves this step
+    step();
+    assert(Math.abs(w.x - (px + cl.gap)) < 1 && Math.abs(w.y - py) < 1,
+      `X: cloak — the reappearance is BEHIND the player (${cl.gap}px, the far side of them, the side they are not looking)`);
+    const sting = g.enemyProjectiles.filter((q) => q.boss);
+    assert(sting.length === cl.stingN && Math.abs(sting[0].dmg - w.dmg * cl.stingDmg) < 0.01,
+      `X: cloak — the sting fires on the spot (${sting.length}-shot, ${sting[0].dmg.toFixed(1)})`);
+    assert(w.state === 'chase', 'X: cloak — the fight resumes from the new position');
+  }
+
+  // --- inkwell: THE BLEED — the blot lands and SLOWSLY SPREADS --------
+  g.theme = 'inkwell';
+  {
+    gx();
+    const bl = CFG.warden.acts.bleed;
+    const w = boss(px + 300, py, 1);
+    w.state = 'bleed'; w.stateT = 0.01; // expired in frame one: the blot lands this step
+    w.bleedX = px; w.bleedY = py + 400; // the aim-lock — off the player's spot, so the spread is watched, not eaten
+    step();
+    assert(w.pools && w.pools[0].kind === 'ink' && w.pools[0].r === bl.r0, `X: bleed — the blot lands (${w.pools && w.pools[0].r} → ${bl.r1})`);
+    const r0 = w.pools[0].r;
+    for (let i = 0; i < 60; i++) step();
+    assert(w.pools && w.pools[0].r > r0 + 10, `X: bleed — the ink SPREADS over its grow window (${(w.pools[0].r - r0).toFixed(0)}px in a second)`);
+    p.x = px; p.y = py + 400; // stand in the blot for the exact bite
+    const hp0 = p.hp;
+    step();
+    assert(Math.abs((hp0 - p.hp) - w.dmg * bl.dmgMul) < 1, `X: bleed — it bites where it reaches (${(hp0 - p.hp).toFixed(1)})`);
+  }
+
+  // --- candy: THE GUMDROP PINBALL — three balls, the walls are the clock
+  g.theme = 'candy';
+  {
+    gx();
+    const pb = CFG.warden.acts.pinball;
+    g.arena = { x: px, y: py, r: 300, t: 0 };
+    const w = boss(px + 700, py + 700, 1); // the body kites the traffic from far off — only the balls are under test
+    w.state = 'pinball'; w.stateT = 0.2;
+    w.pinballs = [{ x: px + 300 - pb.r - 2, y: py, vx: pb.speed, vy: 0 }]; // at the wall, heading in
+    step();
+    assert(w.pinballs[0].vx < 0, 'X: pinball — the balls ricochet off the arena wall');
+    p.invuln = 0; p.hurtChain = 0;
+    w.pinballs = [{ x: px, y: py, vx: 0, vy: 0 }]; // a gumdrop on the player
+    w.state = 'pinball'; w.stateT = 1;
+    const hp0 = p.hp;
+    step();
+    assert(Math.abs((hp0 - p.hp) - w.dmg * pb.dmgMul) < 1, `X: pinball — contact bites, exactly once (${(hp0 - p.hp).toFixed(1)})`);
+    w.stateT = 0.01;
+    step();
+    assert(w.state === 'chase' && w.pinballs === null, 'X: pinball — the traffic clears (no relic)');
+    g.arena = null;
+  }
+
+  // --- garden: THE NEST — a shootable body that hatches ----------------
+  g.theme = 'garden';
+  {
+    gx();
+    const ns = CFG.warden.acts.nest;
+    const w = boss(px + 400, py, 2);
+    const nest = makeEnemy('husk', px, py, g.depthScale.hp);
+    nest.speed = 0; nest.dmg = 0; nest.nest = true; nest.keep = true;
+    g.enemies.push(nest);
+    w.nestRef = nest;
+    w.hatchT = 0.01; w.hatches = 0; // expired in frame one: it hatches this step
+    w.state = 'nest'; w.stateT = ns.hatchEvery * ns.hatches;
+    step();
+    const hatched = g.enemies.filter((e) => !e.boss && e.kind === 'mote' && !e.dead && Math.hypot(e.x - nest.x, e.y - nest.y) < 120);
+    assert(w.hatches === 1 && hatched.length === ns.hatchN, `X: nest — it HATCHES a wave of bugs (${hatched.length})`);
+    g.damageEnemy(nest, 1e9); // the counter: break it
+    step();
+    assert(w.state === 'chase' && w.nestRef === null, 'X: nest — break it and the move ends (the counter is the tool)');
+  }
+
+  // --- myth: THE IDOL'S GAZE — the bolt ROOTS the feet -----------------
+  g.theme = 'myth';
+  {
+    gx();
+    const gz = CFG.warden.acts.gaze;
+    const w = boss(px - 400, py, 2);
+    w.state = 'gazeLock'; w.stateT = 0.01; // expired in frame one: the bolt flies this step
+    w.gazeAng = 0; // aimed at the player
+    step();
+    const bolt = g.enemyProjectiles.find((q) => q.gaze);
+    assert(bolt && Math.abs(bolt.dmg - w.dmg * gz.dmgMul) < 0.01, `X: gaze — the bolt rides the tier × ${gz.dmgMul} (${bolt && bolt.dmg.toFixed(1)})`);
+    bolt.x = px; bolt.y = py + 10; bolt.vx = 0; bolt.vy = 0; // park it on the player
+    step();
+    assert(p.rootT > 0, `X: gaze — the bolt ROOTS the player (${p.rootT.toFixed(2)}s of stone)`);
+    step();
+    assert(Math.abs(p.vx) < 5 && Math.abs(p.vy) < 5, 'X: gaze — rooted: the feet are stone (the dash is the break)');
+  }
+
+  // --- pantry: THE COOKING — the inflating bubble, the shot pops it ----
+  g.theme = 'pantry';
+  {
+    gx();
+    const ck = CFG.warden.acts.cooking;
+    const w = boss(px + 300, py, 1);
+    w.state = 'cooking'; w.stateT = ck.inflate;
+    w.bubble = { x: px + 320, y: py, r: ck.r0, t: 0, popped: false };
+    step();
+    assert(w.bubble.r > ck.r0, `X: cooking — the bubble INFLATES (the grow is the clock, ${w.bubble.r.toFixed(0)}px)`);
+    w.bubble.popped = true; // what a landed shot does
+    const hp0 = p.hp;
+    step();
+    assert(w.state === 'chase' && w.bubble === null && p.hp === hp0, 'X: cooking — a spent bullet pops it early: the threat is cancelled, nothing is owed');
+    // full = a wide splash at its full reach
+    w.state = 'cooking'; w.stateT = 0.01;
+    w.bubble = { x: px, y: py, r: ck.r1, t: ck.inflate, popped: false }; // full size, on the player
+    p.invuln = 0; p.hurtChain = 0;
+    const hp1 = p.hp;
+    step();
+    assert(Math.abs((hp1 - p.hp) - w.dmg * ck.dmgMul) < 1, `X: cooking — let it finish and it bursts wide (${(hp1 - p.hp).toFixed(1)})`);
+  }
+
+  // --- numbers: THE CHALK CIRCLE — one precise circle, the math is exact
+  g.theme = 'numbers';
+  {
+    gx();
+    const ch = CFG.warden.acts.chalk;
+    const w = boss(px + 400, py, 2);
+    w.state = 'chalkMark'; w.stateT = ch.mark;
+    w.chalkX = px; w.chalkY = py; w.chalkR = ch.r0;
+    p.invuln = 0; p.hurtChain = 0;
+    const hp0 = p.hp; // the player stands in the middle of the math
+    let guard = 0;
+    while (w.state !== 'chase' && guard++ < 120) step();
+    assert(Math.abs((hp0 - p.hp) - w.dmg * ch.dmgMul) < 1, `X: chalk — the centre of the circle is the price (${(hp0 - p.hp).toFixed(1)} = tier × ${ch.dmgMul})`);
+    // the answer: leave the circle while it shrinks
+    gx();
+    const w2 = boss(px + 400, py, 2);
+    w2.state = 'chalkMark'; w2.stateT = ch.mark;
+    w2.chalkX = px; w2.chalkY = py; w2.chalkR = ch.r0;
+    p.y += 300; // out of the 150px lock, trivially, in frame one
+    const hp1 = p.hp;
+    guard = 0;
+    while (w2.state !== 'chase' && guard++ < 120) step();
+    assert(p.hp === hp1, 'X: chalk — clear the circle and the math owes you nothing');
+  }
+
+  // --- desert: THE TAIL WHIP — the crescent around its own body -------
+  g.theme = 'desert';
+  {
+    gx();
+    const wh = CFG.warden.acts.whip;
+    const w = boss(px - 150, py, 1); // the player stands 150px out, on the aim
+    w.state = 'whipWind'; w.stateT = wh.windup;
+    w.whipAng0 = 0; w.whipHit = false;
+    p.invuln = 0; p.hurtChain = 0;
+    const hp0 = p.hp;
+    let guard = 0;
+    while (w.state !== 'chase' && guard++ < 60) step();
+    assert(Math.abs((hp0 - p.hp) - w.dmg * wh.dmgMul) < 1, `X: whip — the swing lands ONCE for the whole arc (${(hp0 - p.hp).toFixed(1)})`);
+    // the answer: stay off it (the arc is close-range — the tax is proximity)
+    gx();
+    const w2 = boss(px - 400, py, 1); // the player is now 400px out: beyond the crescent
+    w2.state = 'whipWind'; w2.stateT = wh.windup;
+    w2.whipAng0 = 0; w2.whipHit = false;
+    const hp1 = p.hp;
+    guard = 0;
+    while (w2.state !== 'chase' && guard++ < 60) step();
+    assert(p.hp === hp1, 'X: whip — beyond the crescent the swing passes over (distance is the answer)');
+  }
+
+  // --- microbe: THE CARRIER — mark a cell, shoot it or watch it burst --
+  g.theme = 'microbe';
+  {
+    gx();
+    const cr = CFG.warden.acts.carrier;
+    const w = boss(px + 300, py, 2);
+    const cell = makeEnemy('mote', px + 100, py, 1);
+    cell.keep = true;
+    g.enemies.push(cell);
+    w.state = 'carrier'; w.stateT = 0.1;
+    w.carrierCell = cell;
+    cell.infect = cr.mark; // the swell (the render reads it)
+    g.damageEnemy(cell, 1e9); // the counter: shoot the marked cell
+    step();
+    assert(w.state === 'chase' && g.enemyProjectiles.length === 0, 'X: carrier — shoot the marked cell and the move fizzles (no burst)');
+    // left alone, the cell bursts
+    gx();
+    const w2 = boss(px + 300, py, 2);
+    const cell2 = makeEnemy('mote', px + 60, py, 1); // inside the puff's reach, clear of the player's body
+    cell2.keep = true;
+    g.enemies.push(cell2);
+    w2.state = 'carrier'; w2.stateT = 0.01; // expired in frame one: the cell bursts this step
+    w2.carrierCell = cell2;
+    cell2.infect = cr.mark;
+    p.invuln = 0; p.hurtChain = 0;
+    const hp0 = p.hp;
+    step();
+    const darts = g.enemyProjectiles.filter((q) => q.boss);
+    assert(darts.length === cr.dartN && Math.abs(darts[0].dmg - w2.dmg * cr.dartDmg) < 0.01,
+      `X: carrier — the cell bursts into ${cr.dartN} darts (${darts.length})`);
+    assert(Math.abs((hp0 - p.hp) - w2.dmg * cr.puffDmg) < 1, `X: carrier — the puff bites at its centre (${(hp0 - p.hp).toFixed(1)}; the i-frames gate the darts)`);
+    assert(cell2.dead, 'X: carrier — the burst consumes the cell');
+  }
+
+  checkState(g);
+  console.log('X world signatures | every Warden owns a NAMED move (12 worlds, 12 shapes) that LEADS the fight by cooldown — all told, all dodgeable, three of them shootable (the nest, the bubble, the marked cell)');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

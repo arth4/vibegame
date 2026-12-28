@@ -155,43 +155,82 @@ skill still matters (kiting, saving the dash, baiting packs).
   hits +40% and hunts 42% faster). Theme verb accents (`tune.verbs`) are
   orthogonal and stack on top.
 - **Warden theme acts** (R59.20, the "different in different themes" half
-  of the directive — FE's three extremes first, the rest as data lines
-  after): a world may own ACTS — behaviours its Warden alone has, keyed to
-  the phase spine. Data lives in the world's `tune`:
-  `acts: { <minPhase>: { verb: '<name>' } }` (a NEW named verb — its own
-  state in the Warden's machine) or
-  `acts: { <minPhase>: { verb: '<shared>', twist: '<name>' } }` (a phase
-  TWIST on a shared verb — a modifier inside that verb's state). Rules:
-  keys are MINIMUM phases (0 never appears — a new move is never part of
-  the phase-0 read; the learnability contract), the named verb joins the
-  roll's weighted pool at its phase (the same mechanism `tune.verbs`
-  multiplies), the verb mechanics live in `CFG.warden.acts` and the
-  world's claim lives in `tune` — one line of data per world, one small
-  implementation per act. The first three:
-  - **STORM — the Thunderbird calls `strike` (phase 2+):** a channel
-    through the player's LAST position at a random angle, telegraphed for
-    0.8 s (the universal red hazard line + a ground ring at the marked
-    spot), then it lands — an instant damage band the player must have
-    CROSSED during the windup. The first verb that rewards position
-    history: the ring marks where you were, staying still is the kill.
-    Identity fold (FE b59.20): in the final 0.3 s the band brightens
-    hard and runs white-blue (the sky is CHARGING — red is the hazard
-    read, the landing is the identity read), and the impact lands as a
-    white-blue jagged bolt flash, the one moment in the campaign that
-    looks like lightning. The channel is drawn corner-to-corner (view
-    half-diagonal + windup displacement, not a constant) so the
-    telegraph never visibly stops short of the screen.
-  - **MYTH — the temple conscripts `statues` (phase 1+ twist on summon):**
-    the Warden's summon drops two GIANT slow marble sentinels (husks
-    scaled 2.2× — a full size class above the world's own husks, a step
-    under the Warden — at ⅓ speed) instead of six motes — the arena
-    fills with slow giants as the temple weakens.
-  - **PANTRY — the Spoon `scoop`s (phase 1+ twist on charge):** the same
-    telegraphed lunge, but a LONGER windup (1.0 s vs 0.7), a SLOWER sweep
-    (×0.65), and a WIDER ladle (hitbox ×1.35) — it doesn't chase, it
-    ladles.
-  After these three prove the hook, the remaining worlds land as pure
-  data lines (their own verb/twist names, same shape).
+  of the directive; b59.38: every world owns a NAMED VERB): a world owns
+  ACTS — behaviours its Warden alone has, keyed to the phase spine. Data
+  lives in the world's `tune`: `acts: { <minPhase>: { verb: '<name>' } }`.
+  The TWIST variant (a phase recolour of a shared verb — "the same move
+  with a different look") is RETIRED (b59.38, player: replace the subtle
+  ones with something truly unique): all twenty worlds now own named
+  verbs with their own state in the Warden's machine; the eleven old
+  twist implementations stay in the code dormant (their claims swapped
+  to the verbs). The claim phase fits the depth-band phase budget (a
+  d4-6 world is 2-phase and never claims phase 2+). **Phase 0 is a
+  legal claim for the three 1-phase Wardens only** (neon/ember/frost,
+  d1-3): their signature is the world's only chance to introduce itself,
+  and opening with a known tell plus one new rule is learnable AND
+  world-true — the b59.15 contract (a new move is never part of the
+  phase-0 read) is overridden by the player's "peppered in" directive
+  for these three (FE ruling, b59.38). **The signature-lead system**
+  (b59.38, player: "the warden always uses the move available with the
+  highest cooldown"): every act has a cooldown (CFG.warden.cooldowns);
+  when the Warden is back from cooldown on the highest-cooldown verb its
+  phase allows, the chase roll takes IT (wardenSignature — a pure
+  function of the phase-allowed pool); otherwise the weighted pool
+  (cooldown-filtered) runs. Signatures cost 8-10s, the base zone verbs
+  5-7s — so the world's move is the fight's HEARTBEAT: a predictable big
+  beat every ~8-10s with filler between, and while it cools the Warden
+  uses its other moves (the player's own words: "the warden will use
+  other moves until it's move is back off cooldown"). The twenty
+  (world — verb — phase):
+   - neon UNRAVEL (p0) — three phantom segments hold three locked lines,
+     three staggered darts (answer: leave the lines).
+   - ember SUNSETS (p0) — the lunge's impact point becomes a lingering
+     molten pool (answer: don't stand on the impact point).
+   - frost STILLNESS (p0) — the whole swarm FREEZES 2.0s, then a fast
+     1.6× lunge (answer: use the calm, dodge the fast lunge).
+   - abyss CLOAK (p1) — untargetable 0.8s fade, reappears BEHIND the
+     player, 10-shot sting radial (answer: leave the centre / dash).
+   - inkwell BLEED (p1) — an aim-locked blot that SLOWSLY SPREADS
+     40-110px over 2.5s and burns where it reaches (answer: move off the
+     growing edge).
+   - candy PINBALL (p1) — three gumdrop balls ricochet off the arena
+     wall for 3.5s (answer: weave the traffic).
+   - pantry COOKING (p1) — a bubble inflates 30-85px over 2.6s on where
+     you were; a spent bullet POPS it; full = wide 1.4× splash (answer:
+     shoot it early or leave).
+   - desert WHIP (p1) — a 120° crescent (r200) around the boss's OWN
+     body, 0.5s windup aimed at you, one 180° swing (answer: the ONLY
+     verb that punishes being NEAR — stay away when the tail rises).
+   - garden NEST (p2) — a marked spot sprouts a real SHOOTABLE body that
+     hatches 3 bugs every 1.5s, withers after 4 hatches or when broken
+     (answer: shoot the nest).
+   - myth GAZE (p2) — a 0.7s locked line, a bolt down it that ROOTS the
+     player 0.8s on hit (answer: step off the line; dash breaks it).
+   - numbers CHALK (p2) — one precise circle (150-25px over 1.4s) locks
+     on you and detonates at 1.6× (answer: walk out of it).
+   - microbe CARRIER (p2) — marks the nearest swarm cell (it visibly
+     SWELLS 1.0s); shoot it and the move fizzles, left alone it bursts
+     into a puff + 6 darts (answer: shoot the swollen cell).
+   - storm STRIKE (p2) — the channel through your LAST position, the
+     first verb that rewards position history (R59.20: the white-blue
+     CHARGING sky in the final 0.3s, the campaign's lightning moment).
+   - ocean BALL (p1) — the leviathan CALLS THE SHOAL: a ring of sardines
+     closes on your centre; the fish's inward motion is the clock
+     (b59.26).
+   - mecha STOMP (p1) — the foundry SLAMS: ghost line, lift, the burning
+     crack that STAYS (b59.27).
+   - swamp SPORE (p1) — the heron DROPS THE BOG-SPORE: a slow heavy
+     blob that bursts on landing (the read is a SLOW heavy thing
+     coming).
+   - circuit OVERCLOCK (p1) — the trace's data burst: more, smaller,
+     faster chips (R59.28).
+   - space METEOR (p1) — the comets' streak fall: small, fast streaks
+     across the sky (R59.28).
+   - starlight WELL (p2) — THE STAR FALLS: an invisible pull field that
+     bends everything in it (b59.25, at phase 2 — the hardest read in
+     the batch, so it's earned).
+   - crystal AEGIS (p2) — the geode RAISES THE FACET WARD: a shootable
+     ring; the burst is the payoff on the drop (b59.28).
 - **The brightness doctrine** (R41 dim-deficit, superseded by the R48
   player directive — light is pure power): there is no dim, so there is no
   deficit to game. Every glow-keyed card rewards being BRIGHT (60+):

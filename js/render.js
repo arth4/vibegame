@@ -4354,6 +4354,25 @@ export class Renderer {
         Math.max(0, t.life / 0.35) * (objSeg ? 0.18 : 0.32) * ga);
     }
     const x = sx(p.x), y = sy(p.y);
+    // b59.38 (myth): THE IDOL'S GAZE — rooted: the feet are stone for
+    // rootT (a chalk-white root ring under the body, the numbers' own
+    // palette; the dash is the break, so the ring is the counter's
+    // affordance, not a punishment screen).
+    if (p.rootT > 0) {
+      const rp = 0.5 + 0.5 * Math.sin(this.bgTime * 10);
+      ctx.strokeStyle = withAlpha('#f4f6ff', 0.7);
+      ctx.lineWidth = Math.max(1, 2.5 * S);
+      ctx.beginPath(); ctx.arc(x, y, pr * (1.5 + 0.15 * rp), 0, TAU); ctx.stroke();
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * TAU + 0.4;
+        ctx.strokeStyle = withAlpha('#c9cede', 0.55);
+        ctx.lineWidth = Math.max(1, 1.5 * S);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * pr * 1.1, y + Math.sin(a) * pr * 1.1);
+        ctx.lineTo(x + Math.cos(a) * pr * 1.9, y + Math.sin(a) * pr * 1.9);
+        ctx.stroke();
+      }
+    }
     // b59.28 (FE): the Slipstream SIGNATURE — the +30% window wears a short
     // warm wake on the player's own channel (a boost you can't see is a
     // boost the player won't trust, and an untrusted card sits at level 1).
@@ -4967,6 +4986,12 @@ export class Renderer {
       // A3 phase: untargetable ghost — a void flicker (it drifts, so it reads
       // as evading, not a frozen bug). Stays RED: the hue table is reserved.
       if (e.state === 'phase') ph = 0.25 + 0.15 * Math.sin(this.bgTime * 20);
+      // b59.38 (abyss): THE CLOAK — the Deep One VANISHES: the body fades
+      // out over the vanish (gone by the end, then it reappears elsewhere).
+      if (e.state === 'cloak') {
+        const cv = CFG.warden.acts.cloak.vanish;
+        ph = 0.5 * Math.max(0, e.stateT) / cv + 0.12 * (1 - Math.max(0, e.stateT) / cv);
+      }
     }
     // b59.28 (FE act): the deep's motes CONDENSE — while e.fadeT lives the
     // body fades in out of the dark (15% at spawn → solid at 0). The
@@ -5086,6 +5111,16 @@ export class Renderer {
           ctx.lineWidth = Math.max(1, 1.5 * S);
           ctx.beginPath(); ctx.arc(x, y, r * 1.25 * S, 0, TAU); ctx.stroke();
         }
+        // b59.38 (microbe): THE CARRIER — a marked cell SWELLS: the body
+        // bloats toward a red tint and a pulsing ring says it will burst.
+        // Shoot the marked cell and the move fizzles (the counter).
+        if (e.infect > 0) {
+          const ip = 0.5 + 0.5 * Math.sin(this.bgTime * 14);
+          this.core(x, y, r * (0.95 + 0.3 * ip), mixHex(color, '#ff5252', 0.55));
+          ctx.strokeStyle = withAlpha('#ff5252', (0.45 + 0.4 * ip) * fadeK);
+          ctx.lineWidth = Math.max(1, 2 * S);
+          ctx.beginPath(); ctx.arc(x, y, r * (1.5 + 0.4 * ip) * S, 0, TAU); ctx.stroke();
+        }
         ctx.globalAlpha = 1;
         break;
       }
@@ -5160,6 +5195,17 @@ export class Renderer {
             ctx.lineTo(hx + Math.sin(e.t * 1.5 + k) * 2 * S, hy + r * 0.9 * S + Math.cos(e.t * 1.3 + k) * 1.5 * S);
             ctx.stroke();
           }
+        }
+        // b59.38 (garden): THE NEST — a real body that HATCHES: a woven
+        // mound under the husk (the world's own leaf/wood) with a pulse
+        // on each hatch beat. It is a regular enemy: shootable, breakable.
+        if (e.nest) {
+          const np = 0.5 + 0.5 * Math.sin(this.bgTime * 3);
+          ctx.fillStyle = withAlpha('#3d5a2a', 0.55);
+          ctx.beginPath(); ctx.ellipse(x, y + r * 0.55 * S, r * 1.5 * S, r * 0.85 * S, 0, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#9dff70', 0.4 + 0.3 * np);
+          ctx.lineWidth = Math.max(1, 2 * S);
+          ctx.beginPath(); ctx.arc(x, y, r * (1.3 + 0.25 * np) * S, 0, TAU); ctx.stroke();
         }
         break;
       }
@@ -5454,6 +5500,178 @@ export class Renderer {
             ctx.beginPath(); ctx.arc(zx, zy, ec.r * S, 0, TAU); ctx.stroke();
           }
         }
+      // --- b59.38: the twelve world signatures -------------------------
+      // The same hazard code as every Warden telegraph (universal red;
+      // white = the last call), worn in the world's own form.
+      if (e.pools) {
+        // the ember's molten pool / the inkwell's spreading bleed —
+        // floor zones that burn on contact while they live.
+        for (const z of e.pools) {
+          const zx = sx(z.x), zy = sy(z.y);
+          if (z.kind === 'molten') {
+            // THE SUN SETS: a dark pool with a white-hot rim (the
+            // foundry's magma language, a sun that never leaves).
+            const pu = 0.6 + 0.4 * Math.sin(this.bgTime * 5);
+            ctx.fillStyle = withAlpha('#2a0d04', 0.55 * ph);
+            ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.fill();
+            ctx.strokeStyle = withAlpha('#ff7a30', (0.45 + 0.3 * pu) * ph);
+            ctx.lineWidth = Math.max(1, 3 * S);
+            ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.stroke();
+          } else {
+            // THE BLEED: a dark stain that GROWS (the edge is the clock).
+            ctx.fillStyle = withAlpha('#241a3d', 0.5 * ph);
+            ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.fill();
+            ctx.strokeStyle = withAlpha('#8a6fc0', 0.5 * ph);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.stroke();
+            if (z.growT > 0) { // the spread is a moving rim while it grows
+              ctx.strokeStyle = withAlpha('#b9a3e8', 0.6 * ph);
+              ctx.setLineDash([Math.max(3, 6 * S), Math.max(3, 5 * S)]);
+              ctx.beginPath(); ctx.arc(zx, zy, z.r * S, 0, TAU); ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          }
+        }
+      }
+      if (e.unravelPhants) {
+        // THE BODY UNRAVELS — three ghost segments, three locked lines.
+        // The lines are the tells (the charge's line grammar ×3); a
+        // fired line burns bright for a beat (the dart is on its way).
+        const un = CFG.warden.acts.unravel;
+        const tell = e.state === 'unravel';
+        for (const pho of e.unravelPhants) {
+          const px = sx(pho.x), py = sy(pho.y);
+          const a = pho.ang;
+          const L = 380 * S;
+          const firedGlow = (!tell && pho.fired) ? Math.max(0, 1 - (e.unravelT - pho.t) / 0.4) : 0;
+          ctx.strokeStyle = withAlpha(firedGlow > 0.4 ? '#ffffff' : '#ff5252', (tell ? 0.45 : 0.25 + 0.6 * firedGlow) * ph);
+          ctx.lineWidth = Math.max(1, (tell ? 2 : 3) * S);
+          ctx.setLineDash(tell ? [Math.max(4, 6 * S), Math.max(4, 5 * S)] : []);
+          ctx.beginPath();
+          ctx.moveTo(px, py);
+          ctx.lineTo(px + Math.cos(a) * L, py + Math.sin(a) * L);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // the segment: a small ghost body (a piece of the body, not a
+          // new creature — dimmed, the world's own neon).
+          this.core(px, py, r * 0.45, withAlpha('#8fb4ff', (0.5 + 0.3 * Math.sin(this.bgTime * 8)) * ph));
+        }
+      }
+      if (e.state === 'stillness') {
+        // THE STILLNESS — the room holds its breath: a frost bloom
+        // spreads from the Warden (the hold is the tell; the fast
+        // lunge is the tax). The pale blue is the world's own cold.
+        const st = CFG.warden.acts.stillness;
+        const u = 1 - Math.max(0, e.stateT) / st.hold; // 0→1 across the hold
+        const rr = (30 + 150 * u) * S;
+        ctx.strokeStyle = withAlpha('#9fd8ff', (0.5 * (1 - u * 0.5)) * ph);
+        ctx.lineWidth = Math.max(1, 3 * S);
+        ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke();
+        ctx.fillStyle = withAlpha('#9fd8ff', 0.05 * ph);
+        ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
+      }
+      if (e.state === 'cloak') {
+        // THE CLOAK — the fade-out: a void ripple where the Deep One
+        // was (the body itself fades in the draw above).
+        const cl = CFG.warden.acts.cloak;
+        const u = 1 - Math.max(0, e.stateT) / cl.vanish;
+        ctx.strokeStyle = withAlpha('#7a86a8', (0.5 * (1 - u)) * ph);
+        ctx.lineWidth = Math.max(1, 2.5 * S);
+        ctx.beginPath(); ctx.arc(x, y, r * (1 + 1.6 * u) * S, 0, TAU); ctx.stroke();
+      }
+      if (e.pinballs) {
+        // THE GUMDROP PINBALL — three candy bodies (a gumdrop: a soft
+        // round body, a sugar rim, a highlight) that ricochet.
+        const pb = CFG.warden.acts.pinball;
+        for (const b of e.pinballs) {
+          const bx = sx(b.x), by = sy(b.y);
+          ctx.fillStyle = withAlpha('#ff5f7a', 0.85 * ph);
+          ctx.beginPath(); ctx.arc(bx, by, pb.r * S, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#ffffff', 0.7 * ph);
+          ctx.lineWidth = Math.max(1, 2 * S);
+          ctx.beginPath(); ctx.arc(bx, by, pb.r * S, 0, TAU); ctx.stroke();
+          this.core(bx - pb.r * 0.3 * S, by - pb.r * 0.35 * S, pb.r * 0.22 * S, '#ffffff');
+        }
+      }
+      if (e.state === 'nestTell') {
+        // THE NEST — the marked spot SPROUTS (the garden's grammar:
+        // you watch it before it is a body).
+        const u = 1 - Math.max(0, e.stateT) / 0.8;
+        const nx = sx(e.nestX), ny = sy(e.nestY);
+        const h = (3 + 11 * u) * S;
+        ctx.strokeStyle = withAlpha('#4d8f3a', 0.9 * ph);
+        ctx.lineWidth = Math.max(1, 2 * S);
+        ctx.beginPath(); ctx.moveTo(nx, ny); ctx.lineTo(nx, ny - h); ctx.stroke();
+        ctx.fillStyle = withAlpha('#9dff70', (0.35 + 0.5 * u) * ph);
+        ctx.beginPath(); ctx.ellipse(nx, ny - h - 2 * S, (3 + 6 * u) * S, (2 + 4 * u) * S, 0, 0, TAU); ctx.fill();
+      }
+      if (e.state === 'gazeLock') {
+        // THE IDOL'S GAZE — the locked line (the strike's grammar: a
+        // channel you can watch). It charges as the lock winds down;
+        // the bolt is already flying by the time it hits white.
+        const gz = CFG.warden.acts.gaze;
+        const u = 1 - Math.max(0, e.stateT) / gz.lock;
+        const L = 520 * S;
+        ctx.strokeStyle = withAlpha(u > 0.75 ? '#ffffff' : '#ff5252', (0.3 + 0.5 * u) * ph);
+        ctx.lineWidth = Math.max(1, (2 + 3 * u) * S);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.cos(e.gazeAng) * L, y + Math.sin(e.gazeAng) * L);
+        ctx.stroke();
+      }
+      if (e.bubble) {
+        // THE COOKING — the inflating bubble (the grow is the clock):
+        // a glossy sphere that wobbles as it nears full.
+        const ck = CFG.warden.acts.cooking;
+        const u = Math.min(1, e.bubble.t / ck.inflate); // 0→1 to full
+        const bx = sx(e.bubble.x), by = sy(e.bubble.y);
+        const br = e.bubble.r * S * (1 + 0.04 * Math.sin(this.bgTime * (4 + 8 * u)) * u);
+        ctx.fillStyle = withAlpha('#ffd9a0', (0.10 + 0.10 * u) * ph);
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill();
+        ctx.strokeStyle = withAlpha(u > 0.85 ? '#ffffff' : '#ffd9a0', (0.5 + 0.4 * u) * ph);
+        ctx.lineWidth = Math.max(1, (2 + 1.5 * u) * S);
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.stroke();
+        // the gloss: a small highlight off-centre (a bubble, not a ball)
+        ctx.strokeStyle = withAlpha('#ffffff', 0.55 * ph);
+        ctx.lineWidth = Math.max(1, 2 * S);
+        ctx.beginPath(); ctx.arc(bx - br * 0.3, by - br * 0.35, br * 0.4, -2.4, -1.2); ctx.stroke();
+      }
+      if (e.chalkR > 0 && (e.state === 'chalkMark' || e.state === 'chalkShrink')) {
+        // THE CHALK CIRCLE — one precise chalk circle on your position,
+        // shrinking onto its final radius. Chalk white (the numbers'
+        // own language), the starting ring left faintly ghosted.
+        const ch = CFG.warden.acts.chalk;
+        const cx = sx(e.chalkX), cy = sy(e.chalkY);
+        if (e.state === 'chalkShrink') {
+          ctx.strokeStyle = withAlpha('#f4f6ff', 0.18 * ph);
+          ctx.lineWidth = Math.max(1, 1.5 * S);
+          ctx.beginPath(); ctx.arc(cx, cy, ch.r0 * S, 0, TAU); ctx.stroke();
+        }
+        const u = 1 - (e.chalkR - ch.r1) / (ch.r0 - ch.r1); // 0→1 as it shrinks
+        ctx.strokeStyle = withAlpha(u > 0.8 ? '#ffffff' : '#f4f6ff', (0.55 + 0.4 * u) * ph);
+        ctx.lineWidth = Math.max(1, (2.5 + 1.5 * u) * S);
+        ctx.beginPath(); ctx.arc(cx, cy, e.chalkR * S, 0, TAU); ctx.stroke();
+        ctx.fillStyle = withAlpha('#f4f6ff', (0.03 + 0.08 * u) * ph);
+        ctx.beginPath(); ctx.arc(cx, cy, e.chalkR * S, 0, TAU); ctx.fill();
+      }
+      if ((e.state === 'whipWind' || e.state === 'whipSwing')) {
+        // THE TAIL WHIP — a crescent around the boss's own body. The
+        // windup draws the sector (the tell: it aims at where you are);
+        // the swing fills it as it sweeps (one hit for the whole arc).
+        const wh = CFG.warden.acts.whip;
+        const wind = e.state === 'whipWind';
+        const a0 = wind ? e.whipAng0 : e.whipCur;
+        const u = wind ? 1 - Math.max(0, e.stateT) / wh.windup : 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, wh.r * S, a0 - wh.arc / 2, a0 + wh.arc / 2);
+        ctx.closePath();
+        ctx.fillStyle = withAlpha('#ff5252', (wind ? 0.05 + 0.08 * u : 0.14) * ph);
+        ctx.fill();
+        ctx.strokeStyle = withAlpha(wind ? '#ff5252' : '#ffffff', (wind ? 0.4 + 0.4 * u : 0.8) * ph);
+        ctx.lineWidth = Math.max(1, 2.5 * S);
+        ctx.stroke();
+      }
         // A2+ shockwave telegraph: the final-radius zone, charging as stateT winds down.
         if (e.state === 'shockwave') {
           const swT = 1 - Math.max(0, e.stateT) / CFG.warden.shockwave.telegraph;
