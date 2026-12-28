@@ -76,8 +76,15 @@ function showTouchUI() {
   baseEl = document.createElement('div'); baseEl.className = 'stick-base';
   knobEl = document.createElement('div'); knobEl.className = 'stick-knob';
   // No text, no label: the zone has no chrome — only the cooldown arc (ui.js).
-  dashEl = document.createElement('div'); dashEl.className = 'dash-btn';
-  document.body.append(baseEl, knobEl, dashEl);
+  // The pad is built once by the ui template (b59.34 — it is the dash
+  // indicator on every device, arc painted by ui.js updateDash). Reuse it;
+  // create only as a fallback if the template is ever absent.
+  dashEl = document.querySelector('.dash-btn');
+  if (!dashEl) {
+    dashEl = document.createElement('div'); dashEl.className = 'dash-btn';
+    document.body.append(dashEl);
+  }
+  document.body.append(baseEl, knobEl);
 }
 
 // One press = one dash (the Game no-ops during cooldown anyway).

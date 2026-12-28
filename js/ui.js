@@ -33,7 +33,11 @@ export function createUI(root, game) {
     </div>
     <div class="mute-tag hidden">MUTED</div>
   </div>
-  <div id="dash" class="hidden"><div class="dashlabel">PHASE</div><div class="dashbar"><div class="dashfill"></div></div></div>
+  <!-- b59.34 (player): no labeled PHASE bar — the dash pad itself wears the
+       indicator: a ring around the button that TICKS DOWN (full when a dash
+       lands, burning to empty). Gold = the Afterstep free-dash deadline,
+       cyan = the normal cooldown, nothing = ready. Painted in updateDash. -->
+  <div id="dashbtn" class="dash-btn hidden"></div>
   <button id="pause-btn" class="hidden">&#10074;&#10074;</button>
   <div id="depth-toast"></div>
 
@@ -64,7 +68,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.33</div>
+      <div class="build-tag">b59.34</div>
     </div>
   </div>
 
@@ -110,7 +114,7 @@ export function createUI(root, game) {
     lv: q('.lv'), xpb: q('.xpb'), beacon: q('.beacon'), beaconM: q('.beacon-m'),
     time: q('.time'), score: q('.score'),
     best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
-    dash: q('#dash'), dashfill: q('.dashfill'),
+    dashbtn: q('#dashbtn'),
     bossbar: q('#bossbar'), bossfill: q('.bossfill'),
     pauseBtn: q('#pause-btn'),
     title: q('#title'), titleBest: q('.tb'),
@@ -161,7 +165,7 @@ export function createUI(root, game) {
     lastMode = m;
     const inRun = m === 'playing' || m === 'paused' || m === 'levelup' || m === 'deepchoice' || m === 'apex';
     show(el.hud, inRun);
-    show(el.dash, m === 'playing');
+    show(el.dashbtn, m === 'playing');
     show(el.pauseBtn, m === 'playing' || m === 'paused');
     show(el.title, m === 'title');
     show(el.pause, m === 'paused');
@@ -241,22 +245,20 @@ export function createUI(root, game) {
 
   function updateDash() {
     const p = game.player;
-    // b59.33 Afterstep: while the follow-up window is open the dash is
-    // available NOW (even though the normal cooldown still runs) — the bar and
-    // pad wear a distinct gold so the free second phase reads at a glance.
+    const pad = el.dashbtn;
+    if (!pad) return;
+    // b59.34 (player): the arc TICKS DOWN — a full ring the moment a dash
+    // lands, burning to empty as the time runs out.
+    //   gold — the Afterstep window: the free dash is available NOW; the ring
+    //          is its deadline (1.0 s) and chaining it consumes it.
+    //   cyan — the normal cooldown, once the window has closed.
+    //   none — ready (the pad's faint static border IS the ready state).
     const chain = p.dashChainT > 0;
-    const ready = chain ? 1 : 1 - Math.max(0, p.dashCd) / p.stats.dashCdMax;
-    el.dashfill.style.width = (Math.max(0, Math.min(1, ready)) * 100) + '%';
-    el.dashfill.classList.toggle('ready', !chain && ready >= 1);
-    el.dashfill.classList.toggle('chain', chain);
-    // The dash zone has no chrome: the ring is invisible when ready and a
-    // faint arc only while the cooldown runs (a full gold ring while chained).
-    const pad = document.querySelector('.dash-btn');
-    if (pad) pad.style.background = chain
-      ? 'conic-gradient(rgba(255,209,102,0.55) 360deg, rgba(255,209,102,0.12) 0)'
-      : (ready >= 1
-        ? 'transparent'
-        : `conic-gradient(rgba(95,215,255,0.4) ${(Math.max(0, Math.min(1, ready)) * 360).toFixed(0)}deg, rgba(95,215,255,0.08) 0)`);
+    const deg = chain
+      ? Math.max(0, Math.min(1, p.dashChainT / CFG.afterstep.window)) * 360
+      : (Math.max(0, p.dashCd) / p.stats.dashCdMax) * 360;
+    pad.classList.toggle('chain', chain);
+    pad.style.setProperty('--arc', deg.toFixed(0));
   }
 
   function setMuted(m) { el.muteTag.classList.toggle('hidden', !m); }

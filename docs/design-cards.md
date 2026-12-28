@@ -194,9 +194,12 @@ the index past the end.
   chaining. The cooldown ticks normally during the window (skipping the
   follow-up costs nothing — the card is never worse than not having it).
   It is a full dash (i-frames, wake, seismic, flare, nova, bomb all
-  inherited) and works with both Simulacrum bodies. HUD: the PHASE bar/pad
-  go warm-gold (`.dashfill.chain`) while the window is open, so the free
-  dash reads at a glance.
+  inherited) and works with both Simulacrum bodies. HUD (b59.34, player —
+  the labeled PHASE bar is gone): the dash pad itself wears a ring that
+  TICKS DOWN — full the moment a dash lands, burning to empty; warm gold
+  (`.dash-btn.chain`) while the window is open (the ring is the 1.0 s
+  deadline of the free dash), cyan for the normal cooldown, empty when
+  ready — so the free dash reads at a glance.
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives

@@ -395,10 +395,13 @@ skill still matters (kiting, saving the dash, baiting packs).
     follow-up per dash (the window opens when the burst ends; the chain
     consumes it — no infinite chaining). It's a full dash (i-frames, wake,
     seismic, flare, nova, bomb all inherited) and works with both Simulacrum
-    bodies. The PHASE bar/pad go warm-gold while the window is open, so the
-    free dash reads at a glance.
+    bodies. HUD (b59.34, player — no labeled PHASE bar): the dash pad itself
+    wears a ring that TICKS DOWN — full the moment a dash lands, burning to
+    empty; warm gold while the window is open (the ring is the 1.0 s
+    deadline of the free dash), cyan for the normal cooldown, empty when
+    ready, so the free dash reads at a glance.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
-  anywhere to dash; a faint see-through marker shows the cooldown), pause
+  anywhere to dash; the pad's arc ring shows the cooldown ticking down), pause
   button; the game targets any screen size and zooms out on small ones.
   The play area takes all touch gestures (`touch-action: none` on the game
   canvas; R37 — vertical stick drags were being eaten by page scroll/pan and
