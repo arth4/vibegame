@@ -392,7 +392,7 @@ export const CFG = {
           // into a visible fold line on each cell seam; mottle layers draw
           // unflipped (the flip only earns its keep on object fields).
           { tile: 'candyFudge', alpha: 0.08, s: 440, z: 1.0, drift: [0, 0], add: false, noflip: true }, // flat fudge mottle
-          { tile: 'sprinkles', alpha: 0.58, s: 420, z: 1.0, drift: [0, 0], add: false }, // solid jimmies (the fingerprint) — R56 device: 0.90 was distracting + flooded the pickup channel; quieter
+          { tile: 'sprinkles', alpha: 0.25, s: 420, z: 1.0, drift: [0, 0], add: false }, // solid jimmies (the fingerprint) — R56 device: 0.90 was distracting; b59.36 device (candy playtest): STILL too distracting at 0.58 — cut to a whisper of texture, the gumdrops carry the candy
         ],
         dust: { color: '#ffc8e0', alpha: 0.06 },
         wall: {   // the wrapper crimp — deep-berry band, crimped seam ticks, soft pink pulse
@@ -800,7 +800,7 @@ export const CFG = {
 
   spawn: {
     initialDelay: 1.0,
-    maxConcurrent: 120,  // a horde you can see the edges of, not a wall
+    maxConcurrent: 50,  // b59.36 (player, device): "should be a maximum number of enemies loaded at once — 50?" (was 120: a headroom cap that the interval floor never reached, measured 45-58 — the hard 50 is the device's ask)
     intervalFloor: 0.25, // seconds — holds 45-58 concurrent in minutes 5-10 (measured)
     intervalMax: 3.0,
     calm: 2.5,           // seconds of no normal spawns after a Warden dies (breath, then refill)
@@ -841,7 +841,7 @@ export const CFG = {
     // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
     // was dead — no consumer; the comment carries the meaning now.)
     spitter: { hp: 32,  speed: 88,  dmg: 8,  radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 },
-    warden:  { hp: 7500, speed: 120, dmg: 22, radius: 40, xp: 40, color: '#ff5252', boss: true }, // R59.15 (device: "it died very quickly" + FE): base 5000 → 7500 — the early gate must be an event you can READ, not a footnote (only early fights lengthen)
+    warden:  { hp: 7500, speed: 120, dmg: 26, radius: 40, xp: 40, color: '#ff5252', boss: true }, // R59.15 (device: "it died very quickly" + FE): base 5000 → 7500 — the early gate must be an event you can READ, not a footnote (only early fights lengthen). b59.36 (player, device: "wardens don't feel like a threat"): dmg 22 → 26 — a hit must COST
   },
 
   warden: {
@@ -849,7 +849,14 @@ export const CFG = {
                          // constant-size event against multiplicative builds (linear can't win
                          // that race — measured). R59.15 raised the base (5000 → 7500): the early
                          // gates are events you learn, the late ones don't shrink.
-    chargeSpeed: 520,
+    // b59.36 (player, device: "wardens don't feel like a threat — very easy
+    // to dodge"): the read window tightens and the arrival is faster. The
+    // fairness contract holds — the tell is still visible from frame one and
+    // a reader clears the line (0.55s × player 290 = 159px of crossing vs a
+    // 46px-wide line). The theme acts keep their own tuned tells (scoop 1.0s
+    // etc. — world-true, device-verified).
+    chargeTelegraph: 0.55, // was 0.7 (hardcoded in entities.js): the read window
+    chargeSpeed: 560,      // was 520: the arrival is faster, the line is shorter
     radialShots: 18,
     summon: 6,
     summonAtPlayer: 0.15, // b57 device: was 0.3 — ~2 of 6 dropped at 90-190px, an unfair ambush. Now ~half of summons drop ONE, at a reactable 240-340px (see entities.js)
@@ -857,7 +864,7 @@ export const CFG = {
     // Archetype verbs: each depth band adds ONE verb to the shared pool (A1 d1-3 /
     // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the
     // same three moves with a new HP bar" (FE variety directive). Same red silhouette.
-    shockwave: { radius: 300, speed: 460, telegraph: 0.7, dmg: 16 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire
+    shockwave: { radius: 300, speed: 460, telegraph: 0.55, dmg: 20 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire. b59.36 (device): telegraph 0.7 → 0.55, dmg 16 → 20 — the ring gets shorter to read and dearer to ignore
     phase: { duration: 1.2 }, // A3 only: untargetable drift — evasion, not a freeze (a frozen ghost reads as a bug)
     // R59.19 (player directive: "wardens should feel different at different
     // themes and depth levels (getting harder); different phases depending on

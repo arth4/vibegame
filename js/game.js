@@ -373,6 +373,26 @@ export class Game {
 
     // Enemies
     for (const e of this.enemies) updateEnemy(e, this, dt);
+    // b59.36 (player, device): "keep enemies within 2 screens of the player,
+    // if enemy goes out, wrap around like periodic boundary (if player is
+    // running away eventually it will be moved in front of the player)".
+    // The open field is a TORUS centred on you: an enemy that drifts more
+    // than a screen-diagonal away re-enters on the far side of the cell at
+    // the same offset. Running away never empties the field — a lapped
+    // enemy crosses the far boundary and comes back AROUND, so the swarm
+    // can sit in front of you. The Warden's ROOM (the arena, R41) stays a
+    // room — the wrap stands down inside it — and the Warden itself is
+    // never wrapped.
+    if (!this.arena) {
+      const wp = this.player;
+      const A = Math.hypot(this.viewW, this.viewH) / (2 * this.viewScale); // the cell half-side: one screen-diagonal in world units
+      const C = 2 * A;
+      for (const e of this.enemies) {
+        if (e.boss || e.dead) continue;
+        if (e.x - wp.x < -A) e.x += C; else if (e.x - wp.x > A) e.x -= C;
+        if (e.y - wp.y < -A) e.y += C; else if (e.y - wp.y > A) e.y -= C;
+      }
+    }
     // b59.31 Gravity Well/Tidal Force apex: the well PULLS — creatures drift
     // toward the corpse at its centre (the slow still applies inside).
     if (this.apex('well') === 'tidal' && this.wells.length) {

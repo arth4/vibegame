@@ -87,6 +87,31 @@ skill still matters (kiting, saving the dash, baiting packs).
   so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
   the one mid-depth siege, the Warden finale at 90 s).
+- **The open field is a torus around you** (b59.36, player device: "keep
+   enemies within 2 screens of the player… if player is running away
+   eventually it will be moved in front of the player"): a non-boss enemy
+   drifting more than a screen-diagonal past the cell edge re-enters on the
+   far side at the same offset — running away never empties the field, a
+   lapped enemy comes back AROUND to in front of you. The Warden's arena
+   room stays a room (the wrap stands down inside it), and the Warden itself
+   is never wrapped. Spawn cap: 50 concurrent (b59.36 device; was 120
+   headroom the interval floor never reached — measured 45-58).
+- **Swarm HP is a depth ladder** (b59.36, player device — "might be too
+   steep", then on the curve: "remove the minutes term, just go off depth"):
+   enemy HP = base × [1 + (depth−1) × 0.6]. No time creep — what you fight
+   is a function of WHERE you are, not how long you've survived (the old
+   0.45/min term let time outgrow depth: by ~15 min in, a slow player at d5
+   was fighting d15 bodies without having descended). The old first-descent
+   cliff (d2 = 2.2×) is 1.6×; d20 is 12.4×, was ~24×. The Warden keeps its
+   own exponential (7500 × 1.5^(depth−1) — tuned separately, R59.15).
+- **The Warden's threat dial** (b59.36, player device — "wardens don't feel
+   like a threat, very easy to dodge"): the read window tightens and the
+   arrival is faster — charge tell 0.7s → 0.55s at 520 → 560 px/s
+   (`CFG.warden.chargeTelegraph` / `chargeSpeed`), shockwave tell 0.7 →
+   0.55s and 16 → 20 dmg, contact dmg 22 → 26. The b59.27 fairness contract
+   holds: the tell is visible from frame one and a reader clears the line
+   (0.55s × 290 = 159px of crossing vs a 46px-wide line); the theme acts
+   keep their own device-verified tells (the Scoop's 1.0s ladle etc.).
 - **Warden phase spine** (R59.19, player directive — "wardens should feel
   different at different depth levels (getting harder), with different
   phases depending on health left; late wardens have more phases to pick

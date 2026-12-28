@@ -109,11 +109,10 @@ const BEATS = {
   // R42 object beats — a THING moving through the place (solid form, no
   // halo): the candy cave gets lollipops, the sky gets twinkles + a rare
   // comet, the board gets data packets.
-  candy: {   // a solid lollipop drifts across the cave, slowly rotating
-    n: 3, color: '#9fffd8',
-    make: (r) => ({ x: r(0, 1), y: 0.12 + r(0, 1) * 0.76, vx: 9 + r(0, 1) * 8, vy: 0,
-      r: 9 + r(0, 1) * 5, spin: 0.35 + r(0, 1) * 0.3, a: 0.8 }),
-  },
+  // b59.36 (player, device, candy playtest): the drifting lollipop beat is
+  // GONE — "remove the floating lollypop foreground layer." Candy's
+  // signature beat now sits in the ground itself (gumdrops + the sprinkles
+  // whisper at 0.25). Like neon, the cave's identity is the floor.
   starlight: {   // flat stars twinkle in place; a comet crosses on a sin^4 window
     n: 26, color: '#dfe8ff',
     make: (r) => (r(0, 1) < 0.09
@@ -4116,15 +4115,6 @@ export class Renderer {
             j ? ctx.lineTo(px - off, ty) : ctx.moveTo(px - off, ty);
           }
           ctx.stroke();
-        } else if (g.theme === 'candy') { // a solid lollipop drifts across the cave, slowly rotating
-          const R = b.r, rot = this.bgTime * b.spin;
-          const ed = mixHex(beat.color, '#000000', 0.4);
-          line(ctx, px, py + R * 0.9, px, py + R * 1.7, Math.max(1, 2 * bs), ed, b.a);
-          fillPoly(ctx, discPts(px, py, R), beat.color, b.a);
-          strokePoly(ctx, discPts(px, py, R), Math.max(0.75, 2 * bs), ed, b.a);
-          strokeArc(ctx, px, py, R * 0.66, rot, rot + 4.2, Math.max(1, 1.5 * bs), '#fff4e0', b.a, false);
-          strokeArc(ctx, px, py, R * 0.42, rot * 1.3 + 1, rot * 1.3 + 5.2, Math.max(1, 1.4 * bs), '#fff4e0', b.a, false);
-          corePx(ctx, px - R * 0.35, py - R * 0.4, R * 0.2, '#ffffff', b.a);
         } else if (g.theme === 'starlight') { // flat stars twinkle in place; a comet crosses on a sin^4 window
           if (b.comet) {
             const gl = Math.pow(Math.max(0, Math.sin(Math.PI * this.bgTime / b.gl + b.ph)), 4);

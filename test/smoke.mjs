@@ -1559,7 +1559,12 @@ function checkState(g) {
     checkEnv(tw, w);
     checkSkin(SKINS[w], w);
     checkShapeNames(SKINS[w], w);
-    assert(BEATS[w] && typeof BEATS[w].make === 'function' && BEATS[w].n > 0 && hex(BEATS[w].color), `N: ${w} has a signature beat`);
+    // b59.36 (player, device, candy playtest): candy's floating-lollipop
+    // beat is GONE — its identity now lives in the floor itself (gumdrops +
+    // the sprinkles whisper), like neon's fractal drift. Beatless worlds
+    // skip the beat gate; everything else still asserts.
+    if (w !== 'candy')
+      assert(BEATS[w] && typeof BEATS[w].make === 'function' && BEATS[w].n > 0 && hex(BEATS[w].color), `N: ${w} has a signature beat`);
   }
   // QA b43 MINOR 2(b): BEATS.make() FINITENESS. R40 BLOCKER: a seed that
   // forgot a key (e.g. `vy`) returns NaN → the beat is silently invisible on
@@ -2356,7 +2361,7 @@ function checkState(g) {
     w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
     w.scoop = gate('pantry', 1, 'charge', 'scoop');
     w.state = 'telegraph';
-    w.stateT = w.scoop ? CFG.warden.acts.scoop.telegraph : 0.7; // what the roll would set
+    w.stateT = w.scoop ? CFG.warden.acts.scoop.telegraph : CFG.warden.chargeTelegraph; // what the roll would set (b59.36: the base read window moved to config)
     assert(w.scoop && w.stateT === 1.0, 'S: the Spoon windup is the long ladle (1.0s)');
     g.enemies.push(w);
     for (let i = 0; i < 70; i++) g.update(1 / 60); // 1.17s: windup done, mid-scoop
@@ -2965,6 +2970,48 @@ function checkState(g) {
 
   checkState(gb);
   console.log('S theme acts  | the b59.28 dozen — embertrail / frost / darkspawn / splash / vortex / meteor / overclock / bloom / double / thrust / fission / spore / aegis — phase-gated, world-owned, all asserted');
+}
+
+// --- V: b59.36 device folds — the swarm torus + the Warden's threat dial ----
+{
+  const { g: gt } = makeGame();
+  gt.start();
+  const pt = gt.player;
+  const A = Math.hypot(gt.viewW, gt.viewH) / (2 * gt.viewScale); // the cell half-side (game.js uses the same)
+  // the device asks, pinned: a hard 50 cap and a tighter, dearer Warden.
+  assert(CFG.spawn.maxConcurrent === 50, `V: the spawn cap is the device's 50 (${CFG.spawn.maxConcurrent})`);
+  assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg >= 20,
+    `V: the Warden's threat dial tightened (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg})`);
+  // the swarm HP curve is a pure depth ladder (b59.36 player: remove the
+  // minutes term) — time can't buy enemy HP anymore, only descending can.
+  assert(depthScale(10, 0).hp === depthScale(10, 30 * 60).hp, 'V: swarm HP is depth-only — a slow player never fights bodies they did not descend to');
+  assert(depthScale(1, 0).hp === 1 && Math.abs(depthScale(20, 0).hp - 12.4) < 1e-9,
+    `V: the depth ladder is +0.6/depth (d1 ${depthScale(1, 0).hp}×, d10 ${depthScale(10, 0).hp}×, d20 ${depthScale(20, 0).hp}× — was ~12×/~24× with the minutes term)`);
+  // the torus: an enemy lapped PAST the far boundary re-enters on the other
+  // side of the cell — a player running away gets the swarm AROUND to
+  // in front, never an empty field.
+  gt.enemies.length = 0;
+  const m1 = makeEnemy('mote', pt.x - A - 40, pt.y, 1);
+  gt.enemies.push(m1);
+  gt.update(1 / 60);
+  const dx1 = m1.x - pt.x;
+  assert(dx1 > 0.9 * A && Math.abs(dx1) < A, `V: the torus — a lapped enemy re-enters AHEAD of the runner (offset ${dx1.toFixed(0)} vs ±${A.toFixed(0)})`);
+  // the Warden is never wrapped (it owns the arena's room).
+  gt.enemies.length = 0;
+  const wb = makeEnemy('warden', pt.x - A - 40, pt.y, 1);
+  wb.maxHp = 1e9; wb.hp = 1e9;
+  gt.enemies.push(wb);
+  gt.update(1 / 60);
+  assert(wb.x - pt.x < -A * 0.9, `V: the Warden is never wrapped (offset ${(wb.x - pt.x).toFixed(0)})`);
+  // the room stays a room: inside the arena the wrap stands down.
+  gt.arena = { x: pt.x, y: pt.y, r: 10000, t: 0 };
+  gt.enemies.length = 0;
+  const m2 = makeEnemy('mote', pt.x - A - 40, pt.y, 1);
+  gt.enemies.push(m2);
+  gt.update(1 / 60);
+  assert(m2.x - pt.x < -A * 0.9, `V: the arena room never wraps (offset ${(m2.x - pt.x).toFixed(0)})`);
+  checkState(gt);
+  console.log('V device folds | the swarm torus (2-screen wrap, room-exempt, Warden-exempt) + the 50 cap + the Warden threat dial — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

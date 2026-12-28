@@ -317,7 +317,10 @@ function updateWarden(e, game, dt, ang) {
           e.double = actAvailable(game, e, 'charge', 'double');
           e.doubleUsed = false;
           e.state = 'telegraph';
-          e.stateT = e.scoop ? CFG.warden.acts.scoop.telegraph : 0.7;
+          // b59.36 (device): the base read window moved to config (0.7 →
+          // 0.55) — the Warden's tells are the threat's dial, tunable like
+          // everything else. The Scoop keeps its own longer ladle.
+          e.stateT = e.scoop ? CFG.warden.acts.scoop.telegraph : CFG.warden.chargeTelegraph;
         }
         else if (k === 'radial') { e.state = 'radial'; e.stateT = 0.2; }
         else if (k === 'shock') { e.state = 'shockwave'; e.stateT = CFG.warden.shockwave.telegraph; game.audio.play('shockwaveTelegraph'); }

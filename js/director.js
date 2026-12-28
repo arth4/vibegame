@@ -27,7 +27,19 @@ export function spawnBatch(rate) {
 export function depthScale(depth, time) {
   const t = time / 60; // minutes
   return {
-    hp: 1 + (depth - 1) * 0.55 + t * 0.45,
+    // b59.36 (player, device: "might be too steep" — then, on the curve:
+    // "remove the minutes term, just go off depth"). Swarm HP is now a pure
+    // depth ladder: +0.6 per depth, no time creep. The old curve stacked a
+    // 0.45/min term on top of the 0.55/depth step, so by 15 minutes in,
+    // TIME outgrew DEPTH (a slow player at depth 5 was fighting depth-15
+    // bodies without having descended — and a lingerer paid forever).
+    // Depth-only: what you're fighting is a function of WHERE you are,
+    // period. +0.6 ≈ half the old effective per-depth growth (0.55 + the
+    // ~0.68 the minute term added every 90s descent): d2 = 1.6× (was 2.2×
+    // — the old first-descent cliff), d10 = 6.4× (was ~12×), d20 = 12.4×
+    // (was ~24×). The Warden keeps its own exponential (7500 × 1.5^d) —
+    // the boss curve was tuned separately and stays.
+    hp: 1 + (depth - 1) * 0.6,
     speed: 1 + (depth - 1) * 0.06 + t * 0.04,
     dmg: 1 + (depth - 1) * 0.3 + t * 0.22,
     // b59.27 (player, device): the 1→2 descent felt like a cliff. The
