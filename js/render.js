@@ -5568,7 +5568,7 @@ export class Renderer {
           const wAng = Math.atan2(this.game.player.y - e.y, this.game.player.x - e.x);
           // b59.28 (FE act): the Peppermint SPINS UP while its spiral throws
           // (the disc is the swirl's clock, visible on the body).
-          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng, e.wellAmt || 0, e.state === 'candySpiral' ? 1 : 0);
+          this.drawObjectWarden(x, y, S, r * S, color, skW, tele, ph, wAng, e.wellAmt || 0, e.state === 'candySpiral' ? 1 : 0, e.state === 'wellSwell'); // b59.115: the tell's frame-1 floor (render-side, sim pull unchanged)
         } else {
           // slow-rotating spikes — the world's cut of the boss's silhouette
           // (neon default: 8; e.g. frost 12 thin, ember 10 long, abyss 6 stretched)
@@ -7398,7 +7398,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0, well = 0, spin = 0) {
+  drawObjectWarden(x, y, S, r, color, skW, tele, ph, ang = 0, well = 0, spin = 0, wellTell = false) {
     const ctx = this.ctx;
     const t = this.bgTime;
     // color is the caller's PRE-lerped hazard red: drawEnemy already lerps
@@ -7881,9 +7881,18 @@ export class Renderer {
       // goes white-hot as the fight heats) — the two tints pull opposite
       // ways and can never be confused. The corona goes quiet: the
       // energy is going IN.
-      const R = r * 1.5 * pulse * (1 + 0.16 * well);
-      const bodyW = well > 0 ? mixHex(bodyC, '#8a1020', 0.5 * well) : bodyC;
-      const flareMul = 1 - 0.45 * well;
+      // b59.115 (player: "audio shouldn't be THE cue — many users play
+      // without sound"): the tell ramped IN from zero, so frame one was a
+      // NORMAL star and only the rumble warned. The visual lead (swell,
+      // red-shift, corona quiet, ripples) now holds the frame-1 floor from
+      // windup frame one: while the star is telling (wellSwell) the lead
+      // never drops below 2×tellFloor, and the ripple peak alpha
+      // (0.5 × 2×floor) IS the floor. Render-side only — the sim's pull
+      // still ramps in with wellAmt, the game is unchanged.
+      const wv = wellTell ? Math.max(well, 2 * CFG.warden.tellFloor) : well;
+      const R = r * 1.5 * pulse * (1 + 0.16 * wv);
+      const bodyW = wv > 0 ? mixHex(bodyC, '#8a1020', 0.5 * wv) : bodyC;
+      const flareMul = 1 - 0.45 * wv;
       for (let i = 0; i < 4; i++) {
         const a = t * 0.12 + (i / 4) * TAU;
         const fl = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 1.1 + i * 2.1))) * flareMul;
@@ -7903,13 +7912,13 @@ export class Renderer {
       // The room leans IN; this is what you watch. Starlight-blue, not
       // hazard red: the well never damages — the red star is the hazard
       // (drifting INTO it is the read).
-      if (well > 0) {
+      if (wv > 0) {
         const WR = CFG.warden.acts.well.radius * S;
         for (let i = 0; i < 4; i++) {
           const frac = (t * 0.8 + i * 0.25) % 1; // a 1.25s inward trip, staggered
           const rr = WR * (1 - frac);
           if (rr < R) continue; // once past the limb the star owns the frame
-          const a = Math.sin(frac * Math.PI) * 0.5 * well; // born at the edge, gone at the star
+          const a = Math.sin(frac * Math.PI) * 0.5 * wv; // born at the edge, gone at the star
           strokeArc(ctx, x, y, rr, 0, TAU, Math.max(1.5, 2.5 * S), '#8fa8ff', a, true);
         }
       }

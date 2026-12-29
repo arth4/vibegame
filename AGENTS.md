@@ -248,6 +248,19 @@ independent verdict: *beauty and visual identity*.
   for square/sawtooth/triangle** (they carry their own upper partials).
   A theme whose pluck can't be heard on a phone is a failed theme, same
   standing as a failed legibility floor.
+- **Audio is embellishment, never THE cue** — player directive, b59.115
+  ("audio shouldn't be the cue, is ok as embellishment, but many users
+  might play without sound"). No telegraph, tell, herald, or gameplay
+  signal may rely on audio as its primary or only channel: the frame-1
+  readable tell must exist in **pixels** — an audio-first frame one is a
+  failure exactly like a too-dim one. Audio may reinforce, texture, and
+  give a second channel; that is the voice's whole job (a voice with no
+  visual tell behind it is decoration nothing is decorating). Discovery
+  case: the space well — its b59.114 audit had ruled the audio-first
+  frame one LEAVE (the rumble warned while the visual lead ramped in
+  from zero); sound-off players saw a normal star until it was too late.
+  The well's visual lead now holds the frame-1 floor from frame one
+  (render.js redGiant block, render-side only).
 - **Red screen edges mean ONLY "you are about to die"** — b57 reservation,
   reinforced b59.73 (the Warden charge telegraph's red border flash was
   removed because it broke the reservation). No telegraph, herald, or

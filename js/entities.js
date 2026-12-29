@@ -478,7 +478,7 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'wellSwell';
           e.stateT = CFG.warden.acts.well.swell;
           e.wellAmt = 0;
-          game.audio.play('shockwaveTelegraph'); // b59.67 (device: the well was the only signature with no voice — the tell is HEARD before it is seen)
+          game.audio.play('shockwaveTelegraph'); // b59.67 (device: the well was the only signature with no voice). b59.115 (player): the voice is EMBELLISHMENT — the frame-1 cue is now VISUAL (the render holds the well's lead at the frame-1 floor from frame one; sound-off players never see the ramp-in)
         }
         else if (k === 'ball') {
           // b59.26 (FE act) → b59.67 (device redesign): THE SHARK

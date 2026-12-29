@@ -186,7 +186,7 @@ skill still matters (kiting, saving the dash, baiting packs).
    shared config number, 1:1); the stillness lunge line draws its true
    448px; the whip swing cracks (its windup stops borrowing the Foundry's
    groan, 0.5s → 0.55s window); the shared room-rumble is retuned for the
-   phone floor (the well's audio-only tell is the device test case); the
+   phone floor; the
    Corrupt Core gets its own heat-whine; spore-landing / carrier-burst /
    bleed-landing / sunsets-pool get their impact voices; the meteor mark
    converges to the true AoE edge; the 11 unclaimed twists stay
@@ -335,7 +335,12 @@ skill still matters (kiting, saving the dash, baiting packs).
      across the sky (R59.28).
    - starlight WELL (p2) — THE STAR FALLS: an invisible pull field that
      bends everything in it (b59.25, at phase 2 — the hardest read in
-     the batch, so it's earned).
+     the batch, so it's earned). b59.115 (player: audio is embellishment,
+     never THE cue — many play sound-off): the tell's frame one used to
+     be audio-only (the rumble, while the visual lead ramped in from
+     zero) — the star's visual lead (swell + red-shift + corona quiet +
+     ripples) now holds the frame-1 floor from windup frame one
+     (render-side; the pull itself still ramps in).
    - crystal AEGIS (p2) — the geode RAISES THE FACET WARD: a shootable
      ring; the burst is the payoff on the drop (b59.28).
 - **The brightness doctrine** (R41 dim-deficit, superseded by the R48

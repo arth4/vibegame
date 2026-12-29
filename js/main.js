@@ -142,7 +142,7 @@ ui.updateScores(scoreList);
 // (death OR surfacing — a finished run retires its save). The blob is
 // STAMPED with the build: a future code change discards a shape it no
 // longer understands instead of corrupting a run (QA B2's shape rule).
-const BUILD = 'b59.114';
+const BUILD = 'b59.115';
 const SAVE_KEY = 'deepdimensions.save';
 const loadSave = () => {
   const v = loadJSON(SAVE_KEY, null);
