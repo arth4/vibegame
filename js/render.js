@@ -6083,17 +6083,12 @@ export class Renderer {
       }
     }
 
-    if (e.hitFlash > 0) {
-      if (this.skin.material === 'object') {
-        // R42 fold: a SOLID hit ring, not a white glow blob — the object
-        // worlds keep their matte language even on the impact frame.
-        ctx.globalAlpha = Math.min(1, e.hitFlash * 0.9) * ph;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(1, 3 * S);
-        ctx.beginPath(); ctx.arc(x, y, r * 1.25 * S, 0, TAU); ctx.stroke();
-        ctx.globalAlpha = 1;
-      } else this.glow(x, y, r * 2.2, '#ffffff', e.hitFlash * 0.8);
-    }
+    // b59.71 (device: the white hit-flash ring read as a "shield" stuck to
+    // the Warden while spraying — "the white circle that appears on the
+    // warden"): REMOVED. The boss's hit feedback is the HP cost itself (the
+    // bar, the sink in the fight's length); the small enemies keep their
+    // own pop (the 5235 line) — only the Warden's white pain ring goes.
+    // e.hitFlash is still set and decayed (harmless, unused here).
 
     // b59.31 Seismic/Tremor apex: the mark is VISIBLE (FE: an invisible
     // apex poisons the ASCEND moment) — ground-crack arcs under the
