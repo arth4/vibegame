@@ -74,8 +74,12 @@ export function createUI(root, game) {
       <button id="fs-btn-title" class="fs-btn">&#9974; FULLSCREEN</button>
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
-           engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.67</div>
+           engine and nobody could tell. The tag is the verification.
+           b59.91 (device: "the page still says b59.67"): the tag sat
+           hardcoded at b59.67 through b59.68-b59.90 — every build after
+           it was a lying tag. Bump it to the build number on EVERY ship
+           (it is the device's stale-build check; a stale tag hides it). -->
+      <div class="build-tag">b59.91</div>
     </div>
   </div>
 

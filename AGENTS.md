@@ -140,6 +140,12 @@ independent verdict: *beauty and visual identity*.
   no external CDNs, no image/audio assets (everything procedural). System fonts.
 - **Committed** — changes committed with a message that says what changed and,
   for design calls, the fun rationale.
+- **Tagged** — the on-screen build tag (`js/ui.js`, `.build-tag`) bumped to the
+  build number in the SAME commit. b59.91 (device: "the page still says
+  b59.67"): the tag sat hardcoded at b59.67 through b59.68–b59.90 — every
+  build after it was a lying tag, and the device's stale-build check was
+  blind. A build that ships without bumping the tag has not proven to the
+  player which build they are on.
 
 ## Guardrails
 
