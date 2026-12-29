@@ -1006,6 +1006,17 @@ export const CFG = {
       spore: { weight: 0.25, windup: 0.8, speed: 200, radius: 11, color: '#b9bec9', burstR: 80, dmgMul: 1.15, darts: 2 }, // swamp: THE HERON DROPS THE BOG-SPORE — a 0.8s windup (the heron dips its head, the aim-lock grammar: the blob locks on where you WERE), then a heavy slow spore lobbed at the locked spot. In flight it hits like any Warden shot; on landing it PUFFS, bursts (burstR × dmgMul, the Warden's tier) and splits TWO darts out of the mud. The arc is slow (200) — the read is "step off the puff", and the darts are the tax for staying close.
       aegis: { weight: 0.25, windup: 0.6, dur: 2.2, dmgMul: 0.35, hp: 240, burstN: 18, burstDmg: 1.2, burstSpeed: 190 }, // crystal: THE GEODE RAISES THE FACET WARD — a 0.6s windup (the facets assemble, visible), then a 2.2s SHIELD: damage taken drops to dmgMul while the ward holds hp (each hit counts full against it, so a focused burst BREAKS the ward early — the shield is a window to spend your tools on, or kite). When it drops (time or break) the gem RELEASES its stored light: a full radial ring (burstN × burstDmg) — the stored pressure finds an outlet. The campaign's first defensive verb: the boss gets harder for a beat, and the beat has a cost.
       shock: { weight: 0.20, minPhase: 3 }, // b59.80 (player: "just one number per ability that decides when it's done"): the shockwave's single unlock dial — a 0-based phase index, same grammar as the zone verbs below. 3 = the 4th phase: only a 4-band Warden (d10+) ever reaches it (at 1/4 HP); d1-9 max out at phase 2 or below and never earn it. (Replaces b59.79's "last band of a 3+ band Warden" special case — same idea, one number; d7-9 lose it.) The red-zone tell, the full sweep, the budget and the 4.5s cooldown are untouched.
+      // --- b59.81: the base trio's dials, made explicit ----------------
+      // charge/radial/summon have always been pool-residents from full HP
+      // (the b59.15 learnable read); the one-number system says every
+      // ability wears its number, so the 0 is written down and the pool
+      // consumes it like every other dial (behavior is byte-identical:
+      // phase 0 >= 0). Their WEIGHTS are the archetype ladder in
+      // wardenVerbPool (A1 0.40/0.30/0.30, A2 0.30/0.25/0.25, A3
+      // 0.25/0.20/0.20) — the dial gates WHEN, the archetype sets HOW OFTEN.
+      charge: { minPhase: 0 },
+      radial: { minPhase: 0 },
+      summon: { minPhase: 0 },
       // --- b59.37 (player: "add some additional attacks the warden can do" +
       // "some moves should be locked until certain phases") ------------------
       // The base pool's moving-zone verbs — world-invariant (like charge /

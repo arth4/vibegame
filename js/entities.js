@@ -231,11 +231,24 @@ export function actAvailable(game, e, verb, twist) {
 export function wardenVerbPool(game, e, applyCds = true) {
   const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
   const acc = (tw && tw.tune && tw.tune.verbs) || {};
-  const W = e.arch >= 3
-    ? { charge: 0.25, radial: 0.20, summon: 0.20 } // b59.79 (device d4 circuit: "I thought the shockwave move was a high-level move"): SHOCK LEFT THE DEPTH POOLS — it is the desperate phase's verb now (see the gate below). The A3 phase ghost is still gone (b59.67): A3 runs the A2 pool + the desperate verb; its escalation stays the phase spine + the depth scaling
+  const ph = e.phase || 0;
+  // b59.81 (player: "go through the other abilities and fix them for the
+  // new system"): EVERY world-invariant verb joins the pool the same way —
+  // one minPhase dial (0-based) in CFG.warden.acts. The base trio's dials
+  // are 0 (every Warden, from full HP — the learnable read made
+  // explicit; behavior is byte-identical to the old hardcoded trio).
+  // Their WEIGHTS still step down the archetype ladder below: the dial
+  // gates WHEN, the archetype sets HOW OFTEN. (The A3 phase ghost is
+  // still gone, b59.67: A3 runs the A2 pool; its escalation stays the
+  // phase spine + the depth scaling. Shock left the depth pools in
+  // b59.79/b59.80 — it wears its own dial, 3.)
+  const base = e.arch >= 3
+    ? { charge: 0.25, radial: 0.20, summon: 0.20 }
     : e.arch === 2
-      ? { charge: 0.30, radial: 0.25, summon: 0.25 } // b59.79: shock gone from d4-6 — the red wave no longer leads a mid-tier fight
+      ? { charge: 0.30, radial: 0.25, summon: 0.25 }
       : { charge: 0.40, radial: 0.30, summon: 0.30 };
+  const W = {};
+  for (const v in base) if (ph >= CFG.warden.acts[v].minPhase) W[v] = base[v];
   const acts = wardenActs(game);
   for (const key in acts) {
     const a = acts[key];
@@ -247,7 +260,6 @@ export function wardenVerbPool(game, e, applyCds = true) {
   // the phase spine is the unlock ladder — a new move is never part of
   // the phase-0 read (the b59.15 learnability contract, held in full),
   // and each zone verb joins exactly on its phase shift.
-  const ph = e.phase || 0;
   if (ph >= CFG.warden.acts.sweep.minPhase) W.sweep = CFG.warden.acts.sweep.weight;
   if (ph >= CFG.warden.acts.field.minPhase) W.field = CFG.warden.acts.field.weight;
   if (ph >= CFG.warden.acts.echo.minPhase) W.echo = CFG.warden.acts.echo.weight;

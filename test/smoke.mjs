@@ -3160,6 +3160,8 @@ function checkState(g) {
   // d7-9 desperate-band grant is gone).
   assert(CFG.warden.acts.shock.minPhase === 3 && Math.abs(CFG.warden.acts.shock.weight - 0.20) < 1e-9,
     'W: b59.80 — the shockwave dial is 3 (the 4th phase) at its old 0.20 weight');
+  assert(CFG.warden.acts.charge.minPhase === 0 && CFG.warden.acts.radial.minPhase === 0 && CFG.warden.acts.summon.minPhase === 0,
+    'W: b59.81 — the base trio wears its dial explicitly (0 = every Warden, full HP)');
   const fakeD = (d) => ({ theme: 'neon', depth: d });
   assert(!wardenVerbPool(fakeD(1), { arch: 1, phase: 0 }).shock, 'W: b59.80 — d1 (one band) never earns the shockwave');
   assert(!wardenVerbPool(fakeD(4), { arch: 2, phase: 1 }).shock, 'W: b59.80 — d4-6 (two bands): no shockwave at any phase');
