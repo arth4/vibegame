@@ -3139,6 +3139,7 @@ function checkState(g) {
 {
   const swc = CFG.warden.acts.sweep, fdc = CFG.warden.acts.field, ecc = CFG.warden.acts.echo;
   assert(swc && fdc && ecc, 'W: the base pool grew three zone verbs (drop / field / echo)');
+  assert(fdc.r === 130, 'W: b59.83 — the field zones doubled in radius (65 → 130); the floor is the enemy');
   assert(CFG.warden.rest.min > 0 && CFG.warden.rest.min < CFG.warden.rest.max, `W: the rest dial is one knob (CFG.warden.rest ${CFG.warden.rest.min}–${CFG.warden.rest.max}s × tempo)`);
   assert(CFG.warden.cooldowns.sweep > CFG.warden.cooldowns.charge && CFG.warden.cooldowns.field >= CFG.warden.cooldowns.sweep,
     'W: the cooldown dial — the big zones sit out the pool longer than the core verbs');
