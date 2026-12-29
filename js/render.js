@@ -4143,10 +4143,14 @@ export class Renderer {
 
   // Radii are PC-pixel sizes, scaled by ss so sprites keep their PC screen
   // fraction on phones (proportional parity). Floors keep them visible.
-  glow(x, y, r, color, alpha) {
+  glow(x, y, r, color, alpha, add = true) {
     const ctx = this.ctx;
     r = Math.max(r * this.ss, 0.5);
-    ctx.globalCompositeOperation = 'lighter';
+    // b59.121: `add=false` draws the SAME sprite with normal blending —
+    // additive light clamps on bright floors (inkwell's cream paper is
+    // already near-white in R; a red halo would vanish into it), while
+    // source-over reads the same red on cream paper and dark floors alike.
+    ctx.globalCompositeOperation = add ? 'lighter' : 'source-over';
     ctx.globalAlpha = alpha;
     ctx.drawImage(glowSprite(color), x - r, y - r, r * 2, r * 2);
     ctx.globalAlpha = 1;
@@ -5393,12 +5397,20 @@ export class Renderer {
       return;
     }
 
-    // R42 fold (player: "the warden looks like a blob of light"): no
-    // universal 3.4× halo in object worlds — the SOLID body (white-hot at
-    // telegraph) + the red telegraph line carry the danger read (the
-    // archetype aura ring was cut in b59.87). Glow worlds keep the halo
-    // exactly as before.
-    if (!(this.skin.material === 'object')) {
+    // R42 fold (player: "the warden looks like a blob of light"): the
+    // object-world MOBS stay halo-free — solid objects, not glow blobs.
+    // b59.121 (player: "with the new change all wardens should have the
+    // red halo as it's the phase indicator"): the WARDEN carries the halo
+    // in EVERY world now — since b59.118 it IS the phase indicator
+    // (whisper at phase 0 → full at phase 3), and a phase read missing
+    // from half the campaign is a broken one. In object worlds it is
+    // drawn NON-additive (add=false): inkwell is the campaign's only
+    // bright floor, where additive light clamps into the cream paper and
+    // the red would vanish — source-over reads the same red on paper and
+    // on dark floors alike. The solid body art still leads; the halo
+    // sits behind it as the danger/phase ring. Glow worlds are
+    // byte-identical to before (additive).
+    if (e.kind === 'warden' || this.skin.material !== 'object') {
       // R56 device fold (user: "ember/frost/abyss enemies all look the same —
       // that glowy-blob look"): the universal 3.1× halo was so large it
       // swallowed the silhouette, so the three glow worlds read as the SAME
@@ -5417,7 +5429,7 @@ export class Renderer {
       // never the cue, the volume is the escalation).
       const eg = this.skin.enemyGlow ?? 1;
       const haloK = e.kind === 'warden' ? [0.15, 0.45, 0.75, 1][e.phase || 0] ?? 1 : 1;
-      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * haloK * ph * fadeK);
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * haloK * ph * fadeK, this.skin.material !== 'object');
     }
 
     switch (e.kind) {
