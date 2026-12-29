@@ -957,10 +957,10 @@ export const CFG = {
       charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, // b59.67: the A3 phase ghost is retired (player: "remove that, it's not good") — its 3.5s cooldown goes with it
       sweep: 6.0, field: 7.0, echo: 5.0,
       // b59.41 (device: the kiting-range complaint) — the room-verbs:
-      // seam 6.5 / pursuit 5.5 / heart 7.5. They land on you from anywhere
+      // seam 6.5 / pursuit 5.5 (b59.82: the heart is cut). They land on you from anywhere
       // in the arena, so their cooldowns sit with the base zones, under the
       // world signatures (8-10s still outrank them).
-      seam: 6.5, pursuit: 5.5, heart: 7.5,
+      seam: 6.5, pursuit: 5.5, // b59.82: the heart (7.5s) is CUT — it was a second "ring crosses the room" beside the shockwave
       // b59.38 (player): the signature-lead system - the Warden leads with
       // the highest-cooldown move it's allowed in that phase, and runs the
       // weighted pool until it's back. Strong moves are balanced by LONGER
@@ -1040,7 +1040,6 @@ export const CFG = {
       // them care how far you stand; all of them are told from frame one.
       seam:  { weight: 0.16, minPhase: 1, mark: 1.0, flash: 0.35, width: 120, dmgMul: 1.3 }, // THE CAVE CUTS — a full-arena line locks at YOUR position (perpendicular to the room-center→you axis: the cross is a run toward or away from the center). 1.0s tell, then the seam flashes 0.35s. Kiting at max range, it still lands on you. b59.45 (device: "telegraph the full AoE clearer, and wider"): width 34 → 60 — the band is the hazard, and at phone scale 34 world-px was a ~12px smudge the eye read as the dashed centreline's glow. b59.49 (player: "double the width of the aoe"): 60 → 120 — the hit test and the drawn band both read this one value, so the hazard and its picture stay 1:1
       pursuit: { weight: 0.16, minPhase: 1, n: 3, stagger: 0.35, speed: 195, turn: 2.4, life: 6.0, radius: 18, dmgMul: 0.9 }, // THE CAVE SENDS HUNTERS — three slow homing orbs leave the Warden and chase YOU. 195px/s against your 290 — outrunnable in a straight line, but they turn (2.4 rad/s) and the arena rim is a wall, so a long kite gets caught. 6s life: the hunters fade if you never turn
-      heart: { weight: 0.14, minPhase: 2, mark: 1.4, speed: 420, dmgMul: 1.4 }, // THE HEARTBEAT — a 1.4s ring grows on the room's CENTER, then a mega-shockwave expands out (radius past the rim). Standing in the middle of the fight is the trap: the answer is to be on the rim when it beats
       // --- b59.38 (player: "all wardens should have their own move unique to
       // the theme... those that already have one but it's too subtle replace
       // with something truly unique") -------------------------------

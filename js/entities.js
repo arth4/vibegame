@@ -264,11 +264,12 @@ export function wardenVerbPool(game, e, applyCds = true) {
   if (ph >= CFG.warden.acts.field.minPhase) W.field = CFG.warden.acts.field.weight;
   if (ph >= CFG.warden.acts.echo.minPhase) W.echo = CFG.warden.acts.echo.weight;
   // b59.41 (device: the kiting-range complaint) — the room-verbs join the
-  // same way: seam + pursuit at the phase-1 shift, the heart at phase 2.
-  // Phase 0 stays the learnable read (the b59.15 contract, held in full).
+  // same way: seam + pursuit at the phase-1 shift. (b59.82: the heart is
+  // CUT — it was a second "ring crosses the room" beside the shockwave,
+  // and the endgame keeps one wave.) Phase 0 stays the learnable read
+  // (the b59.15 contract, held in full).
   if (ph >= CFG.warden.acts.seam.minPhase) W.seam = CFG.warden.acts.seam.weight;
   if (ph >= CFG.warden.acts.pursuit.minPhase) W.pursuit = CFG.warden.acts.pursuit.weight;
-  if (ph >= CFG.warden.acts.heart.minPhase) W.heart = CFG.warden.acts.heart.weight;
   // b59.80 (player: "just one number per ability that decides when
   // it's done"): the shockwave rides the SAME single-dial grammar as
   // every other phase-locked verb — minPhase, 0-based. 3 = the 4th
@@ -634,18 +635,6 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'pursuitSpawn';
           e.stateT = 0.6 + pu.stagger * (pu.n - 1);
           game.audio.play('phase');
-        }
-        else if (k === 'heart') {
-          // THE HEARTBEAT — a ring grows on the room's CENTER (the
-          // tell: 1.4s, the answer is "be on the rim when it beats"),
-          // then a mega-shockwave expands out past the rim.
-          const ht = CFG.warden.acts.heart;
-          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
-          e.heartMax = ac.r * 1.15;
-          e.heartC = { x: ac.x, y: ac.y };
-          e.state = 'heartMark';
-          e.stateT = ht.mark;
-          game.audio.play('shockwaveTelegraph');
         }
         // b59.38: the twelve WORLD SIGNATURES — the world's named move
         // (each a different SHAPE, not a costume). The signature-lead
@@ -1542,22 +1531,6 @@ function updateWarden(e, game, dt, ang) {
       e.pursuitT = pu.stagger;
     }
     if (e.stateT <= 0) {
-      e.state = 'chase';
-      e.stateT = restInterval(tempo);
-    }
-    return;
-  }
-
-  if (e.state === 'heartMark') {
-    // THE RING GROWS ON THE CENTER — the tell is the ring itself (it
-    // reaches e.heartMax exactly when the wave fires). The Warden holds
-    // still: the room, not the body, is the verb.
-    if (e.stateT <= 0) {
-      const ht = CFG.warden.acts.heart;
-      game.heartWave = { x: e.heartC.x, y: e.heartC.y, r: 0, max: e.heartMax, speed: ht.speed, hit: false };
-      e.heartC = null;
-      game.audio.play('shockwave');
-      game.addShake(10);
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }

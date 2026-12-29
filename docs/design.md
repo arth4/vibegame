@@ -181,16 +181,16 @@ skill still matters (kiting, saving the dash, baiting packs).
    attacks rely on the player being nearby... usually the player is kiting
    the warden staying at maximum range"): the Warden out-sprints 2.8×
    beyond the player's aim range, so a kiter stalls in a ~900-1100px band
-   where center/around-the-warden moves whiff. Three base verbs answer it,
+   where center/around-the-warden moves whiff. Two base verbs answer it,
    each landing from ANYWHERE in the arena on a different decision axis:
    the **Seam** (phase 1, cd 6.5s) — a full-arena line locks THROUGH your
    position, perpendicular to the room-center→you axis; the answer is the
    radial cross (1.0s dashed tell, 0.35s white-hot burn, one hit); the
    **Hunters** (phase 1, cd 5.5s) — three slow homing orbs (195 vs your
-   290; they TURN, 6s life, the arena rim is the wall); the **Heartbeat**
-   (phase 2, cd 7.5s) — a dashed ring grows on the room's CENTER for 1.4s
-   (the answer: be OFF-center when it beats), then a mega-shockwave rolls
-   out past the rim. Phase-0 untouched (the b59.15 learnability contract);
+   290; they TURN, 6s life, the arena rim is the wall). (b59.82: the **Heartbeat**
+   — the phase-2 center mega-ring — is CUT: it was a second "ring
+   crosses the room" beside the shockwave, and the endgame keeps one
+   wave.) Phase-0 untouched (the b59.15 learnability contract);
    the world signature moves still outrank them on cooldown, so each
    world's identity move stays the fight's heartbeat.
  - **Warden phase spine** (R59.19, player directive — "wardens should feel

@@ -170,7 +170,6 @@ export class Game {
     this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
     this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
-    this.heartWave = null; // b59.41 (the room-verbs): THE HEARTBEAT — a center-anchored mega-ring (its own dmg, separate from the body's shockwave)
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
@@ -511,7 +510,6 @@ export class Game {
     }
     this.handleContacts();
     this.updateShockwave(dt);
-    this.updateHeartWave(dt); // b59.41: the room-verb's ring ticks on the same clock
     this.updateCracks(dt); // b59.27: the floor's burn ticks with the sim (freezes on pause, like the wave)
     this.updateChillZones(dt); // b59.28: the frost patches age out with the sim
     if (this.strikeFX) { this.strikeFX.t -= dt; if (this.strikeFX.t <= 0) this.strikeFX = null; }
@@ -1483,25 +1481,6 @@ export class Game {
       this.threatHit(sw.x + Math.cos(a) * sw.r, sw.y + Math.sin(a) * sw.r, CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier
     }
     if (sw.r > sw.max) this.shockwave = null;
-  }
-
-  // b59.41 (the room-verbs): THE HEARTBEAT's wave — a shockwave-shaped ring
-  // anchored on the room's CENTER (the tell was the growing mark; the
-  // answer was "be on the rim when it beats"). Same one-hit, i-frame
-  // guards as the body's shockwave; its own damage line (dmgMul × the
-  // shockwave base × the Warden's depthScale).
-  updateHeartWave(dt) {
-    const hw = this.heartWave;
-    if (!hw) return;
-    hw.r += hw.speed * dt;
-    const pl = this.player;
-    if (!hw.hit && pl.invuln <= 0 && !pl.dashActive &&
-        Math.abs(dist(pl.x, pl.y, hw.x, hw.y) - hw.r) < pl.radius + 14) {
-      hw.hit = true;
-      const a = angleTo(hw.x, hw.y, pl.x, pl.y);
-      this.threatHit(hw.x + Math.cos(a) * hw.r, hw.y + Math.sin(a) * hw.r, CFG.warden.acts.heart.dmgMul * CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // "the Warden's heartbeat" reads through the same cause line
-    }
-    if (hw.r > hw.max) this.heartWave = null;
   }
 
   // b59.27 (FE act): THE FOUNDRY SLAMS — the crack is the VERB. A jagged

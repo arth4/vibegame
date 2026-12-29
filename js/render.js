@@ -3269,18 +3269,6 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    // b59.41 (the room-verbs): THE HEARTBEAT's wave — a WORLD hazard draw
-    // like the shockwave (it can outlive its caster). A touch wider band:
-    // this is the room's pulse, not a slap.
-    const hw = g.heartWave;
-    if (hw) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = withAlpha('#ff7a4d', Math.max(0, 1 - 0.65 * hw.r / hw.max) * 0.85);
-      ctx.lineWidth = Math.max(3, 16 * S);
-      ctx.beginPath(); ctx.arc(sx(hw.x), sy(hw.y), Math.max(1, hw.r * S), 0, TAU); ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
     // R59.20 FE fold: the bolt's IMPACT — a white-blue jagged flash, the one
     // moment in the campaign that looks like lightning. A WORLD hazard draw
     // like the shockwave (survives the caster's death), 0.18s, the jag is
@@ -5731,24 +5719,6 @@ export class Renderer {
             ctx.setLineDash([]);
           }
           ctx.lineCap = 'butt';
-        }
-        if (e.heartC) {
-          // b59.41 (the room-verbs): THE HEARTBEAT's tell — a ring grows
-          // on the room's CENTER, reaching its final radius exactly when
-          // the wave fires. The mark IS the countdown; the answer is
-          // "be on the rim when it beats."
-          const ht = CFG.warden.acts.heart;
-          const u = 1 - Math.max(0, e.stateT) / ht.mark; // 0→1 across the mark
-          const hr = u * e.heartMax;
-          const hx = sx(e.heartC.x), hy = sy(e.heartC.y);
-          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * 10);
-          ctx.fillStyle = withAlpha('#ff7a4d', (0.04 + 0.05 * u) * ph);
-          ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, hr * S), 0, TAU); ctx.fill();
-          ctx.strokeStyle = withAlpha('#ff7a4d', (0.4 + 0.45 * pulse) * ph);
-          ctx.lineWidth = Math.max(1.5, 3 * S);
-          ctx.setLineDash([14 * S, 12 * S]);
-          ctx.beginPath(); ctx.arc(hx, hy, Math.max(1, hr * S), 0, TAU); ctx.stroke();
-          ctx.setLineDash([]);
         }
         if (e.fieldZones) {
           const fd = CFG.warden.acts.field;

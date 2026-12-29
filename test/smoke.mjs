@@ -3172,7 +3172,7 @@ function checkState(g) {
   // clears its cds and rolls full (no frozen boss).
   const pcd = wardenVerbPool(fake, { arch: 1, phase: 3, cds: { sweep: 4 } });
   assert(pcd.sweep === undefined && pcd.echo !== undefined, 'W: a cooling verb sits out of the pool');
-  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9, seam: 9, pursuit: 9, heart: 9, shock: 9 } }; // b59.38: the neon Warden owns the unravel; b59.41: + the room-verbs; b59.80: + the shockwave at phase 3 — the full pool is 11 verbs
+  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9, seam: 9, pursuit: 9, shock: 9 } }; // b59.38: the neon Warden owns the unravel; b59.41: + the room-verbs (b59.82: minus the heart); b59.80: + the shockwave at phase 3 — the full pool is 10 verbs
   assert(wardenVerbPool(fake, eAll).sweep !== undefined && Object.keys(eAll.cds).length === 0, 'W: a fully-cooling pool clears its cds and rolls full');
 
   // the drop's fairness invariant (config math, scale-free): the fuse
@@ -3743,7 +3743,7 @@ function checkState(g) {
 }
 
 // --- Y: b59.41 — the device build: the Warden HP table + the tighter
-//       cadence, the ROOM-VERBS (seam / pursuit / heart — the kiting-range
+//       cadence, the ROOM-VERBS (seam / pursuit — the kiting-range
 //       answer), the sweep that detonates where you stand, and Sap as the
 //       light-mender (mote-heal, not lifesteal) ---------------------------
 {
@@ -3767,12 +3767,13 @@ function checkState(g) {
   //    phase-0 read) and sub-signature cooldowns (8-10s still outrank).
   const fake = { theme: 'neon' };
   const y0 = wardenVerbPool(fake, { arch: 1, phase: 0 });
-  assert(!y0.seam && !y0.pursuit && !y0.heart, 'Y: the phase-0 read is untouched — no room-verb in the learnable gate');
+  assert(!y0.seam && !y0.pursuit, 'Y: the phase-0 read is untouched — no room-verb in the learnable gate');
   const y1 = wardenVerbPool(fake, { arch: 1, phase: 1 });
-  assert(y1.seam !== undefined && y1.pursuit !== undefined && y1.heart === undefined, 'Y: phase 1 earns the seam + the hunters; the heart waits');
+  assert(y1.seam !== undefined && y1.pursuit !== undefined, 'Y: phase 1 earns the seam + the hunters');
   const y2 = wardenVerbPool(fake, { arch: 1, phase: 2 });
-  assert(y2.seam !== undefined && y2.pursuit !== undefined && y2.heart !== undefined, 'Y: phase 2 earns the heartbeat');
-  for (const [v, cd] of [['seam', 6.5], ['pursuit', 5.5], ['heart', 7.5]]) {
+  assert(y2.seam !== undefined && y2.pursuit !== undefined && y2.heart === undefined,
+    'Y: b59.82 — the heart is CUT: no phase-2 room-verb (it was a second "ring crosses the room" beside the shockwave)');
+  for (const [v, cd] of [['seam', 6.5], ['pursuit', 5.5]]) {
     assert(Math.abs(CFG.warden.cooldowns[v] - cd) < 1e-9, `Y: ${v} sits out ${cd}s (with the base zones, under the 8-10s signatures)`);
   }
 
@@ -3925,36 +3926,17 @@ function checkState(g) {
     }
   }
 
-  // --- heart: THE HEARTBEAT ----------------------------------------------
-  // A ring grows on the room's CENTER (the tell), then a mega-shockwave
-  // expands out past the rim. Standing mid-room when it beats is the trap.
+  // --- b59.82: the heart is CUT -------------------------------------------
+  // It was a second "ring crosses the room" beside the shockwave (both
+  // live in the d10+ endgame). The verb, its state, its wave and its
+  // cooldown are gone from the sim — pinned here so it stays gone.
+  assert(!CFG.warden.acts.heart, 'Y: b59.82 — the heartbeat is cut from the acts table');
+  assert(!CFG.warden.cooldowns.heart, 'Y: b59.82 — the heartbeat cooldown is cut');
   {
     gx();
-    p.hurtChain = 0; p.hurtChainT = 0;
-    const ht = CFG.warden.acts.heart;
-    const w = boss(px - 300, py, 2);
-    w.cds = { heart: CFG.warden.cooldowns.heart };
-    w.heartC = { x: px, y: py }; // the room's center
-    w.heartMax = 900 * 1.15;
-    w.state = 'heartMark'; w.stateT = ht.mark;
-    // The answer is written on the ring: be off-center when it beats. The
-    // player takes the 1.4s tell to move mid-room (300px off-center) —
-    // standing on the origin would eat the wave on frame one.
-    p.x = px + 300; p.y = py;
-    run(w, 'heartMark', 120);
-    assert(!!g.heartWave && g.heartWave.hit === false, `Y: heart — the tell was enough: the wave fires clean (state ${w.state})`);
-    assert(w.state === 'chase' && w.cds.heart > 0, 'Y: heart — the fight resumes, the cooldown sits down');
-    // the wave is a WORLD hazard: kill the caster, the wave survives (the
-    // E-case contract for the shockwave, held for the heartbeat too)
-    g.damageEnemy(w, 1e9); // (the kill's +20 release heal lands here — hp0 is taken after)
-    assert(!!g.heartWave, 'Y: heart — the wave survives its caster');
-    // the trap: standing mid-room (300px off-center) when it beats
-    const hp0 = p.hp;
-    let guard = 0;
-    while (g.heartWave && guard++ < 400) step();
-    assert(g.heartWave === null, 'Y: heart — the wave clears (past the rim)');
-    assert(Math.abs((hp0 - p.hp) - ht.dmgMul * CFG.warden.shockwave.dmg * g.depthScale.dmg) < 1,
-      `Y: heart — the crossing costs exactly one hit (${(hp0 - p.hp).toFixed(1)} = ${ht.dmgMul} × ${CFG.warden.shockwave.dmg} × depthScale)`);
+    const w = boss(px - 300, py, 3);
+    run(w, 'chase', 10);
+    assert(w.state !== 'heartMark' && g.heartWave === undefined || !g.heartWave, 'Y: b59.82 — no heart state or wave exists in the sim');
   }
 
   // --- sap: the lifesteal rework — heal OFF THE LIGHT --------------------
@@ -4024,7 +4006,7 @@ function checkState(g) {
   }
 
   checkState(g);
-  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit/heart land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (5k / 10k / 16k / 22667 — the b59.41 table × 2/3, b59.74) — + sap mends off the light');
+  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (5k / 10k / 16k / 22667 — the b59.41 table × 2/3, b59.74) — the heart is CUT (b59.82) + sap mends off the light');
 }
 
 // --- Z: run records (b59.47) — names, titles, the top-5 list --------------
