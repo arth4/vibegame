@@ -1679,7 +1679,7 @@ function updateWarden(e, game, dt, ang) {
       const off = rand(0, TAU); // one shared rotation: a true radial, not ten random shots
       for (let i = 0; i < cl.stingN; i++) {
         const a = (i / cl.stingN) * TAU + off;
-        spawnEProj(game, e.x, e.y, a, { speed: cl.stingSpeed, dmg: e.dmg * cl.stingDmg, radius: 8, life: 1.0, color: e.color, boss: true });
+        spawnEProj(game, e.x, e.y, a, { speed: cl.stingSpeed, dmg: e.dmg * cl.stingDmg, radius: 8, life: cl.stingLife, color: e.color, boss: true });
       }
       game.audio.play('shockwave');
       e.state = 'chase';

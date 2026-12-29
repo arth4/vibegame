@@ -3524,6 +3524,8 @@ function checkState(g) {
     const sting = g.enemyProjectiles.filter((q) => q.boss);
     assert(sting.length === cl.stingN && Math.abs(sting[0].dmg - w.dmg * cl.stingDmg) < 0.01,
       `X: cloak — the sting fires on the spot (${sting.length}-shot, ${sting[0].dmg.toFixed(1)})`);
+    assert(cl.stingLife === 1.0 && sting[0].life <= cl.stingLife + 0.01 && sting[0].life > cl.stingLife - 0.05,
+      `X: b59.86 — the sting's reach is one number (stingLife × ${cl.stingSpeed} = ${cl.stingSpeed * cl.stingLife}px — the countdown ring's starting radius)`);
     assert(w.state === 'chase', 'X: cloak — the fight resumes from the new position');
     // b59.64 (device: "let it chase you a bit — doesn't have to have a
     // predetermined end point, just telegraph it"): through the REAL roll

@@ -5864,10 +5864,12 @@ export class Renderer {
         if (e.cloakX !== undefined) {
           const mx = sx(e.cloakX), my = sy(e.cloakY);
           // the seam already burrowed — the mark's own trail (it curves
-          // when the player runs; the old fixed-line lerp is gone)
+          // when the player runs; the old fixed-line lerp is gone).
+          // b59.86: 0.28 → 0.5 — the path reads on the dark, not just on
+          // a bright monitor.
           if (e.cloakTrail && e.cloakTrail.length > 1) {
-            ctx.strokeStyle = withAlpha(e.color, 0.28 * ph);
-            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.strokeStyle = withAlpha(e.color, 0.5 * ph);
+            ctx.lineWidth = Math.max(1, 2.5 * S);
             ctx.setLineDash([6 * S, 9 * S]);
             ctx.beginPath();
             ctx.moveTo(sx(e.cloakTrail[0].x), sy(e.cloakTrail[0].y));
@@ -5875,12 +5877,32 @@ export class Renderer {
             ctx.stroke();
             ctx.setLineDash([]);
           }
-          // the surfacing pool under the light, deepening as the vanish ends
-          ctx.fillStyle = withAlpha(e.color, (0.06 + 0.2 * u) * ph);
+          // b59.86: the COUNTDOWN RING — the surfacing pool was a 6-26%
+          // opacity smear (invisible on device in the campaign's darkest
+          // world). Now: a dashed ring that STARTS at the sting's reach
+          // (stingSpeed × stingLife — the danger circle: stand outside it
+          // and the 10-shot radial can't touch you) and TIGHTENS onto the
+          // surfacing spot as the 0.8s runs out. The sweep/field pie-clock
+          // grammar, the answer written on the floor.
+          const reach = cl.stingSpeed * cl.stingLife;
+          const ringR = (reach - (reach - 34) * u) * S;
+          ctx.strokeStyle = withAlpha(e.color, (0.5 + 0.4 * u) * ph);
+          ctx.lineWidth = Math.max(1.5, 2.5 * S);
+          ctx.setLineDash([10 * S, 8 * S]);
+          ctx.beginPath(); ctx.arc(mx, my, Math.max(1, ringR), 0, TAU); ctx.stroke();
+          ctx.setLineDash([]);
+          // the surfacing pool under the ring, deepening as the vanish ends
+          ctx.fillStyle = withAlpha(e.color, (0.10 + 0.25 * u) * ph);
           ctx.beginPath(); ctx.arc(mx, my, (16 + 22 * u) * S, 0, TAU); ctx.fill();
-          // the burrowing light at the head of the seam
-          ctx.fillStyle = withAlpha(e.color, (0.45 + 0.5 * u) * ph);
-          ctx.beginPath(); ctx.arc(mx, my, (5 + 5 * u) * S, 0, TAU); ctx.fill();
+          // b59.86: the burrowing light gets a near-white CORE + a bright
+          // rim ring (~2× the old 5-10px dot): a lure that keeps its
+          // silhouette on black instead of dissolving into the dark.
+          const lr = (5 + 5 * u) * S;
+          ctx.strokeStyle = withAlpha(e.color, (0.55 + 0.45 * u) * ph);
+          ctx.lineWidth = Math.max(1.5, 2.5 * S);
+          ctx.beginPath(); ctx.arc(mx, my, lr + 4 * S, 0, TAU); ctx.stroke();
+          ctx.fillStyle = withAlpha('#eef4ff', (0.65 + 0.3 * u) * ph);
+          ctx.beginPath(); ctx.arc(mx, my, Math.max(1, lr), 0, TAU); ctx.fill();
         }
       }
       if (e.pinballs) {

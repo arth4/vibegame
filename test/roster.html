@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- roster.html — the Art Critic's roster frame (AGENTS.md: "one roster
+     frame per world — player + the enemy kinds + the Warden, staged
+     legibly on the world's ground, REAL Renderer at phone scale — never a
+     mockup"). Dev-only harness: not linked from index.html, never loaded
+     in a run.
+
+     Usage:  msedge --headless --screenshot=<out>.png --window-size=390,844
+             --virtual-time-budget=4000
+             file:///.../test/roster.html?theme=pantry
+
+     The scene: the run starts, the theme + depth are forced, the ambient
+     mobs are culled, the four enemy kinds are staged on a loose arc, the
+     Warden is staged mid-room in a clean chase (no telegraph), and the
+     camera settles on the player. Every staged body keeps its real
+     hitbox/speed/scale — only its position is placed. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>roster</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { CFG } from '../js/config.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'pantry';
+const depth = parseInt(params.get('depth') || '6', 10);
+
+// Mock audio + input: the sim is driven, nothing is heard or touched.
+const audio = {
+  play() {}, unlock() {}, setTheme() {}, setIntensity() {}, setBoss() {},
+  setDim() {}, toggleMute() {}, muted: true, setMuted() {},
+};
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+game.holdOnStart = false;
+game.start();
+game.toTitle?.(); // (no-op if absent)
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+game.depth = depth;
+game.depthScale = game.depthScaleFor ? game.depthScaleFor(depth) : game.depthScale;
+game.openArena();
+game.on?.('gameover', () => {});
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+
+// Stage the roster: the four non-boss kinds on a loose arc, the Warden
+// mid-room on the far side, the player home. Positions only — every body
+// is the real spawn (real hitbox, scale, colour).
+const keep = new Set();
+function stage(kind, ang, r, opts = {}) {
+  const e = makeEnemy(kind, px + Math.cos(ang) * r, py + Math.sin(ang) * r, 1);
+  Object.assign(e, opts);
+  game.enemies.push(e);
+  keep.add(e);
+  return e;
+}
+for (const e of game.enemies) if (!keep.has(e)) e.dead = true;
+const kinds = ['mote', 'dart', 'spitter', 'husk'];
+const warden = stage('warden', Math.PI, 330, { state: 'chase', stateT: 5, cds: {} });
+warden.x = px + Math.cos(Math.PI) * 330; warden.y = py + Math.sin(Math.PI) * 330;
+kinds.forEach((k, i) => {
+  const a = -Math.PI / 2 + (i - 1.5) * 0.55; // a fan across the lower room
+  stage(k, a, 200 + (i % 2) * 70);
+});
+// A pickup on the floor (legibility of the want-channel against the ground)
+stage('sugarCube', Math.PI / 2, 150, { boss: false });
+
+document.getElementById('tag').textContent = `roster: ${theme} d${depth}`;
+
+let frames = 0;
+function loop() {
+  // Keep the roster: cull the director's ambient spawns, hold the player.
+  for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
+  p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+  game.update(1 / 60);
+  renderer.draw(1 / 60);
+  frames++;
+  if (frames < 240) requestAnimationFrame(loop); // ~4s: the ground scrolls in, the Warden's entrance plays
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
