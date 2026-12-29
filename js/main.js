@@ -279,8 +279,9 @@ function frame(now) {
   ui.updateHud();
   ui.updateDash();
   ui.tick(now); // b59.47: the ceremony's beats (no-op when it isn't playing)
-  // b59.104: the debug tracker polls the level state; the panel mirrors the mode.
-  if (dbgTracker) { dbgTracker.tick(); dbgPanel.setMode(game.mode); }
+  // b59.104: the debug tracker polls the level state. (b59.107: the panel
+  // rides the PAUSED overlay — ui.js shows it, no mirror needed here.)
+  if (dbgTracker) dbgTracker.tick();
   // b59.41: the end screen's door reads DEAD (dim, no pointer) until the
   // wait is up, then it answers — and pulses, so the eye knows the door is
   // open. b59.57: the door is REMEMBER (CONTINUE is gone); b59.47's

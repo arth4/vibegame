@@ -9,10 +9,11 @@
 //     events (start / boss / bossdown / descend / gameover) and polls the
 //     player level each tick. No sim file is touched to carry a stat.
 //     Node-importable, smoke-pinned (case AA).
-//   createDebugPanel(root, game, tracker) — DOM: the control panel
-//     (pause, +levels, next/set world, spawn/kill Warden, mark-all-seen,
-//     fill glow/hp, die/surface) and the copyable RUN REPORT on the end
-//     screen. Built only when ?debug is on.
+//   createDebugPanel(root, game, tracker) — DOM: the control grid INSIDE
+//     the PAUSED overlay (b59.107: "put it in the pause menu") — resume,
+//     +levels, next/set world, spawn/kill Warden, mark-all-seen, fill
+//     glow/hp, die/surface — a bright DEBUG badge on the title screen, and
+//     the copyable RUN REPORT on the end screen. Built only when ?debug.
 //
 // Every timestamp is game.time (RUN seconds — pauses don't count), which
 // is what balance analysis wants: "how long did the d7 fight take at
@@ -115,7 +116,6 @@ export function buildReport(d) {
 // The panel (DOM) — built only in debug mode
 // ---------------------------------------------------------------------------
 export function createDebugPanel(root, game, tracker) {
-  const RUN_MODES = ['playing', 'paused', 'levelup', 'deepchoice', 'apex'];
   // b59.106 (player: "put something in the title screen to show I'm in
   // debug mode too"): the title screen is where the player looks, so the
   // MODE announces itself there — a bright badge under the build tag.
@@ -128,15 +128,18 @@ export function createDebugPanel(root, game, tracker) {
     badge.textContent = 'DEBUG MODE — ON';
     tBottom.appendChild(badge);
   }
+  // b59.107 (player: "can you just put it in the pause menu like I asked"):
+  // the controls live INSIDE the PAUSED overlay — pause, and they're there.
+  // The corner panel is cut (no duplicate).
   const panel = document.createElement('div');
-  panel.id = 'dbg-panel';
+  panel.className = 'dbg-panel';
   const depthOpts = CFG.themes.active
     .map((t, i) => `<option value="${i + 1}">${i + 1} · ${CFG.themes.names[t]}</option>`)
     .join('');
   panel.innerHTML = `
     <div class="dbg-title">DEBUG</div>
     <div class="dbg-grid">
-      <button data-op="pause">PAUSE</button>
+      <button data-op="resume">RESUME</button>
       <button data-op="lv1">+1 LV</button>
       <button data-op="lv5">+5 LV</button>
       <button data-op="next">NEXT WORLD</button>
@@ -149,7 +152,9 @@ export function createDebugPanel(root, game, tracker) {
       <button data-op="die">DIE</button>
       <button data-op="surface">SURFACE</button>
     </div>`;
-  root.appendChild(panel);
+  // Before the fullscreen button (the overlay's last child).
+  const fsBtn = root.querySelector('#fs-btn-pause');
+  fsBtn ? root.querySelector('#pause').insertBefore(panel, fsBtn) : root.querySelector('#pause').appendChild(panel);
 
   // The run report — a <details> on the end screen, its COPY button the
   // clipboard (with a select-all fallback for non-secure contexts).
@@ -189,7 +194,7 @@ export function createDebugPanel(root, game, tracker) {
   // heartbeat spawn, a real kill), so the numbers the report prints are
   // the numbers the game actually ran.
   const ops = {
-    pause: () => game.togglePause(),
+    resume: () => game.togglePause(),
     lv1: () => { game.pendingLevels += 1; },
     lv5: () => { game.pendingLevels += 5; },
     next: () => { if (!game.portals.length) game.descendPortal({ theme: game.pickTheme(game.theme) }); },
@@ -214,10 +219,13 @@ export function createDebugPanel(root, game, tracker) {
     die: () => { game.die(); },
     surface: () => { game.surface(); },
   };
+  // The PAUSED overlay is "tap ANYWHERE to resume" (ui.js's click handler
+  // on #pause) — a debug tap must NOT resume the run: stop both phases.
   panel.addEventListener('pointerdown', (e) => {
-    e.stopPropagation(); // never fire the right-half dash zone / start taps
+    e.stopPropagation();
     if (e.target.tagName === 'BUTTON') ops[e.target.dataset.op] && ops[e.target.dataset.op]();
   });
+  panel.addEventListener('click', (e) => e.stopPropagation());
   panel.querySelector('[data-op="depth"]').addEventListener('change', (e) => {
     const target = Number(e.target.value);
     e.target.value = '';
@@ -227,14 +235,7 @@ export function createDebugPanel(root, game, tracker) {
     while (game.depth < target && !game.portals.length) game.descendPortal({ theme: game.pickTheme(game.theme) });
   });
 
-  let lastMode = null;
-  function setMode(m) {
-    if (m === lastMode) return;
-    lastMode = m;
-    panel.classList.toggle('hidden', !RUN_MODES.includes(m));
-    // The label mirrors the STATE, not the button: P/Escape pauses too.
-    panel.querySelector('[data-op="pause"]').textContent = m === 'paused' ? 'RESUME' : 'PAUSE';
-  }
-  function tick() { tracker.tick(); }
-  return { setMode, tick };
+  // No show/hide of its own: the panel rides the PAUSED overlay, which
+  // ui.js already shows only in mode 'paused'. The title badge is the
+  // other debug-only surface (built above).
 }

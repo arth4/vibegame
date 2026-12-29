@@ -684,26 +684,26 @@ body.touch .touch-only { display: block; }
    none of this. Bottom-left (the HUD owns the top, the dash pad owns
    the bottom-right, pause sits bottom-center). Above the overlays:
    +LV is useful WHILE the EVOLVE screen is up. */
-/* b59.106 (device: "I still don't see anything"): the panel was a near-black
-   box with a 40%-alpha border in a dark corner of a dark game — it was
-   THERE, it was just quiet. Debug UI is diagnostic; it may be loud. */
-#dbg-panel {
-  position: absolute; left: calc(10px * var(--us, 1)); bottom: calc(10px * var(--us, 1));
-  z-index: 30; padding: 7px;
+/* b59.107 (player: "put it in the pause menu like I asked"): the controls
+   live INSIDE the PAUSED overlay — in flow, centered, riding the overlay's
+   own show/hide. b59.106's loudness stands: debug UI is diagnostic. */
+.dbg-panel {
+  width: min(100%, calc(360px * var(--us, 1)));
+  min-width: 260px;
   pointer-events: auto; /* #ui-root is pointer-events:none since the first commit — the buttons must opt back in (the .goname pattern, b59.59) or every tap sails through to the dash zone */
   background: rgba(6,26,40,0.94); border: 2px solid rgba(95,215,255,0.95); border-radius: 8px;
   box-shadow: 0 0 18px rgba(95,215,255,0.35);
+  padding: 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-#dbg-panel.hidden { display: none; }
 .dbg-title { font-size: 11px; font-weight: 800; letter-spacing: 0.3em; color: #7fd7ff; margin-bottom: 6px; }
-.dbg-grid { display: grid; grid-template-columns: repeat(3, max-content); gap: 4px; }
-#dbg-panel button, #dbg-panel select {
+.dbg-grid { display: grid; grid-template-columns: repeat(3, max-content); gap: 4px; justify-content: center; }
+.dbg-panel button, .dbg-panel select {
   font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; color: #e8f6ff;
   background: rgba(95,215,255,0.16); border: 1px solid rgba(95,215,255,0.75);
-  border-radius: 4px; padding: 6px; cursor: pointer; max-width: 96px;
+  border-radius: 4px; padding: 6px; cursor: pointer; max-width: 104px;
 }
-#dbg-panel button:active { background: rgba(95,215,255,0.4); }
+.dbg-panel button:active { background: rgba(95,215,255,0.4); }
 /* The title-screen announcement (b59.106) — sits under the build tag in
    .t-bottom. If the player can find the tag, they can find this. */
 .dbg-badge {
