@@ -903,6 +903,11 @@ export const CFG = {
     radialShots: 18,
     summon: 6,
     summonAtPlayer: 0.15, // b57 device: was 0.3 — ~2 of 6 dropped at 90-190px, an unfair ambush. Now ~half of summons drop ONE, at a reactable 240-340px (see entities.js)
+    // b59.84 (player: "some abilities scale with phase — the summon does motes phase 0 but could do different enemies at different levels; the radial could do multiple rings at timed intervals, rotate them, further range at higher levels"): the base verbs' PHASE SCALING — the third dimension of the verb table (the dial = WHEN, the weight = HOW OFTEN, these = HOW HARD).
+    summonPhaseKinds: ['mote', 'spitter', 'husk'], // the summon's CALL CONVERTS by the Warden's HP phase: 0 → 6 motes (the swarm), 1 → 6 spitters (the shooters), 2+ → 6 husks (the slow heavy guard). One kind per batch — the call's own silhouette changes (motes → pink spitters → big slow husks). Fallback: a kind not yet unlocked by run-time (husk 90s / spitter 140s — the ambient table) falls back to motes, so no silhouette appears that ambient spawning hasn't introduced. World twists (statues, bloom) still override this base call; the 15% near-player drop converts too (a spitter landing close is at its weakest — it needs distance).
+    radialRingsPerPhase: 1,   // the radial is a VOLLEY: rings = 1 + phase (1→4). Phase 0 = the old single 18-shot burst, byte-identical
+    radialRingGap: 1.0,       // the player's call (was 0.25): a BEAT between rings — the volley is a rhythm you move through, not a denser pop. At phase 3 the volley spans 3s ≈ the 3.5s cooldown: a desperate Warden is always mid-volley
+    radialLifePerPhase: 0.4,  // life 3.2 → 4.4 across the phases (range 480 → 660px): a desperate Warden's volley reaches across the room
     // (R48: blindSummon removed with the blind Warden — there is no dim.)
     // Archetype verbs: each depth band adds ONE verb to the shared pool (A1 d1-3 /
     // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the

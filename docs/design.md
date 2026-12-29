@@ -210,7 +210,7 @@ skill still matters (kiting, saving the dash, baiting packs).
   the pressure/release hinge of the fight. Phase 0 is byte-identical to
   the pre-R59.19 Warden, so early gates stay learnable; a late Warden is
   longer (more thresholds to read) and more powerful (its final phase
-  hits +40% and hunts 42% faster). Theme verb accents (`tune.verbs`) are
+  hits +40% and hunts 42% faster) — and (b59.84) the BASE VERBS SCALE: the summon's call converts (motes → spitters → husks as the Warden breaks) and the radial burst becomes a volley of up to four rotating rings, each reaching further (the dial = WHEN, the weight = HOW OFTEN, this = HOW HARD). Theme verb accents (`tune.verbs`) are
   orthogonal and stack on top.
 - **Warden theme acts** (R59.20, the "different in different themes" half
   of the directive; b59.38: every world owns a NAMED VERB): a world owns

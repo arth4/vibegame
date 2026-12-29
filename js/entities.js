@@ -323,6 +323,23 @@ function updateWarden(e, game, dt, ang) {
   // types"): the verb cooldowns tick down every frame — after a verb
   // fires it sits out the roll's pool for its cooldown.
   if (e.cds) for (const k in e.cds) { e.cds[k] -= dt; if (e.cds[k] <= 0) delete e.cds[k]; }
+  // b59.84: the radial's PENDING RINGS — the Warden keeps chasing while the
+  // volley runs, and each ring fires from WHEREVER IT IS when it comes due
+  // (a standing boss would be a sitting duck). Rotated half a shot-gap from
+  // the last ring, so the combined pattern stays even while the spin reads.
+  if (e.ringLeft > 0) {
+    e.ringT -= dt;
+    if (e.ringT <= 0) {
+      const n = CFG.warden.radialShots;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + e.ringRot;
+        spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: e.ringLife, color: '#ff8a8a', boss: true });
+      }
+      game.audio.play('boss');
+      game.addShake(8);
+      e.ringLeft--; e.ringT += CFG.warden.radialRingGap; e.ringRot += Math.PI / n;
+    }
+  }
   const p = game.player;
   // b59.38: the world signatures' POOLS — the ember's molten sun-set pool,
   // the inkwell's spreading bleed. Warden-owned floor zones that BURN ON
@@ -940,11 +957,24 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('boss');
       return;
     }
-    // burst ring of spores
-    const n = CFG.warden.radialShots;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * TAU;
-      spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life: 3.2, color: '#ff8a8a', boss: true });
+    // burst ring of spores — b59.84: a VOLLEY that scales with phase.
+    // Ring 1 fires NOW (phase 0 = the old single 18-shot burst,
+    // byte-identical); the rest come due radialRingGap apart, each rotated
+    // half a shot-gap (+10°), fired by the tick above from wherever the
+    // Warden is then. Life grows radialLifePerPhase per phase (range
+    // 480 → 660px): the desperate Warden's volley reaches across the room.
+    {
+      const ph = e.phase || 0;
+      const n = CFG.warden.radialShots;
+      const life = 3.2 + CFG.warden.radialLifePerPhase * ph;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU;
+        spawnEProj(game, e.x, e.y, a, { speed: 150, dmg: e.dmg, radius: 7, life, color: '#ff8a8a', boss: true });
+      }
+      e.ringLeft = CFG.warden.radialRingsPerPhase * ph;
+      e.ringT = CFG.warden.radialRingGap;
+      e.ringRot = Math.PI / n; // half a shot-gap: the next ring slips into this one's holes
+      e.ringLife = life;
     }
     game.audio.play('boss');
     game.addShake(8);
@@ -1028,7 +1058,17 @@ function updateWarden(e, game, dt, ang) {
     }
     const n = CFG.warden.summon;
     const p = game.player;
-    const base = CFG.creatures.mote.speed;
+    // b59.84 (player: "the summon does motes phase 0, but could do
+    // different enemies at different levels"): the CALL CONVERTS by the
+    // Warden's HP phase — motes → spitters → husks. One kind per batch:
+    // the call's own silhouette changes (small blue → pink → big slow).
+    // Fallback: a kind not yet unlocked by run-time (husk 90s / spitter
+    // 140s — the ambient table) falls back to motes, so no silhouette
+    // appears that ambient spawning hasn't introduced.
+    const kinds = CFG.warden.summonPhaseKinds;
+    let kind = kinds[Math.min(e.phase || 0, kinds.length - 1)] || 'mote';
+    { const ck = CFG.creatures[kind]; if (ck && ck.unlock && game.time < ck.unlock) kind = 'mote'; }
+    const base = CFG.creatures[kind].speed;
     for (let i = 0; i < n; i++) {
       if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
       // b57 (device): (a) the near-player drops were an unfair ambush at 90-190px —
@@ -1045,14 +1085,16 @@ function updateWarden(e, game, dt, ang) {
         ex = e.x + Math.cos(a) * rr; ey = e.y + Math.sin(a) * rr;
         ox = Math.cos(a); oy = Math.sin(a); // scatter away from the Warden
       }
-      const me = makeEnemy('mote', ex, ey, game.depthScale.hp);
-      me.speed = base * rand(0.55, 1.5);              // varied speed → they disperse
+      const me = makeEnemy(kind, ex, ey, game.depthScale.hp);
+      me.speed = base * rand(0.55, 1.5);              // varied speed → they disperse (the kind's own base: husks stay slow)
       me.kbx = ox * rand(90, 210); me.kby = oy * rand(90, 210); // outward burst (decays)
       // b59.28 (FE acts): the deep's motes CONDENSE out of a shimmer
       // (the fade is the tell, visible from frame one); the dish's motes
       // are live cells (a kill FISSIONS them — one generation, game.killEnemy).
-      if (actAvailable(game, e, 'summon', 'darkspawn')) me.fadeT = CFG.warden.acts.darkspawn.fade;
-      if (actAvailable(game, e, 'summon', 'fission')) me.fission = 1;
+      // b59.84: both are MOTE-TRUE tells — a converted batch (spitters /
+      // husks) spawns clean, no shimmer, no fission.
+      if (kind === 'mote' && actAvailable(game, e, 'summon', 'darkspawn')) me.fadeT = CFG.warden.acts.darkspawn.fade;
+      if (kind === 'mote' && actAvailable(game, e, 'summon', 'fission')) me.fission = 1;
       game.enemies.push(me);
     }
     game.audio.play('boss');

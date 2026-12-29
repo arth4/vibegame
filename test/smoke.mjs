@@ -3940,6 +3940,75 @@ function checkState(g) {
     assert(w.state !== 'heartMark' && g.heartWave === undefined || !g.heartWave, 'Y: b59.82 — no heart state or wave exists in the sim');
   }
 
+  // --- b59.84: the radial's phase scaling — the VOLLEY --------------------
+  // rings = 1 + phase (1→4), 1.0s apart, each rotated half a shot-gap
+  // (+10°), life 3.2 + 0.4 × phase (range 480 → 660px). The Warden KEEPS
+  // CHASING: each ring fires from wherever it is when it comes due.
+  {
+    assert(CFG.warden.radialRingsPerPhase === 1 && CFG.warden.radialRingGap === 1.0 && CFG.warden.radialLifePerPhase === 0.4,
+      'Y: b59.84 — the radial volleys: +1 ring per phase, 1.0s between rings, +0.4s life per phase');
+    // phase 0 = the old single 18-shot burst, byte-identical
+    gx();
+    const w0 = boss(px - 400, py, 0);
+    w0.cds = { radial: CFG.warden.cooldowns.radial };
+    w0.state = 'radial'; w0.stateT = 0.2;
+    run(w0, 'radial', 30);
+    assert(g.enemyProjectiles.length === CFG.warden.radialShots, `Y: b59.84 — phase 0 is the old single burst (${g.enemyProjectiles.length} proj)`);
+    assert(w0.ringLeft === 0 && w0.state === 'chase', 'Y: b59.84 — phase 0 queues no pending rings');
+    // phase 3: 4 rings — ring 1 now, 3 queued, +10° each, 1.0s apart
+    gx();
+    const w3 = boss(px - 400, py, 3);
+    w3.cds = { radial: CFG.warden.cooldowns.radial };
+    w3.state = 'radial'; w3.stateT = 0.2;
+    run(w3, 'radial', 30);
+    assert(w3.ringLeft === 3 && g.enemyProjectiles.length === CFG.warden.radialShots,
+      `Y: b59.84 — phase 3 fires ring 1 and queues 3 more (${g.enemyProjectiles.length} proj, ${w3.ringLeft} pending)`);
+    assert(Math.abs(w3.ringRot - Math.PI / CFG.warden.radialShots) < 1e-9,
+      'Y: b59.84 — the next ring sits half a shot-gap off (+10°, the spin is visible)');
+    assert(Math.abs(w3.ringLife - (3.2 + 3 * CFG.warden.radialLifePerPhase)) < 1e-9,
+      'Y: b59.84 — the phase-3 rings live 4.4s (range 660px: the desperate Warden reaches across the room)');
+    w3.stateT = 5; // hold the rest clock: the assert is the volley, not the next verb
+    let guard = 0;
+    while (w3.ringLeft > 2 && guard++ < 90) step();
+    assert(g.enemyProjectiles.length === 2 * CFG.warden.radialShots,
+      `Y: b59.84 — ring 2 came due ~1.0s later, from wherever the Warden chased to (${g.enemyProjectiles.length} proj)`);
+    assert(Math.abs(w3.ringRot - 2 * Math.PI / CFG.warden.radialShots) < 1e-9, 'Y: b59.84 — ring 2 rotated another +10°');
+  }
+
+  // --- b59.84: the summon's phase scaling — the CALL CONVERTS -------------
+  // motes → spitters → husks by the Warden's HP phase; a kind not yet
+  // unlocked by run-time (husk 90s / spitter 140s) falls back to motes.
+  {
+    const sk = CFG.warden.summonPhaseKinds;
+    assert(sk.length === 3 && sk[0] === 'mote' && sk[1] === 'spitter' && sk[2] === 'husk',
+      'Y: b59.84 — the summon converts motes → spitters → husks by phase');
+    gx();
+    const t0 = g.time; g.time = 200; // past both unlocks (husk 90s, spitter 140s)
+    const w1 = boss(px - 400, py, 1);
+    w1.cds = { summon: CFG.warden.cooldowns.summon };
+    w1.state = 'summon'; w1.stateT = 0.3;
+    run(w1, 'summon', 30);
+    const spitters = g.enemies.filter((e) => e.kind === 'spitter').length;
+    assert(spitters === CFG.warden.summon, `Y: b59.84 — phase 1's call is ${CFG.warden.summon} spitters (${spitters})`);
+    gx();
+    g.time = 200;
+    const w2 = boss(px - 400, py, 2);
+    w2.cds = { summon: CFG.warden.cooldowns.summon };
+    w2.state = 'summon'; w2.stateT = 0.3;
+    run(w2, 'summon', 30);
+    const husks = g.enemies.filter((e) => e.kind === 'husk').length;
+    assert(husks === CFG.warden.summon, `Y: b59.84 — phase 2+'s call is ${CFG.warden.summon} husks (${husks})`);
+    gx();
+    g.time = 10; // before the spitter's 140s unlock — motes fill the batch
+    const w1b = boss(px - 400, py, 1);
+    w1b.cds = { summon: CFG.warden.cooldowns.summon };
+    w1b.state = 'summon'; w1b.stateT = 0.3;
+    run(w1b, 'summon', 30);
+    const motes = g.enemies.filter((e) => e.kind === 'mote').length;
+    assert(motes === CFG.warden.summon, `Y: b59.84 — before the spitter unlock the batch falls back to motes (${motes})`);
+    g.time = t0;
+  }
+
   // --- sap: the lifesteal rework — heal OFF THE LIGHT --------------------
   // (device: "the powerup that gives you lifesteal is way too powerful")
   {
