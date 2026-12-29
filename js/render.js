@@ -580,12 +580,14 @@ const SKINS = {
     // THE SIGMA — gold chalk on the board (warm = you; the chalk strokes are
     // flat, the object path's natural home).
     player: { body: '#ffd84d', core: '#fff2c0', heart: '#fff9e8', head: '#fffdf6' },
-    // b50 player fold (the pickup-confusion finding): pale blue-white
-    // glyphs vs a pale cream stick were two tints of the same chalk mark
-    // at phone scale. Now the split is TRUTH: the swarm is a saturated
-    // chalk BLUE (threat), the pickup is the campaign's warm WANT gold —
-    // cool vs warm, not pale vs paler.
-    enemy: { mote: '#74c4ea', dart: '#8fd0f0', husk: '#5aa8d8', spitter: '#7cc9e5' },
+    // b50 player fold made the swarm a saturated chalk BLUE (the pale
+    // blue-white glyphs blurred into the pale cream pickup stick).
+    // b59.95 (player: "I liked when the blackboard enemy color was white
+    // like chalk"): the chalk WHITE comes back — the board's own truth.
+    // The four kinds keep their tell apart by chalk VALUE (the husk is
+    // the dimmest scrape, the dart the purest stroke), and the want
+    // channel holds on the warm gold pickup — white chalk vs gold stick.
+    enemy: { mote: '#f2f6f0', dart: '#ffffff', husk: '#d9e2d8', spitter: '#e8efe6' },
     warden: { spore: '#d8e8e0', ring: '#101c18', void: '#08100c' },
     proj: '#fff0b0',
     mote: '#ffe9a0',
