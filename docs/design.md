@@ -246,7 +246,10 @@ skill still matters (kiting, saving the dash, baiting packs).
      molten pool (answer: don't stand on the impact point).
    - frost STILLNESS (p0) — the whole swarm FREEZES 2.0s, then a fast
      1.6× lunge (answer: use the calm, dodge the fast lunge).
-   - abyss CLOAK (p1) — untargetable 0.8s fade, reappears BEHIND the
+   - abyss CLOAK (p1) — untargetable 0.8s fade (the Warden vanishes
+      COMPLETELY); the angler's lure burrows as one soft white orb from
+      the vanish point to the surfacing spot, leaving a dashed seam
+      (b59.89: the b59.86 countdown ring is cut), reappears BEHIND the
      player, 10-shot sting radial (answer: leave the centre / dash).
    - inkwell BLEED (p1) — an aim-locked blot that SLOWSLY SPREADS
      40-110px over 2.5s and burns where it reaches (answer: move off the

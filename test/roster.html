@@ -128,7 +128,9 @@ if (cloakMode) {
   warden.x = px - 400; warden.y = py; warden.stageX = px - 400; warden.stageY = py;
   warden.state = 'cloak'; warden.stateT = cl.vanish;
   warden.cloakX = warden.x; warden.cloakY = warden.y; warden.cloakTrail = [];
-  for (let i = 0; i < 16; i++) {
+  // 32 frames (0.53s of the 0.8s vanish): past the body fade — the
+  // Warden is fully gone, the light alone is moving (b59.89).
+  for (let i = 0; i < 32; i++) {
     for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
     p.x = px; p.y = py; p.vx = 0; p.vy = 0;
     warden.x = px - 400; warden.y = py;

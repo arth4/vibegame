@@ -5263,10 +5263,14 @@ export class Renderer {
     if (e.kind === 'warden') {
       tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
       // b59.38 (abyss): THE CLOAK — the Deep One VANISHES: the body fades
-      // out over the vanish (gone by the end, then it reappears elsewhere).
+      // out, then it reappears elsewhere. b59.89 (player: "while the light
+      // is moving, the Warden should disappear completely"): the old 12%
+      // ghost floor is gone — the body is fully GONE within the first half
+      // of the vanish; for the rest, the burrowing light alone moves.
       if (e.state === 'cloak') {
         const cv = CFG.warden.acts.cloak.vanish;
-        ph = 0.5 * Math.max(0, e.stateT) / cv + 0.12 * (1 - Math.max(0, e.stateT) / cv);
+        const cvt = 1 - Math.max(0, e.stateT) / cv; // 0 at start → 1 at end
+        ph = cvt < 0.5 ? 0.5 * (1 - cvt * 2) : 0;
       }
     }
     // b59.28 (FE act): the deep's motes CONDENSE — while e.fadeT lives the
@@ -5898,9 +5902,12 @@ export class Renderer {
           // the seam already burrowed — the mark's own trail (it curves
           // when the player runs; the old fixed-line lerp is gone).
           // b59.86: 0.28 → 0.5 — the path reads on the dark, not just on
-          // a bright monitor.
+          // a bright monitor. b59.89 (player: "while the light is moving,
+          // the Warden should disappear completely"): the body's ph now
+          // hits 0 mid-vanish, so the lure + seam ride their OWN alpha
+          // (full), never the body's.
           if (e.cloakTrail && e.cloakTrail.length > 1) {
-            ctx.strokeStyle = withAlpha(e.color, 0.5 * ph);
+            ctx.strokeStyle = withAlpha(e.color, 0.5);
             ctx.lineWidth = Math.max(1, 2.5 * S);
             ctx.setLineDash([6 * S, 9 * S]);
             ctx.beginPath();
@@ -5909,31 +5916,34 @@ export class Renderer {
             ctx.stroke();
             ctx.setLineDash([]);
           }
-          // b59.86: the COUNTDOWN RING — the surfacing pool was a 6-26%
-          // opacity smear (invisible on device in the campaign's darkest
-          // world). Now: a dashed ring that STARTS at the sting's reach
-          // (stingSpeed × stingLife — the danger circle: stand outside it
-          // and the 10-shot radial can't touch you) and TIGHTENS onto the
-          // surfacing spot as the 0.8s runs out. The sweep/field pie-clock
-          // grammar, the answer written on the floor.
+          // b59.89 (player: "I don't want a red ring. I want a large soft
+          // float projectile that moves from where he is to where he
+          // appears, as if he's burrowing"): the COUNTDOWN RING is CUT.
+          // The tell is now ONE BRIGHT FOCUSED ORB — full white out past
+          // the middle, a fast fade, no tail (player calls: "too subtle"
+          // → "very visible" → "smaller and more focused but bright" →
+          // "smaller and stronger"). The lure emits its OWN light (not
+          // tinted with the Warden's dark body colour, which dies on this
+          // world's black), at FULL alpha — the body is gone while it
+          // moves, the light is all that's left. Base size tracks the
+          // sting's reach (stingSpeed × stingLife) and it swells as the
+          // vanish runs out (the old surfacing pool, absorbed into the
+          // glow): the growing size is the countdown.
+          // b59.89 player calls: "smaller and stronger" → "not that
+          // bright" — a compact ball, white out to 70% (the bright body),
+          // fast hard fade, but toned DOWN from blown-out white: a bright
+          // light, not a flash.
           const reach = cl.stingSpeed * cl.stingLife;
-          const ringR = (reach - (reach - 34) * u) * S;
-          ctx.strokeStyle = withAlpha(e.color, (0.5 + 0.4 * u) * ph);
-          ctx.lineWidth = Math.max(1.5, 2.5 * S);
-          ctx.setLineDash([10 * S, 8 * S]);
-          ctx.beginPath(); ctx.arc(mx, my, Math.max(1, ringR), 0, TAU); ctx.stroke();
-          ctx.setLineDash([]);
-          // the surfacing pool under the ring, deepening as the vanish ends
-          ctx.fillStyle = withAlpha(e.color, (0.10 + 0.25 * u) * ph);
-          ctx.beginPath(); ctx.arc(mx, my, (16 + 22 * u) * S, 0, TAU); ctx.fill();
-          // b59.86: the burrowing light gets a near-white CORE + a bright
-          // rim ring (~2× the old 5-10px dot): a lure that keeps its
-          // silhouette on black instead of dissolving into the dark.
-          const lr = (5 + 5 * u) * S;
-          ctx.strokeStyle = withAlpha(e.color, (0.55 + 0.45 * u) * ph);
-          ctx.lineWidth = Math.max(1.5, 2.5 * S);
-          ctx.beginPath(); ctx.arc(mx, my, lr + 4 * S, 0, TAU); ctx.stroke();
-          ctx.fillStyle = withAlpha('#eef4ff', (0.65 + 0.3 * u) * ph);
+          const halo = reach * (1 + 0.15 * u) * S * 0.75;
+          const og = ctx.createRadialGradient(mx, my, 0, mx, my, halo);
+          og.addColorStop(0, withAlpha('#ffffff', 0.8));
+          og.addColorStop(0.7, withAlpha('#ffffff', 0.6));
+          og.addColorStop(1, withAlpha('#9fd4ff', 0));
+          ctx.fillStyle = og;
+          ctx.beginPath(); ctx.arc(mx, my, halo, 0, TAU); ctx.fill();
+          // the bright core — the lure itself.
+          const lr = (28 + 10 * u) * S;
+          ctx.fillStyle = withAlpha('#ffffff', 0.85);
           ctx.beginPath(); ctx.arc(mx, my, Math.max(1, lr), 0, TAU); ctx.fill();
         }
       }
