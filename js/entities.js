@@ -2237,8 +2237,7 @@ export function updateMote(m, game, dt) {
   if (d < p.radius + m.radius + 3) {
     m.dead = true;
     game.gainXp(m.value);
-    // b59.31 Gilded Feast/Gold Vein apex: motes feed +1 extra glow while OVERDRIVE.
-    game.gainGlow(CFG.glow.gainMote + (game.overdrive && game.apex('blackfeast') === 'goldvein' ? 1 : 0)); // eating light feeds the glow
+    game.gainGlow(CFG.glow.gainMote); // eating light feeds the glow
     // b59.41 Sap: the mote is also MEND — the light you walk to is the
     // light that knits you (the lifesteal rework: heal off the light, not
     // off the damage). A tiny green tick marks the heal when it lands.

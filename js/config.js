@@ -96,7 +96,6 @@ export const CFG = {
     overdriveDmgMul: 1.2,       // +20% damage while OVERDRIVE (player-confirmed)
     flare: { radius: 180, knockback: 320, dmg: 12 }, // shatter/re-light nuke
     gainMote: 1, gainKill: 8, gainWarden: 80,
-    feastRefund: 3,             // Gilded Feast: extra glow per kill while OVERDRIVE
   },
 
   // b57 (device rework): the three BRIGHT-focused cards left the state's

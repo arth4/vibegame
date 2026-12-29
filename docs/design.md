@@ -302,7 +302,9 @@ skill still matters (kiting, saving the dash, baiting packs).
   machine gun), Bright Fever (while BRIGHT, +15% pulse rate per
   level). Gilded Feast (the old Black Feast, re-cut FE b48: it paid you to
   be dark in a bright-is-power economy) is the sustain card — while BRIGHT,
-  every kill refunds 3 extra glow: the state that feeds the state. Flare
+  every kill refunded 3 extra glow: the state that feeds the state. (b59.100:
+   RETIRED — the card left the pool; the meter's kill lane is Glow
+   Capacitor's alone.) Flare
   Dash burns 20 (FE b48: 30 ejected a stashed player out of BRIGHT —
   spending from the bank now keeps you lit). The Warden's death re-lights
   the cave for free (the
@@ -436,10 +438,11 @@ skill still matters (kiting, saving the dash, baiting packs).
   designed for SYNERGY with the other cards (a dash build reads differently
   from a kiting build from an OVERDRIVE build). Picking one IS the
   level-8 upgrade: the card maxes, leaves the pool, and the level-up chain
-  resumes. 31 active cards × 3 =
-  93 designed apexes (b59.97: 33 → 31 actives); the sim keys each one on its
-  id (`game.apexChosen[cardId]`). The seven passive cards have no branch
-  (b59.97: the XP lane and the mote-heal lane joined the tier).
+  resumes. 30 active cards × 3 =
+  90 designed apexes (b59.97: 33 → 31 actives; b59.100: Gilded Feast retired
+  → 30); the sim keys each one on its id (`game.apexChosen[cardId]`). The
+  seven passive cards have no branch (b59.97: the XP lane and the
+  mote-heal lane joined the tier).
   The deep's ten cards are max-1 rule-inversions, never in the pool
   (b59.31 grew the deep from three to nine, b59.32 added Simulacrum; the
   offer recurs every 4th Warden kill). The ASCEND screen says the permanence out loud, beats in
@@ -452,14 +455,12 @@ skill still matters (kiting, saving the dash, baiting packs).
   damage", "Dash cooldown −15%", "Shots apply a burn: 4 damage/s per level" — never assuming the
   player knows the card from its title. The old per-world `desc` fields
   are retired.
-- **Mutations** (38): the core stat lanes (damage, fire rate,
+- **Mutations** (37 — b59.97: 2 lanes went passive; b59.100: Gilded Feast retired): the core stat lanes (damage, fire rate,
   +projectile, pierce, projectile size, max HP, Sap (b59.41: +1 HP per
-   MOTE collected, per level, × the mote's worth — b59.42's single-mote
-   fold keeps the per-kill total; the rework of the old lifesteal, which the
-   device called "way too powerful"; apexes: Drain +2/mote, Thirst ×4 at
-   empty, Blood Debt ×2 below half), crit, homing
+   MOTE collected, per level; b59.93: flat per mote, value-independent; b59.97: passive, max 5, no branch; the rework of the old lifesteal, which the
+   device called "way too powerful"); crit, homing
   bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow
-  Time, Scorch, Gilded Feast, Second Wind, Ward, Fever, Delayed Fuse,
+  Time, Scorch, Second Wind, Ward, Fever, Delayed Fuse,
   Chain Arc, Boomerang, Gravity Well, Slipstream, Long Shot, Finisher) —
   and the b59.31 expansion: Executioner (crit power: crit damage),
   Ablative Plating (damage reduction), Knowledge Hoard (meta: XP), Glow

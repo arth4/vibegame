@@ -251,7 +251,6 @@ export class Game {
         deathThroes: 0, // Death Throes (deep): 1 = below 10% HP, +100% dmg / +30% fire rate
         bargain: 0,    // Trickster's Bargain (deep): 1 = the world runs on half a soul
         simulacrum: 0, // Simulacrum (deep, b59.32): 1 = you are two (see player.echo)
-        blackFeast: 0, // Gilded Feast: 1 = while OVERDRIVE, kills refund 3 extra glow
         lastLight: 0,  // Last Light: 1 = once, dying at 50+ glow burns it all and revives you
         overdrivePulse: 0, // Fever: stacks — while OVERDRIVE, fire rate +15% per level
         dashBomb: 0,       // Delayed Fuse (b57): stacks — dashing leaves a 3s bomb (dmg + radius per level)
@@ -1167,19 +1166,15 @@ export class Game {
     // Fever: a while-OVERDRIVE bonus — +15% pulse rate per level.
     // b59.31 Momentum/Frenzy apex: at max stacks, +25% fire rate for 3s.
     const frenzy = p.frenzyT > 0 && this.apexChosen.momentum === 'frenzy' ? 1.25 : 1;
-    // b59.31 fire-rate apexes: Gilded Feast/Feast Frenzy +25% while
-    // OVERDRIVE; Slipstream/Wake Field +15% inside a dash wake; Long
-    // Shot/Overwatch +20% always (the kiting build fires fast).
-    // (Rapid Pulse is passive-tier now — fire-rate scaling with no branch.)
-    let odRate = 1;
-    if (this.overdrive) {
-      if (this.apex('blackfeast') === 'feastfrenzy') odRate *= 1.25;
-    }
+    // b59.31 fire-rate apexes: Slipstream/Wake Field +15% inside a dash
+    // wake; Long Shot/Overwatch +20% always (the kiting build fires fast).
+    // (Rapid Pulse is passive-tier — fire-rate scaling with no branch.
+    // b59.100: Gilded Feast/Feast Frenzy is retired with the card.)
     const wakeRate = p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 1.15 : 1;
     const overRate = this.apex('range') === 'overwatch' ? 1.2 : 1;
     // b59.31 Death Throes (deep): below 10% HP the trigger works +30% faster.
     const throesRate = p.stats.deathThroes && p.hp > 0 && p.hp < p.maxHp * 0.1 ? 1.3 : 1;
-    const interval = 1 / (p.stats.fireRate * frenzy * odRate * wakeRate * overRate * throesRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
+    const interval = 1 / (p.stats.fireRate * frenzy * wakeRate * overRate * throesRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;
@@ -1897,9 +1892,8 @@ export class Game {
     this.kills++;
     this.streak++;
     this.streakT = 0;
-    // The deep feeds your light. Gilded Feast (b57: kept as one of the two
-    // OVERDRIVE-based cards): while OVERDRIVE, every kill refunds 3 extra
-    // glow — the state that feeds the state.
+    // The deep feeds your light. (b59.100: Gilded Feast — the old
+    // while-OVERDRIVE kill refund — is retired with its card.)
     // The Warden keeps its +80 dump: the built-in anti-snowball.
     const S = this.player.stats;
     // Hard Light: kills feed +2 instead of +8 (the pool is a bank, not a clock).
@@ -1913,9 +1907,6 @@ export class Game {
       if (this.apexChosen.capacitor === 'supercharge' && this.overdrive) g *= 2;
       killGlow = g;
     }
-    // b59.31 Gilded Feast is max 10: the refund grows +3 → +11 across the
-    // levels; the Gorged apex adds another +6.
-    if (!e.boss && S.blackFeast && this.overdrive) killGlow += CFG.glow.feastRefund + (S.blackFeast - 1) + (this.apex('blackfeast') === 'gorged' ? 6 : 0);
     this.gainGlow(killGlow);
     // b59.31 Finisher/Clean Kill apex: a true kill (below 25% HP) refunds 2
     // drive — the executioner's kills feed the meter.
@@ -2419,8 +2410,9 @@ export class Game {
     let floor = null;
     // R37: the deep's cards are rule-inversions — a held deep card always
     // telegraphs (band 316-344°). (b59.31: the pool's old max-1s —
-    // blackfeast, flaredash, lastlight — are max-10 now, so a held 1 is an
-    // early pick, not an identity; only the deep's ten floor.)
+    // flaredash, lastlight — are max-8 now, so a held 1 is an
+    // early pick, not an identity; only the deep's ten floor. b59.100:
+    // blackfeast is retired.)
     for (const c of DEEP_CARDS) {
       if ((this.mutCount[c.id] || 0) > 0 && (!floor || c.hue > floor.hue)) floor = c;
     }

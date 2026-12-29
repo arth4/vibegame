@@ -237,18 +237,10 @@ export const MUTATIONS = [
       { id: 'spread', name: 'Spread Flame', desc: 'A creature that dies while burning passes the brand to 3 nearby.', apply: () => {} },
     ],
   },
-  {
-    // b59.31 max 10: the OVERDRIVE kill refund grows +3 → +11 across levels.
-    id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 8, tint: '#b6fbc5', hue: 330,
-    desc: 'While OVERDRIVE: kills refund +3 drive (+1 more per level).',
-    up: '+1 more drive per kill.',
-    apply: (g) => { g.player.stats.blackFeast += 1; },
-    apex: [
-      { id: 'gorged', name: 'Gorged', desc: '+6 more drive per kill while OVERDRIVE.', apply: () => {} },
-      { id: 'feastfrenzy', name: 'Feast Frenzy', desc: 'While OVERDRIVE: +25% firing rate.', apply: () => {} },
-      { id: 'goldvein', name: 'Gold Vein', desc: 'While OVERDRIVE: motes feed +1 extra drive.', apply: () => {} },
-    ],
-  },
+  // (b59.100, player: "Storm Bank and Storm Feast are very similar" →
+  // differentiate → then "completely fresh" → then the card itself:
+  // RETIRED. Gilded Feast / the blackfeast lane is gone from the pool —
+  // Drive Capacitor owns the meter lane alone. 33 → 32 actives.)
   {
     // b59.31 max 10: revive HP 50% + 5%/level.
     id: 'lastlight', name: 'Second Wind', icon: '❂', max: 8, tint: '#c3fbb6', hue: 250,

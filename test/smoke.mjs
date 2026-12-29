@@ -97,10 +97,9 @@ function towardWarden(g, p) {
 // its cost is the card's design, not an economy regression; B still picks
 // fully at random and exercises it.
 // (R48: Hollow left the set — it is an OVERDRIVE bonus now, free to take.
-// b57: Hollow/Wide Cut is gone entirely — its slot is Finisher. Gilded
-// Feast stays — it REFUNDS glow while OVERDRIVE, an economy boost,
-// not a cost. The old Black Feast was here for the reverse reason: kills
-// COST glow.)
+// b57: Hollow/Wide Cut is gone entirely — its slot is Finisher.
+// b59.100: Gilded Feast is retired from the pool with its card; the old
+// Black Feast exclusion below is ancient history (it COST glow).)
 // b48: gilded feast refunds (no longer a glow cost). b59.44 (Case C flake):
 // Overload joins the set — the beam auto-spends 20 drive on every payable
 // 9th shot, so a no-agency bot carrying it spends the meter economy the
@@ -715,24 +714,11 @@ function checkState(g) {
   p.stats.fireRate = CFG.weapon.fireRate;
   p.stats.scorch = 0;
 
-  // Gilded Feast (b57: one of the two cards that keep riding OVERDRIVE —
-  // the sustain lane): while OVERDRIVE a kill pays the plain +8 PLUS a 3
-  // glow refund (the state that feeds the state); below 60 the refund is
-  // idle.
-  p.stats.blackFeast = 1;
-  g.glow = 70; g.updateGlow(dt); // OVERDRIVE: the refund is live
-  let m = makeEnemy('mote', p.x + 10, p.y, 1);
-  g.enemies.push(m);
-  g.damageEnemy(m, 1e9);
-  assert(Math.abs(g.glow - 81) < 0.5, `F: gilded feast — an OVERDRIVE kill pays +8 and refunds 3 (${g.glow.toFixed(1)})`);
-  g.glow = 50; g.updateGlow(dt); // below 60: the refund is idle
-  m = makeEnemy('mote', p.x + 10, p.y, 1);
-  g.enemies.push(m);
-  g.damageEnemy(m, 1e9);
-  assert(Math.abs(g.glow - 58) < 0.5, `F: gilded feast — below 60 the kill pays the plain +8 (${g.glow.toFixed(1)})`);
+  // (b59.100: Gilded Feast is RETIRED with its card — the old
+  // while-OVERDRIVE kill-refund pins retire with it. Drive Capacitor is
+  // now the meter's kill lane, covered in its own pins.)
 
-  // Fever (b57: the other card that keeps riding OVERDRIVE — the tempo
-  // lane): a while-OVERDRIVE bonus, +15% pulse rate per level. Measured the
+  // Fever (the tempo lane that rides OVERDRIVE): a while-OVERDRIVE bonus, +15% pulse rate per level. Measured the
   // honest way: count 'shoot' calls over the same 10s window, plain vs
   // OVERDRIVE (overdrivePulse 2 → 1.3x).
   p.stats.overdrivePulse = 2;
@@ -857,25 +843,25 @@ function checkState(g) {
   assert(g2.beaconTint() === tint('remembered'), 'H: beacon — the coolest held inversion wins');
   delete g2.mutCount.crown; delete g2.mutCount.remembered;
   assert(g2.beaconTint() === tint('beam'), 'H: beacon — no inversion held = the dominant stack again');
-  g2.mutCount.blackfeast = 1;
-  assert(g2.beaconTint() === tint('beam'), 'H: beacon — pool cards no longer floor (all max 10, b59.31)');
-  delete g2.mutCount.blackfeast;
+  g2.mutCount.scorch = 1;
+  assert(g2.beaconTint() === tint('beam'), 'H: beacon — pool cards no longer floor (all max 8, b59.96)');
+  delete g2.mutCount.scorch;
   console.log('H fold-ins   | beacon tint (dominant + inversion floor) — all asserted');
 }
 
-// --- I: the deck (b59.31) — 38 cards (33 active max-10 + 5 passive max-5),
-//     universal mechanical text, a 3-way APEX branch at the 10th pick,
-//     weighted toward owned ---
+// --- I: the deck (b59.31, cut b59.97/b59.100) — 37 cards (30 active
+//     max-8 + 7 passive max-5), universal mechanical text, a 3-way
+//     APEX branch at the 8th pick, weighted toward owned ---
 {
   const { g } = makeGame();
   g.start();
-  // The deck: 38 cards (b59.31 player) — the original 26 + the 10-lane
+  // The deck: 37 cards (b59.31 player: 38 — b59.100 retired Gilded Feast) — the original 26 + the 10-lane
   // expansion, minus Hyper Rounds (FE cut: shot speed is unfeelable in an
   // auto-aim game), plus Seismic Dash, Bloodfurnace, and the Coolant
   // passive (the dash-cooldown lane — the base cooldown doubled, so the
   // old Swift Phase active retired into the dash-POWER lane: Blade Dash).
   // No cost fields (the Lumen gate is gone), no unlock gate.
-  assert(MUTATIONS.length === 38, `I: the deck is 38 cards (${MUTATIONS.length})`);
+  assert(MUTATIONS.length === 37, `I: the deck is 37 cards (b59.100: Gilded Feast retired; was 38) (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
   for (const id of ['seismic', 'furnace', 'coolant', 'motecall', 'overload', 'presence', 'stride', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
@@ -933,10 +919,10 @@ function checkState(g) {
     assert(!rollOptions(g).some((m) => m.id === 'rapid'), 'I: a maxed passive never rolls');
   delete g.mutCount.rapid;
   // The 1.5x stack weight, measured: with beam owned (1/8, 38-card pool),
-  // beam lands in ~11.5% of 3-draw rolls (weighted) vs ~7.9% uniform.
-  // 2000 rolls: weighted mean ~231 (sigma ~14.3); the band [190, 272] is
-  // ±~2.9 sigma — a green run flakes in ~1 run in 500, and a regression to
-  // plain shuffle (mean ~158, 5.6 sigma out) still fails it.
+  // beam lands in ~12% of 3-draw rolls (weighted, 37-card pool) vs ~8.1%
+  // uniform. 2000 rolls: weighted mean ~240; the band [190, 272] is
+  // ±~1.8 sigma around the weighted mean — a green run stays green, and a
+  // regression to plain shuffle (mean ~162) still fails it badly.
   g.mutCount.beam = 1;
   let beamRolls = 0;
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
@@ -1038,7 +1024,7 @@ function checkState(g) {
       p.stats.dashEdge = 0;
     }
   }
-  console.log(`I deck        | 38 cards (5 passive max-5 + 33 active max-10, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
+  console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
 }
 
 // --- J: THE DEEP OFFERS (R37, b59.31 recurring) — every 4th Warden kill ---
