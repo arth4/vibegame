@@ -31,9 +31,11 @@
 // material (neon buzzes like a sign, circuit/mecha/candy/microbe bite like
 // square, storm drives on sawtooth), the pluck FILTER coloured by the
 // world's own `bright`, `oct` (the melody's REGISTER — the deep family
-// abyss/ocean/swamp at ×3, the high family microbe/crystal/starlight/candy/
-// pantry at ×4; b59.72: the deeps were ×2, which put the melody IN the bass
-// pluck's band — masked and on the phone's floor), and `pluckDur`+`echo` (the
+// ocean/swamp at ×3, abyss at ×4 (b59.73: its E1 root put a sine base at
+// 123 Hz, under the phone floor), the high family microbe/crystal/
+// starlight/candy/pantry at ×4; b59.72: the deeps were ×2, which put the
+// melody IN the bass pluck's band — masked and on the phone's floor),
+// and `pluckDur`+`echo` (the
 // note's LENGTH and how cavernous
 // the world rings: ice rings long with a wide echo, inkwell drips short and
 // dry, space drifts long and far). The composition machinery (form,
@@ -45,7 +47,7 @@ export const MUSIC_THEMES = {
   neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'sawtooth', bpm: 72, bright: 420, walk: [-2, -1, 1, 1, 2, -1], pluckDur: 0.8, echo: 0.3 }, // R59.3: the neon sign BUZZES (saw), not a warm pluck
   ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380, walk: [-2, 1, 1, 2, -1, 2], pluckDur: 1.1, echo: 0.4 }, // R58.8 FE variety: G1 — its OWN key; embers smolder on (long, warm)
   frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620, walk: [-1, -1, 1, -2], pluckDur: 1.3, echo: 0.6 }, // D2 dorian: cold rings, wide echo
-  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1], pluckDur: 1.2, echo: 0.5, oct: 3 }, // E1 phrygian: the melody crawls deep — b59.72 (device: the pluck was inaudible in the deep themes): at ×2 the melody sat IN the bass pluck's band (root×2, ~6× its gain) and on the phone's floor; at ×3 it sits a fifth above the bass, still the deepest register in the campaign
+  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1], pluckDur: 1.2, echo: 0.5, oct: 4 }, // E1 phrygian: the melody crawls deep — b59.72: at ×2 it sat IN the bass's band (masked); b59.73 (player: "adjust all levels where the pluck is too low, and create a new rule"): at ×3 its SINE base was 123.6 Hz — under the phone floor (150 Hz for sines: a pure wave has no harmonics to carry it). ×4 (164.8 Hz) is now the lowest base any world may hold — the b59.73 phone-pluck-floor rule, pinned in smoke Case P
   inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360, walk: [-1, 1, -2, 1], pluckDur: 0.5, echo: 0.3 }, // the drip — short, dry
   candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2], pluckDur: 0.8, echo: 0.4, oct: 4 }, // E2 major penta: bouncy toy square, up high
   starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640, swing: 0.15, walk: [2, 1, 2, -1], pluckDur: 1.0, echo: 0.7, oct: 4 }, // G2 lydian: floating up, far echo

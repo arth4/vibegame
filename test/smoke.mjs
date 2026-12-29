@@ -2067,6 +2067,16 @@ function checkState(g) {
     // band (masked) and on the phone's floor.
     assert(m.root * oct >= m.root * 2 * Math.pow(2, 7 / 12) - 1e-9,
       `P: ${w} the melody sits a fifth above the bass (no same-band masking)`);
+    // b59.73 (player: "adjust all levels where the pluck is too low, and
+    // create a new rule for it"): THE PHONE PLUCK FLOOR. A sine has no
+    // harmonics — the fundamental IS the sound, so it must start above the
+    // speaker's cutoff (150 Hz — the same floor documented for the kick
+    // drum in b59.67). Square/sawtooth/triangle carry their own upper
+    // partials (a square at 147 Hz rings at 294/588 Hz), so their floor is
+    // lower (100 Hz).
+    const phoneFloor = m.pluck === 'sine' ? 150 : 100;
+    assert(m.root * oct >= phoneFloor,
+      `P: ${w} the pluck base (${(m.root * oct).toFixed(1)} Hz) clears the phone floor for its timbre (${phoneFloor} Hz)`);
     assert((m.pluckDur || 0.9) >= 0.3 && (m.pluckDur || 0.9) <= 2, `P: ${w} pluck length in [0.3, 2]`);
     assert((m.echo != null ? m.echo : 0.5) >= 0 && (m.echo != null ? m.echo : 0.5) <= 1, `P: ${w} echo probability in [0, 1]`);
   }

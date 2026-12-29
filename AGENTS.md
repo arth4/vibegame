@@ -230,6 +230,24 @@ independent verdict: *beauty and visual identity*.
   the Fun Evaluator's per-world question ("can you lock a repeat period
   on this ground?"). A world that tiles visibly is a failure even if its
   palette and forms are otherwise distinct.
+- **The melody's register contract: above the bass, above the floor** —
+  player directive, b59.72/b59.73 (the ocean's pluck was inaudible: it sat
+  in the bass pluck's own band AND on the phone's cutoff). Two pins, both
+  in smoke Case P, and both must pass for ANY new or changed world:
+  (1) **no same-band masking** — the melody's base (root×oct) sits at
+  least a FIFTH above the bass pluck's base (root×2); (2) **the phone
+  pluck floor** — the melody's base clears the speaker's cutoff: **150 Hz
+  for sine plucks** (a pure wave has no harmonics; the fundamental is the
+  sound — the same floor that killed the b59.67 kick drum) and **100 Hz
+  for square/sawtooth/triangle** (they carry their own upper partials).
+  A theme whose pluck can't be heard on a phone is a failed theme, same
+  standing as a failed legibility floor.
+- **Red screen edges mean ONLY "you are about to die"** — b57 reservation,
+  reinforced b59.73 (the Warden charge telegraph's red border flash was
+  removed because it broke the reservation). No telegraph, herald, or
+  effect may flash a red screen border; the red edge is the low-health
+  signal and nothing else. In-world telegraphs (lines, discs, rings) are
+  unaffected.
 - **Test early.** The core sim is written to run headless in Node
   (`test/smoke.mjs`) so logic is verified without a browser. Keep it that way.
 - **Browser-only code** (`render.js`, `ui.js`, `main.js`, `audio.js`) must

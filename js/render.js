@@ -3453,13 +3453,12 @@ export class Renderer {
       ctx.beginPath(); ctx.moveTo(18 * S, 0); ctx.lineTo(-9 * S, 11 * S); ctx.lineTo(-9 * S, -11 * S); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-    if (w.state === 'telegraph') {
-      const a = 0.22 + 0.2 * Math.sin(this.bgTime * 20);
-      const e = 6 * S;
-      ctx.strokeStyle = withAlpha('#ff5252', a);
-      ctx.lineWidth = Math.max(2, 12 * S);
-      ctx.strokeRect(e, e, W - 2 * e, H - 2 * e);
-    }
+    // b59.73 (player: "remove the red border flash when a warden does a
+    // charge attack"): the full-screen red border during the telegraph is
+    // GONE — it also violated the b57 reservation a few lines up (red
+    // edges = "you are about to die", NOTHING else). The chevron above
+    // keeps the off-screen boss findable, and the in-world telegraph (the
+    // charge line) still marks the attack where it happens.
   }
 
   // THE DESCENT portal (R41 Art spec, probe-verified): the fourth universal
