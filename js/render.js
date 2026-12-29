@@ -3559,6 +3559,9 @@ export class Renderer {
     const gr = Math.min(1, p.t / V.grow);
     const R = CFG.portal.r * S * (0.4 + 0.6 * easeOutBack(gr));
     const col = V.color;
+    // b59.103 FE: the finale gate wears the same door, but its LABEL is
+    // warm — the eye links gate → warm-white flash → end screen.
+    const nameCol = p.theme === 'surface' ? '#fff3c4' : col;
     const pObj = ((this.skin.shape || {}).portal || {}).object;
     const isObj = this.skin.material === 'object';
     if (isObj && pObj) {
@@ -3627,7 +3630,7 @@ export class Renderer {
       ctx.lineWidth = Math.max(2, 3 * S);
       ctx.strokeStyle = 'rgba(4,5,14,0.7)';
       ctx.strokeText(name, px, ly);
-      ctx.fillStyle = withAlpha(col, 0.95 * gr);
+      ctx.fillStyle = withAlpha(nameCol, 0.95 * gr);
       ctx.fillText(name, px, ly);
     }
     // Off-screen: the cool-white twin of the threat chevron. The gate
@@ -3665,7 +3668,7 @@ export class Renderer {
         ctx.lineWidth = Math.max(2, 3 * S);
         ctx.strokeStyle = 'rgba(4,5,14,0.7)';
         ctx.strokeText(name, tx, ty);
-        ctx.fillStyle = withAlpha(col, 0.95 * gr * (0.6 + 0.4 * al));
+        ctx.fillStyle = withAlpha(nameCol, 0.95 * gr * (0.6 + 0.4 * al));
         ctx.fillText(name, tx, ty);
       }
     }

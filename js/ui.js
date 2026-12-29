@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.102</div>
+      <div class="build-tag">b59.103</div>
     </div>
   </div>
 
@@ -410,8 +410,11 @@ export function createUI(root, game) {
   }
 
   function showGameOver(stats, best, newBest, info) {
-    el.goTitle.textContent = newBest ? 'A new record in the deep' : 'You faded into the dark';
-    el.goCause.textContent = stats.cause ? '— ' + stats.cause : '';
+    // b59.103: a surfaced run ends the same screen — but the moment is a
+    // door opening upward, not a body falling (the sim's flash + chime
+    // carry the tone; the text carries the read).
+    el.goTitle.textContent = stats.surfaced ? 'You surfaced' : (newBest ? 'A new record in the deep' : 'You faded into the dark');
+    el.goCause.textContent = stats.surfaced ? '— the deep is behind you' : (stats.cause ? '— ' + stats.cause : '');
     // b59.47: the name prompt — prefilled with the last name (one tap
     // confirms). When a title is owed, the REMEMBER button pulses: the
     // ceremony waits for the name, and the retry stays dead until it's
@@ -427,7 +430,11 @@ export function createUI(root, game) {
     // entry = where you died. "the Neon Cave → the Ember Deep → the Inkwell".
     const path = stats.path && stats.path.length ? stats.path : [game.theme];
     // R46 identity: the campaign's headline stat — how far down you got.
-    el.goDims.textContent = path.length + (path.length === 1 ? ' DIMENSION DEEP' : ' DIMENSIONS DEEP');
+    // b59.103: The Surface is the route's END, not a dimension — a surfaced
+    // run counts the worlds descended, not the door out (the path line
+    // still ends on "… → The Surface").
+    const dims = stats.surfaced ? path.length - 1 : path.length;
+    el.goDims.textContent = dims + (dims === 1 ? ' DIMENSION DEEP' : ' DIMENSIONS DEEP');
     el.goPath.textContent = path.map(placeName).join('  →  ');
     el.stats.innerHTML = `
       <div class="big">${stats.score.toLocaleString()}</div>

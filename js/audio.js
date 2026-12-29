@@ -465,6 +465,17 @@ export class GameAudio {
           this._tone({ t: t + 0.45, type: 'triangle', f0: 880, dur: 0.6, gain: 0.1, attack: 0.01 });
           this._tone({ t: t + 0.58, type: 'triangle', f0: 1760, dur: 0.7, gain: 0.05, attack: 0.01 });
           break;
+        case 'surface':
+          // b59.103: the way OUT — the inversion of 'descent'. The descent
+          // SINKS (220→44); the surfacing RISES (220→880), and the chime
+          // climbs instead of arriving: 880 → 1318.5 → 1760 (a rising
+          // fifth, phone-band safe). The run's last beat is a door
+          // opening upward — bright, warm, brief.
+          this._tone({ t, type: 'sine', f0: 220, f1: 880, dur: 0.6, gain: 0.2, attack: 0.05 });
+          this._tone({ t: t + 0.5, type: 'triangle', f0: 880, dur: 0.5, gain: 0.1, attack: 0.01 });
+          this._tone({ t: t + 0.62, type: 'triangle', f0: 1318.5, dur: 0.6, gain: 0.09, attack: 0.01 });
+          this._tone({ t: t + 0.78, type: 'triangle', f0: 1760, dur: 0.9, gain: 0.07, attack: 0.01 });
+          break;
         case 'shatter':
           // Remembered: you break, not die — a high glass burst over the flare
           // pop. Owns the 2.5-5kHz band so it rides the same-frame 'flare'

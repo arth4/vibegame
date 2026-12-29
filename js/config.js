@@ -262,6 +262,9 @@ export const CFG = {
       pantry: 'Picnic', starlight: 'Starlight', inkwell: 'Inkwell', ocean: 'Open Water',
       numbers: 'Blackboard', desert: 'Dune Sea', microbe: 'Petri Dish', space: 'Asteroid Belt',
       storm: 'Tempest', swamp: 'Bog', crystal: 'Geode', mecha: 'Foundry',
+      // b59.103: the finale gate's label — the route's end is a place name
+      // like every other gate (the gate grammar holds: a labelled door).
+      surface: 'The Surface',
     },
     // Per-world environment (R41 Art spec, probe-verified on the phone
     // model): brightness is IDENTITY — center pocket L* 26-41, abyss 15-20.

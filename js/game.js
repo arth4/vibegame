@@ -1091,6 +1091,10 @@ export class Game {
   // the all-worlds-seen fallback, not the norm), and the 90s heartbeat
   // restarts: the next Warden arrives at the 90s mark of the new depth.
   descendPortal(pt) {
+    // b59.103: the FINALE gate — the way OUT, not down. Same door, same
+    // walk, opposite direction: the run ends where the run ends, on the
+    // player's feet, and the end screen reads 'SURFACED', not 'died'.
+    if (pt.theme === 'surface') { this.surface(); return; }
     const from = this.theme;
     for (const m of this.motes) if (!m.dead) this.gainXp(m.value);
     this.motes = [];
@@ -2039,7 +2043,13 @@ export class Game {
             pool.splice(Math.floor(rand(0, pool.length)), 1)[0],
             pool.splice(Math.floor(rand(0, pool.length)), 1)[0],
           ];
-        } else picks = [this.pickTheme(this.theme)]; // every world seen: the old gate
+        // b59.103 (player: "the game should end after defeating all themes,
+        // not keep going for ever"): every world seen — the descent ENDS.
+        // The old gate (pickTheme forever) is cut; the way OUT opens
+        // instead. One gate, facing the player (the single-gate placement
+        // below) — the finale is a beat you TAKE, same grammar as every
+        // descent: a labelled door you walk into on foot.
+        } else picks = ['surface']; // the finale: the last unseen Warden was the last Warden
         // FE fold (R57): the single finale gate (the last unseen world)
         // opens the way the player is already facing — no walk around the
         // room for the campaign's best beat. R41 walls: a gate beyond the
@@ -2109,17 +2119,24 @@ export class Game {
       // ten are held the deep falls silent. Speaks after the breath.
       this.wardensDown++;
       if (this.wardensDown % CFG.deep.offerEvery === 0 && !this.deepQueued) {
-        const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
-        if (unheld.length > 0) {
-          // QA b59.31 BUG 1: the hand-rolled loop called rand() with no
-          // args — NaN index, a no-op swap — so the offer was DETERMINISTIC
-          // (same three cards every run) and, with 8+ deep cards held,
-          // slice(0,3) carried undefined slots into the UI (render crash).
-          // util.shuffle is the correct Fisher-Yates.
-          shuffle(unheld);
-          this.deepOffer = unheld.slice(0, 3);
-          this.deepQueued = true;
-          this.deepFadeT = 0.7;
+        // b59.103 FE: the finale Warden (every world already seen) is the
+        // deep's LAST WORD — no offer interrupts the campaign's last
+        // exhale (the picked card would be discarded seconds later at the
+        // gate).
+        const unseenLeft = CFG.themes.active.filter((t) => !this.worldPath.includes(t)).length;
+        if (unseenLeft > 0) {
+          const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
+          if (unheld.length > 0) {
+            // QA b59.31 BUG 1: the hand-rolled loop called rand() with no
+            // args — NaN index, a no-op swap — so the offer was DETERMINISTIC
+            // (same three cards every run) and, with 8+ deep cards held,
+            // slice(0,3) carried undefined slots into the UI (render crash).
+            // util.shuffle is the correct Fisher-Yates.
+            shuffle(unheld);
+            this.deepOffer = unheld.slice(0, 3);
+            this.deepQueued = true;
+            this.deepFadeT = 0.7;
+          }
         }
       }
       this.emit('bossdown', e);
@@ -2329,6 +2346,32 @@ export class Game {
         this.audio.play('shatter');
       } else this.die();
     }
+  }
+
+  // b59.103: the campaign's end — the player walked the finale gate.
+  // Reuses the death flow's screen + record (stats, name, top-5, titles —
+  // a completed run is the best run) but the moment is a door opening
+  // upward, not a body falling: warm-white flash, rising chime, and the
+  // route gains its last entry — The Surface.
+  surface() {
+    if (this.mode === 'gameover') return;
+    for (const m of this.motes) if (!m.dead) this.gainXp(m.value); // unclaimed light follows you, as at every gate
+    this.motes = [];
+    this.worldPath.push('surface'); // the route ends where it ends
+    this.portals = [];
+    this.arena = null;
+    this.mode = 'gameover';
+    burst(this, this.player.x, this.player.y, '#fff3c4', 44, 340, 1.2);
+    this.addShake(10);
+    this.flash(0.6, '#fff3c4'); // warm white — the death flash stays red and reserved
+    this.audio.stopMusic();
+    this.audio.play('surface');
+    this.emit('gameover', {
+      score: this.score, kills: this.kills,
+      time: this.time, level: this.player.level, depth: this.depth,
+      cause: 'surfaced', surfaced: true,
+      path: this.worldPath.slice(), // the last entry is where you came UP
+    });
   }
 
   die() {

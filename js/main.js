@@ -152,7 +152,11 @@ game.on('gameover', (stats) => {
   const prev = game.best;
   const isNew = stats.score > prev;
   if (isNew) { game.best = stats.score; saveBest(stats.score); }
-  const runTitle = titleForDepth(stats.depth);
+  // b59.103 FE (the summit must be paid): the Surface gate IS depth 20's
+  // portal — a surfaced run CLEARS it, so it earns Depths Reaper (the
+  // campaign's last beat is the title ceremony: name the run, then the
+  // game's highest honor).
+  const runTitle = titleForDepth(stats.surfaced ? stats.depth + 1 : stats.depth);
   const owed = newTitle(earnedTitles, runTitle);
   pendingRun = { stats, runTitle, owed };
   runCommitted = false;

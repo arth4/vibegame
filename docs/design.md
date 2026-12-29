@@ -101,7 +101,19 @@ skill still matters (kiting, saving the dash, baiting packs).
   room (no enemies: you cannot be hunted there, though glow keeps decaying,
   so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
-  the one mid-depth siege, the Warden finale at 90 s).
+  the one mid-depth siege, the Warden finale at 90 s). **The finale**
+   (b59.103, player: "the game should end after defeating all themes, not
+   keep going for ever"): the descent is FINITE — the 20 themed worlds are
+   the campaign, and the last unseen Warden is the last Warden. Its death
+   opens no new world: ONE gate, facing you, labelled THE SURFACE (the old
+   infinite pickTheme fallback is cut). Walking in ends the run on the same
+   end screen (stats, the run's name, the top five, the titles — a completed
+   run is the best run) but the moment is a door opening UP, not a body
+   falling: a warm-white flash (the red death flash stays reserved), a
+   RISING chime (the inversion of the descent's sink: 220→880, then the
+   chime climbs 880→1318→1760), and the route line ends "… → The Surface".
+   "20 DIMENSIONS DEEP" counts the worlds descended; The Surface is the
+   route's end, not a 21st dimension.
 - **The cave breathes with the act** (b59.39): the music runs on the SAME
   rhythm envelope as the spawns — the bed loosens into the post-kill
   exhale (a low cave sigh arrives 0.5s after the bossdown boom — the

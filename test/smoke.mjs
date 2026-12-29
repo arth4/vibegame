@@ -1511,8 +1511,32 @@ function checkState(g) {
   assert(g.portals[0].theme === last, `L: the lone gate opens onto the last unseen world (${g.portals[0].theme} vs ${last})`);
   for (let i = 0; i < 60 && g.portals.length; i++) { p.x = g.portals[0].x; p.y = g.portals[0].y; g.update(dt); }
   assert(g.depth === 4 && g.theme === last, `L: the last unseen world is reached (d4=${g.theme})`);
+  // b59.103 (player: "the game should end after defeating all themes, not
+  // keep going for ever"): all 20 worlds on the route — the Warden's death
+  // opens the way OUT (the finale gate), not another world. (Hermetic: the
+  // 4th kill would normally queue the deep offer, which pauses the world
+  // before the portal check — wardensDown is steered off the 4-beat so the
+  // pin tests the gate in isolation; the offer and the gate are independent.)
+  while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
+  assert(g.bossAlive(), 'L: the 4th Warden arrives');
+  g.wardensDown = 2; // kill → 3, off the 4-beat: no deep offer this death
+  g.worldPath = CFG.themes.active.slice(); // all 20 worlds seen
+  g.prevTheme = g.worldPath[g.worldPath.length - 1];
+  g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
+  assert(g.portals.length === 1 && g.portals[0].theme === 'surface',
+    `L: every world seen — the finale gate opens, the way OUT (${g.portals.length} gate(s))`);
+  g.motes.push(makeMote(g.portals[0].x + 5, g.portals[0].y, 3, CFG.palette.mote));
+  const xpF0 = p.xp;
+  let surfaced = null;
+  g.on('gameover', (s) => { surfaced = s; });
+  for (let i = 0; i < 60 && g.portals.length; i++) { p.x = g.portals[0].x; p.y = g.portals[0].y; g.update(dt); }
+  assert(g.mode === 'gameover', `L: walking the finale gate ENDS the run (mode ${g.mode})`);
+  assert(surfaced && surfaced.surfaced === true && surfaced.cause === 'surfaced', 'L: the end screen is a SURFACING, not a death');
+  assert(surfaced && surfaced.path[surfaced.path.length - 1] === 'surface', 'L: the route ends on The Surface');
+  assert(p.xp >= xpF0 + 3, 'L: unclaimed motes follow you OUT');
+  assert(g.depth === 4, 'L: the depth holds — the surface is not a 5th world');
   checkState(g);
-  console.log('L portal act | the fork: two labelled choices, the chosen gate decides, one gate at the end — all asserted');
+  console.log('L portal act | the fork: two labelled choices, the chosen gate decides, one gate at the end, the finale gate ends the run — all asserted');
 }
 
 // --- M: the arena rim (R41) — the Warden fight happens in a room ----------
