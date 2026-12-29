@@ -1656,7 +1656,11 @@ function checkState(g) {
   // case is a silent orphan; a live case missing from the set is a renamed
   // case the membership gate would reject.
   {
-    const rs = readFileSync(new URL('../js/render.js', import.meta.url), 'utf8');
+    // b59.102 (QA): normalize CRLF — git's line-ending handling makes the
+    // working copy CRLF on some machines, and the '  }' body-close match
+    // below is line-ending blind without this (the scan broke on a clean
+    // tree after a stash restore).
+    const rs = readFileSync(new URL('../js/render.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const rl = rs.split('\n');
     const start = rl.findIndex((l) => l.includes('drawObjectWarden(x, y, S, r, color, skW'));
     let end = -1;

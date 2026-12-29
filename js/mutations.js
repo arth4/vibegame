@@ -129,7 +129,7 @@ export const MUTATIONS = [
     // shot that misses heals nothing.
     id: 'leech', name: 'Sap', icon: '⌬', max: 5, tint: '#d0fbb6', hue: 214,
     desc: 'Motes you collect heal you: +1 HP each.', // b59.93: flat per mote (the b59.42 "by the mote's worth" scale is cut)
-    up: '+1 HP per mote per level.',
+    up: '+1 more HP per collected mote.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.moteHeal += 1; },
     // b59.97 (player: "same for the hp more mutation" — confirmed: Sap):
     // the mote-heal lane joins the PASSIVE TIER (max 5, no branch). The
@@ -173,7 +173,7 @@ export const MUTATIONS = [
   {
     id: 'thorns', name: 'Thorns', icon: '◬', max: 8, tint: '#bdfbb6', hue: 268,
     desc: 'Reflect 30% of contact damage.',
-    up: 'Reflect +30%.',
+    up: 'You reflect 30% more of contact damage.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.thorns += 0.3; },
     apex: [
       { id: 'porcupine', name: 'Porcupine', desc: 'Reflect 150% more contact damage.', apply: (g) => { g.player.stats.thorns *= 5; } },
@@ -185,7 +185,7 @@ export const MUTATIONS = [
     // b57: the killing blow. Wounded creatures take +75%/level.
     id: 'finisher', name: 'Finisher', icon: '✂', max: 8, tint: '#b6fbc0', hue: 316,
     desc: 'Creatures below half HP take +75% damage from you.',
-    up: '+75% to the wounded.',
+    up: 'Creatures below half HP take +75% more damage.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.finisher += 1; },
     apex: [
       { id: 'execution', name: 'Execution', desc: 'The wounded take +300% damage from you.', apply: (g) => { g.player.stats.finisher += 4; } },
@@ -199,7 +199,7 @@ export const MUTATIONS = [
     // bottoms out at 13 (20 − 7).
     id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 8, tint: '#b6fbca', hue: 344,
     desc: 'With 40+ drive: your dash blazes wide and hits for 4× shot damage. Costs 20 drive (−1 per level).',
-    up: 'Burn 4px wider, drive cost −1, damage +0.25×.',
+    up: 'Your dash hit 4px wider, drive cost −1, damage +0.25×.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.dashFlare += 1; },
     apex: [
       { id: 'inferno', name: 'Inferno', desc: 'Your flare burns twice as hot.', apply: () => {} },
@@ -217,7 +217,7 @@ export const MUTATIONS = [
     // one the deck already knows.
     id: 'overload', name: 'Overload', icon: '⋔', max: 8, tint: '#fff0b6', hue: 48,
     desc: 'Every 9th shot becomes a beam: 3× shot damage, it pierces the whole arena. Costs 20 drive.', // b59.50 (device: "text too long") — 117 → 85, the doubled "20 drive" gone
-    up: 'Beam +0.25× damage, cost −1.',
+    up: 'Your every-9th-shot beam: +0.25× damage, −1 drive.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.overload += 1; },
     apex: [
       { id: 'freeburn', name: 'Freeburn', desc: 'While OVERDRIVE: beams cost no drive.', apply: () => {} },
@@ -229,7 +229,7 @@ export const MUTATIONS = [
     // b57: a damage-over-time lane. b59.31 max 10: 4 dps/level for 2s.
     id: 'scorch', name: 'Scorch', icon: '♨', max: 8, tint: '#e2fbb6', hue: 160,
     desc: 'Shots apply a burn: 4 damage/s per level, for 2s.',
-    up: 'Burn damage +4/s.',
+    up: "Shots' burn: +4 damage/s.", // b59.102: reads standalone
     apply: (g) => { g.player.stats.scorch += 1; },
     apex: [
       { id: 'inferno', name: 'Inferno', desc: 'The burn deals double damage.', apply: () => {} },
@@ -245,7 +245,7 @@ export const MUTATIONS = [
     // b59.31 max 10: revive HP 50% + 5%/level.
     id: 'lastlight', name: 'Second Wind', icon: '❂', max: 8, tint: '#c3fbb6', hue: 250,
     desc: 'Once: dying at 50+ drive burns it all and revives you at 50% HP (+5% per level).',
-    up: 'You revive 5% fuller.',
+    up: 'You revive at +5% more HP.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.lastLight += 1; },
     apex: [
       { id: 'rekindle', name: 'Rekindle', desc: 'You revive 25% fuller.', apply: () => {} },
@@ -257,7 +257,7 @@ export const MUTATIONS = [
     // b57: the defensive tempo card. b59.31 max 10: recharge 8s − 0.6s/level.
     id: 'ward', name: 'Ward', icon: '⬡', max: 8, tint: '#ffe9b6', hue: 50,
     desc: 'A shield absorbs the next hit. Recharges in 8s (−0.6s per level).',
-    up: 'Recharge 0.6s faster.',
+    up: 'Your shield recharges 0.6s faster.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.ward += 1; },
     apex: [
       { id: 'bastion', name: 'Bastion', desc: 'Your shield takes two hits before it pops.', apply: () => {} },
@@ -269,7 +269,7 @@ export const MUTATIONS = [
     // b57: the tempo lane. +15% fire rate per level while OVERDRIVE.
     id: 'fever', name: 'Fever', icon: '☄', max: 8, tint: '#b6fbca', hue: 344,
     desc: 'While OVERDRIVE: +15% firing rate.',
-    up: 'Another +15% firing rate.',
+    up: 'Another +15% firing rate while OVERDRIVE.', // b59.102: the condition was dropped — the worst offender
     apply: (g) => { g.player.stats.overdrivePulse += 1; },
     apex: [
       { id: 'tempstorm', name: 'Temp Storm', desc: 'While OVERDRIVE: +40% to all damage you deal.', apply: () => {} },
@@ -285,7 +285,7 @@ export const MUTATIONS = [
     // b57: dashing arms the floor. b59.31 max 10: +60 dmg and +25px per level.
     id: 'dashbomb', name: 'Delayed Fuse', icon: '⊙', max: 8, tint: '#ffd9b6', hue: 24,
     desc: 'Your dash leaves a bomb where you were: 120 damage, 90px blast, 3s fuse.',
-    up: '+60 damage, +25px blast.',
+    up: 'Your dash bomb: +60 damage, +25px blast.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.dashBomb += 1; },
     apex: [
       { id: 'artillery', name: 'Artillery', desc: '+200 bomb damage, +100px blast.', apply: () => {} },
@@ -298,7 +298,7 @@ export const MUTATIONS = [
     // hop at L4, a third at L7.
     id: 'arc', name: 'Chain Arc', icon: '↯', max: 8, tint: '#c9e2fb', hue: 205,
     desc: 'Shots arc to the nearest creature on hit (50% damage).',
-    up: 'Hops hit harder; a new hop at L4 and L7.',
+    up: 'Each arc hop hits +5% harder; +1 hop at levels 4 and 7.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.arc += 1; },
     apex: [
       { id: 'storm', name: 'Storm', desc: 'Your arc hops one more time.', apply: () => {} },
@@ -310,7 +310,7 @@ export const MUTATIONS = [
     // b57: every shot comes back. b59.31 max 10: return leg ×1.5 → ×2.3.
     id: 'boomerang', name: 'Boomerang', icon: '↩', max: 8, tint: '#f0d9fb', hue: 285,
     desc: 'Shots curve back and strike new enemies on the way home (return leg ×1.5).',
-    up: 'Return leg hits 10% harder.',
+    up: 'Shots on the way home hit 10% harder.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.boomerang += 1; },
     apex: [
       { id: 'returnfire', name: 'Return Fire', desc: 'The return leg deals double its damage.', apply: () => {} },
@@ -322,7 +322,7 @@ export const MUTATIONS = [
     // b57: the rhythm card. b59.31 max 10: wider, stronger (slow caps at 85%).
     id: 'well', name: 'Gravity Well', icon: '◎', max: 8, tint: '#e2d9fb', hue: 265,
     desc: 'Every kill opens a slowing well at the corpse (2.5s, slows 35%).',
-    up: 'Wider, stronger well.',
+    up: 'The kill well: radius +25px, slow +10%.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.well += 1; },
     apex: [
       { id: 'singularity', name: 'Singularity', desc: 'Your wells are 150px wider.', apply: () => {} },
@@ -335,7 +335,7 @@ export const MUTATIONS = [
     // b59.28: the dash's wake. b59.31 max 10: +2% and +0.1s per level.
     id: 'slipstream', name: 'Slipstream', icon: '≫', max: 8, tint: '#c8f4fb', hue: 190,
     desc: 'After dashing: +30% move speed for 1.2s (+2% and +0.1s per level).',
-    up: 'Wake +2% faster, 0.1s longer.',
+    up: 'After dashing: +2% more move speed, 0.1s longer.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.slipstream += 1; },
     apex: [
       { id: 'wakefield', name: 'Wake Field', desc: 'Inside your wake: +15% firing rate.', apply: () => {} },
@@ -347,7 +347,7 @@ export const MUTATIONS = [
     // b57: kiting is a damage source. b59.31 max 10: +75% scaling per level.
     id: 'range', name: 'Long Shot', icon: '↔', max: 8, tint: '#c9fbf2', hue: 165,
     desc: 'Shots hit harder the farther they fly (+100% at 300px).',
-    up: '+75% more distance scaling.',
+    up: 'Far shots gain +75% more bonus damage.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.range += 1; },
     apex: [
       { id: 'sniper', name: 'Sniper', desc: 'Long Shot adds +300% at range.', apply: () => {} },
@@ -377,7 +377,7 @@ export const MUTATIONS = [
     // the Warden (the desc is the universal mechanical line).
     id: 'presence', name: 'Presence', icon: '❍', max: 8, tint: '#c9fbd9', hue: 140,
     desc: 'Creatures within 140px of you take +12% damage from you.',
-    up: '+12% to creatures in range.',
+    up: 'Creatures within 140px take +12% more damage from you.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.presence += 1; },
     apex: [
       { id: 'haze', name: 'Haze', desc: 'Creatures in range are also slowed 10%.', apply: () => {} },
@@ -398,7 +398,7 @@ export const MUTATIONS = [
     // retired (shot speed was unfeelable in an auto-aim game — FE cut).
     id: 'seismic', name: 'Seismic Dash', icon: '∿', max: 8, tint: '#f6d6b6', hue: 28,
     desc: 'Your dash sends a shockwave: creatures within 120px take 1× shot damage and are slowed 35% for 1s.',
-    up: '+8px wave radius, +2% slow.',
+    up: 'Your dash shockwave: +8px radius, +2% slow.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.seismic += 1; },
     apex: [
       { id: 'stomp', name: 'Stomp', desc: 'The wave also stuns creatures for 0.35s.', apply: () => {} },
@@ -411,7 +411,7 @@ export const MUTATIONS = [
     // you hit — the risk build the pool never had.
     id: 'furnace', name: 'Bloodfurnace', icon: '▼', max: 8, tint: '#ffb6b6', hue: 4,
     desc: 'Below half HP: +12% damage per level, scaled by how low you are (full at empty).',
-    up: '+12% furnace power.',
+    up: '+12% more damage below half HP.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.furnace += 1; },
     apex: [
       { id: 'gambit', name: 'Gambit', desc: 'While the furnace is lit (below half HP): kills heal you 4.', apply: () => {} },
@@ -472,7 +472,7 @@ export const MUTATIONS = [
     // Control: the shot as a body-mover.
     id: 'repulse', name: 'Repulsor Rounds', icon: '⊕', max: 8, tint: '#d0c9fb', hue: 260,
     desc: 'Landed shots push creatures back (+60 push per level).',
-    up: '+60 push.',
+    up: 'Landed shots push creatures +60 more.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.knockback += 60; },
     apex: [
       { id: 'bulldoze', name: 'Bulldoze', desc: 'Your push is ×2 against the big ones (husks).', apply: () => {} },
@@ -484,7 +484,7 @@ export const MUTATIONS = [
     // Rhythm: the kill-streak as a damage engine.
     id: 'momentum', name: 'Kill Momentum', icon: '✺', max: 8, tint: '#ffd9c9', hue: 18,
     desc: '+4% damage per live kill-streak stack (max 10; stacks fade 2s after the last kill).',
-    up: 'Each stack hits +4% harder.',
+    up: 'Each kill-streak stack hits +4% harder.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.momentum += 1; },
     apex: [
       { id: 'frenzy', name: 'Frenzy', desc: 'At max stacks: +25% firing rate for 3s.', apply: () => {} },
