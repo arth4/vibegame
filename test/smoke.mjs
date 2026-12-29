@@ -4286,5 +4286,68 @@ function checkState(g) {
   console.log('AA debug report | the run tracker rides the real events, the report block carries the level times / Warden fights / world spans / the surfaced read — all asserted');
 }
 
+// ---------------------------------------------------------------------------
+// BB: the auto-save (b59.113) — the pick log REPLAYS the build into a
+// freshly started game, the route and scalars restore, and a corrupted or
+// stale blob is discarded, never loaded.
+{
+  const { g: g9 } = makeGame();
+  g9.start();
+  // A known build, picked through the REAL pick paths (the log records them).
+  const pick = (id, n) => {
+    const m = MUTATIONS.find((x) => x.id === id);
+    for (let i = 0; i < n; i++) {
+      g9.pendingLevels = 1; g9.levelUpOptions = [m]; g9.mode = 'levelup';
+      g9.chooseMutation(0);
+      if (g9.mode === 'apex') { g9.chooseApex(0); break; } // the 8th pick is the branch
+    }
+  };
+  pick('beam', 8);   // an apexed card: 7 increments + the branch
+  pick('rapid', 2);  // a passive stack
+  pick('split', 1);  // a plain stat pick
+  g9.pendingLevels = 0; g9.mode = 'deepchoice';
+  g9.deepOffer = [DEEP_CARDS.find((c) => c.id === 'simulacrum')];
+  g9.chooseDeep(0);  // the deep: a rule-inversion with its own apply (the echo)
+  assert(g9.picks.length === 12, `BB: the pick log holds every pick (${g9.picks.length})`);
+  // The run's scalars, as a live run that has descended and taken some hits.
+  const p9 = g9.player;
+  g9.depth = 3; g9.theme = 'frost'; g9.worldPath = ['neon', 'candy', 'frost'];
+  g9.score = 1234; g9.time = 300; g9.kills = 40; g9.wardensDown = 2;
+  p9.hp = 37; p9.level = 4;
+  p9.xpNext = Math.floor(CFG.xp.basePerLevel * Math.pow(CFG.xp.growth, p9.level - 1)); // the real level-4 need
+  p9.xp = p9.xpNext - 4; // below the bar, as any live level-4 run is (xp >= xpNext would level up on frame one)
+  const blob = g9.serializeRun();
+  const stamped = { ...blob, build: 'b59.113' }; // main.js stamps the build
+  assert(Game.validateRunSave(stamped, 'b59.113'), 'BB: a valid save passes the shape check');
+  assert(!Game.validateRunSave(blob, 'b59.113'), 'BB: an unstamped blob is discarded');
+  assert(!Game.validateRunSave({ ...stamped, build: 'b59.112' }, 'b59.113'), 'BB: a stale-build blob is discarded (never corrupted)');
+  assert(!Game.validateRunSave({ ...stamped, depth: 99 }, 'b59.113'), 'BB: an out-of-range depth is discarded');
+  assert(!Game.validateRunSave({ ...stamped, picks: 'nope' }, 'b59.113'), 'BB: a wrong-shape picks is discarded');
+  assert(!Game.validateRunSave({ ...stamped, maxHp: 0 }, 'b59.113'), 'BB: a dead pool is discarded');
+  // The round-trip: a FRESH run restored from the blob equals the live one.
+  const { g: g10 } = makeGame();
+  g10.start();
+  g10.restoreRun(stamped);
+  assert(g10.depth === 3 && g10.theme === 'frost' && g10.worldPath.join() === 'neon,candy,frost',
+    'BB: the route restores (depth, theme, worldPath)');
+  assert(g10.score === 1234 && g10.time === 300 && g10.kills === 40 && g10.wardensDown === 2,
+    'BB: the run scalars restore (score/time/kills/wardensDown)');
+  const p10 = g10.player;
+  assert(p10.maxHp === p9.maxHp && p10.hp === 37 && p10.level === 4 && p10.xp === p9.xp && p10.xpNext === p9.xpNext,
+    `BB: the body restores (hp ${p10.hp}/${p10.maxHp}, lv ${p10.level})`);
+  assert(g10.mutCount.beam === 8 && g10.apexChosen.beam === g9.apexChosen.beam,
+    'BB: the apexed card restores at max with its chosen branch');
+  let statsSame = true;
+  for (const k of Object.keys(p9.stats)) if (p10.stats[k] !== p9.stats[k]) { statsSame = false; break; }
+  assert(statsSame, 'BB: every stat the replay produces equals the live run');
+  assert(p10.echo && p10.echo.alive && p10.echo.hp === p9.echo.hp && p10.echo.maxHp === p9.echo.maxHp,
+    'BB: the echo (Simulacrum) restores with its own pool');
+  assert(g10.beaconTint() === g9.beaconTint(), 'BB: the build identity (beacon tint) restores');
+  // The resumed run keeps RUNNING: a frame ticks without throwing.
+  g10.update(1 / 60);
+  assert(g10.mode === 'playing', 'BB: the resumed run is live and playing');
+  console.log('BB run save   | the pick log replays the build, the route restores, stale/corrupt blobs are discarded — all asserted');
+}
+
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
 process.exit(failures === 0 ? 0 : 1);

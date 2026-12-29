@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.112</div>
+      <div class="build-tag">b59.113</div>
     </div>
   </div>
 
@@ -100,7 +100,32 @@ export function createUI(root, game) {
     <h2>PAUSED</h2>
     <p class="lsub">P / Esc to resume &middot; M to mute</p>
     <p class="lsub touch-only">tap anywhere to resume</p>
+    <button id="btn-quit" class="menu-btn quit-btn">QUIT RUN</button>
     <button id="fs-btn-pause" class="fs-btn">&#9974; FULLSCREEN</button>
+    <!-- b59.113 (player): the quit ASK — an in-place second state of the
+         pause overlay (no second overlay: the tap-anywhere-to-resume
+         contract stays one surface). Any tap outside the buttons cancels
+         back to PAUSED; QUIT is the only door that leaves. -->
+    <div id="quit-confirm" class="quit-confirm hidden">
+      <p class="qc-title">LEAVE THE DESCENT?</p>
+      <p class="lsub">progress since the last portal is lost</p>
+      <div class="qc-row">
+        <button id="qc-quit" class="menu-btn danger">QUIT TO MENU</button>
+        <button id="qc-stay" class="menu-btn">STAY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- b59.113 (player): the in-progress descent. PLAY with a save open
+       asks the question the player owns: continue it, delete it and start
+       new — or back, keeping it. Sits over the title like the ledger page
+       (the sim is idle at 'title' behind it). -->
+  <div id="continue-choice" class="overlay hidden">
+    <h2>STILL IN THE DEEP</h2>
+    <p class="lsub" id="cc-sub">a descent is waiting</p>
+    <button id="cc-continue" class="menu-btn primary">CONTINUE</button>
+    <button id="cc-new" class="menu-btn">DELETE &amp; START NEW</button>
+    <button id="cc-back" class="menu-btn">BACK</button>
   </div>
 
   <div id="levelup" class="overlay hidden">
@@ -188,6 +213,8 @@ export function createUI(root, game) {
     goName: q('#go-name'), goConfirm: q('#go-confirm'), goTitleHint: q('#go-titlehint'),
     ceremony: q('#ceremony'), cerL1: q('#cer-l1'), cerL2: q('#cer-l2'), cerTitle: q('#cer-title'), cerContinue: q('#cer-continue'),
     highscores: q('#highscores'), scoresEmpty: q('#scores-empty'), scoreRows: q('#score-rows'),
+    // b59.113: the in-progress descent's choice + the pause's quit ask.
+    continueChoice: q('#continue-choice'), ccSub: q('#cc-sub'), quitConfirm: q('#quit-confirm'),
   };
   // b59.47: the ledger page's open state (it is NOT a game mode — the sim
   // is idle at 'title' behind it; setMode just mirrors the flag).
@@ -195,6 +222,19 @@ export function createUI(root, game) {
   const openScores = () => { scoresOpen = true; el.highscores.classList.remove('hidden'); };
   const closeScores = () => { scoresOpen = false; el.highscores.classList.add('hidden'); };
   const isScoresOpen = () => scoresOpen;
+  // b59.113: the continue choice — the same UI-layer pattern (NOT a game
+  // mode; the sim is idle at 'title' behind it, setMode mirrors the flag).
+  let choiceOpen = false;
+  const openContinueChoice = (depth) => {
+    choiceOpen = true;
+    el.ccSub.textContent = 'a descent is waiting — depth ' + depth;
+  };
+  const closeContinueChoice = () => { choiceOpen = false; };
+  const isContinueOpen = () => choiceOpen;
+  // The quit ask — an IN-PLACE second state of the pause overlay.
+  let quitArmed = false;
+  const armQuit = () => { if (game.mode === 'paused') { quitArmed = true; el.quitConfirm.classList.remove('hidden'); } };
+  const disarmQuit = () => { quitArmed = false; el.quitConfirm.classList.add('hidden'); };
 
   const show = (node, on) => node.classList.toggle('hidden', !on);
   let lastMode = null;
@@ -239,6 +279,9 @@ export function createUI(root, game) {
     show(el.pauseBtn, m === 'playing' || m === 'paused');
     show(el.title, m === 'title');
     show(el.pause, m === 'paused');
+    // b59.113: the quit ask dies with the pause (a resume via P/Esc must
+    // not leave the confirm floating over a live game).
+    if (m !== 'paused') disarmQuit();
     show(el.levelup, m === 'levelup' || m === 'apex'); // the apex branch reuses the EVOLVE frame
     show(el.deepchoice, m === 'deepchoice');
     show(el.gameover, m === 'gameover');
@@ -246,6 +289,8 @@ export function createUI(root, game) {
     // mirror is mode-conditional — a future run-start path with the page
     // open must not be able to paint it over a live game.
     show(el.highscores, m === 'title' && scoresOpen);
+    // b59.113: the continue choice — the same conditional mirror.
+    show(el.continueChoice, m === 'title' && choiceOpen);
     // The hold itself is set synchronously in game.start() (main.js); here
     // we only show the line. Gated on the same static touch check so the
     // line and the hold always agree.
@@ -476,7 +521,13 @@ export function createUI(root, game) {
   // Phone: pause button, and tap-anywhere-to-resume on the pause overlay.
   el.pauseBtn.addEventListener('pointerdown', (e) => e.stopPropagation()); // don't fire the right-half dash zone
   el.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); game.togglePause(); });
-  el.pause.addEventListener('click', () => { if (game.mode === 'paused') game.togglePause(); });
+  el.pause.addEventListener('click', () => {
+    if (game.mode !== 'paused') return;
+    // b59.113: with the quit ask up, a stray tap CANCELS it (back to
+    // PAUSED) — it must not resume the game on a near-miss of QUIT.
+    if (quitArmed) { disarmQuit(); return; }
+    game.togglePause();
+  });
 
   // Fullscreen + AUTO-LANDSCAPE — the phone button (playtest request,
   // re-confirmed R16: "should make it auto landscape on full screen").
@@ -635,5 +686,5 @@ export function createUI(root, game) {
     if (t >= CER.out) finishCeremony();
   }
 
-  return { setMode, updateHud, updateDash, showGameOver, setMuted, updateScores, startCeremony, tick, openScores, closeScores, isScoresOpen };
+  return { setMode, updateHud, updateDash, showGameOver, setMuted, updateScores, startCeremony, tick, openScores, closeScores, isScoresOpen, openContinueChoice, closeContinueChoice, isContinueOpen, armQuit, disarmQuit };
 }

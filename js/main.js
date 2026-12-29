@@ -136,6 +136,22 @@ let lastName = loadJSON(NAME_KEY, '');
 let scoreList = asList(loadJSON(SCORES_KEY, []));
 ui.updateScores(scoreList);
 
+// b59.113 (player): the AUTO-SAVE — the in-progress descent, one guarded
+// localStorage blob (privacy mode drops it silently, like the scores).
+// Written at every 'descend' (your last portal), cleared when the run ends
+// (death OR surfacing — a finished run retires its save). The blob is
+// STAMPED with the build: a future code change discards a shape it no
+// longer understands instead of corrupting a run (QA B2's shape rule).
+const BUILD = 'b59.113';
+const SAVE_KEY = 'deepdimensions.save';
+const loadSave = () => {
+  const v = loadJSON(SAVE_KEY, null);
+  return Game.validateRunSave(v, BUILD) ? v : null;
+};
+const writeSave = (blob) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...blob, build: BUILD })); } catch (e) {} };
+const clearSave = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} runSave = null; };
+let runSave = loadSave();
+
 // b59.41 (device: "as my run ended I tapped the screen… which skipped the
 // end screen"): the end screen is a moment to READ, not a door. It waits
 // out the death (GO_WAIT) and answers to its own button — or ENTER — only
@@ -172,12 +188,16 @@ game.on('gameover', (stats) => {
   pendingRun = { stats, runTitle, owed };
   runCommitted = false;
   ceremonyDone = true;
+  clearSave(); // b59.113: a run that ENDS (died or surfaced) retires its save
   ui.showGameOver(stats, game.best, isNew, { lastName, owed: !!owed });
   overAt = performance.now();
 });
 // Portal acts (R39): depth advances through the portal, not the old 90s
 // tick — the descent is the beat the music bed steps up on.
-game.on('descend', ({ depth, theme }) => { audio.setIntensity(Math.min(1, depth / 8)); audio.setTheme(theme); }); // R55: the bed glides to the new world's key
+game.on('descend', ({ depth, theme }) => {
+  audio.setIntensity(Math.min(1, depth / 8)); audio.setTheme(theme); // R55: the bed glides to the new world's key
+  runSave = game.serializeRun(); writeSave(runSave); // b59.113: the auto-save — your last portal, at every descent
+});
 // (R48: the 'dim' event is gone with the dim state — the setDim bed now
 // belongs to the deep choice alone, driven from game.js.)
 game.on('boss', () => audio.setBoss(true));
@@ -245,7 +265,22 @@ function startGame() {
   if (game.mode !== 'title') return;
   // b59.47: the ledger page is open — its BACK is the only door.
   if (ui.isScoresOpen()) return;
-  game.start(); ui.setMode();
+  // b59.113 (player): an in-progress descent asks the question the player
+  // owns — continue it, or delete it and start new (a third, quiet door:
+  // back, keeping the save).
+  if (runSave) { ui.openContinueChoice(runSave.depth); ui.setMode(); return; }
+  beginRun(null);
+}
+function beginRun(save) {
+  ui.closeContinueChoice();
+  game.start();
+  if (save) {
+    game.restoreRun(save); // the build replays, the route and scalars restore
+    audio.setTheme(game.theme);
+    audio.setIntensity(Math.min(1, game.depth / 8));
+    runSave = save; // the resumed run's save stands until its next descent
+  }
+  ui.setMode();
 }
 
 // b59.47 (player flow): the menu doors. The ledger page is a UI layer
@@ -258,6 +293,30 @@ for (const b of [btnPlay, btnScores, btnBack]) b.addEventListener('pointerdown',
 btnPlay.addEventListener('click', (e) => { e.stopPropagation(); startGame(); });
 btnScores.addEventListener('click', (e) => { e.stopPropagation(); if (game.mode === 'title') ui.openScores(); });
 btnBack.addEventListener('click', (e) => { e.stopPropagation(); ui.closeScores(); });
+// b59.113: the in-progress descent's three doors (over the title, like the
+// ledger page — the sim is idle at 'title' behind it).
+const ccContinue = document.getElementById('cc-continue');
+const ccNew = document.getElementById('cc-new');
+const ccBack = document.getElementById('cc-back');
+for (const b of [ccContinue, ccNew, ccBack]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+ccContinue.addEventListener('click', (e) => { e.stopPropagation(); const s = runSave; runSave = null; beginRun(s); });
+ccNew.addEventListener('click', (e) => { e.stopPropagation(); clearSave(); beginRun(null); });
+ccBack.addEventListener('click', (e) => { e.stopPropagation(); ui.closeContinueChoice(); ui.setMode(); });
+// b59.113: the pause menu's door OUT — QUIT asks, then leaves. The run ends
+// unrecorded; the last portal's save stands.
+const btnQuit = document.getElementById('btn-quit');
+const qcQuit = document.getElementById('qc-quit');
+const qcStay = document.getElementById('qc-stay');
+for (const b of [btnQuit, qcQuit, qcStay]) b.addEventListener('pointerdown', (e) => e.stopPropagation());
+btnQuit.addEventListener('click', (e) => { e.stopPropagation(); ui.armQuit(); });
+qcStay.addEventListener('click', (e) => { e.stopPropagation(); ui.disarmQuit(); });
+qcQuit.addEventListener('click', (e) => {
+  e.stopPropagation();
+  ui.disarmQuit();
+  game.quitRun();
+  audio.setDim(false); audio.setBoss(false); audio.setIntensity(0); // the last run's bed does not haunt the menu
+  ui.setMode();
+});
 // Esc is BACK on PC (the page has no other keys).
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ui.isScoresOpen()) ui.closeScores(); });
 
@@ -272,7 +331,8 @@ function frame(now) {
 
   if (input.pause) game.togglePause();
   if (input.mute) { audio.toggleMute(); ui.setMuted(audio.muted); }
-  if (input.start) startGame();
+  // b59.113: ENTER confirms the continue choice (keyboard parity with the tap).
+  if (input.start) { if (ui.isContinueOpen()) { const s = runSave; runSave = null; beginRun(s); } else startGame(); }
   clearEdges();
 
   game.update(dt);

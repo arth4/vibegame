@@ -180,6 +180,7 @@ export class Game {
     // Light's crossing-burst is gone with the card — the crossing now only
     // ticks, Fever is a while-OVERDRIVE bonus.)
     this.mutCount = {};
+    this.picks = []; // b59.113: the pick LOG (the auto-save replays it to rebuild the build)
     this.lastMut = null; // most recently picked card (tie-break for beaconTint)
     this.enemies = [];
     this.projectiles = [];
@@ -304,6 +305,91 @@ export class Game {
     if (this.mode === 'playing') { this.mode = 'paused'; this.audio.stopMusic(); }
     else if (this.mode === 'paused') { this.mode = 'playing'; this.audio.startMusic(); }
   }
+
+  // b59.113 (player): the AUTO-SAVE — the run's persistent slice, written by
+  // main.js at every 'descend' (your last portal). A resumed run re-enters
+  // the world it descended into, FRESH: the Warden fight is still ahead, and
+  // no in-flight state is stored (projectiles, Warden state machines, glow,
+  // streak — the expensive 80%, deliberately out). The build is not a stat
+  // snapshot — it is the pick LOG replayed, so a card that scales off
+  // another's apply-time state lands exactly as it did in the live run.
+  serializeRun() {
+    const p = this.player;
+    return {
+      v: 1, // format version; main.js stamps the build
+      depth: this.depth,
+      theme: this.theme,
+      worldPath: this.worldPath.slice(),
+      picks: this.picks,
+      lastMut: this.lastMut,
+      score: this.score,
+      time: this.time,
+      kills: this.kills,
+      wardensDown: this.wardensDown,
+      hp: p.hp, maxHp: p.maxHp,
+      level: p.level, xp: p.xp, xpNext: p.xpNext,
+      echo: p.echo && p.echo.alive ? { hp: p.echo.hp, maxHp: p.echo.maxHp } : null,
+    };
+  }
+
+  // The shape check (QA B2 precedent: shape the loads, not just the parse).
+  // `build` is the writing build's stamp — a future code change discards a
+  // shape it no longer understands instead of corrupting a run.
+  static validateRunSave(v, build) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+    if (v.build !== build || v.v !== 1) return false;
+    if (!Number.isInteger(v.depth) || v.depth < 1 || v.depth > 21) return false;
+    if (typeof v.theme !== 'string' || !v.theme) return false;
+    if (!Array.isArray(v.worldPath) || !Array.isArray(v.picks)) return false;
+    if (!Number.isFinite(v.score) || !Number.isFinite(v.time) || !Number.isFinite(v.kills)) return false;
+    if (!Number.isFinite(v.hp) || !Number.isFinite(v.maxHp) || v.maxHp <= 0) return false;
+    for (const pk of v.picks) {
+      if (!pk || typeof pk !== 'object' || typeof pk.id !== 'string' || !pk.t) return false;
+      if (pk.t === 'a' && typeof pk.apex !== 'string') return false;
+    }
+    return true;
+  }
+
+  // Restore into a FRESHLY STARTED game (main.js: start(), then this).
+  restoreRun(s) {
+    for (const pk of s.picks) {
+      if (pk.t === 'm') {
+        const m = MUTATIONS.find((c) => c.id === pk.id);
+        if (m) applyMutation(this, m);
+      } else if (pk.t === 'a') {
+        const m = MUTATIONS.find((c) => c.id === pk.id);
+        const a = m && m.apex.find((x) => x.id === pk.apex);
+        if (m && a) { this.apexChosen[m.id] = a.id; a.apply(this); this.mutCount[m.id] = m.max; }
+      } else if (pk.t === 'd') {
+        const c = DEEP_CARDS.find((x) => x.id === pk.id);
+        if (c) { c.apply(this); this.mutCount[c.id] = 1; }
+      }
+    }
+    if (s.lastMut) this.lastMut = s.lastMut;
+    this.depth = s.depth;
+    this.theme = s.theme;
+    this.worldPath = s.worldPath.slice();
+    this.recomputeScale();
+    this.score = s.score;
+    this.time = s.time;
+    this.kills = s.kills;
+    this.wardensDown = s.wardensDown || 0;
+    const p = this.player;
+    p.maxHp = s.maxHp; p.hp = Math.min(s.hp, s.maxHp);
+    p.level = s.level || 1; p.xp = s.xp || 0; p.xpNext = s.xpNext || p.xpNext;
+    if (s.echo && p.echo && p.echo.alive) { p.echo.hp = s.echo.hp; p.echo.maxHp = s.echo.maxHp; }
+  }
+
+  // b59.113 (player): the pause menu's door OUT — a mid-run quit. The run
+  // ends UNRECORDED (no score commit, no name): quitting is not dying. The
+  // last portal's save stands — it was written at the descent.
+  quitRun() {
+    if (this.mode !== 'paused') return;
+    this.audio.stopMusic();
+    this.reset();
+    this.mode = 'title';
+  }
+
   // Zone tutorial (touch): a fresh run starts HELD — the world is frozen under
   // the MOVE/DASH hint line until the player's first touch releases it.
   setHeld(on) { this.held = !!on; }
@@ -2501,6 +2587,7 @@ export class Game {
       return;
     }
     applyMutation(this, m);
+    this.picks.push({ t: 'm', id: m.id }); // b59.113: the auto-save's replay log
     this.pendingLevels--;
     if (this.pendingLevels > 0) {
       this.levelUpOptions = rollOptions(this);
@@ -2525,6 +2612,7 @@ export class Game {
     this.apexChosen[m.id] = a.id;
     this.lastMut = m.id;
     a.apply(this);
+    this.picks.push({ t: 'a', id: m.id, apex: a.id }); // b59.113: the auto-save's replay log
     this.audio.play('upgrade');
     this.pendingLevels--;
     this.apexCard = null;
@@ -2550,6 +2638,7 @@ export class Game {
       c.apply(this);
       this.mutCount[c.id] = 1; // beacon floor + build identity (not in the 20-card pool)
       this.deepChosen = c.id;
+      this.picks.push({ t: 'd', id: c.id }); // b59.113: the auto-save's replay log
       this.audio.play('upgrade');
     } else {
       this.deepChosen = 'declined';

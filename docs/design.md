@@ -73,6 +73,26 @@ skill still matters (kiting, saving the dash, baiting packs).
      until the wait is up, then pulses; ENTER works, also after the wait.
      Tap-anywhere no longer means "retry" — it only starts a run from the
      title.
+8. **The auto-save — your last portal** (b59.113, player): every descent
+   writes the run's persistent slice to one `localStorage` blob
+   (`deepdimensions.save`, stamped with the build number): the route
+   (depth, theme, worldPath), the **pick log** (every card pick in the
+   order it was made — the build is a REPLAYED history, not a stat
+   snapshot, so a card that scales off another's apply-time state lands
+   exactly as it did in the live run), the body's scalars (HP, level,
+   XP), the run's scalars (score, time, kills, Warden kills), and the
+   echo's pool (with Simulacrum). In-flight state is deliberately NOT
+   stored — projectiles, Warden state machines, glow, streak: a resumed
+   run re-enters the world it descended into FRESH, the Warden fight
+   still ahead, and the resume cost is exactly "what you earned since
+   the last portal." The menu asks, on the player's terms: with a save
+   present, PLAY presents **CONTINUE / DELETE &amp; START NEW / BACK**
+   (ENTER confirms the continue); the pause menu carries **QUIT RUN**,
+   which asks ("progress since the last portal is lost") before taking
+   the player to the menu — quitting is not dying (the run is not
+   recorded), and the last portal's save stands. A run that ENDS (death
+   or surfacing) retires its save; a version-mismatched or corrupted
+   blob is discarded, never loaded (QA B2's shape rule).
 
 ## Systems
 - **Player**: HP, move, dash (i-frames + cooldown), auto-weapon, magnet, Presence's proximity field (b59.44 — creatures in range take +12%/level from you; the flat-regen lane is gone with Slow Mending, the rejected pair's healing was the death of it).

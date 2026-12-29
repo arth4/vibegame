@@ -215,6 +215,26 @@ body.touch #pause-btn { display: flex; }
 #title, #highscores {
   background: radial-gradient(ellipse at 50% 32%, #0b0e1e 0%, #05060f 62%, #020308 100%);
 }
+/* b59.113: the in-progress descent's page — the same opaque deep surface
+   as the menu and the ledger (it sits over the title; the menu must not
+   bleed through it, b59.60's ruling applied). */
+#continue-choice {
+  background: radial-gradient(ellipse at 50% 32%, #0b0e1e 0%, #05060f 62%, #020308 100%);
+}
+/* The pause's quit ask: an IN-PLACE second state — a darker veil over the
+   PAUSED surface (one overlay, one tap contract; the buttons keep their
+   own stacking on top of the veil). */
+.quit-confirm {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: calc(12px * var(--us, 1)); text-align: center;
+  background: rgba(2,3,8,0.88); padding: calc(24px * var(--us, 1));
+}
+.qc-title { margin: 0; font-size: max(15px, calc(26px * var(--us, 1))); letter-spacing: 0.18em; font-weight: 800; color: var(--ink); }
+.qc-row { display: flex; flex-direction: column; gap: calc(12px * var(--us, 1)); margin-top: calc(8px * var(--us, 1)); }
+.quit-btn { margin-top: calc(10px * var(--us, 1)); }
+.menu-btn.danger { color: #ff8080; border-color: rgba(255,82,82,0.5); background: rgba(255,82,82,0.05); }
+.menu-btn.danger:hover { border-color: #ff5252; }
 
 /* R46 lockup: DEEP (big, the old GLOWWORM treatment) over DIMENSIONS
    (wide-tracked subline). Two lines fit the 360px band at every --us. */
