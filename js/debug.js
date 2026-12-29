@@ -11,9 +11,11 @@
 //     Node-importable, smoke-pinned (case AA).
 //   createDebugPanel(root, game, tracker) — DOM: the control grid INSIDE
 //     the PAUSED overlay (b59.107: "put it in the pause menu") — resume,
-//     +levels, next/set world, spawn/kill Warden, mark-all-seen, fill
-//     glow/hp, die/surface — a bright DEBUG badge on the title screen, and
-//     the copyable RUN REPORT on the end screen. Built only when ?debug.
+//     +levels, DEPTH (the difficulty number) and WORLD (a lateral real
+//     descent) as two UNCOUPLED axes (b59.109), spawn/kill Warden,
+//     mark-all-seen, fill glow/hp, die/surface — a bright DEBUG badge on
+//     the title screen, and the copyable RUN REPORT on the end screen.
+//     Built only when ?debug.
 //
 // Every timestamp is game.time (RUN seconds — pauses don't count), which
 // is what balance analysis wants: "how long did the d7 fight take at
@@ -133,8 +135,18 @@ export function createDebugPanel(root, game, tracker) {
   // The corner panel is cut (no duplicate).
   const panel = document.createElement('div');
   panel.className = 'dbg-panel';
-  const depthOpts = CFG.themes.active
-    .map((t, i) => `<option value="${i + 1}">${i + 1} · ${CFG.themes.names[t]}</option>`)
+  // b59.109 (player): depth and world are UNCOUPLED — the old DEPTH jump
+  // walked N random descents to reach the number, yoking "how deep" to
+  // "which random worlds I passed through". In gameplay they're separate
+  // axes (depth = the difficulty counter, world = the gate's choice), so
+  // the controls are now orthogonal: DEPTH sets the number (world
+  // untouched), WORLD walks a real descent to the chosen world (depth
+  // restored — it lands where you aimed, in either order).
+  const depthNumOpts = CFG.themes.active
+    .map((_, i) => `<option value="${i + 1}">${i + 1}</option>`)
+    .join('');
+  const worldOpts = CFG.themes.active
+    .map((t, i) => `<option value="${t}">${i + 1} · ${CFG.themes.names[t]}</option>`)
     .join('');
   panel.innerHTML = `
     <div class="dbg-title">DEBUG</div>
@@ -142,8 +154,8 @@ export function createDebugPanel(root, game, tracker) {
       <button data-op="resume">RESUME</button>
       <button data-op="lv1">+1 LV</button>
       <button data-op="lv5">+5 LV</button>
-      <button data-op="next">NEXT WORLD</button>
-      <select data-op="depth" title="jump to depth (real descents)"><option value="">DEPTH…</option>${depthOpts}</select>
+      <select data-op="depth" title="set the depth number (the difficulty dial — the world is untouched)"><option value="">DEPTH…</option>${depthNumOpts}</select>
+      <select data-op="world" title="walk to this world (a real descent — depth stays where it was)"><option value="">WORLD…</option>${worldOpts}</select>
       <button data-op="spawn">SPAWN WARDEN</button>
       <button data-op="kill">KILL WARDEN</button>
       <button data-op="seen" title="mark every world seen — the next Warden death opens the finale gate">ALL SEEN</button>
@@ -197,7 +209,6 @@ export function createDebugPanel(root, game, tracker) {
     resume: () => game.togglePause(),
     lv1: () => { game.pendingLevels += 1; },
     lv5: () => { game.pendingLevels += 5; },
-    next: () => { if (!game.portals.length) game.descendPortal({ theme: game.pickTheme(game.theme) }); },
     spawn: () => {
       // The heartbeat's own door: on the next update tick the director
       // crosses CFG.depth.every and spawns the Warden through its real
@@ -226,13 +237,28 @@ export function createDebugPanel(root, game, tracker) {
     if (e.target.tagName === 'BUTTON') ops[e.target.dataset.op] && ops[e.target.dataset.op]();
   });
   panel.addEventListener('click', (e) => e.stopPropagation());
+  // DEPTH: the difficulty dial. The number directly — no descents, no
+  // world change. The Warden (and the swarm) read game.depth, so a
+  // depth-16 dial + SPAWN WARDEN is a depth-16 Warden wherever you are.
   panel.querySelector('[data-op="depth"]').addEventListener('change', (e) => {
     const target = Number(e.target.value);
     e.target.value = '';
-    if (!target || game.portals.length) return;
-    // Real descents until the depth is reached — the route line in the
-    // report shows exactly which worlds the jump walked through.
-    while (game.depth < target && !game.portals.length) game.descendPortal({ theme: game.pickTheme(game.theme) });
+    if (!target) return;
+    game.depth = target;
+    game.recomputeScale();
+  });
+  // WORLD: walk a REAL descent to the chosen world (worldPath, the
+  // director re-key, the music, the floor — all the real handoff), then
+  // put the depth back: a lateral move. The world is yours, the depth
+  // stays where it was — the two axes never drag each other.
+  panel.querySelector('[data-op="world"]').addEventListener('change', (e) => {
+    const theme = e.target.value;
+    e.target.value = '';
+    if (!theme || game.portals.length) return; // the fork stands: the gate is the world choice
+    const prevDepth = game.depth;
+    game.descendPortal({ theme });
+    game.depth = prevDepth;
+    game.recomputeScale();
   });
 
   // No show/hide of its own: the panel rides the PAUSED overlay, which
