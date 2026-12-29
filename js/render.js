@@ -413,8 +413,9 @@ const SKINS = {
   // R42 — the SOLID-OBJECT batch (player directive: not everything is a
   // glowy blob). material:'object' routes the swarm mobs to
   // drawObjectSwarm (fill + edge + flat shade, no halo), swaps the Warden's
-  // body art (drawObjectWarden — the arch rings + hazard code stay
-  // universal), and takes the solid pickup branch in the motes loop.
+  // body art (drawObjectWarden — the hazard code stays universal; the
+  // archetype aura rings were cut in b59.87), and takes the solid pickup
+  // branch in the motes loop.
   // Design call: the PLAYER KEEPS ITS GLOW — "you are the only light in a
   // solid world" is what makes the solid places read as dark and physical.
   // Identity triad: candy = THE GUMMY (the CANDY swarm, THE PEPPERMINT);
@@ -5264,7 +5265,8 @@ export class Renderer {
 
     // B42: solid-object worlds — the object IS the read (no halo). Swarm
     // mobs are fully owned by the object branch; the Warden only swaps its
-    // body art (arch rings + hazard code are universal).
+    // body art (the hazard code is universal; the archetype aura rings were
+    // cut in b59.87).
     if (this.skin.material === 'object' && e.kind !== 'warden') {
       // R42 fold (QA F3): the early return used to skip the hit-flash and
       // HP bar. Solid hit reaction instead of a glow blob: a scale pop on
@@ -5277,8 +5279,9 @@ export class Renderer {
 
     // R42 fold (player: "the warden looks like a blob of light"): no
     // universal 3.4× halo in object worlds — the SOLID body (white-hot at
-    // telegraph) + the red arch ring + the red telegraph line carry the
-    // danger read. Glow worlds keep the halo exactly as before.
+    // telegraph) + the red telegraph line carry the danger read (the
+    // archetype aura ring was cut in b59.87). Glow worlds keep the halo
+    // exactly as before.
     if (!(this.skin.material === 'object')) {
       // R56 device fold (user: "ember/frost/abyss enemies all look the same —
       // that glowy-blob look"): the universal 3.1× halo was so large it
@@ -5486,8 +5489,9 @@ export class Renderer {
           // R42: the object Warden (THE PEPPERMINT / THE PULSAR / THE
           // CORRUPT CORE, and R43's directional THE GREAT WHITE / HORNET /
           // GORGON / SPOON) — solid body art; the universal red hazard code
-          // below (arch rings, telegraph line, charge, shockwave) is
-          // untouched. ang = the facing (toward the player).
+          // below (telegraph line, charge, shockwave) is untouched (the
+          // archetype aura rings were cut in b59.87). ang = the facing
+          // (toward the player).
           const wAng = Math.atan2(this.game.player.y - e.y, this.game.player.x - e.x);
           // b59.28 (FE act): the Peppermint SPINS UP while its spiral throws
           // (the disc is the swirl's clock, visible on the body).
@@ -5536,22 +5540,12 @@ export class Renderer {
           ctx.globalAlpha = 1;
           this.glow(x, y, r * 1.2, (skW && skW.spore) || '#ff8a8a', 0.9 * ph); // its own spore color, not the player's cream
         }
-        // Archetype tells: same red silhouette, identity read from the aura.
-        if (e.arch >= 2) { // A2: a dark-red ring a touch beyond the spikes (static)
-          ctx.strokeStyle = withAlpha((skW && skW.ring) || '#7a1f1f', 0.85 * ph);
-          ctx.lineWidth = Math.max(1, 3 * S);
-          ctx.beginPath(); ctx.arc(x, y, r * 1.7 * S, 0, TAU); ctx.stroke();
-        }
-        if (e.arch >= 3) { // A3: that plus a slow-rotating dashed void ring
-          ctx.save();
-          ctx.globalAlpha = ph;
-          ctx.setLineDash([Math.max(4, 7 * S), Math.max(5, 9 * S)]); // 7px dash is 2.3px at 1/3 scale — too fine to read as dashed on a phone
-          ctx.lineDashOffset = -this.bgTime * 30 * S;
-          ctx.strokeStyle = (skW && skW.void) || '#2a0f14';
-          ctx.lineWidth = Math.max(1.5, 2.5 * S); // the dashed ring is A3's only at-a-glance tell vs A2
-          ctx.beginPath(); ctx.arc(x, y, r * 2.05 * S, 0, TAU); ctx.stroke();
-          ctx.restore();
-        }
+        // b59.87 (player: "we don't need those rings"): the A2/A3 archetype
+        // aura rings are CUT. The rings were a depth-tier tell (d4-6 / d7+),
+        // but at phone scale they were another circle in a frame already full
+        // of circles (AC pantry Q4: "the eye has to sort six kinds of disc"),
+        // and the Warden's silhouette now stands on its own. e.arch still
+        // drives the verb pool (entities.js) — only the drawn aura is gone.
         // b59.28 (FE act): THE GEODE RAISES THE FACET WARD — six facets ring
         // the gem in the world's own crystal light (the enemy channel: the
         // shield is the gem's light, not a hazard). Bright and intact while

@@ -28,10 +28,24 @@
 <body>
 <canvas id="game"></canvas>
 <div id="tag"></div>
+<script>
+// Dev harness: surface any boot error in the corner tag (a blank frame is
+// otherwise indistinguishable from a dark world). A classic script so it
+// catches the module's own load failure.
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
 <script type="module">
 import { Game } from '../js/game.js';
 import { Renderer } from '../js/render.js';
 import { makeEnemy } from '../js/entities.js';
+import { depthScale } from '../js/director.js';
 import { CFG } from '../js/config.js';
 
 const params = new URLSearchParams(location.search);
@@ -39,24 +53,34 @@ const theme = params.get('theme') || 'pantry';
 const depth = parseInt(params.get('depth') || '6', 10);
 
 // Mock audio + input: the sim is driven, nothing is heard or touched.
-const audio = {
-  play() {}, unlock() {}, setTheme() {}, setIntensity() {}, setBoss() {},
-  setDim() {}, toggleMute() {}, muted: true, setMuted() {},
-};
+// A Proxy no-op — every method the Game calls (startMusic, setBall, …)
+// is a silent no-op; new ones don't break the harness.
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
 const input = { pause: false, mute: false, start: false, move: null, dash: false };
 
 const canvas = document.getElementById('game');
 const game = new Game({ audio, input });
 const renderer = new Renderer(canvas, game);
+renderer.resize(); // sizes the canvas to the window (without it the
+// renderer draws at PC defaults and every actor lands off-canvas)
+// Headless window size is not trustworthy (it reported 504×748 for a
+// 390×844 request), so pin the EXACT user phone viewport: 390×844,
+// vs = 390/1080 ≈ 0.361 — the scale the AC must judge.
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
 game.holdOnStart = false;
 game.start();
-game.toTitle?.(); // (no-op if absent)
 if (game.mode !== 'playing') game.start();
 game.theme = theme;
 game.depth = depth;
-game.depthScale = game.depthScaleFor ? game.depthScaleFor(depth) : game.depthScale;
+// the real depth scaling for the staged world (the director's own table)
+game.depthScale = depthScale(depth);
 game.openArena();
-game.on?.('gameover', () => {});
 
 const p = game.player;
 const px = p.x, py = p.y;
@@ -64,37 +88,61 @@ game.arena.x = px; game.arena.y = py;
 
 // Stage the roster: the four non-boss kinds on a loose arc, the Warden
 // mid-room on the far side, the player home. Positions only — every body
-// is the real spawn (real hitbox, scale, colour).
+// carries the director's real spawn math (depthScale + the world's tune
+// scale on radius/speed), so the frame is the true phone-scale scene.
 const keep = new Set();
+const tsc = ((CFG.themes.worlds[theme] || {}).tune || {}).scale || 1;
 function stage(kind, ang, r, opts = {}) {
-  const e = makeEnemy(kind, px + Math.cos(ang) * r, py + Math.sin(ang) * r, 1);
+  const e = makeEnemy(kind, px + Math.cos(ang) * r, py + Math.sin(ang) * r, game.depthScale.hp);
+  const c = CFG.creatures[kind];
+  e.speed = c.speed * game.depthScale.speed;
+  e.dmg = c.dmg * game.depthScale.dmg;
+  if (tsc !== 1) { e.radius *= tsc; e.hp *= tsc; e.maxHp *= tsc; e.speed /= tsc; }
+  e.hp = e.maxHp = 1e6; // pinned actors survive the player's autofire
+  e.stageX = e.x; e.stageY = e.y;
   Object.assign(e, opts);
   game.enemies.push(e);
   keep.add(e);
   return e;
 }
 for (const e of game.enemies) if (!keep.has(e)) e.dead = true;
+const warden = stage('warden', Math.PI, 330, {
+  arch: Math.min(3, Math.ceil(depth / 3)),
+  state: 'chase', stateT: 5, cds: {}, phase: 0,
+});
+const roster = { warden };
 const kinds = ['mote', 'dart', 'spitter', 'husk'];
-const warden = stage('warden', Math.PI, 330, { state: 'chase', stateT: 5, cds: {} });
-warden.x = px + Math.cos(Math.PI) * 330; warden.y = py + Math.sin(Math.PI) * 330;
 kinds.forEach((k, i) => {
   const a = -Math.PI / 2 + (i - 1.5) * 0.55; // a fan across the lower room
-  stage(k, a, 200 + (i % 2) * 70);
+  roster[k] = stage(k, a, 200 + (i % 2) * 70);
 });
-// A pickup on the floor (legibility of the want-channel against the ground)
-stage('sugarCube', Math.PI / 2, 150, { boss: false });
+const diag = params.get('diag') === '1';
 
 document.getElementById('tag').textContent = `roster: ${theme} d${depth}`;
 
 let frames = 0;
 function loop() {
+  try {
   // Keep the roster: cull the director's ambient spawns, hold the player.
   for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
   p.x = px; p.y = py; p.vx = 0; p.vy = 0;
   game.update(1 / 60);
+  // A STAGED frame, not a fight: pin every kept actor to its stage spot
+  // and hold the Warden in a clean chase (no verb, no lunge).
+  for (const e of keep) { e.x = e.stageX; e.y = e.stageY; }
+  warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
+  if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
   renderer.draw(1 / 60);
   frames++;
-  if (frames < 240) requestAnimationFrame(loop); // ~4s: the ground scrolls in, the Warden's entrance plays
+  const scr = (e) => `${Math.round((e.x - p.x) * renderer.vs + VW / 2)},${Math.round((e.y - p.y) * renderer.vs + VH / 2)}`;
+  document.getElementById('tag').textContent = diag
+    ? `f${frames} ${game.mode} keep=${keep.size} vs=${renderer.vs.toFixed(3)} | p=${VW / 2},${VH / 2} | ` +
+      Object.entries(roster).map(([n, e]) => `${n} ${scr(e)}`).join(' ')
+    : `roster: ${theme} d${depth}`;
+  if (frames < 240) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
 }
 requestAnimationFrame(loop);
 </script>
