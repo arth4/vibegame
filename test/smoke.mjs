@@ -3348,7 +3348,7 @@ function checkState(g) {
   const SIG = {
     neon: ['unravel', 0], ember: ['sunsets', 0], frost: ['stillness', 0],
     abyss: ['cloak', 1], inkwell: ['bleed', 1], candy: ['pinball', 1],
-    garden: ['nest', 2], myth: ['gaze', 2], pantry: ['cooking', 1],
+    garden: ['nest', 2], myth: ['gaze', 2], pantry: ['fork', 1],
     numbers: ['chalk', 2], desert: ['whip', 1], microbe: ['carrier', 2],
   };
   for (const [world, [verb, ph]] of Object.entries(SIG)) {
@@ -3633,27 +3633,70 @@ function checkState(g) {
     assert(Math.abs(p.vx) < 5 && Math.abs(p.vy) < 5, 'X: gaze — rooted: the feet are stone (the dash is the break)');
   }
 
-  // --- pantry: THE COOKING — the inflating bubble, the shot pops it ----
+  // --- pantry: THE FORK — the cutlery answers; the lane is locked at the read
   g.theme = 'pantry';
+  g.arena = { x: px, y: py, r: 900, t: 0 };
   {
     gx();
-    const ck = CFG.warden.acts.cooking;
+    const fk = CFG.warden.acts.fork;
+    assert(fk.mark === 0.9 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3,
+      'X: fork — the dials (0.9s tell, 220px/s sweep, 3-shot stop, 1.3× tine)');
+    assert(Math.abs(CFG.warden.cooldowns.fork - 8.0) < 1e-9, 'X: fork — the 8.0s heartbeat (the phase-1 signature)');
+    // the real dispatch: the signature-lead takes the ready fork at phase 1
     const w = boss(px + 300, py, 1);
-    w.state = 'cooking'; w.stateT = ck.inflate;
-    w.bubble = { x: px + 320, y: py, r: ck.r0, t: 0, popped: false };
+    w.state = 'chase'; w.stateT = 0; w.cds = {};
     step();
-    assert(w.bubble.r > ck.r0, `X: cooking — the bubble INFLATES (the grow is the clock, ${w.bubble.r.toFixed(0)}px)`);
-    w.bubble.popped = true; // what a landed shot does
+    assert(w.state === 'forkGlint' && w.forkA, `X: fork — the pantry Warden LEADS with the fork (state ${w.state})`);
+    const f = w.forkA;
+    assert(Math.abs(Math.hypot(f.x0 - px, f.y0 - py) - 900) < 1, 'X: fork — the glint sits ON the rim (the kitchen side surfaces)');
+    assert(Math.abs(f.len - (Math.hypot(p.x - f.x0, p.y - f.y0) + 940)) < 2, 'X: fork — the lane runs through the player and OUT the far rim');
+    w.stateT = 0.01;
+    step();
+    assert(w.state === 'forkSlide', `X: fork — the glint resolves into the sweep (${w.state})`);
+    const d0 = w.forkT;
+    for (let i = 0; i < 30; i++) step();
+    assert(Math.abs(w.forkT - (d0 + 30 * fk.speed / 60)) < 1.5, `X: fork — it travels the lane at ${fk.speed}px/s`);
+    assert(Math.hypot(w.forkX - (f.x0 + f.dx * w.forkT), w.forkY - (f.y0 + f.dy * w.forkT)) < 1e-6, 'X: fork — the body rides the locked lane');
+    // the tines: one hit per slide, 1.3×
+    p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0;
+    p.x = w.forkX + f.dx * 30; p.y = w.forkY + f.dy * 30; // stand in the path
     const hp0 = p.hp;
-    step();
-    assert(w.state === 'chase' && w.bubble === null && p.hp === hp0, 'X: cooking — a spent bullet pops it early: the threat is cancelled, nothing is owed');
-    // full = a wide splash at its full reach
-    w.state = 'cooking'; w.stateT = 0.01;
-    w.bubble = { x: px, y: py, r: ck.r1, t: ck.inflate, popped: false }; // full size, on the player
-    p.invuln = 0; p.hurtChain = 0;
+    let guard = 0;
+    while (!w.forkHit && guard++ < 90) step();
+    assert(w.forkHit && Math.abs((hp0 - p.hp) - w.dmg * fk.dmgMul) < 1, `X: fork — the tines land once (1.3× = ${(hp0 - p.hp).toFixed(1)})`);
     const hp1 = p.hp;
+    p.x = w.forkX + f.dx * 200; p.y = w.forkY + f.dy * 200; // step off the lane
+    for (let i = 0; i < 30; i++) step();
+    assert(p.hp === hp1, 'X: fork — one tine hit per slide (the pass is one threat)');
+    // the whiff: scrape at the far rim, the groove is laid, it withdraws
+    w.forkT = w.forkA.len - 2; // just short of the far rim
+    let guard2 = 0;
+    while (w.state !== 'forkScrape' && guard2++ < 30) step();
+    assert(!!w.forkGroove && Math.abs(w.forkGroove.life - fk.grooveLife) < 0.2, 'X: fork — the whiff scrapes: the groove is laid on the lane it traveled');
+    let guard3 = 0;
+    while (w.state !== 'forkRetract' && guard3++ < 40) step();
+    assert(w.state === 'forkRetract', 'X: fork — after the scrape it withdraws out the entry rim');
+    w.forkT = 2; // fast-forward the return trip
+    let guard4 = 0;
+    while (w.state !== 'chase' && guard4++ < 30) step();
+    assert(w.state === 'chase' && w.forkA === null, 'X: fork — withdrawn: the lane is clear, the fight resumes');
+    assert(!!w.forkGroove, 'X: fork — the groove outlives the fork (it fades on its own clock)');
+    // the counter: three shots stop it dead mid-sweep
+    gx();
+    const w2 = boss(px + 300, py, 1);
+    w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
+    step(); // the real dispatch: glint + the lane
+    w2.stateT = 0.01;
     step();
-    assert(Math.abs((hp1 - p.hp) - w.dmg * ck.dmgMul) < 1, `X: cooking — let it finish and it bursts wide (${(hp1 - p.hp).toFixed(1)})`);
+    assert(w2.state === 'forkSlide' && w2.forkA, `X: fork — the sweep runs (state ${w2.state})`);
+    w2.forkT = 300; // mid-lane
+    const proj = () => ({ x: w2.forkX, y: w2.forkY, radius: 4, dead: false });
+    g.forkShotStrike(proj(), w2);
+    assert(w2.forkHits === 1 && w2.state === 'forkSlide', 'X: fork — one shot: a clink, the sweep goes on');
+    g.forkShotStrike(proj(), w2);
+    g.forkShotStrike(proj(), w2);
+    assert(w2.forkHits === 3 && w2.state === 'forkScrape' && !!w2.forkGroove, 'X: fork — three stop it dead: it scrapes at its stop and lays the groove');
+    g.arena = null;
   }
 
   // --- numbers: THE CHALK CIRCLE — one precise circle, the math is exact
@@ -3740,7 +3783,7 @@ function checkState(g) {
   }
 
   checkState(g);
-  console.log('X world signatures | every Warden owns a NAMED move (12 worlds, 12 shapes) that LEADS the fight by cooldown — all told, all dodgeable, three of them shootable (the nest, the bubble, the marked cell)');
+  console.log('X world signatures | every Warden owns a NAMED move (12 worlds, 12 shapes) that LEADS the fight by cooldown — all told, all dodgeable, three of them shootable (the nest, the fork, the marked cell)');
 }
 
 // --- Y: b59.41 — the device build: the Warden HP table + the tighter

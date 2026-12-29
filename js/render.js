@@ -5956,22 +5956,64 @@ export class Renderer {
         ctx.beginPath(); ctx.arc(bx2, by2, bb.ringR * S, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (e.bubble) {
-        // THE COOKING — the inflating bubble (the grow is the clock):
-        // a glossy sphere that wobbles as it nears full.
-        const ck = CFG.warden.acts.cooking;
-        const u = Math.min(1, e.bubble.t / ck.inflate); // 0→1 to full
-        const bx = sx(e.bubble.x), by = sy(e.bubble.y);
-        const br = e.bubble.r * S * (1 + 0.04 * Math.sin(this.bgTime * (4 + 8 * u)) * u);
-        ctx.fillStyle = withAlpha('#ffd9a0', (0.10 + 0.10 * u) * ph);
-        ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fill();
-        ctx.strokeStyle = withAlpha(u > 0.85 ? '#ffffff' : '#ffd9a0', (0.5 + 0.4 * u) * ph);
-        ctx.lineWidth = Math.max(1, (2 + 1.5 * u) * S);
-        ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.stroke();
-        // the gloss: a small highlight off-centre (a bubble, not a ball)
-        ctx.strokeStyle = withAlpha('#ffffff', 0.55 * ph);
-        ctx.lineWidth = Math.max(1, 2 * S);
-        ctx.beginPath(); ctx.arc(bx - br * 0.3, by - br * 0.35, br * 0.4, -2.4, -1.2); ctx.stroke();
+      if (e.state === 'forkGlint' && e.forkA) {
+        // b59.85: THE FORK's tell — a glint at the entry rim + a scratch
+        // line showing the exact lane. The universal red, dashed — the
+        // seam's own grammar: the hazard is written on the floor before
+        // anything moves. The glint is where the steel will surface.
+        const f = e.forkA;
+        const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * 12);
+        ctx.strokeStyle = withAlpha('#ff5040', (0.5 + 0.3 * pulse) * ph);
+        ctx.lineWidth = Math.max(1.5, 3 * S);
+        ctx.setLineDash([16 * S, 12 * S]);
+        ctx.beginPath();
+        ctx.moveTo(sx(f.x0), sy(f.y0));
+        ctx.lineTo(sx(f.x0 + f.dx * f.len), sy(f.y0 + f.dy * f.len));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const gr = (5 + 5 * pulse) * S;
+        ctx.fillStyle = withAlpha('#ffffff', (0.5 + 0.4 * pulse) * ph);
+        ctx.beginPath(); ctx.arc(sx(f.x0), sy(f.y0), Math.max(1, gr), 0, TAU); ctx.fill();
+        ctx.fillStyle = withAlpha('#cdd6de', 0.6 * ph);
+        ctx.beginPath(); ctx.arc(sx(f.x0), sy(f.y0), Math.max(1, gr * 0.45), 0, TAU); ctx.fill();
+      }
+      if ((e.state === 'forkSlide' || e.state === 'forkRetract' || e.state === 'forkScrape') && e.forkA) {
+        // b59.85: THE FORK — a giant steel fork, tines-first (handle-first
+        // while it withdraws). Flat fill + hard edge, the pantry's object
+        // grammar: the steel is the FORM (a fork looks like a fork), the
+        // red-hot tine tips are the HAZARD channel (universal red).
+        const f = e.forkA;
+        const ang = Math.atan2(f.dy, f.dx) + (e.state === 'forkRetract' ? Math.PI : 0);
+        ctx.save(); ctx.translate(sx(e.forkX), sy(e.forkY)); ctx.rotate(ang);
+        const L = 260 * S, W = 14 * S; // a long object — the table's biggest tool
+        // the handle (the rounded end is the "kitchen" end)
+        const hdl = roundedRectPts(-L * 0.5, 0, L * 0.68, W, W * 0.5);
+        fillPoly(ctx, hdl, '#cdd6de'); strokePoly(ctx, hdl, Math.max(1, 2 * S), '#2a3038');
+        // the head: a trapezoid flaring out of the handle
+        const head = [[L * 0.18, -W * 0.6], [L * 0.30, -W * 1.25], [L * 0.30, W * 1.25], [L * 0.18, W * 0.6]];
+        fillPoly(ctx, head, '#cdd6de'); strokePoly(ctx, head, Math.max(1, 2 * S), '#2a3038');
+        // the four tines, with red-hot tips (the hazard)
+        for (let i = 0; i < 4; i++) {
+          const ty = (i - 1.5) * W * 0.72;
+          const tine = [[L * 0.30, ty - W * 0.16], [L * 0.5, ty - W * 0.16], [L * 0.5, ty + W * 0.16], [L * 0.30, ty + W * 0.16]];
+          fillPoly(ctx, tine, '#cdd6de'); strokePoly(ctx, tine, Math.max(0.75, 1.4 * S), '#2a3038');
+          const tip = [[L * 0.44, ty - W * 0.16], [L * 0.5, ty - W * 0.16], [L * 0.5, ty + W * 0.16], [L * 0.44, ty + W * 0.16]];
+          fillPoly(ctx, tip, withAlpha('#ff5040', 0.9 * ph));
+        }
+        ctx.restore();
+      }
+      if (e.forkGroove) {
+        // b59.85: the crumb-scraped groove — a dark band along the lane
+        // the fork traveled (scraped down to the bare wood under the
+        // cloth), fading on its own clock. The whiff's consequence: even
+        // a perfect dodge marks the floor.
+        const gv = e.forkGroove;
+        const a = Math.max(0, Math.min(1, gv.life / CFG.warden.acts.fork.grooveLife)) * 0.45 * ph;
+        ctx.strokeStyle = withAlpha('#160b04', a);
+        ctx.lineWidth = Math.max(2, 12 * S);
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sx(gv.x0), sy(gv.y0)); ctx.lineTo(sx(gv.x1), sy(gv.y1)); ctx.stroke();
+        ctx.lineCap = 'butt';
       }
       if (e.chalkR > 0 && (e.state === 'chalkMark' || e.state === 'chalkShrink')) {
         // THE CHALK CIRCLE — one precise chalk circle on your position,

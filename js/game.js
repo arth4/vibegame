@@ -1363,17 +1363,35 @@ export class Game {
     }
   }
 
+  // b59.85 (pantry): THE FORK — a shot strikes the sliding fork: the
+  // bullet is spent, a clink; THREE stop it dead mid-sweep (it scrapes
+  // at its stop, lays the groove, and withdraws out the entry rim).
+  // Exported-shape method so the smoke pins the counter without
+  // constructing a live projectile.
+  forkShotStrike(proj, e) {
+    const fk = CFG.warden.acts.fork;
+    const f = e.forkA;
+    if (Math.hypot(proj.x - e.forkX, proj.y - e.forkY) > 130) return;
+    proj.dead = true; // the shot is spent on the steel
+    e.forkHits++;
+    this.audio.play('forkHit');
+    if (e.forkHits >= fk.shots) {
+      e.forkStopped = true;
+      e.state = 'forkScrape'; e.stateT = 0.5;
+      e.forkGroove = { x0: f.x0, y0: f.y0, x1: e.forkX, y1: e.forkY, life: fk.grooveLife };
+      this.audio.play('forkClatter');
+      this.addShake(8);
+    }
+  }
   projectileCollide(p) {
     const pl = this.player;
-    // b59.38 (pantry): THE COOKING — a shot POPS the bubble early: the
-    // threat is cancelled for a spent bullet (the counter is the tool).
+    // b59.85 (pantry): THE FORK — the shoot-counter, now a real choice:
+    // the fork crosses the room on the Warden's side (roughly on the
+    // player's autofire line), so wasting bullets on it is a decision.
     for (const e of this.enemies) {
-      if (e.dead || !e.boss || !e.bubble) continue;
-      const b = e.bubble;
-      if (dist(p.x, p.y, b.x, b.y) < b.r + p.radius) {
-        b.popped = true;
-        p.dead = true; // the shot is spent on the pop
-        this.audio.play('shatter'); // the bubble's glass
+      if (e.dead || !e.boss || e.state !== 'forkSlide' || !e.forkA) continue;
+      if (Math.hypot(p.x - e.forkX, p.y - e.forkY) < 130) {
+        this.forkShotStrike(p, e);
         break;
       }
     }

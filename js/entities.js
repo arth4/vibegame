@@ -765,15 +765,27 @@ function updateWarden(e, game, dt, ang) {
           e.gazeX = p.x; e.gazeY = p.y; // b59.46: the locked POINT (where the player was) — the marker is drawn here, and the line runs to it
           game.audio.play('shockwaveTelegraph');
         }
-        else if (k === 'cooking') {
-          // THE COOKING — a bubble inflates on where the player
-          // WAS: let it finish and it bursts wide (1.4×); shoot it
-          // to pop it early (a spent bullet cancels the threat).
-          const ck = CFG.warden.acts.cooking;
-          e.state = 'cooking';
-          e.stateT = ck.inflate;
-          e.bubble = { x: p.x, y: p.y, r: ck.r0, t: 0, popped: false };
-          game.audio.play('shockwaveTelegraph');
+        else if (k === 'fork') {
+          // b59.85: THE FORK — the spoon calls in its cutlery partner.
+          // A glint at the entry rim + a scratch line show the lane
+          // (0.9s); then the fork slides in tines-first from the rim.
+          // The lane is LOCKED AT THE READ (the player's position at the
+          // cast) — the threat never touches a moving player's current
+          // position (the cooking's fatal geometry), and the answer is
+          // written on the floor: step off the lane.
+          const fk = CFG.warden.acts.fork;
+          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+          const ai = Math.atan2(ac.y - p.y, ac.x - p.x); // player→centre: the "kitchen" side
+          const x0 = ac.x + Math.cos(ai) * ac.r, y0 = ac.y + Math.sin(ai) * ac.r;
+          const dl = Math.hypot(p.x - x0, p.y - y0) || 1;
+          e.forkA = { x0, y0, dx: (p.x - x0) / dl, dy: (p.y - y0) / dl, len: dl + ac.r + 40 };
+          e.forkT = 0;           // distance traveled along the lane
+          e.forkX = x0; e.forkY = y0;
+          e.forkHits = 0; e.forkHit = false; e.forkStopped = false;
+          e.forkGroove = null;
+          e.state = 'forkGlint';
+          e.stateT = fk.mark;
+          game.audio.play('forkTing');
         }
         else if (k === 'chalk') {
           // THE CHALK CIRCLE — one precise circle locks on your
@@ -1800,36 +1812,59 @@ function updateWarden(e, game, dt, ang) {
     return;
   }
 
-  if (e.state === 'cooking') {
-    // THE COOKING — the bubble INFLATES (the grow is the clock: it is
-    // visibly getting close to full). A shot pops it early (game.js
-    // sets b.popped — the threat is cancelled for a spent bullet).
-    // Full = a wide splash at its full reach.
-    const ck = CFG.warden.acts.cooking;
-    moveToward(e, p, e.speed * 0.4 * rest, dt);
-    const b = e.bubble;
-    if (b) {
-      if (b.popped) {
-        spawnParticle(game, b.x, b.y, '#ffd9a0', 8, 90, 0.4);
-        e.bubble = null;
-        e.state = 'chase';
-        e.stateT = restInterval(tempo);
-        return;
-      }
-      b.t += dt;
-      b.r = ck.r0 + (ck.r1 - ck.r0) * Math.min(1, b.t / ck.inflate);
-    }
-    if (e.stateT <= 0 && b) {
-      burst(game, b.x, b.y, '#ffd9a0', 14, 140, 0.5);
-      if (Math.hypot(p.x - b.x, p.y - b.y) < b.r + p.radius && p.invuln <= 0 && !p.dashActive) {
-        game.threatHit(b.x, b.y, e.dmg * ck.dmgMul, null, true, 'cooking');
-      }
-      game.addShake(6);
-      e.bubble = null;
-      e.state = 'chase';
-      e.stateT = restInterval(tempo);
+  if (e.state === 'forkGlint') {
+    // b59.85: THE TELL — a glint at the entry rim + a scratch line across
+    // the lane (render.js). The Warden drifts at 0.3×: the table, not the
+    // body, is the verb. The lane is already locked — this 0.9s is the
+    // read window (0.9s × 290 = 261px to step off the line).
+    moveToward(e, p, e.speed * 0.3 * rest, dt);
+    if (e.stateT <= 0) {
+      e.state = 'forkSlide';
+      e.stateT = 999; // runs until the scrape/withdraw below
+      game.audio.play('forkSlide');
     }
     return;
+  }
+  if (e.state === 'forkSlide' || e.state === 'forkRetract') {
+    // b59.85: THE SWEEP — the fork travels the locked lane, tines-first
+    // (retracting handle-first out the entry rim). The Spoon SUPERINTENDS
+    // at 0.4× from its side of the table. One tine hit per slide.
+    const fk = CFG.warden.acts.fork;
+    const f = e.forkA;
+    moveToward(e, p, e.speed * 0.4 * rest, dt);
+    const back = e.state === 'forkRetract';
+    e.forkT += (back ? -1 : 1) * fk.speed * dt;
+    const tt = Math.max(0, Math.min(f.len, e.forkT));
+    e.forkX = f.x0 + f.dx * tt; e.forkY = f.y0 + f.dy * tt;
+    if (!back && !e.forkHit && p.invuln <= 0 && !p.dashActive &&
+        Math.hypot(p.x - e.forkX, p.y - e.forkY) < 42 + p.radius) {
+      e.forkHit = true;
+      game.threatHit(e.forkX, e.forkY, e.dmg * fk.dmgMul, null, true, 'fork');
+    }
+    if (!back) {
+      if (e.forkT >= f.len) { // whiff: scrape at the far rim, then withdraw
+        e.state = 'forkScrape'; e.stateT = 0.5;
+        e.forkGroove = { x0: f.x0, y0: f.y0, x1: e.forkX, y1: e.forkY, life: fk.grooveLife };
+        game.audio.play('forkClatter');
+        game.addShake(6);
+      }
+    } else if (e.forkT <= 0) { // withdrawn out the entry rim — the lane is clear
+      e.state = 'chase'; e.stateT = restInterval(tempo);
+      e.forkA = null; e.forkX = 0; e.forkY = 0;
+    }
+    return;
+  }
+  if (e.state === 'forkScrape') {
+    // b59.85: the scrape — the fork digs in at the far rim (0.5s), the
+    // groove is laid, then it withdraws out the rim it came from.
+    if (e.stateT <= 0) { e.state = 'forkRetract'; e.stateT = 999; }
+    return;
+  }
+  if (e.forkGroove) {
+    // b59.85: the crumb-scraped groove fades on its own clock (a cosmetic
+    // scar — the whiff's consequence: even a perfect dodge marks the floor).
+    e.forkGroove.life -= dt;
+    if (e.forkGroove.life <= 0) e.forkGroove = null;
   }
 
   if (e.state === 'chalkMark') {

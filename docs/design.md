@@ -253,9 +253,9 @@ skill still matters (kiting, saving the dash, baiting packs).
      growing edge).
    - candy PINBALL (p1) — three gumdrop balls ricochet off the arena
      wall for 3.5s (answer: weave the traffic).
-   - pantry COOKING (p1) — a bubble inflates 30-85px over 2.6s on where
-     you were; a spent bullet POPS it; full = wide 1.4× splash (answer:
-     shoot it early or leave).
+   - pantry FORK (p1) — a glint at the arena rim + a scratch line show
+     the lane (0.9s); a giant steel fork slides in tines-first from the
+     rim at 220px/s; three shots stop it dead; whiff = a scraped groove (answer: step off the lane, or spend the bullets).
    - desert WHIP (p1) — a 120° crescent (r200) around the boss's OWN
      body, 0.5s windup aimed at you, one 180° swing (answer: the ONLY
      verb that punishes being NEAR — stay away when the tail rises).

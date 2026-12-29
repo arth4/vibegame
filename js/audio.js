@@ -472,6 +472,40 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.5, gain: 0.2, type: 'highpass', f0: 2500, q: 0.8 });
           this._tone({ t, type: 'sine', f0: 2400, f1: 420, dur: 0.7, gain: 0.08, attack: 0.004 });
           break;
+        // b59.85 (pantry): THE FORK — four steel sounds for the cutlery.
+        case 'forkTing': {
+          // the glint: a high metal ping (the steel surfacing at the rim) —
+          // a struck-chime partial pair, fast decay, no warmth (this is
+          // COLD steel, not the Warden's body).
+          this._tone({ t, type: 'sine', f0: 2350, f1: 2280, dur: 0.55, gain: 0.13, attack: 0.003 });
+          this._tone({ t, type: 'sine', f0: 3520, f1: 3400, dur: 0.4, gain: 0.05, attack: 0.003 });
+          this._noiseHit({ t, dur: 0.06, gain: 0.06, type: 'highpass', f0: 4000, q: 1 });
+          break;
+        }
+        case 'forkSlide': {
+          // the sweep: a long metallic rasp across the table (band-passed
+          // grit) under a low struck-steel ring — the sound of a big cold
+          // object sliding.
+          this._noiseHit({ t, dur: 0.9, gain: 0.1, type: 'bandpass', f0: 900, f1: 500, q: 1.2 });
+          this._tone({ t, type: 'triangle', f0: 310, f1: 240, dur: 0.9, gain: 0.07, attack: 0.01 });
+          break;
+        }
+        case 'forkHit': {
+          // a shot on the steel: a bright clink (the bullet is spent).
+          this._noiseHit({ t, dur: 0.12, gain: 0.12, type: 'highpass', f0: 3200, q: 1 });
+          this._tone({ t, type: 'sine', f0: 2900, f1: 2400, dur: 0.25, gain: 0.1, attack: 0.002 });
+          break;
+        }
+        case 'forkClatter': {
+          // the stop: the fork Digs in — a low struck-steel thud + a
+          // two-note metallic clatter (it's heavy; this should land in the
+          // chest on a phone speaker).
+          this._tone({ t, type: 'sine', f0: 160, f1: 90, dur: 0.4, gain: 0.22, attack: 0.005 });
+          this._tone({ t: t + 0.06, type: 'triangle', f0: 520, f1: 300, dur: 0.35, gain: 0.09, attack: 0.004 });
+          this._tone({ t: t + 0.16, type: 'triangle', f0: 660, f1: 380, dur: 0.3, gain: 0.06, attack: 0.004 });
+          this._noiseHit({ t, dur: 0.3, gain: 0.08, type: 'lowpass', f0: 700, f1: 200 });
+          break;
+        }
         // (b59.28: the 'parry' cue is retired with the card — Slipstream
         // rides the 'dash' hit; a speed card that needs no own sound.)
         // (R48: the blind Warden's 'search'/'searchNear' cues are gone with
