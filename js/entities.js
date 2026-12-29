@@ -1190,7 +1190,14 @@ function updateWarden(e, game, dt, ang) {
     // expanding ground ring. The ring itself is a single game field, ticked in
     // game.updateShockwave — only one boss exists at a time.
     if (e.stateT <= 0) {
-      game.shockwave = { x: e.x, y: e.y, r: 0, max: CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+      // b59.69 (player: "half the original speed but scale it up so it always
+      // reached the edge of the area no matter where it starts"): the sweep is
+      // sized to the FAR RIM — dist(origin→centre) + arena.r — so the whole
+      // room is the zone and "be outside the ring" is never an answer. The
+      // ring (230) is slower than the walk (290): run until the wall ends
+      // your options, then dash over the line.
+      const a = game.arena;
+      game.shockwave = { x: e.x, y: e.y, r: 0, max: a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';
@@ -1316,7 +1323,10 @@ function updateWarden(e, game, dt, ang) {
       // verb's look and budget, one-shot) is the DELIVERY; the crack at
       // the locked point is the VERB.
       e.x = e.stompX; e.y = e.stompY;
-      game.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+      // b59.69: the delivery ring is the same sweep — sized to the far rim
+      // from the locked stomp point (one ring identity).
+      const a = game.arena;
+      game.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: a ? Math.hypot(e.stompX - a.x, e.stompY - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
       game.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag);
       game.addShake(24); // the campaign's biggest (the boss-kill hitstop shake is 18)
       game.audio.play('stompImpact');

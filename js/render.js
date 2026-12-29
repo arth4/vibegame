@@ -5990,16 +5990,21 @@ export class Renderer {
         ctx.lineWidth = Math.max(1, 2.5 * S);
         ctx.stroke();
       }
-        // A2+ shockwave telegraph: the final-radius zone, charging as stateT winds down.
+        // A2+ shockwave telegraph: the FULL SWEEP zone, charging as stateT
+        // winds down. b59.69 (player): the sweep is sized to the far rim, so
+        // the telegraph shows the whole room it will cross — the size IS the
+        // read (the answer is the dash, not the radius).
         if (e.state === 'shockwave') {
           const swT = 1 - Math.max(0, e.stateT) / CFG.warden.shockwave.telegraph;
+          const a = this.game.arena;
+          const swR = (a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius) * S;
           // A faint filled disc sells "the GROUND is the zone" (the charge telegraph
           // is a line; this is an area). Floors raised over the depth-6+ green tint.
           ctx.fillStyle = withAlpha('#ff5252', (0.04 + 0.10 * swT) * ph);
-          ctx.beginPath(); ctx.arc(x, y, CFG.warden.shockwave.radius * S, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(x, y, swR, 0, TAU); ctx.fill();
           ctx.strokeStyle = withAlpha('#ff5252', (0.18 + 0.32 * swT) * ph);
           ctx.lineWidth = Math.max(1, 5 * S);
-          ctx.beginPath(); ctx.arc(x, y, CFG.warden.shockwave.radius * S, 0, TAU); ctx.stroke();
+          ctx.beginPath(); ctx.arc(x, y, swR, 0, TAU); ctx.stroke();
         }
         // R59.20 (FE): the Tempest's STRIKE — the locked channel. A random
         // angle through the player's LAST position (the ring marks where

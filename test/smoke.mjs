@@ -374,17 +374,30 @@ function checkState(g) {
   let guard = 0;
   while (!g.shockwave && guard++ < 10) g.update(dt);
   assert(!!g.shockwave, 'E: the shockwave fires (game.shockwave set)');
+  // b59.69 (player: "scale it up so it always reached the edge of the area
+  // no matter where it starts"): the sweep is sized to the FAR RIM.
+  const ar = g.arena;
+  assert(ar && Math.abs(g.shockwave.max - (Math.hypot(g.shockwave.x - ar.x, g.shockwave.y - ar.y) + ar.r)) < 1,
+    `E: the sweep is sized to the far rim (max ${g.shockwave.max.toFixed(0)} = dist-to-centre + arena.r — it always reaches the edge of the room)`);
   // The player stands 120px out: the ring's hit band (r ± 26) crosses them.
   const expect = CFG.warden.shockwave.dmg * g.depthScale.dmg;
   // Kill the boss mid-ring: the wave is a world hazard and must survive its caster.
   if (g.shockwave) g.damageEnemy(w, 1e9);
   assert(!!g.shockwave, 'E: a fired ring survives its boss dying');
   const hp0 = p.hp;
+  // b59.69: the sweep crosses the WHOLE room now (it is 5s+ of live sim), so
+  // the test runs live only to the CROSSING — the ring (230 px/s) passes the
+  // player 120px out in ~0.5s — and asserts the exact number there.
   let frames = 0;
-  while (g.shockwave && frames++ < 120) g.update(dt);
-  assert(g.shockwave === null, `E: the ring expires after r > max (${frames} frames)`);
+  while (g.shockwave && (hp0 - p.hp) < expect - 0.1 && frames++ < 120) g.update(dt);
   // depthScale is depth-only now (b59.41) — the tolerance just guards rounding
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
+  // The expiry is pure math (r > max): fast-forward the sweep to its far-rim
+  // edge instead of live-running the room-cross (the boss is dead — the
+  // refill would walk into the exact-number assert above).
+  g.shockwave.r = g.shockwave.max - 1;
+  g.update(dt);
+  assert(g.shockwave === null, 'E: the ring expires after r > max — the sweep ends at the far rim');
   // b59.27 (player, device): the 1→2 cliff — the batch steps 1→2→3→4
   // (was 1→3→4), so the descent can at most DOUBLE the batch, never
   // triple it. b59.30 (player, device): the per-level rate step is
@@ -2755,14 +2768,21 @@ function checkState(g) {
     // has fully expanded — the ring only EXISTS after the impact frame.
     // depthScale drifts with run time, so the budget is snapshotted on
     // the frame the ring first exists (the ring applies it near-then).
+    // b59.69: the sweep now crosses the WHOLE room (max = far rim), so it no
+    // longer expires inside the old 200-frame budget — the block ends when
+    // the crossing has LANDED (the one-shot), and the still-sweeping ring is
+    // parked (the next case is a fresh game). Ending on expiry here would
+    // leave the landed Warden chasing the test player into a contact hit
+    // and corrupt the exact-budget assert.
     guard = 0; let scaleAtImpact = null;
     while (guard++ < 200) {
       g.update(1 / 60);
       if (scaleAtImpact === null && g.shockwave) scaleAtImpact = g.depthScale.dmg;
-      if (w3.state !== 'stompLift' && g.shockwave === null) break;
+      if (scaleAtImpact !== null && (hpRing - p.hp) >= CFG.warden.shockwave.dmg * scaleAtImpact - 0.05) break; // the crossing has landed
     }
     const ringDmg = CFG.warden.shockwave.dmg * scaleAtImpact;
-    assert(Math.abs((hpRing - p.hp) - ringDmg) < 0.05, `S: the delivery ring is one-shot at shock's budget (${(hpRing - p.hp).toFixed(2)} vs ${ringDmg.toFixed(2)})`);
+    assert(scaleAtImpact !== null && Math.abs((hpRing - p.hp) - ringDmg) < 0.05, `S: the delivery ring is one-shot at shock's budget (${(hpRing - p.hp).toFixed(2)} vs ${ringDmg.toFixed(2)})`);
+    g.shockwave = null; // the sweep keeps running — park it, the block is done
     // 4. the Warden is immune to its own crack — the floor answers to
     //    the Foundry (it stands on its own fracture the whole aftermath)
     for (const e of g.enemies) e.dead = true;
@@ -2978,11 +2998,13 @@ function checkState(g) {
   const A = Math.hypot(gt.viewW, gt.viewH) / (2 * gt.viewScale); // the cell half-side (game.js uses the same)
   // the device asks, pinned: a hard 50 cap and a tighter, dearer Warden.
   assert(CFG.spawn.maxConcurrent === 50, `V: the spawn cap is the device's 50 (${CFG.spawn.maxConcurrent})`);
-  // b59.68 (player: the shockwave's answer is DASHING over it — a high-level
-  // move): the bite drops a clean 0.7× and the ring slows, but the ring
-  // must still outrun the walk (dashing stays the close-range answer).
-  assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg === 14 && CFG.warden.shockwave.speed > CFG.player.speed,
-    `V: the Warden's threat dial (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg} @ ${CFG.warden.shockwave.speed} — the ring outruns the walk, so the dash is the answer)`);
+  // b59.68 → b59.69 (player: the shockwave's answer is DASHING over it — a
+  // high-level move): the bite is a clean 0.7×, the ring runs at HALF the
+  // original speed (460 → 230) — SLOWER than the walk (290), so you run
+  // until the arena wall ends your options, then the dash is the answer
+  // (the sweep is sized to the far rim in entities.js, pinned in Case E).
+  assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg === 14 && CFG.warden.shockwave.speed === 230 && CFG.warden.shockwave.speed < CFG.player.speed,
+    `V: the Warden's threat dial (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg} @ ${CFG.warden.shockwave.speed} — half the original speed, under the walk: the wall, not your feet, ends the run)`);
   // the WHOLE difficulty curve is a pure depth ladder (b59.36 player:
   // "remove the minutes term, just go off depth" — applied to HP only at
   // the time; b59.41 extends the call to ALL dials). Time can't buy enemy

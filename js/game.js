@@ -1964,7 +1964,10 @@ export class Game {
         // care. The mass still lands (the delivery ring, the biggest
         // shake), but the crack seals immediately: no author is left to
         // keep it hot. Free spectacle, no free hazard.
-        this.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+        // b59.69: the delivery ring is the same sweep — sized to the far rim
+        // from the locked stomp point (one ring identity).
+        const a = this.arena;
+        this.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: a ? Math.hypot(e.stompX - a.x, e.stompY - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
         this.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, true);
         this.addShake(24);
         this.audio.play('stompImpact');
