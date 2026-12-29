@@ -2227,10 +2227,10 @@ export function updateMote(m, game, dt) {
     // b59.41 Sap: the mote is also MEND — the light you walk to is the
     // light that knits you (the lifesteal rework: heal off the light, not
     // off the damage). A tiny green tick marks the heal when it lands.
-    // b59.42: a mote mends by its WORTH — the single-mote economy means one
-    // big mote carries what the old spray's N motes carried, so the heal
-    // scales with the value (Sap's per-kill total is unchanged by the fold).
-    const mh = game.moteHealValue() * m.value;
+    // b59.93 (player: "the hp for mote mutation was supposed to be per
+    // mote irrespective of its value"): the b59.42 ×worth scale is CUT —
+    // every mote mends for the same flat amount, whatever it carries.
+    const mh = game.moteHealValue();
     // b59.51 (player): the body that EATS is the body that MENDS — the
     // echo's light knits the echo (dE is Infinity when the echo is down).
     const hb = (ec && dE < dP) ? ec : p;

@@ -4094,8 +4094,9 @@ function checkState(g) {
     const hp3 = p.hp;
     step();
     assert(Math.abs((p.hp - hp3) - 6) < 0.5, `Y: sap/blood debt — below half HP, the mote mends double (${(p.hp - hp3).toFixed(1)} HP)`);
-    // b59.42: a mote mends by its WORTH — one big mote carries what the old
-    // spray's N motes carried, so the heal scales with the value.
+    // b59.93 (player: "per mote irrespective of its value"): the b59.42
+    // ×worth scale is CUT — an 8-worth mote mends for the SAME flat amount
+    // as a 1-worth mote.
     delete g.apexChosen['leech'];
     p.stats.moteHeal = 3;
     p.hp = 500;
@@ -4103,7 +4104,7 @@ function checkState(g) {
     g.motes.push(makeMote(p.x, p.y, 8));
     const hp4 = p.hp;
     step();
-    assert(Math.abs((p.hp - hp4) - 24) < 0.5, `Y: sap/worth — three levels × an 8-worth mote mend ${(p.hp - hp4).toFixed(1)} HP (the per-kill total survives the single-mote fold)`);
+    assert(Math.abs((p.hp - hp4) - 3) < 0.5, `Y: sap/flat — three levels mend ${(p.hp - hp4).toFixed(1)} HP per mote, value-independent (an 8-worth mote is not worth 8× the heal)`);
   }
 
   // --- b59.42: ONE mote per kill, carrying the full worth ---------------
