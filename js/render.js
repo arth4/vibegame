@@ -5395,8 +5395,18 @@ export class Renderer {
       // A per-skin `enemyGlow` (default 1.0) tightens the non-Warden bloom so
       // the world's FORM reads — ember angular, frost crystalline, abyss
       // smooth/tendril. The Warden keeps 3.4×: it must stay the loudest thing.
+      // b59.118 (device: "all the wardens have a huge red glow now? even
+      // from the first depth" — the halo has run since the FIRST commit as
+      // the "loudest thing" hierarchy, but with the phase-shift screen
+      // flash gone (b59.117) and the b59.116 fights longer, the STATIC
+      // full-volume halo now reads as permanent red furniture): the halo
+      // now LOUDERS with the fight — the current full 3.4×/0.95 is
+      // phase 3 only, ramping per phase; phase 0 is a whisper (the
+      // telegraph + red tells still carry the frame-1 read — the halo was
+      // never the cue, the volume is the escalation).
       const eg = this.skin.enemyGlow ?? 1;
-      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * ph * fadeK);
+      const haloK = e.kind === 'warden' ? [0.15, 0.45, 0.75, 1][e.phase || 0] ?? 1 : 1;
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * haloK * ph * fadeK);
     }
 
     switch (e.kind) {
