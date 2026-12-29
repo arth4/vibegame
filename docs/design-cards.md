@@ -98,17 +98,19 @@ The other expansion actives (Executioner, Ablative Plating, Knowledge Hoard,
 Glow Capacitor, Repulsor Rounds, Kill Momentum) are unchanged — see the git
 history of this file for the original ten-card draft.
 
-### The deep (b59.31 player: recurring; b59.32: grown to TEN)
+### The deep (b59.31 player: recurring; b59.116: the descent gates; b59.32: grown to TEN)
 
 **The mechanic changed with it.** R37's deep was once per run at the 5th
-Warden kill. b59.31 (player): the offer returns at **every 4th Warden kill**
-(4, 8, 12… — the 4, not the 5, against FE's P1 that a normal run never met
-the 5th), drawing **three of the not-yet-held cards + decline**. Owned cards
-leave the pool; with ten cards, the three offers of a long run (4/8/12) show
-nine of the ten — the set keeps a secret, and the deep falls silent only
-when all ten are held (effectively never). The deep is the run's slow
-meta-curve.
-`CFG.deep.offerEvery: 4`; the offer is `game.deepOffer` (3 cards), decline is
+Warden kill. b59.31 (player): the offer returned at **every 4th Warden
+kill** (4, 8, 12… — the 4, not the 5, against FE's P1 that a normal run
+never met the 5th). b59.116 (player: "move the deep offerings back to just
+at 5, 10 and 15"): the offer now speaks on **descending into depth 5, 10
+and 15** — three fixed, predictable gates (`CFG.deep.offerDepths`;
+`offerEvery` retired). Either way it draws **three of the not-yet-held cards
++ decline**. Owned cards leave the pool; the three gates of a long run show
+nine of the eleven — the set keeps a secret, and the deep falls silent only
+when all eleven are held. The deep is the run's slow
+meta-curve. The offer is `game.deepOffer` (3 cards), decline is
 the index past the end.
 
 - **Wadded Shot ❂** (`crown`, b59.112 — replaces Nova Crown, which replaced
@@ -238,9 +240,10 @@ the index past the end.
   routine level-up chime.
 - The deep's eleven cards were never in the level-up pool and keep their max-1
   rule-inversion identity (they are the only rule-inversions left — the pool's
-  old max-1s are max-10 now). b59.31 (player): the offer recurs at every 4th
-  Warden kill, three of the not-yet-held cards + decline; b59.32 added the
-  tenth (Simulacrum); b59.33 the eleventh (Afterstep).
+  old max-1s are max-10 now). b59.31 (player): the offer recurred at every
+  4th Warden kill; b59.116 (player): it speaks at the descent gates —
+  depths 5 / 10 / 15 — three of the not-yet-held cards + decline; b59.32
+  added the tenth (Simulacrum); b59.33 the eleventh (Afterstep).
 
 ## Part 3 — FE/QA convergence (b59.31)
 

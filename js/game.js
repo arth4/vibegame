@@ -144,8 +144,9 @@ export class Game {
     this.levelRing = -1; // seconds since level-up flash; <0 = inactive
     this.calmT = 0;      // seconds of no normal spawns after a Warden clear
     this.wardenWarn = 0; // s until the next Warden (0 = none imminent) — the pre-warning herald
-    // The deep's moment (R37, b59.31 recurring): every 4th Warden kill
-    // offers three of the not-yet-held deep cards. The offer queues behind
+    // The deep's moment (R37; b59.116: the descent gates): descending into
+    // depth 5 / 10 / 15 offers three of the not-yet-held deep cards. The
+    // offer queues behind
     // any pending level-ups, then takes a 0.7s breath of dark before it speaks.
     this.wardensDown = 0;
     this.deepQueued = false;
@@ -1226,6 +1227,29 @@ export class Game {
     this.flash(0.3, this.depthColor());
     this.addShake(12);
     this.audio.play('descent');
+    // b59.116 (player): THE DEEP'S MOMENT at the descent gates — descending
+    // into depth 5 / 10 / 15 queues the offer (three not-yet-held deep
+    // cards). The b59.31 rules carry over: owned cards leave the pool, the
+    // offer speaks after the pending level-ups settle (deepFadeT), and the
+    // finale (every world already seen) is the deep's LAST WORD — no offer
+    // interrupts the campaign's last exhale.
+    if (CFG.deep.offerDepths.includes(this.depth) && !this.deepQueued) {
+      const unseenLeft = CFG.themes.active.filter((t) => !this.worldPath.includes(t)).length;
+      if (unseenLeft > 0) {
+        const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
+        if (unheld.length > 0) {
+          // QA b59.31 BUG 1: the hand-rolled loop called rand() with no
+          // args — NaN index, a no-op swap — so the offer was DETERMINISTIC
+          // (same three cards every run) and, with 8+ deep cards held,
+          // slice(0,3) carried undefined slots into the UI (render crash).
+          // util.shuffle is the correct Fisher-Yates.
+          shuffle(unheld);
+          this.deepOffer = unheld.slice(0, 3);
+          this.deepQueued = true;
+          this.deepFadeT = 0.7;
+        }
+      }
+    }
     this.emit('descend', { depth: this.depth, theme: this.theme, from });
   }
 
@@ -1580,7 +1604,7 @@ export class Game {
       sw.hit = true;
       // b59.32: the ring's impact point (on the circle, toward you) chooses the body.
       const a = angleTo(sw.x, sw.y, pl.x, pl.y);
-      this.threatHit(sw.x + Math.cos(a) * sw.r, sw.y + Math.sin(a) * sw.r, CFG.warden.shockwave.dmg * this.depthScale.dmg, null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier
+      this.threatHit(sw.x + Math.cos(a) * sw.r, sw.y + Math.sin(a) * sw.r, CFG.warden.shockwave.dmg * this.depthScale.dmg * (sw.dmgMul || 1), null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier × the enrage multiplier (b59.116: the ring bites harder once the fight drags)
     }
     if (sw.r > sw.max) this.shockwave = null;
   }
@@ -1978,7 +2002,10 @@ export class Game {
           e.phase = want;
           const tiers = CFG.warden.phases.tiers;
           const tier = tiers[Math.min(want, tiers.length - 1)];
-          e.dmg = e.baseDmg * tier.dmg;
+          // b59.116: the tier rescale steps off the BASE — and carries the
+          // enrage multiplier (e.enrageMul) through, so a phase shift after
+          // the 80s mark can't wash the Warden's stepped-up damage.
+          e.dmg = e.baseDmg * tier.dmg * (e.enrageMul || 1);
           e.speed = e.baseSpeed * tier.speed;
           e.restT = tier.rest; // FE b59.19: tapered per tier (0.9 / 0.75 / 0.6)
           this.hitstop = Math.max(this.hitstop, 0.1);
@@ -2219,32 +2246,12 @@ export class Game {
           }
         }
       }
-      // The deep's moment (R37, b59.31 recurring): EVERY 4th Warden KILL
-      // (4, 8, 12… — count kills, not spawns) queues an offer: three of
-      // the not-yet-held deep cards. Owned cards leave the pool; when all
-      // ten are held the deep falls silent. Speaks after the breath.
+      // b59.116 (player: "move the deep offerings back to just at 5, 10
+      // and 15"): the offer moved OFF the kill-beat (b59.31's every-4th
+      // Warden kill) to the descent gates — it queues in descendPortal on
+      // the way into depths 5 / 10 / 15. wardensDown still counts (the run
+      // record and the auto-save both carry it).
       this.wardensDown++;
-      if (this.wardensDown % CFG.deep.offerEvery === 0 && !this.deepQueued) {
-        // b59.103 FE: the finale Warden (every world already seen) is the
-        // deep's LAST WORD — no offer interrupts the campaign's last
-        // exhale (the picked card would be discarded seconds later at the
-        // gate).
-        const unseenLeft = CFG.themes.active.filter((t) => !this.worldPath.includes(t)).length;
-        if (unseenLeft > 0) {
-          const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
-          if (unheld.length > 0) {
-            // QA b59.31 BUG 1: the hand-rolled loop called rand() with no
-            // args — NaN index, a no-op swap — so the offer was DETERMINISTIC
-            // (same three cards every run) and, with 8+ deep cards held,
-            // slice(0,3) carried undefined slots into the UI (render crash).
-            // util.shuffle is the correct Fisher-Yates.
-            shuffle(unheld);
-            this.deepOffer = unheld.slice(0, 3);
-            this.deepQueued = true;
-            this.deepFadeT = 0.7;
-          }
-        }
-      }
       this.emit('bossdown', e);
     }
 
@@ -2524,7 +2531,11 @@ export class Game {
     while (p.xp >= p.xpNext && this.pendingLevels < 40) {
       p.xp -= p.xpNext;
       p.level++;
-      p.xpNext = Math.floor(CFG.xp.basePerLevel * Math.pow(CFG.xp.growth, p.level - 1));
+      // b59.116 (player): the increment is FLOORED at minStep (2) — the
+      // pure exponential's early steps (0.6 … 1.9 through L14) snowballed
+      // the build ahead of the Warden HP staircase. Iterative form:
+      // xpNext grows by max(minStep, xpNext × (growth − 1)) each level.
+      p.xpNext = Math.floor(p.xpNext + Math.max(CFG.xp.minStep, p.xpNext * (CFG.xp.growth - 1)));
       this.pendingLevels++;
       // (b59.31's Hoard apexes — Compound / Echo — are cut with the branch,
       // b59.97: Hoard is passive, max 5, no split.)

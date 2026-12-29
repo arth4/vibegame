@@ -203,10 +203,10 @@ function checkState(g) {
   // A TOUGH-skilled player (R37): the bot stands in for "skilled" — it kites
   // on a fixed pattern and can't read Warden telegraphs, so it carries the
   // one thing a real skilled player has instead of positioning: durability.
-  // (The deep speaks at the 4th Warden kill ≈ t=390; the 5th Warden, depth
-  // 6 ≈ 38k hp, is the survival gate: a weak random build stretches the
-  // fight past 90s of contact pressure.) 5/5 trials survive and resolve
-  // the deep at ~380-400s with this.
+  // (b59.116: the deep speaks on the descent INTO DEPTH 5; the d3-d5 Wardens
+  // are ×2/×3/×5 the b59.41 HP — the depth-5 Warden at 125k is the survival
+  // gate: a weak random build stretches the fight long.) 5/5 trials
+  // survive to depth 6 within the cap with this.
   Object.assign(p.stats, { damage: 60, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
   // QA BUG 2 (b59.31): the W5 survival gate flaked ~15% at 600 hp (deaths at
   // wardensDown=4, t≈507-575s — pre-existing, not the deep rework). A skilled
@@ -224,10 +224,9 @@ function checkState(g) {
   });
 
   const dt = 1 / 60;
-  // 11 min cap: the deep speaks at the 4th Warden kill (~t=390) and the 5th
-  // Warden (the survival gate) arrives at t=450; the window absorbs a slow
-  // W5 fight (probe: a weak random build can stretch it well past the 540s
-  // that used to be the end of the run).
+  // 11 min cap: the deep speaks on the descent into depth 5 (b59.116), and
+  // the fatter d3-d5 Wardens stretch the fights — the window absorbs a slow
+  // run (probe: the bot reaches depth 6 with a fight in the bag at ~660s).
   const frames = 660 * 60;
   let t = 0, maxConc = 0, maxBeacon = 0, odFrames = 0;
   const levelTimes = [];
@@ -237,7 +236,7 @@ function checkState(g) {
     t += dt;
     if (g.overdrive) odFrames++;
     if (g.mode === 'levelup') { levelTimes.push(t); pickMutation(g); }
-    // THE DEEP OFFERS (R37, b59.31 recurring): the survival bot DECLINES —
+    // THE DEEP OFFERS (R37; b59.116: the descent gates): the survival bot DECLINES —
     // its loadout is tuned for the plain build, and a blind pick (Crown
     // swaps the weapon, Hard Light cuts the OD uptime) is bot tuning, not a
     // game bug. Pick/decline branches are Case J's job.
@@ -282,12 +281,12 @@ function checkState(g) {
   // OVERDRIVE a good share of the run — kill + mote income outpace the 5/s
   // decay, so the +20% bonus is a lived state, not a ghost.
   assert(odFrames > frames * 0.2, `C: a killing player is often OVERDRIVE (${odFrames}/${frames} frames)`);
-  // b59.41: the gate is SURVIVAL to the deep's moment (4 Warden kills + the
-  // resolved offer below + mode=playing above). The depth-only pacing change
-  // (no time ramp on spawn rate) pushes the 5th Warden to the window edge —
-  // 5/5 trials now reach it in ~640-660s, but that's a device-pressure
+  // b59.116: the gate is SURVIVAL to the deep's moment — descending into
+  // depth 5 (the offer below was resolved) with mode=playing above. The
+  // fatter staircase pushes the descent to the window edge; 5/5 trials
+  // reach it within the cap, but the exact pace is a device-pressure
   // question, not a correctness gate, so we don't pin it.
-  assert(g.wardensDown >= 4, `C: the run reached the deep's moment (wardens down ${g.wardensDown}, fights ${fights.length})`);
+  assert(g.depth >= 5, `C: the run reached the deep's gate (depth ${g.depth}, wardens down ${g.wardensDown})`);
   assert(g.deepChosen === 'declined', `C: the deep offer was answered (bot declines; picks are Case J's) — ${g.deepChosen}`);
 }
 
@@ -1053,7 +1052,7 @@ function checkState(g) {
   console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
 }
 
-// --- J: THE DEEP OFFERS (R37, b59.31 recurring) — every 4th Warden kill ---
+// --- J: THE DEEP OFFERS (R37; b59.116: the descent gates) — depths 5/10/15 ---
 {
   const { g } = makeGame();
   g.start();
@@ -1061,13 +1060,13 @@ function checkState(g) {
   p.maxHp = 1e6; p.hp = 1e6; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const dt = 1 / 60;
 
-  // Trigger: the 4th Warden KILL (not the 3rd, not a spawn) queues the
-  // moment; the kill-stay (0.35s) plays out, then a 0.7s breath, then it speaks.
-  g.wardensDown = 3;
-  const w1 = makeEnemy('warden', p.x + 100, p.y, 1);
-  g.enemies.push(w1);
-  g.damageEnemy(w1, 1e9);
-  assert(g.deepQueued === true, 'J: the 4th Warden kill queues the offer');
+  // b59.116 (player: "move the deep offerings back to just at 5, 10 and
+  // 15"): Trigger — the DESCENT INTO DEPTH 5 (not the kill-beat, not a
+  // spawn, not any other depth) queues the moment; the 0.7s breath plays
+  // out, then it speaks.
+  g.depth = 4; g.worldPath = ['neon', 'ember', 'frost', 'abyss'];
+  g.descendPortal({ theme: 'inkwell', x: p.x, y: p.y });
+  assert(g.depth === 5 && g.deepQueued === true, 'J: descending into depth 5 queues the offer');
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
   // Decline is a real branch (index 3: 3 offered cards + decline).
@@ -1078,36 +1077,31 @@ function checkState(g) {
   assert(g.deepOffer.every((c) => c && c.id), 'J: every offered card is defined');
   g.chooseDeep(3);
   assert(g.deepChosen === 'declined' && g.mode === 'playing', 'J: the decline is a real branch');
-  const w2 = makeEnemy('warden', p.x + 100, p.y, 1);
-  g.enemies.push(w2);
-  g.damageEnemy(w2, 1e9);
-  assert(g.deepQueued === false, 'J: the 5th kill is not a multiple of 4 — no re-offer');
+  // A non-gate descent (into 6) offers nothing — the deep speaks only at 5/10/15.
+  g.descendPortal({ theme: 'candy', x: p.x, y: p.y });
+  assert(g.deepQueued === false, 'J: a non-gate descent (into 6) is no offer');
 
-  // b59.31 recurring: the 8th Warden kill queues the NEXT offer; a taken
-  // card leaves the pool for the 12th. (Separate game: the main 'g' stays
-  // clean for the deterministic card probes below.)
+  // b59.116: the 10th and 15th gates speak again; a taken card leaves the
+  // pool. (Separate game: the main 'g' stays clean for the deterministic
+  // card probes below.)
   {
     const { g: g6 } = makeGame();
     g6.start();
     const p6 = g6.player;
     p6.maxHp = 1e6; p6.hp = 1e6; p6.stats.presence = 0; p6.stats.overload = 0; p6.xpNext = 1e9;
-    g6.wardensDown = 7;
-    const w8 = makeEnemy('warden', p6.x + 100, p6.y, 1);
-    g6.enemies.push(w8);
-    g6.damageEnemy(w8, 1e9);
-    assert(g6.deepQueued === true, 'J: the 8th Warden kill queues the next offer');
+    g6.depth = 9; g6.worldPath = ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'garden', 'storm', 'crystal'];
+    g6.descendPortal({ theme: 'numbers', x: p6.x, y: p6.y });
+    assert(g6.depth === 10 && g6.deepQueued === true, 'J: descending into depth 10 queues the second offer');
     for (let i = 0; i < 120 && g6.mode !== 'deepchoice'; i++) g6.update(dt);
-    assert(g6.mode === 'deepchoice' && g6.deepOffer.length === 3, `J: the deep speaks again (mode ${g6.mode})`);
+    assert(g6.mode === 'deepchoice' && g6.deepOffer.length === 3, `J: the deep speaks at the 10 (mode ${g6.mode})`);
     assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (2nd offer)');
     const took = g6.deepOffer[0].id;
     g6.chooseDeep(0);
     assert(g6.deepChosen === took, `J: a deep pick resolves (${took})`);
-    g6.wardensDown = 11;
-    const w12 = makeEnemy('warden', p6.x + 100, p6.y, 1);
-    g6.enemies.push(w12);
-    g6.damageEnemy(w12, 1e9);
+    g6.depth = 14;
+    g6.descendPortal({ theme: 'circuit', x: p6.x, y: p6.y });
     for (let i = 0; i < 120 && g6.mode !== 'deepchoice'; i++) g6.update(dt);
-    assert(g6.mode === 'deepchoice', `J: the 12th Warden kill speaks a third time (mode ${g6.mode})`);
+    assert(g6.mode === 'deepchoice', `J: the 15th gate speaks a third time (mode ${g6.mode})`);
     assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (3rd offer)');
     assert(!g6.deepOffer.some((c) => c.id === took), `J: a taken card leaves the pool (${took} not re-offered)`);
     g6.chooseDeep(3);
@@ -1477,7 +1471,7 @@ function checkState(g) {
       `J: afterstep — chaining restarts the cooldown (${p9.dashCd.toFixed(3)})`);
     assert(p9.dashChainT === 0, 'J: afterstep — the chain consumes the window (no re-open)');
   }
-  console.log('J deep offers | every 4th Warden kill, 11 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
+  console.log('J deep offers | the descent gates (5/10/15), 11 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------
@@ -1578,13 +1572,11 @@ function checkState(g) {
   assert(g.depth === 4 && g.theme === last, `L: the last unseen world is reached (d4=${g.theme})`);
   // b59.103 (player: "the game should end after defeating all themes, not
   // keep going for ever"): all 20 worlds on the route — the Warden's death
-  // opens the way OUT (the finale gate), not another world. (Hermetic: the
-  // 4th kill would normally queue the deep offer, which pauses the world
-  // before the portal check — wardensDown is steered off the 4-beat so the
-  // pin tests the gate in isolation; the offer and the gate are independent.)
+  // opens the way OUT (the finale gate), not another world. (b59.116: a
+  // Warden kill no longer queues the deep offer — it speaks only at the
+  // descent gates 5/10/15 — so this pin is hermetic by construction.)
   while (!g.bossAlive() && g.depthTimer < CFG.depth.every + 1) g.update(dt);
   assert(g.bossAlive(), 'L: the 4th Warden arrives');
-  g.wardensDown = 2; // kill → 3, off the 4-beat: no deep offer this death
   g.worldPath = CFG.themes.active.slice(); // all 20 worlds seen
   g.prevTheme = g.worldPath[g.worldPath.length - 1];
   g.damageEnemy(g.enemies.find((e) => e.boss), 1e9);
@@ -3154,6 +3146,64 @@ function checkState(g) {
       assert(POOL_VERBS.has(k), `V: ${name} accents "${k}" — a real pool verb (a dead accent key is never read)`);
     }
   }
+  // b59.116 (player: "the wardens feel a bit too easy"): the HP staircase —
+  // d3 ×2, d4 ×3, d5 ×5 (vs the b59.41 table), ×1.5/depth to d8, then the
+  // ×1.1 continuation. d1-2 untouched (the learnable gate, b59.15).
+  const HP116 = [5000, 10000, 32000, 68000, 125000, 187500, 281250, 421875];
+  for (let d = 1; d <= 8; d++)
+    assert(wardenHp(d) === HP116[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP116[d - 1]})`);
+  assert(Math.abs(wardenHp(9) - HP116[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');
+  assert(CFG.warden.enrage.at === 80 && CFG.warden.enrage.dmgMul === 1.5 && CFG.warden.enrage.restMul === 0.7,
+    `V: the enrage dials (80s mark / ×1.5 damage / ×0.7 rest)`);
+  // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
+  // the deep's moment moves off the b59.31 every-4th-kill beat to the
+  // descent gates.
+  assert(CFG.deep.offerDepths.length === 3 && CFG.deep.offerDepths[0] === 5 && CFG.deep.offerDepths[1] === 10 && CFG.deep.offerDepths[2] === 15,
+    `V: the deep speaks at the descent gates 5/10/15 (${JSON.stringify(CFG.deep.offerDepths)})`);
+  // b59.116 (player: "the xp required per level … always at least by 2"):
+  // the per-level increment is floored — xpNext += max(minStep, xpNext×(growth−1)).
+  assert(CFG.xp.minStep === 2, `V: the xp increment floor is +2 (minStep ${CFG.xp.minStep})`);
+  let xseq = CFG.xp.basePerLevel;
+  for (let L = 1; L <= 40; L++) {
+    const nx = Math.floor(xseq + Math.max(CFG.xp.minStep, xseq * (CFG.xp.growth - 1)));
+    assert(nx - xseq >= CFG.xp.minStep, `V: xp floor — the L${L + 1} step is ${nx - xseq} (>= ${CFG.xp.minStep})`);
+    xseq = nx;
+  }
+  for (const [L, want] of [[2, 8], [5, 14], [10, 24]]) {
+    xseq = CFG.xp.basePerLevel;
+    for (let i = 1; i < L; i++) xseq = Math.floor(xseq + Math.max(CFG.xp.minStep, xseq * (CFG.xp.growth - 1)));
+    assert(xseq === want, `V: xp curve — level ${L} needs ${xseq} (want ${want})`);
+  }
+  // b59.116: THE ENRAGE, in sim — the fight clock flips the dials at the
+  // mark: the flag, the damage step, its carry through the tier rescale,
+  // and the shockwave ring's multiplier.
+  {
+    const { g: ge } = makeGame();
+    ge.start();
+    const pe = ge.player;
+    pe.maxHp = 1e6; pe.hp = 1e6; pe.xpNext = 1e9;
+    const we = makeEnemy('warden', pe.x + 100, pe.y, 1);
+    we.maxHp = 1e9; we.hp = 1e9; we.state = 'chase'; we.stateT = 5;
+    we.baseDmg = we.dmg; we.baseSpeed = we.speed; // the raw fixture lacks spawnWarden's captured base
+    we.phase = 0; // spawnWarden's phase spine (the raw fixture lacks it) — the shift needs a floor to step up from
+    ge.enemies.push(we);
+    const d0 = we.dmg;
+    we.fightT = CFG.warden.enrage.at - 0.02;
+    ge.update(1 / 60); ge.update(1 / 60);
+    assert(we.enraged === true, `V: enrage — the 80s mark flips the flag (fightT ${we.fightT.toFixed(3)})`);
+    assert(Math.abs(we.dmg - d0 * CFG.warden.enrage.dmgMul) < 0.001, `V: enrage — damage steps up (${d0} → ${we.dmg})`);
+    // a phase shift AFTER the mark rescales off the base AND carries the enrage
+    we.phaseThs = [0.5];
+    ge.damageEnemy(we, 0.51 * we.maxHp);
+    assert(we.phase === 1 && Math.abs(we.dmg - we.baseDmg * 1.0 * CFG.warden.enrage.dmgMul) < 0.001,
+      `V: enrage — the tier rescale carries the multiplier (dmg ${we.dmg})`);
+    // the shockwave ring carries the multiplier to the hit (game.js reads sw.dmgMul)
+    we.state = 'shockwave'; we.stateT = CFG.warden.shockwave.telegraph;
+    let guardV = 0;
+    while (!ge.shockwave && guardV++ < 90) ge.update(1 / 60);
+    assert(ge.shockwave && Math.abs(ge.shockwave.dmgMul - CFG.warden.enrage.dmgMul) < 0.001,
+      `V: enrage — the ring bites with the multiplier (dmgMul ${ge.shockwave ? ge.shockwave.dmgMul : 'n/a'})`);
+  }
   // the WHOLE difficulty curve is a pure depth ladder (b59.36 player:
   // "remove the minutes term, just go off depth" — applied to HP only at
   // the time; b59.41 extends the call to ALL dials). Time can't buy enemy
@@ -3922,15 +3972,14 @@ function checkState(g) {
 //       answer), the sweep that detonates where you stand, and Sap as the
 //       light-mender (mote-heal, not lifesteal) ---------------------------
 {
-  // 1) The Warden HP curve: the explicit d1-d4 table (d1 unchanged — the
-  //    FE b59.15 first gate stays the learnable one), then ×1.5 from d4.
-  // b59.74 (player: "reduce warden health at all depths by one third"): the
-  // whole curve is the b59.67 table × 2/3 (d4 34000 → 22667, rounded).
-  const d4 = CFG.warden.hpEarly[3];
-  assert(CFG.warden.hpEarly.length === 4 && wardenHp(1) === 5000 && wardenHp(2) === 10000 && wardenHp(3) === 16000 && wardenHp(4) === d4,
-    `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — the b59.67 table × 2/3)`);
-  assert(Math.abs(wardenHp(5) - d4 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d4 * Math.pow(CFG.warden.hpGrowth, 6)) < 1,
-    `Y: depth 5+ continues the ×${CFG.warden.hpGrowth} growth from the d4 value (d5 ${wardenHp(5).toFixed(0)}, d10 ${wardenHp(10).toFixed(0)})`);
+  // 1) The Warden HP curve: b59.116's staircase (d3 ×2 / d4 ×3 / d5 ×5 vs
+  //    the b59.41 table), ×1.5/depth to d8, then the ×1.1 continuation.
+  //    d1-2 untouched (the learnable gate, b59.15).
+  const d8 = CFG.warden.hpEarly[7];
+  assert(CFG.warden.hpEarly.length === 8 && wardenHp(1) === 5000 && wardenHp(2) === 10000 && wardenHp(8) === d8,
+    `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — the b59.116 staircase)`);
+  assert(Math.abs(wardenHp(9) - d8 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d8 * Math.pow(CFG.warden.hpGrowth, 2)) < 1,
+    `Y: depth 9+ continues the ×${CFG.warden.hpGrowth} growth from the d8 value (d9 ${wardenHp(9).toFixed(0)}, d10 ${wardenHp(10).toFixed(0)})`);
   assert(wardenHp(2) > wardenHp(1) && wardenHp(3) > wardenHp(2) && wardenHp(4) > wardenHp(3) && wardenHp(5) > wardenHp(4), 'Y: the whole HP curve rises — the late game doesn\'t dip');
 
   // 2) The cadence: the rest between attacks is shorter (~-30%) — the
@@ -4239,7 +4288,7 @@ function checkState(g) {
   }
 
   checkState(g);
-  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (5k / 10k / 16k / 22667 — the b59.41 table × 2/3, b59.74) — the heart is CUT (b59.82) + sap mends off the light');
+  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (the b59.116 staircase: 5k / 10k / 32k / 68k / 125k / …) — the heart is CUT (b59.82) + sap mends off the light');
 }
 
 // --- Z: run records (b59.47) — names, titles, the top-5 list --------------

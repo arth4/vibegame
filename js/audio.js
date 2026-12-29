@@ -297,6 +297,7 @@ export class GameAudio {
     this._lastBleedLand = -1;    // b59.114: the ink blot's landing slop
     this._lastCarrierBurst = -1; // b59.114: the carrier cell's burst pop
     this._lastSunsetPool = -1;   // b59.114: the molten pool's formation sizzle
+    this._lastEnrage = -1;       // b59.116: the Warden's 80s-mark enrage growl
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
     this._pressure = 0; // b59.39: the cave's pressure (0..1) — the act's rhythm envelope
     this._dens = 0;     // b59.39: the swarm's density (0/1) — a thick field thickens the melody
@@ -744,6 +745,21 @@ export class GameAudio {
           src.start(t); src.stop(t + 0.3);
           this._tone({ t, type: 'sine', f0: 2489, dur: 0.3, gain: 0.05, attack: 0.05 });
           this._tone({ t, type: 'sine', f0: 2520, dur: 0.3, gain: 0.05, attack: 0.05 });
+          break;
+        }
+        case 'enrage': {
+          // b59.116 (player: "wardens feel a bit too easy"): THE ENRAGE —
+          // the fight dragged past the 80s mark and the Warden stops
+          // holding back. The cue is the body going WHITE-HOT (render);
+          // this voice embellishes: a rising GROWL (saw 120→280 clears the
+          // 100Hz partial-wave floor and carries its own upper partials
+          // into the phone band) over a low body thump (PC chest).
+          if (t - this._lastEnrage < 2) return;
+          this._lastEnrage = t;
+          this._tone({ t, type: 'sawtooth', f0: 120, f1: 280, dur: 0.7, gain: 0.08, attack: 0.15 });
+          this._tone({ t, type: 'triangle', f0: 123, f1: 282, dur: 0.7, gain: 0.05, attack: 0.2 });
+          this._tone({ t, type: 'sine', f0: 55, f1: 40, dur: 0.4, gain: 0.16, attack: 0.01 });
+          this._noiseHit({ t, dur: 0.35, gain: 0.1, type: 'lowpass', f0: 500, f1: 150 });
           break;
         }
         case 'gameover':

@@ -64,6 +64,13 @@ export const CFG = {
 
   xp: {
     basePerLevel: 6,
+    minStep: 2,          // b59.116 (player: "the xp required per level increases as
+                         // currently but always at least by 2"): the per-level
+                         // INCREMENT is floored — game.js updates
+                         // xpNext += max(minStep, xpNext × (growth − 1)) instead of
+                         // the pure exponential. The old curve's early increments
+                         // (0.6 … 1.9 through L14) let the build snowball ahead of
+                         // the Warden HP staircase; the floor slows the ramp.
     growth: 1.10,        // b59.90 (player): 1.22 → 1.05 flattened it —
                          // b59.92 (player: "a bit too drastic"): 1.05 → 1.10,
                          // the halfway point (L1→2 6, L10→11 14, L20→21 34):
@@ -897,7 +904,16 @@ export const CFG = {
     // 22667, off an exact third by 1/3 of an HP point). d5+ keeps the ×1.1
     // continuation from the new d4 value, so every depth lands at 2/3 of
     // its b59.67 value (d20: 156k → ~104k).
-    hpEarly: [5000, 10000, 16000, Math.round(34000 * 2 / 3)],
+    hpEarly: [5000, 10000, 32000, 68000, 125000, 187500, 281250, 421875], // b59.116 (player: "the wardens feel a bit too easy — 3rd: double, 4th: 4x, 5th: 8x?") — the committee's call after the discussion: the staircase steepens where the melt was visible (d3 ×2, d4 ×3, d5 ×5 vs the b59.41 table — the player's 4×/8× softened at the top), then ×1.5/depth to d8, then the ×1.1 continuation. d1-2 untouched (the learnable gate, the b59.15 contract). Steps: 2×, 3.2×, 2.1×, 1.8×, 1.5×, 1.5×, 1.5×, 1.1× — a clear, legible "each Warden is meatier".
+    // b59.116 (player: "wardens feel a bit too easy"): THE ENRAGE — a fight
+    // that drags past `at` seconds means the player is winning ON TIME; the
+    // Warden stops holding back: its damage steps up (dmgMul, carried
+    // through the phase-tier rescale so a later shift can't wash it) and the
+    // inter-verb rest tightens (restMul × the phase tempo). The ticking
+    // clock that keeps a tanky bar from being an unkillable wall — the
+    // pressure/release beat the FE wants instead of "a new HP bar". A d1
+    // fight (5k hp) never reaches it; the trigger is self-limiting.
+    enrage: { at: 80, dmgMul: 1.5, restMul: 0.7 },
     // b59.36 (player, device: "wardens don't feel like a threat — very easy
     // to dodge"): the read window tightens and the arrival is faster. The
     // fairness contract holds — the tell is still visible from frame one and
@@ -1101,7 +1117,7 @@ export const CFG = {
   // ~7.5-10 min in and a normal run never met the deep. FE R37: the kill —
   // not the spawn — is the release beat.
   deep: {
-    offerEvery: 4,        // an offer every 4th Warden kill (4, 8, 12…)
+    offerDepths: [5, 10, 15], // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"): the deep speaks when you DESCEND into the 5th / 10th / 15th world (game.js descendPortal) — three fixed, predictable gates. Replaces b59.31's every-4th-Warden-kill recurrence (offerEvery retired); the finale guard and the owned-cards-leave-pool rules carry over.
     // Simulacrum: the second body's fixed offset beside the main. 60, not
     // 26 → 60 (FE P0-1, b59.32): at phone scale (vs ≈ 0.36) 26px was 9px
     // centre-to-centre — sub-body-width, so the echo fused into the main's

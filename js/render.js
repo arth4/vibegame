@@ -5293,6 +5293,12 @@ export class Renderer {
     let ph = 1; // overall alpha for the Warden body (1 = solid)
     if (e.kind === 'warden') {
       tele = e.state === 'telegraph' ? 1 : e.state === 'strike' ? 1 : e.state === 'charge' ? 0.5 : 0; // b59.112: the strike body runs the same windup heat as the lunge
+      // b59.116: THE ENRAGE — the moment the 80s mark passes the body goes
+      // WHITE-HOT (the phase-heat language: the star "goes white-hot as the
+      // fight heats"). Both draw paths read `color`, so the object Wardens
+      // (peppermint, pulsar, core, great white…) shift with the glow ones.
+      // The voice (audio) embellishes; this is the cue.
+      if (e.enraged) color = mixHex(color, '#ffffff', 0.55);
       // b59.38 (abyss): THE CLOAK — the Deep One VANISHES: the body fades
       // out, then it reappears elsewhere. b59.89 (player: "while the light
       // is moving, the Warden should disappear completely"): the old 12%

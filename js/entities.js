@@ -323,6 +323,19 @@ function updateWarden(e, game, dt, ang) {
   // types"): the verb cooldowns tick down every frame — after a verb
   // fires it sits out the roll's pool for its cooldown.
   if (e.cds) for (const k in e.cds) { e.cds[k] -= dt; if (e.cds[k] <= 0) delete e.cds[k]; }
+  // b59.116 (player: "wardens feel a bit too easy"): THE ENRAGE — the
+  // fight clock runs while the Warden lives; past CFG.warden.enrage.at
+  // seconds it stops holding back: damage steps up (dmgMul, carried
+  // through the tier rescale in game.js) and the inter-verb rest tightens
+  // (restMul, folded into `tempo` below). The white-hot body shift
+  // (render) + the voice are the cue; the sim just steps the dials.
+  e.fightT = (e.fightT || 0) + dt;
+  if (!e.enraged && e.fightT >= CFG.warden.enrage.at) {
+    e.enraged = true;
+    e.enrageMul = CFG.warden.enrage.dmgMul;
+    e.dmg *= e.enrageMul;
+    game.audio.play('enrage');
+  }
   // b59.84: the radial's PENDING RINGS — the Warden keeps chasing while the
   // volley runs, and each ring fires from WHEREVER IT IS when it comes due
   // (a standing boss would be a sitting duck). Rotated half a shot-gap from
@@ -372,7 +385,9 @@ function updateWarden(e, game, dt, ang) {
   // b59.28 (FE act): the OVERCLOCK's frenzy rides the same tempo lever the
   // phase spine uses — every "back to chase" interval below inherits the
   // 0.65× clock while e.frenzyT lives (one place, every verb).
-  const tempo = (tier ? tier.tempo : 1) * (e.frenzyT > 0 ? CFG.warden.acts.overclock.tempoMul : 1);
+  // b59.116: the enrage tightens the rest (× restMul) — the clock that
+  // keeps a tanky bar from being kited forever.
+  const tempo = (tier ? tier.tempo : 1) * (e.frenzyT > 0 ? CFG.warden.acts.overclock.tempoMul : 1) * (e.enraged ? CFG.warden.enrage.restMul : 1);
   const rest = e.restT > 0 ? 0.5 : 1;
   if (e.frenzyT > 0) {
     e.frenzyT -= dt;
@@ -1273,7 +1288,7 @@ function updateWarden(e, game, dt, ang) {
       // ring (230) is slower than the walk (290): run until the wall ends
       // your options, then dash over the line.
       const a = game.arena;
-      game.shockwave = { x: e.x, y: e.y, r: 0, max: a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+      game.shockwave = { x: e.x, y: e.y, r: 0, max: a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false, dmgMul: e.enrageMul || 1 }; // b59.116: the ring bites with the enrage multiplier (game.js reads sw.dmgMul)
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';

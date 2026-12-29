@@ -48,7 +48,8 @@ skill still matters (kiting, saving the dash, baiting packs).
    Twelve worlds are shipped (neon, ember, frost, abyss, inkwell, candy,
    starlight, circuit, ocean, garden, myth, pantry);
    the campaign targets ~20 (see "World themes" below).
-6. On **every 4th Warden kill** (b59.31: recurring — 4, 8, 12…): the field's
+6. On **the descent into depth 5, 10 and 15** (b59.116: the descent gates —
+   replaces b59.31's every-4th-Warden-kill recurrence): the field's
    release plays, then the dark breathes for a beat and **THE DEEP OFFERS** —
    three of the ten not-yet-held deep cards, or pass (declining is a real
    branch). The deep's cards are rule-inversions, not stat bumps: they
@@ -165,10 +166,13 @@ skill still matters (kiting, saving the dash, baiting packs).
    0.45/min term let time outgrow depth: by ~15 min in, a slow player at d5
    was fighting d15 bodies without having descended). The old first-descent
    cliff (d2 = 2.2×) is 1.6×; d20 is 12.4×, was ~24×. The Warden keeps its
-   own HP TABLE (b59.41, device — "Wardens 2, 3 and 4 die too quickly"):
-    d1 5000 / d2 10000 / d3 16000 / d4 22667 (b59.74: the b59.41 table × 2/3), d5+ continues ×1.1 from the
-    d4 value (wardenHp in director.js; the FE b59.15 first gate stays the
-    learnable one).
+   own HP TABLE (b59.41, device — "Wardens 2, 3 and 4 die too quickly";
+    b59.116 player — "the wardens feel a bit too easy"):
+    d1 5000 / d2 10000 / d3 32000 / d4 68000 / d5 125000 / d6 187500 /
+    d7 281250 / d8 421875, d9+ continues ×1.1 from the d8 value
+    (wardenHp in director.js; d1-2 untouched — the FE b59.15 first gate
+    stays the learnable one; d3-d5 are the b59.41 table ×2/×3/×5 — the
+    player's 2×/4×/8× softened at the top so d4-d5 stay killable walls).
 - **The Warden's threat dial** (b59.36, player device — "wardens don't feel
    like a threat, very easy to dodge"): the read window tightens and the
    arrival is faster — charge tell 0.7s → 0.55s at 520 → 560 px/s
@@ -191,6 +195,13 @@ skill still matters (kiting, saving the dash, baiting packs).
    bleed-landing / sunsets-pool get their impact voices; the meteor mark
    converges to the true AoE edge; the 11 unclaimed twists stay
    inventory (no twist claim exists today — the signature owns the slot).
+   **b59.116 — the enrage**: a fight clock runs on every Warden; past 80s
+   (`CFG.warden.enrage { at: 80, dmgMul: 1.5, restMul: 0.7 }`) it stops
+   holding back — damage ×1.5 (carried through the phase-tier rescale,
+   stamped on its shockwave) and the inter-verb rest ×0.7. The cue is the
+   body going WHITE-HOT (pixel-first, per the b59.115 rule); the rising
+   growl embellishes. The ticking clock that keeps a tanky bar from being
+   an unkillable wall — the pressure beat of a long fight.
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some
@@ -495,8 +506,9 @@ skill still matters (kiting, saving the dash, baiting packs).
   seven passive cards have no branch (b59.97: the XP lane and the
   mote-heal lane joined the tier).
   The deep's ten cards are max-1 rule-inversions, never in the pool
-  (b59.31 grew the deep from three to nine, b59.32 added Simulacrum; the
-  offer recurs every 4th Warden kill). The ASCEND screen says the permanence out loud, beats in
+  (b59.31 grew the deep from three to nine, b59.32 added Simulacrum;
+  b59.116: the offer speaks at the descent gates — depths 5 / 10 / 15).
+  The ASCEND screen says the permanence out loud, beats in
   with the deep's dark breath, and dims an apex whose partner card you
   don't own yet ("needs {Card}") — a dependency trap becomes an informed
   choice (FE convergence).
@@ -534,14 +546,15 @@ skill still matters (kiting, saving the dash, baiting packs).
   base names, and Case I gates completeness (every set covers all 38 +
   Radiance, references no ghost ids, actually renames, ≤ 20 chars).
   Scaling to 20 worlds = adding a row, not code.
-- **The Deep's Offer** (b59.31, player: **recurring** — at EVERY 4th Warden
-  kill, 4, 8, 12…; counted kills, not spawns — the 4, not the 5, is the
-  player's call against FE's P1 that a normal run never met the 5th): a
+- **The Deep's Offer** (b59.116, player: **the descent gates** — on
+  descending into depth 5, 10 and 15, three fixed predictable moments;
+  replaces b59.31's every-4th-Warden-kill recurrence): a
   0.7 s dark breath, a new SFX, and **three of the not-yet-held deep cards**
   (never in the level-up pool) + a decline slot. Eleven cards total (b59.32
   added the tenth — Simulacrum; b59.33 the eleventh — Afterstep); a taken card leaves the pool, and when all
-  eleven are held the deep falls silent (which effectively never happens — a
-  long run's three offers show nine of the eleven: the set keeps a secret).
+  eleven are held the deep falls silent. The finale guard carries over:
+  the last unseen world's Warden is the deep's last word — no offer
+  interrupts the campaign's final exhale.
   The deep is the run's slow meta-curve.
   - **Wadded Shot ❂** (b59.112 — replaces Nova Crown; the player cut the
     nova, which replaced your gun) — the gun STAYS, and the salvo FUSES:

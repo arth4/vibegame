@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.115</div>
+      <div class="build-tag">b59.116</div>
     </div>
   </div>
 
@@ -228,8 +228,14 @@ export function createUI(root, game) {
   const openContinueChoice = (depth) => {
     choiceOpen = true;
     el.ccSub.textContent = 'a descent is waiting — depth ' + depth;
+    // b59.116 (device: "I have a saved game but when I press play nothing
+    // happens"): openScores unhides directly — openContinueChoice must too.
+    // setMode early-returns when the mode is unchanged (it is still 'title'),
+    // so the flag alone never painted the overlay: PLAY on a device with a
+    // save looked dead, and startGame's intercept blocked every new run.
+    el.continueChoice.classList.remove('hidden');
   };
-  const closeContinueChoice = () => { choiceOpen = false; };
+  const closeContinueChoice = () => { choiceOpen = false; el.continueChoice.classList.add('hidden'); };
   const isContinueOpen = () => choiceOpen;
   // The quit ask — an IN-PLACE second state of the pause overlay.
   let quitArmed = false;
