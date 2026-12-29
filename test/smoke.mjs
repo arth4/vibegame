@@ -2978,8 +2978,11 @@ function checkState(g) {
   const A = Math.hypot(gt.viewW, gt.viewH) / (2 * gt.viewScale); // the cell half-side (game.js uses the same)
   // the device asks, pinned: a hard 50 cap and a tighter, dearer Warden.
   assert(CFG.spawn.maxConcurrent === 50, `V: the spawn cap is the device's 50 (${CFG.spawn.maxConcurrent})`);
-  assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg >= 20,
-    `V: the Warden's threat dial tightened (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg})`);
+  // b59.68 (player: the shockwave's answer is DASHING over it — a high-level
+  // move): the bite drops a clean 0.7× and the ring slows, but the ring
+  // must still outrun the walk (dashing stays the close-range answer).
+  assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg === 14 && CFG.warden.shockwave.speed > CFG.player.speed,
+    `V: the Warden's threat dial (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg} @ ${CFG.warden.shockwave.speed} — the ring outruns the walk, so the dash is the answer)`);
   // the WHOLE difficulty curve is a pure depth ladder (b59.36 player:
   // "remove the minutes term, just go off depth" — applied to HP only at
   // the time; b59.41 extends the call to ALL dials). Time can't buy enemy

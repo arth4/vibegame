@@ -869,7 +869,7 @@ export const CFG = {
     // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
     // was dead — no consumer; the comment carries the meaning now.)
     spitter: { hp: 32,  speed: 88,  dmg: 4.5, radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 }, // b59.56: 8 → 4.5 with the rest of the swarm (d20 touch 38.4 → 21.6)
-    warden:  { hp: 7500, speed: 120, dmg: 12, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): 22 → 26 — a hit must COST. b59.55 (player: "max dmg warden depth 20 most powerful hits are around 100hp"): 26 → 12 — with the 0.2 damage step (d20 = 4.8×), a plain touch is 57.6 and the heaviest verb (the drop, ×1.8) is 103.7: the d20 Warden's peak hit costs about a bare pool, and its body is a real hit, not a mine. The shockwave's own base (20 × 4.8 = 96) lands on the same line
+    warden:  { hp: 7500, speed: 120, dmg: 12, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): 22 → 26 — a hit must COST. b59.55 (player: "max dmg warden depth 20 most powerful hits are around 100hp"): 26 → 12 — with the 0.2 damage step (d20 = 4.8×), a plain touch is 57.6 and the heaviest verb (the drop, ×1.8) is 103.7: the d20 Warden's peak hit costs about a bare pool, and its body is a real hit, not a mine. The shockwave's base (b59.68: 14 × 4.8 = 67.2 at d20) sits under the drop's peak — the ring is a threat, not a killer
   },
 
   warden: {
@@ -901,7 +901,7 @@ export const CFG = {
     // Archetype verbs: each depth band adds ONE verb to the shared pool (A1 d1-3 /
     // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the
     // same three moves with a new HP bar" (FE variety directive). Same red silhouette.
-    shockwave: { radius: 300, speed: 460, telegraph: 0.55, dmg: 20 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire. b59.36 (device): telegraph 0.7 → 0.55, dmg 16 → 20 — the ring gets shorter to read and dearer to ignore
+    shockwave: { radius: 300, speed: 350, telegraph: 0.55, dmg: 14 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire. b59.36 (device): telegraph 0.7 → 0.55, dmg 16 → 20. b59.68 (device: "I don't see how you can escape it — I ran straight from it, hit the arena wall, there's nowhere to go" → "maybe the answer is I should dash over it … a high-level move. Reduce its damage and slow it down so the player has time to plan and react"): dmg 20 → 14 (one clean 0.7× — 1.17× a body touch, was 1.67×; d20 96 → 67.2) and speed 460 → 350 (the "caught unless you dash" radius shrinks 111 → 51px; the beat at 200px stretches 0.43 → 0.57s). The ring still OUTRUNS the walk (290): dashing over it stays the answer when the Warden fires on top of you. Shared by the stomp's delivery ring and the heartbeat (one ring identity).
     // R59.19 (player directive: "wardens should feel different at different
     // themes and depth levels (getting harder); different phases depending on
     // health left; late wardens have more phases to pick from and are more
