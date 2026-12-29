@@ -547,7 +547,7 @@ function updateWarden(e, game, dt, ang) {
           const oc = CFG.warden.acts.overclock;
           e.state = 'ocWindup';
           e.stateT = oc.windup;
-          game.audio.play('shockwaveTelegraph');
+          game.audio.play('overclock'); // b59.114 (audit, FE): its OWN voice — the shared ground rumble LIES here (nothing touches the floor, yet "the ground is happening" played and sent the player hunting a red ring that never comes)
         }
         else if (k === 'spore') {
           // b59.28 (FE act): THE HERON DROPS THE BOG-SPORE — the windup
@@ -817,7 +817,7 @@ function updateWarden(e, game, dt, ang) {
           e.stateT = wh.windup;
           e.whipAng0 = angleTo(e.x, e.y, p.x, p.y);
           e.whipHit = false;
-          game.audio.play('stompLift');
+          // b59.114 (audit, FE): the borrowed Foundry groan (stompLift) is GONE — the windup is silent: the crescent holds 0.4 alpha from frame one, so the visual carries the read; the swing gets the whip's own voice (whipSwing, below).
         }
         else if (k === 'carrier') {
           // THE CARRIER — mark the nearest swarm cell (it visibly
@@ -910,6 +910,7 @@ function updateWarden(e, game, dt, ang) {
           growT: 0, growT0: 0, life: su.life, tick: su.tick, tickT: 0,
           dmgMul: su.dmgMul, cause: 'sunsets', kind: 'molten',
         });
+        game.audio.play('sunsetPool'); // b59.114 (audit, FE): the molten pool FORMS — a brief sizzling splat (the fight's exhale; the pool then ticks quietly)
       }
       // b59.28 (FE act): THE EMBER SUN RUSHES — the lunge line lands as a
       // molten seam (the crack system: the foundry's tear wearing the cave's
@@ -1216,8 +1217,12 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'aeWindup') {
-    // b59.28 (FE act): the facets ASSEMBLE — a still 0.6s tell (render
-    // draws the ward rising), no movement, nothing thrown.
+    // b59.28 (FE act): the facets ASSEMBLE — a still 0.6s tell, no
+    // movement, nothing thrown. b59.114 (audit, FE): the old "render draws
+    // the ward rising" claim was stale — there is no aeWindup render branch;
+    // the still body IS the windup and the ward renders from `aegis`
+    // onward (render.js:5627). It is a DEFENSE, so the frame-1 tell floor
+    // does not apply; the drop's 18-shot radial is visible in flight.
     if (e.stateT <= 0) {
       const ae = CFG.warden.acts.aegis;
       e.aegisT = ae.dur;
@@ -1717,6 +1722,7 @@ function updateWarden(e, game, dt, ang) {
       });
       spawnParticle(game, e.bleedX, e.bleedY, '#4a3b7a', 10, 100, 0.5);
       game.addShake(5);
+      game.audio.play('bleedLand'); // b59.114 (audit, FE): the landing is the signature's first beat — a soft heavy slop (it was silent)
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
@@ -1851,10 +1857,16 @@ function updateWarden(e, game, dt, ang) {
     e.forkT += (back ? -1 : 1) * fk.speed * dt;
     const tt = Math.max(0, Math.min(f.len, e.forkT));
     e.forkX = f.x0 + f.dx * tt; e.forkY = f.y0 + f.dy * tt;
+    // b59.114 (audit, FE+QA): the bite moved to the DRAWN hazard channel —
+    // the red-hot tine zone (fk.lead ± fk.half ahead of the body centre;
+    // the render reads the same two numbers, so sting and red stay 1:1).
+    // The old 42px circle at the body centre bit the plain-steel handle,
+    // 78px BEHIND the tips the draw marked as danger.
+    const hx = e.forkX + f.dx * fk.lead, hy = e.forkY + f.dy * fk.lead;
     if (!back && !e.forkHit && p.invuln <= 0 && !p.dashActive &&
-        Math.hypot(p.x - e.forkX, p.y - e.forkY) < 42 + p.radius) {
+        Math.hypot(p.x - hx, p.y - hy) < fk.half + p.radius) {
       e.forkHit = true;
-      game.threatHit(e.forkX, e.forkY, e.dmg * fk.dmgMul, null, true, 'fork');
+      game.threatHit(hx, hy, e.dmg * fk.dmgMul, null, true, 'fork');
     }
     if (!back) {
       if (e.forkT >= f.len) { // whiff: scrape at the far rim, then withdraw
@@ -1920,6 +1932,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.state = 'whipSwing';
       e.stateT = CFG.warden.acts.whip.swing;
+      game.audio.play('whipSwing'); // b59.114 (audit, FE): the swing CRACKS — the 0.4s 120° hazard used to swing in total silence
     }
     return;
   }
@@ -1971,6 +1984,7 @@ function updateWarden(e, game, dt, ang) {
           spawnEProj(game, c.x, c.y, a, { speed: cr.dartSpeed, dmg: e.dmg * cr.dartDmg, radius: cr.dartR, life: cr.dartLife, color: e.color, boss: true });
         }
         burst(game, c.x, c.y, e.color, 12, 130, 0.5);
+        game.audio.play('carrierBurst'); // b59.114 (audit, FE): the mark running out must be HEARD — the consequence of the shoot-the-swell-or-eat-it choice
         if (Math.hypot(p.x - c.x, p.y - c.y) < cr.puffR + p.radius && p.invuln <= 0 && !p.dashActive) {
           game.threatHit(c.x, c.y, e.dmg * cr.puffDmg, null, true, 'carrier');
         }

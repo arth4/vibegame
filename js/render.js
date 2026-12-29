@@ -5658,7 +5658,13 @@ export class Renderer {
             const mx = sx(m.x), my = sy(m.y);
             if (!m.falling) {
               const u = Math.min(1, Math.max(0, (e.meteorT - m.t0) / mt.tele)); // 0→1 over the tell
-              const rr = (18 + 34 * (1 - u)) * S; // the ring shrinks onto the spot
+              // b59.114 (audit, QA): the ring converges onto the TRUE AoE
+              // edge (mt.r — the impact bites r + body radius, the
+              // sanctioned overshoot). The old 18px convergence undersold
+              // the 84px bite 4.7× (mitigated by the visible falling star,
+              // but a floor marker that converges to a point is a boundary
+              // statement, not a direction line).
+              const rr = (mt.r + 22 * (1 - u)) * S; // the ring shrinks onto the hazard edge
               ctx.strokeStyle = withAlpha('#ff5252', 0.35 + 0.45 * u);
               ctx.lineWidth = Math.max(1, 3 * S);
               ctx.beginPath(); ctx.arc(mx, my, rr, 0, TAU); ctx.stroke();
@@ -6078,6 +6084,7 @@ export class Renderer {
         // grammar: the steel is the FORM (a fork looks like a fork), the
         // red-hot tine tips are the HAZARD channel (universal red).
         const f = e.forkA;
+        const fk = CFG.warden.acts.fork; // b59.114: the hazard zone — sim and draw share one number
         const ang = Math.atan2(f.dy, f.dx) + (e.state === 'forkRetract' ? Math.PI : 0);
         ctx.save(); ctx.translate(sx(e.forkX), sy(e.forkY)); ctx.rotate(ang);
         const L = 260 * S, W = 14 * S; // a long object — the table's biggest tool
@@ -6092,7 +6099,13 @@ export class Renderer {
           const ty = (i - 1.5) * W * 0.72;
           const tine = [[L * 0.30, ty - W * 0.16], [L * 0.5, ty - W * 0.16], [L * 0.5, ty + W * 0.16], [L * 0.30, ty + W * 0.16]];
           fillPoly(ctx, tine, '#cdd6de'); strokePoly(ctx, tine, Math.max(0.75, 1.4 * S), '#2a3038');
-          const tip = [[L * 0.44, ty - W * 0.16], [L * 0.5, ty - W * 0.16], [L * 0.5, ty + W * 0.16], [L * 0.44, ty + W * 0.16]];
+          // b59.114 (audit, FE+QA): the red-hot span now runs the FULL tine
+          // zone (lead − half … lead + half = 78…130px) — exactly where the
+          // sim bites (entities.js reads the same fk.lead/fk.half). The old
+          // L*0.44…L*0.5 block left the first third of the tines plain
+          // steel while the bite claimed them.
+          const t0 = (fk.lead - fk.half) * S, t1 = (fk.lead + fk.half) * S;
+          const tip = [[t0, ty - W * 0.16], [t1, ty - W * 0.16], [t1, ty + W * 0.16], [t0, ty + W * 0.16]];
           fillPoly(ctx, tip, withAlpha('#ff5040', 0.9 * ph));
         }
         ctx.restore();
@@ -6156,9 +6169,15 @@ export class Renderer {
           const swR = (a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius) * S;
           // A faint filled disc sells "the GROUND is the zone" (the charge telegraph
           // is a line; this is an area). Floors raised over the depth-6+ green tint.
-          ctx.fillStyle = withAlpha('#ff5252', (0.04 + 0.10 * swT) * ph);
+          // b59.114 (audit, FE): the rim now holds the FRAME-1 FLOOR
+          // (CFG.warden.tellFloor = 0.35, the b59.112 strike grammar) from
+          // windup frame one — the old 0.18 start put the primary boundary
+          // dimmest exactly at the announcement (the last b59.112-pattern
+          // instance in the campaign). The disc stays faint: the GROUND is
+          // the zone, the rim carries the read.
+          ctx.fillStyle = withAlpha('#ff5252', (0.06 + 0.10 * swT) * ph);
           ctx.beginPath(); ctx.arc(x, y, swR, 0, TAU); ctx.fill();
-          ctx.strokeStyle = withAlpha('#ff5252', (0.18 + 0.32 * swT) * ph);
+          ctx.strokeStyle = withAlpha('#ff5252', (CFG.warden.tellFloor + 0.30 * swT) * ph);
           ctx.lineWidth = Math.max(1, 5 * S);
           ctx.beginPath(); ctx.arc(x, y, swR, 0, TAU); ctx.stroke();
         }
@@ -6202,7 +6221,7 @@ export class Renderer {
           ctx.moveTo(tx, ty - cr); ctx.lineTo(tx, ty + cr);
           ctx.stroke();
           // the channel: the wide RED band — visible from frame one, charging
-          ctx.strokeStyle = withAlpha('#ff5252', (0.35 + 0.30 * swT + 0.20 * ch) * ph);
+          ctx.strokeStyle = withAlpha('#ff5252', (CFG.warden.tellFloor + 0.30 * swT + 0.20 * ch) * ph); // b59.114: reads the shared frame-1 floor (was the 0.35 literal — same value, one source now)
           ctx.lineWidth = Math.max(2, st.width * S);
           ctx.beginPath();
           ctx.moveTo(tx - ca * L, ty - sa * L);
@@ -6239,7 +6258,7 @@ export class Renderer {
           ctx.save();
           ctx.setLineDash([12 * S, 9 * S]);
           ctx.strokeStyle = withAlpha('#ff5252', 0.7);
-          ctx.lineWidth = Math.max(1, 5 * S * (e.scoop ? CFG.warden.acts.scoop.radiusMul : 1)); // R59.20: the ladle is WIDE
+          ctx.lineWidth = Math.max(1, 5 * S * (e.scoop ? CFG.warden.acts.scoop.radiusMul : 1)); // R59.20: the ladle is WIDE (the scoop twist is UNCLAIMED inventory — the branch is dead until a claim returns, b59.114 audit)
           ctx.beginPath();
           ctx.moveTo(x + Math.cos(a) * (r + 6) * S, y + Math.sin(a) * (r + 6) * S);
           ctx.lineTo(x + Math.cos(a) * (r + 156) * S, y + Math.sin(a) * (r + 156) * S);
@@ -6249,11 +6268,17 @@ export class Renderer {
         // charge: the full lunge path (b59.28: the sting's short needle and
         // the ember sun's rushing charge draw their own true lengths)
         if (e.state === 'charge') {
+          // b59.114 (audit, FE+QA): stillLunge joined the chain — the old
+          // line drew 560×1×0.55 = 308px for a lunge that actually runs
+          // 560×1.6×0.5 = 448px (the line lied 140px short at the exact
+          // moment "am I past its end?" matters).
           const cs = e.scoop ? CFG.warden.acts.scoop.speedMul
             : e.thrust ? CFG.warden.acts.thrust.speedMul
             : e.emberTrail ? CFG.warden.acts.embertrail.speedMul
+            : e.stillLunge ? CFG.warden.acts.stillness.speedMul
             : 1;
-          const cd = e.thrust ? CFG.warden.acts.thrust.dur : 0.55;
+          const cd = e.thrust ? CFG.warden.acts.thrust.dur
+            : e.stillLunge ? CFG.warden.acts.stillness.dur : 0.55;
           const len = CFG.warden.chargeSpeed * cs * cd * S;
           ctx.globalCompositeOperation = 'lighter';
           ctx.strokeStyle = withAlpha('#ff5252', 0.7);

@@ -3118,6 +3118,22 @@ function checkState(g) {
   // (the sweep is sized to the far rim in entities.js, pinned in Case E).
   assert(CFG.warden.chargeTelegraph <= 0.55 && CFG.warden.chargeSpeed >= 560 && CFG.warden.shockwave.telegraph <= 0.55 && CFG.warden.shockwave.dmg === 14 && CFG.warden.shockwave.speed === 230 && CFG.warden.shockwave.speed < CFG.player.speed,
     `V: the Warden's threat dial (charge ${CFG.warden.chargeTelegraph}s @ ${CFG.warden.chargeSpeed}, shock ${CFG.warden.shockwave.telegraph}s / ${CFG.warden.shockwave.dmg} @ ${CFG.warden.shockwave.speed} — half the original speed, under the walk: the wall, not your feet, ends the run)`);
+  // b59.114 (audit, FE): THE FRAME-1 TELL FLOOR — a hazard telegraph's
+  // primary boundary must be legible from windup frame one. The shared
+  // constant the strike band (b59.112) and the shockwave rim (b59.114)
+  // both read in render.js — the b59.112 strike's 0.35, pinned so a
+  // future "cleanup" that dims the floor is caught here, not on a phone.
+  assert(CFG.warden.tellFloor === 0.35, `V: the frame-1 tell floor is the b59.112 strike grammar (0.35 — got ${CFG.warden.tellFloor})`);
+  // b59.114 (audit, QA): hygiene pin — every tune.verbs accent key must
+  // name a real pool verb (the base trio + the phase zones + anything in
+  // the acts table). Would have caught the abyss's dead `phase: 1.5` key
+  // at creation (no pool verb is named `phase`, so the accent never read).
+  const POOL_VERBS = new Set(['charge', 'radial', 'summon', 'shock', 'sweep', 'field', 'echo', 'seam', 'pursuit', ...Object.keys(CFG.warden.acts)]);
+  for (const [name, tw] of Object.entries(CFG.themes.worlds)) {
+    for (const k of Object.keys((tw && tw.tune && tw.tune.verbs) || {})) {
+      assert(POOL_VERBS.has(k), `V: ${name} accents "${k}" — a real pool verb (a dead accent key is never read)`);
+    }
+  }
   // the WHOLE difficulty curve is a pure depth ladder (b59.36 player:
   // "remove the minutes term, just go off depth" — applied to HP only at
   // the time; b59.41 extends the call to ALL dials). Time can't buy enemy
@@ -3711,8 +3727,8 @@ function checkState(g) {
   {
     gx();
     const fk = CFG.warden.acts.fork;
-    assert(fk.mark === 0.9 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3,
-      'X: fork — the dials (0.9s tell, 220px/s sweep, 3-shot stop, 1.3× tine)');
+    assert(fk.mark === 0.9 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 104 && fk.half === 26,
+      'X: fork — the dials (0.9s tell, 220px/s sweep, 3-shot stop, 1.3× tine, tine zone 104±26 = the drawn red span)');
     assert(Math.abs(CFG.warden.cooldowns.fork - 8.0) < 1e-9, 'X: fork — the 8.0s heartbeat (the phase-1 signature)');
     // the real dispatch: the signature-lead takes the ready fork at phase 1
     const w = boss(px + 300, py, 1);
@@ -3730,8 +3746,16 @@ function checkState(g) {
     assert(Math.abs(w.forkT - (d0 + 30 * fk.speed / 60)) < 1.5, `X: fork — it travels the lane at ${fk.speed}px/s`);
     assert(Math.hypot(w.forkX - (f.x0 + f.dx * w.forkT), w.forkY - (f.y0 + f.dy * w.forkT)) < 1e-6, 'X: fork — the body rides the locked lane');
     // the tines: one hit per slide, 1.3×
+    // b59.114 (audit, FE+QA): the bite moved to the DRAWN hazard channel —
+    // the red-hot tine zone (fk.lead ± fk.half ahead of the body centre).
+    // Both directions pinned: the plain steel behind the tines no longer
+    // bites; the tine zone does.
     p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0;
-    p.x = w.forkX + f.dx * 30; p.y = w.forkY + f.dy * 30; // stand in the path
+    p.x = w.forkX + f.dx * 30; p.y = w.forkY + f.dy * 30; // on the steel, behind the tines
+    const hpSteel = p.hp;
+    for (let i = 0; i < 10; i++) step();
+    assert(!w.forkHit && p.hp === hpSteel, 'X: fork — the steel behind the tines does not bite (the hazard is the drawn red zone, b59.114)');
+    p.x = w.forkX + f.dx * 104; p.y = w.forkY + f.dy * 104; // stand on the tine zone
     const hp0 = p.hp;
     let guard = 0;
     while (!w.forkHit && guard++ < 90) step();
@@ -3801,9 +3825,19 @@ function checkState(g) {
   {
     gx();
     const wh = CFG.warden.acts.whip;
+    // b59.114 (audit, FE): the voice pin — the windup no longer borrows
+    // the Foundry's stomp groan; the swing CRACKS (whipSwing).
+    const played = [];
+    const oldAudio = g.audio;
+    g.audio = { play: (n) => { played.push(n); }, startCrackHiss() { return () => {}; }, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
+    // b59.114: dispatch-driven — a manual `whipWind` entry would bypass the
+    // windup voice this pin is about. The desert Warden leads with the whip
+    // (the highest-cooldown ready verb): silent windup, then the crack.
     const w = boss(px - 150, py, 1); // the player stands 150px out, on the aim
-    w.state = 'whipWind'; w.stateT = wh.windup;
-    w.whipAng0 = 0; w.whipHit = false;
+    w.state = 'chase'; w.stateT = 0; w.cds = {};
+    step();
+    assert(w.state === 'whipWind', `X: whip — the desert Warden LEADS with the tail whip (state ${w.state})`);
+    w.whipHit = false; // the dispatch locked whipAng0 at 0 (the player is straight ahead)
     p.invuln = 0; p.hurtChain = 0;
     const hp0 = p.hp;
     let guard = 0;
@@ -3812,12 +3846,17 @@ function checkState(g) {
     // the answer: stay off it (b59.75: the arc is now 400px reach — the tax is mid-range)
     gx();
     const w2 = boss(px - 500, py, 1); // the player is now 500px out: beyond the doubled crescent
-    w2.state = 'whipWind'; w2.stateT = wh.windup;
-    w2.whipAng0 = 0; w2.whipHit = false;
+    w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
+    step();
+    assert(w2.state === 'whipWind', `X: whip — the signature-lead holds on the second read (state ${w2.state})`);
+    w2.whipHit = false;
     const hp1 = p.hp;
     guard = 0;
     while (w2.state !== 'chase' && guard++ < 60) step();
     assert(p.hp === hp1, 'X: whip — beyond the crescent the swing passes over (distance is the answer)');
+    assert(!played.includes('stompLift'), 'X: whip — the windup no longer borrows the Foundry\'s groan (b59.114)');
+    assert(played.includes('whipSwing'), 'X: whip — the swing CRACKS (the 0.4s hazard has its own voice, b59.114)');
+    g.audio = oldAudio;
   }
 
   // --- microbe: THE CARRIER — mark a cell, shoot it or watch it burst --

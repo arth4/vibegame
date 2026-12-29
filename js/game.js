@@ -664,6 +664,7 @@ export class Game {
       if (p.spore && p.life <= 0 && !p.dead) {
         const sp = CFG.warden.acts.spore;
         burst(this, p.x, p.y, sp.color, 10, 160, 0.5);
+        this.audio.play('sporeLand'); // b59.114 (audit, FE): the landing PLOPS — the signature's payoff (a big visible crash + burst + darts) was silent
         if (dist(p.x, p.y, pl.x, pl.y) < sp.burstR + pl.radius && pl.invuln <= 0 && !pl.dashActive) {
           this.threatHit(p.x, p.y, p.dmg, null, true, 'spore'); // b59.32: the puff's centre chooses the body
         }

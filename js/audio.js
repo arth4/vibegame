@@ -291,6 +291,12 @@ export class GameAudio {
     this._ball = false;   // b59.26 (FE act): THE BALL CLOSES — the current drone is up
     this._ballDrone = null;
     this._lastShockTel = -1; // shockwave telegraph: one per state entry, guarded anyway
+    this._lastOverclockTel = -1; // b59.114: the Corrupt Core's own windup voice
+    this._lastWhipSwing = -1;    // b59.114: the Tail Whip's swing crack
+    this._lastSporeLand = -1;    // b59.114: the bog-spore's landing plop
+    this._lastBleedLand = -1;    // b59.114: the ink blot's landing slop
+    this._lastCarrierBurst = -1; // b59.114: the carrier cell's burst pop
+    this._lastSunsetPool = -1;   // b59.114: the molten pool's formation sizzle
     this._lastRumble = -1;  // Warden pre-warning rumble: once per window, guarded anyway
     this._pressure = 0; // b59.39: the cave's pressure (0..1) — the act's rhythm envelope
     this._dens = 0;     // b59.39: the swarm's density (0/1) — a thick field thickens the melody
@@ -567,11 +573,24 @@ export class GameAudio {
           if (t - this._lastShockTel < 0.6) return;
           this._lastShockTel = t;
           // Slow 40→90Hz rise with a 0.2s onset: pressure building under you
+          // (PC chest pressure — on a phone the sine fundamental sits under
+          // the speaker's cutoff, which is fine: it is no longer the only
+          // layer)
           this._tone({ t, type: 'sine', f0: 40, f1: 90, dur: 0.7, gain: 0.34, attack: 0.2 });
-          // Faint detuned triangle thickens the rumble; the low noise bed that
-          // opens from 90→260Hz is the "gravel in the floor"
+          // Faint detuned triangle thickens the rumble
           this._tone({ t: t + 0.06, type: 'triangle', f0: 44, f1: 88, dur: 0.64, gain: 0.07, attack: 0.25 });
-          this._noiseHit({ t, dur: 0.7, gain: 0.045, type: 'lowpass', f0: 90, f1: 260 });
+          // b59.114 (audit, FE): THE PHONE FLOOR. This is the shared "the
+          // room is about to be a problem" cue of ~15 verbs, and its whole
+          // in-band content was a 0.045-gain noise bed capped at 260Hz —
+          // near-silence on a phone speaker (the sine spent its entire
+          // 40→90Hz rise under the 150Hz cutoff). A rising saw growl from
+          // 150Hz carries its own upper partials into the band (the
+          // b59.72/73 register contract), and the gravel opens wider.
+          // Device gate: the well is the test case — its frame-1 tell is
+          // audio-only, so if this rumble doesn't land on a phone the
+          // well's tell is dark.
+          this._tone({ t: t + 0.05, type: 'sawtooth', f0: 150, f1: 300, dur: 0.65, gain: 0.05, attack: 0.25 });
+          this._noiseHit({ t, dur: 0.7, gain: 0.07, type: 'lowpass', f0: 90, f1: 480 });
           break;
         }
         case 'strikeTelegraph': {
@@ -598,6 +617,78 @@ export class GameAudio {
           // low-band gravel crash, fast decay + a brief high-band crackle
           this._noiseHit({ t, dur: 0.28, gain: 0.26, type: 'lowpass', f0: 700, f1: 110 });
           this._noiseHit({ t, dur: 0.1, gain: 0.09, type: 'highpass', f0: 1500, q: 0.7 });
+          break;
+        }
+        case 'overclock': {
+          // b59.114 (audit, FE): THE CORRUPT CORE's OWN voice — the one verb
+          // where the shared ground rumble LIES (the Core stands still
+          // white-hot, nothing touches the floor, yet the "ground is
+          // happening" cue played and sent the player hunting for a red
+          // ring that never comes). The data-core's identity is HEAT: a
+          // rising saw/triangle whine 200→420Hz over the 0.8s windup, a
+          // tick as it arms. Clears the phone floor (saw 150+, partials).
+          if (t - this._lastOverclockTel < 0.6) return;
+          this._lastOverclockTel = t;
+          this._tone({ t, type: 'sawtooth', f0: 200, f1: 420, dur: 0.8, gain: 0.06, attack: 0.2 });
+          this._tone({ t, type: 'triangle', f0: 203, f1: 424, dur: 0.8, gain: 0.04, attack: 0.25 });
+          this._noiseHit({ t: t + 0.7, dur: 0.08, gain: 0.06, type: 'highpass', f0: 2000, q: 2 });
+          break;
+        }
+        case 'whipSwing': {
+          // b59.114 (audit, FE): THE TAIL WHIP's swing — the 0.4s 120°
+          // crescent used to swing in TOTAL silence (the windup borrowed
+          // the Foundry's groan; the bite came soundless). A sharp
+          // high-band CRACK — a transient, phone-speaker safe, no sine-
+          // fundamental problem — over a short low thwip.
+          if (t - this._lastWhipSwing < 0.4) return;
+          this._lastWhipSwing = t;
+          this._noiseHit({ t, dur: 0.12, gain: 0.14, type: 'highpass', f0: 1800, f1: 3000, q: 0.8 });
+          this._tone({ t, type: 'sawtooth', f0: 300, f1: 80, dur: 0.1, gain: 0.05, attack: 0.002 });
+          break;
+        }
+        case 'sporeLand': {
+          // b59.114 (audit, FE): THE HERON DROPS THE BOG-SPORE — the blob's
+          // landing (a big visible crash + the 80px burst + two darts) was
+          // the signature's silent payoff. A heavy wet PLOP + the dart
+          // hiss out of the mud.
+          if (t - this._lastSporeLand < 0.5) return;
+          this._lastSporeLand = t;
+          this._tone({ t, type: 'sine', f0: 110, f1: 45, dur: 0.25, gain: 0.26, attack: 0.004 });
+          this._noiseHit({ t, dur: 0.2, gain: 0.1, type: 'lowpass', f0: 400, f1: 140 });
+          this._noiseHit({ t: t + 0.05, dur: 0.15, gain: 0.035, type: 'highpass', f0: 3000, f1: 5000 });
+          break;
+        }
+        case 'bleedLand': {
+          // b59.114 (audit, FE): THE BLEED — the blot's landing (the
+          // signature's first beat) was silent. A soft heavy SLOP: the
+          // inkwell's identity is weight (low body + wet bed; the 300Hz
+          // bed start is the phone-legible part).
+          if (t - this._lastBleedLand < 0.5) return;
+          this._lastBleedLand = t;
+          this._tone({ t, type: 'sine', f0: 90, f1: 45, dur: 0.3, gain: 0.2, attack: 0.004 });
+          this._noiseHit({ t, dur: 0.25, gain: 0.08, type: 'lowpass', f0: 300, f1: 100 });
+          break;
+        }
+        case 'carrierBurst': {
+          // b59.114 (audit, FE): THE CARRIER — the marked cell BURSTS. The
+          // consequence of a choice the player was watching (shoot the
+          // swell or eat it) — the mark running out must be HEARD, or the
+          // lesson doesn't land. A pop: short body + a bandpass click.
+          if (t - this._lastCarrierBurst < 0.5) return;
+          this._lastCarrierBurst = t;
+          this._tone({ t, type: 'sine', f0: 90, f1: 40, dur: 0.15, gain: 0.28, attack: 0.002 });
+          this._noiseHit({ t, dur: 0.12, gain: 0.07, type: 'bandpass', f0: 900, f1: 400, q: 1 });
+          break;
+        }
+        case 'sunsetPool': {
+          // b59.114 (audit, FE): THE SUN SETS — the molten pool forms at
+          // the lunge's end (the fight's exhale; the pool then ticks
+          // quietly). A brief molten SIZZLE splat — high band only,
+          // phone-safe.
+          if (t - this._lastSunsetPool < 0.5) return;
+          this._lastSunsetPool = t;
+          this._noiseHit({ t, dur: 0.3, gain: 0.05, type: 'highpass', f0: 2500, f1: 4200 });
+          this._tone({ t, type: 'sine', f0: 200, f1: 80, dur: 0.18, gain: 0.05, attack: 0.003 });
           break;
         }
         case 'stompLift': {

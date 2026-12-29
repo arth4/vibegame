@@ -176,7 +176,21 @@ skill still matters (kiting, saving the dash, baiting packs).
    0.55s and 16 → 20 dmg, contact dmg 22 → 26. The b59.27 fairness contract
    holds: the tell is visible from frame one and a reader clears the line
    (0.55s × 290 = 159px of crossing vs a 46px-wide line); the theme acts
-   keep their own device-verified tells (the Scoop's 1.0s ladle etc.).
+   keep their own device-verified tells. **b59.114 (campaign Warden
+   audit)**: the frame-1 tell became a NAMED rule — `CFG.warden.tellFloor`
+   (0.35, the b59.112 strike grammar) is the minimum alpha a hazard
+   telegraph's primary boundary must hold from windup frame one, read by
+   the strike band and the shockwave rim (whose old 0.18 start was the
+   last b59.112-pattern instance) and pinned in smoke Case V. The audit's
+   other rulings: the Fork bites at the drawn red-hot tine zone (one
+   shared config number, 1:1); the stillness lunge line draws its true
+   448px; the whip swing cracks (its windup stops borrowing the Foundry's
+   groan, 0.5s → 0.55s window); the shared room-rumble is retuned for the
+   phone floor (the well's audio-only tell is the device test case); the
+   Corrupt Core gets its own heat-whine; spore-landing / carrier-burst /
+   bleed-landing / sunsets-pool get their impact voices; the meteor mark
+   converges to the true AoE edge; the 11 unclaimed twists stay
+   inventory (no twist claim exists today — the signature owns the slot).
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some

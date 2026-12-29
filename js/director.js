@@ -132,8 +132,10 @@ export function directorUpdate(d, game, dt) {
 
   // Warden pre-warning (R47 player call: "enemies less and less then a warden
   // suddenly appeared"): the last `warn` seconds of a boss depth run a
-  // building herald — red edge pulse (render), rumble (audio, once at the
-  // start), rising tremor. Runs BEFORE the calm/boss early returns; it goes
+  // building herald — a rumble (audio, once at the start) + rising tremor.
+  // (The old "red edge pulse (render)" is long cut — the b57 reservation:
+  // red edges mean ONLY "you are about to die".) Runs BEFORE the calm/boss
+  // early returns; it goes
   // to 0 the same frame the Warden spawns (alive flips, else-branch). While
   // the portal owns the clock the early return above FREEZES the field
   // (not decays it); it clears on the next act's first frame, when
