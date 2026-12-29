@@ -34,6 +34,17 @@ export function spawnBatch(rate) {
 // Within-level pressure comes from the rhythm envelope (quiet/surge/
 // siege/hold), not from the clock. (Creature UNLOCKS in pickKind/siegeKind
 // still key on run time — that's variety, new kinds arriving, not difficulty.)
+// b59.77 (player: "Increase the enemy spawning rate a bit more" → "0.5"):
+// the depth step 0.2 → 0.5 (b59.54's 0.2, b59.27/b59.30's flat 0.0875
+// before that). One constant, two consumers (the baseline below, the live
+// ramp in directorUpdate) — the d1 door STAYS 1.0 (the FE b59.15 learnable
+// opening: the step multiplies depth−1), d10's baseline 2.8 → 5.5,
+// d20 4.8 → 10.5. The same dial drives wave size (spawnBatch's thresholds
+// ride ds.rate), so batches step up earlier (2-up mid-d3, 3-up mid-d5,
+// 4-up mid-d8); at depth the interval bottoms out at intervalFloor (0.25s)
+// and the dial keeps working through the wave size instead.
+const RATE_STEP = 0.5;
+
 export function depthScale(depth) {
   return {
     // Swarm HP ladder (b59.36): +0.6/depth ≈ half the old effective
@@ -54,11 +65,12 @@ export function depthScale(depth) {
     // b59.54 (player: "increase the coefficient on the depth but also
     // lerp it"): this is the level's t=0 BASELINE — directorUpdate rewrites
     // .rate every frame with t = depthTimer/90, so the rate ramps within
-    // the level from 1 + (depth−1)×0.2 (the door) to 1 + depth×0.2 (the
-    // Warden mark — bossEvery 1, every level ends at the tick), and the
-    // next level opens exactly where this one ended: a continuous descent,
-    // no per-level step. (Replaces the flat 0.0875 step of b59.27/b59.30.)
-    rate: 1 + (depth - 1) * 0.2,
+    // the level from 1 + (depth−1)×RATE_STEP (the door) to
+    // 1 + depth×RATE_STEP (the Warden mark — bossEvery 1, every level ends
+    // at the tick), and the next level opens exactly where this one ended:
+    // a continuous descent, no per-level step. (Replaces the flat 0.0875
+    // step of b59.27/b59.30; the step is 0.5 as of b59.77.)
+    rate: 1 + (depth - 1) * RATE_STEP,
   };
 }
 
@@ -106,9 +118,9 @@ export function directorUpdate(d, game, dt) {
   // such that it hits 1 exactly as the warden spawns, smoothly lerping
   // the rates"): the live rate. t = depthTimer/90 (0 at the level's door,
   // 1 at the tick — the Warden, since bossEvery is 1). The ramp is
-  // 1 + (depth−1)×0.2 → 1 + depth×0.2 across the level; the portal
-  // handoff is step-free because depth d+1's door is depth d's mark.
-  game.depthScale.rate = 1 + (game.depth - 1 + game.depthTimer / CFG.depth.every) * 0.2;
+  // 1 + (depth−1)×RATE_STEP → 1 + depth×RATE_STEP across the level; the
+  // portal handoff is step-free because depth d+1's door is depth d's mark.
+  game.depthScale.rate = 1 + (game.depth - 1 + game.depthTimer / CFG.depth.every) * RATE_STEP;
 
   // Timestamp the Warden's death (depthTimer space). Must run BEFORE the
   // calm/boss early-returns: on the first frame after a kill, calmT>0 and the

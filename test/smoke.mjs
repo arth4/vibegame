@@ -403,7 +403,7 @@ function checkState(g) {
   // triple it. b59.30 (player, device): the per-level rate step is
   // QUARTERED — +0.0875 (was +0.35, from +0.45) — the descent no longer
   // reads as "more things"; the rhythm envelope now owns within-level pressure (b59.41: the time ramp is gone).
-  assert(Math.abs(depthScale(2).rate - 1.2) < 1e-9, `E: b59.54 — the level's rate baseline steps +0.2 per depth (depth 2 door → ${depthScale(2).rate})`);
+  assert(Math.abs(depthScale(2).rate - 1.5) < 1e-9, `E: b59.54 — the level's rate baseline steps +0.5 per depth (b59.77; depth 2 door → ${depthScale(2).rate})`);
   assert(spawnBatch(1.9) === 1 && spawnBatch(2.1) === 2 && spawnBatch(3.1) === 3 && spawnBatch(4.6) === 4 && spawnBatch(10) === 4,
     'E: the batch steps 1→2→3→4 at rate 2 / 3 / 4.5 — no 3× jump at any step');
   // R59.19: the PHASE SPINE — a 4-phase Warden (d10+) shifts at 3/4, 2/4,
@@ -3057,7 +3057,7 @@ function checkState(g) {
   // the old minutes terms are provably gone: calling with a large `time`
   // arg (still accepted, now ignored) must not move a single dial.
   assert(depthScale(10).hp === 1 + 9 * 0.6 && depthScale(10).speed === 1 + 9 * 0.06 &&
-         depthScale(10).dmg === 1 + 9 * 0.2 && depthScale(10).rate === 1 + 9 * 0.2,
+         depthScale(10).dmg === 1 + 9 * 0.2 && depthScale(10).rate === 1 + 9 * 0.5, // b59.77: the spawn step 0.2 → 0.5 (dmg keeps 0.2)
     `V: every dial is a pure depth ladder (hp +0.6, speed +0.06, dmg +0.2, rate +0.2 per depth — the rate's t=0 door baseline, b59.54)`);
   // b59.55 (player: "max dmg warden depth 20 most powerful hits are around
   // 100hp" + "phase should give better moves not increased dmg"): the d20
@@ -3089,13 +3089,13 @@ function checkState(g) {
     const d = gt.depth;
     gt.depthTimer = 0;
     gt.update(1 / 60); // t ≈ 0: just inside the door
-    assert(Math.abs(gt.depthScale.rate - (1 + (d - 1) * 0.2)) < 0.2 / 90,
-      `V: b59.54 — the rate opens the level at 1 + (depth−1)×0.2 (${gt.depthScale.rate.toFixed(3)})`);
+    assert(Math.abs(gt.depthScale.rate - (1 + (d - 1) * 0.5)) < 0.5 / 90,
+      `V: b59.54 — the rate opens the level at 1 + (depth−1)×0.5 (b59.77) (${gt.depthScale.rate.toFixed(3)})`);
     gt.depthTimer = 89.5;
     gt.update(1 / 60); // t ≈ 0.995: at the Warden mark (no tick: 89.52 < 90)
-    assert(Math.abs(gt.depthScale.rate - (1 + d * 0.2)) < 0.002,
-      `V: b59.54 — the rate reaches 1 + depth×0.2 as the Warden comes (${gt.depthScale.rate.toFixed(3)})`);
-    assert((1 + (d - 1 + 1) * 0.2) === (1 + d * 0.2),
+    assert(Math.abs(gt.depthScale.rate - (1 + d * 0.5)) < 0.5 / 90, // the last frame's ramp drift, scaled to the step (b59.77)
+      `V: b59.54 — the rate reaches 1 + depth×0.5 as the Warden comes (${gt.depthScale.rate.toFixed(3)})`);
+    assert((1 + (d - 1 + 1) * 0.5) === (1 + d * 0.5),
       'V: b59.54 — the portal handoff is step-free (level d+1 opens where level d ends)');
   }
   // the torus: an enemy lapped PAST the far boundary re-enters on the other
