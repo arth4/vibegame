@@ -2111,6 +2111,30 @@ function checkState(g) {
     assert(JSON.stringify(buildBar(w, 'boss', 0, 0, 0)) === JSON.stringify(buildBar(w, 'boss', 0, 0, 1)),
       `P: ${w} the boss bar ignores swarm density (the fight is tuned, not crowded)`);
   }
+  // b59.70 (player: "more interesting rhythm patterns for the percussion"):
+  // the kit plays the melody's A A B B A A B (fill) form — A bars straight,
+  // B bars syncopated (ghost kicks + 8th hats), every 8th bar a 16th snare
+  // fill rolls into the new phrase.
+  for (const w of ['neon', 'swamp', 'mecha']) {
+    const A = buildBar(w, 'calm', 0), B = buildBar(w, 'calm', 2), F = buildBar(w, 'calm', 7);
+    assert(A.drums && A.drums.kick.length === 16 && A.drums.snare.length === 16 && A.drums.hat.length === 16,
+      `P: ${w} the bar carries the drum grids (16 steps each)`);
+    assert(A.drums.kick[0] === 1 && A.drums.kick[8] === 1, `P: ${w} A bar — strong kicks on the downbeats`);
+    assert(A.drums.snare[4] === 1 && A.drums.snare[12] === 1, `P: ${w} A bar — the backbeat lands on beats 2 & 4 (the old code fired step 4 only)`);
+    assert(A.drums.hat[2] === 1 && A.drums.hat[0] === 0 && A.drums.kick.filter((x) => x === 3).length === 0,
+      `P: ${w} A bar — offbeat hats, no syncopation (the straight bar)`);
+    assert(B.drums.hat[0] === 1 && B.drums.hat[4] === 1, `P: ${w} B bar — the hats pick up to 8ths`);
+    const ghosts = B.drums.kick.filter((x) => x === 3).length;
+    assert(ghosts >= 1 && ghosts <= 2, `P: ${w} B bar — 1-2 syncopated ghost kicks (the pocket's swing)`);
+    assert(F.drums.snare[12] === 2 && F.drums.snare[13] === 2 && F.drums.snare[14] === 2 && F.drums.snare[15] === 2,
+      `P: ${w} the 8th bar — the 16th fill rolls up the last beat`);
+    assert(F.drums.hat[14] === 2 && F.drums.hat[15] === 0, `P: ${w} the 8th bar — the open hat leans on the "and of four"`);
+    const bossB = buildBar(w, 'boss', 2);
+    assert(bossB.drums.kick.filter((x) => x === 3).length === 0 && bossB.drums.snare[4] === 1 && bossB.drums.snare[12] === 1,
+      `P: ${w} boss — the drive stays straight (no ghosts) on a full 2-&-4 backbeat`);
+    assert(JSON.stringify(buildBar(w, 'calm', 2).drums) === JSON.stringify(buildBar(w, 'calm', 2).drums),
+      `P: ${w} the drum grids are deterministic (no coin flips)`);
+  }
   // headless safety: the class must no-op cleanly in Node (no AudioContext)
   const g = new GameAudio();
   g.setTheme('swamp'); g.setIntensity(0.5); g.setBoss(true); g.setBoss(false); g.setTheme('mecha');

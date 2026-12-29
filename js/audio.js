@@ -217,7 +217,41 @@ export function buildBar(worldKey, tier, barNo = 0, variant = 0, dens = 0) {
     pluck[14] = best;
     pulse[14] = true;
   }
-  return { pluck, dur, pulse, bpm: th.bpm * T.bpmMul };
+  // b59.70 (player: "more interesting rhythm patterns for the percussion"):
+  // the KIT joins the melody's A A B B A A B (fill) form. Three 16-step
+  // grids of small ints, same purity/seed discipline as the tune — the
+  // pocket is the world's identity across phrases, re-rolled every 8 bars:
+  //   kick:  0 off / 1 strong downbeat / 2 weak pulse / 3 syncopated ghost
+  //   snare: 0 off / 1 backbeat (beats 2 & 4) / 2 fill-roll hit
+  //   hat:   0 off / 1 closed / 2 open
+  const drumRng = mulberry32(hashSeed(worldKey + ':' + tier + ':d' + phrase));
+  const drKick = new Array(16).fill(0), drSnare = new Array(16).fill(0), drHat = new Array(16).fill(0);
+  for (const s of T.pulse) drKick[s] = (s % 4 === 0) ? 1 : 2;
+  // the hats: B bars (and a thick swarm) pick up to 8ths; A bars keep the
+  // offbeat "tick" (the level the device already trusts).
+  const busyHats = tier !== 'boss' && (isB || !!dens) && m !== 7;
+  if (busyHats) for (let s = 0; s < 16; s += 2) drHat[s] = 1;
+  else for (let s = 2; s < 16; s += 4) drHat[s] = 1;
+  // the 8th bar of the phrase: the 16th FILL rolls up the last beat into
+  // the downbeat of the freshly re-rolled phrase (the micro-climax every
+  // ~20-25s); the open hat on the "and of four" leans into it.
+  if (m === 7) {
+    for (let s = 12; s < 16; s++) drSnare[s] = 2;
+    drHat[14] = 2; drHat[15] = 0;
+  }
+  // the B bars SYNCOPATE (non-boss): one seeded ghost kick on an offbeat
+  // 16th, half the phrases add a second further out. Each world's pocket.
+  if (tier !== 'boss' && isB && m !== 7) {
+    const G = [3, 7, 11, 15];
+    const g1 = G[(drumRng() * 4) | 0];
+    if (!drKick[g1]) drKick[g1] = 3;
+    if (drumRng() < 0.5) {
+      const g2 = G[(drumRng() * 4) | 0];
+      if (!drKick[g2]) drKick[g2] = 3;
+    }
+  }
+  if (m !== 7) { drSnare[4] = 1; drSnare[12] = 1; } // the backbeat: beats 2 & 4
+  return { pluck, dur, pulse, drums: { kick: drKick, snare: drSnare, hat: drHat }, bpm: th.bpm * T.bpmMul };
 }
 
 export class GameAudio {
@@ -1204,27 +1238,47 @@ export class GameAudio {
       // _barNo resets on every descent (setTheme), so the gate is per
       // level. The Warden drive never builds — the fight is the climax.
       const percOn = this._boss || this._barNo >= 16;
-      if (bar.pulse[idx] && percOn) {
-        const strong = idx % 4 === 0;
-        // R59.9 (device): "double bass and percussion volume" — the kick
-        // 0.38/0.18 → 0.76/0.36. b59.43 (device): "increase percussion
-        // volume in general" — another ×1.33: 1.0/0.48 (the master
-        // compressor is the ceiling, not a reason to stay small).
+      // b59.70 (player: "more interesting rhythm patterns for the
+      // percussion"): the kit no longer plays one fixed loop — it plays
+      // buildBar's per-bar DRUM GRIDS, which ride the melody's A A B B A A
+      // B (fill) form: B bars syncopate (ghost kicks, 8th hats) and every
+      // 8th bar a 16th snare fill rolls into the new phrase. The LEVELS
+      // below are the device-tuned ones (b59.43/49/67) — only WHEN each
+      // voice fires has changed.
+      const dr = bar.drums || { kick: null, snare: null, hat: null };
+      const k = percOn && dr.kick ? dr.kick[idx] : 0;
+      if (k) {
         // b59.67 (device: "I can hear the snare and hi-hats but still
         // can't hear the kick drum at all"): the thump was a pure sine at
         // root/2 (18–65 Hz across the themes) — entirely under a phone
-        // speaker's floor: the same diagnosed failure as the air triad
-        // ("37–260 Hz, mostly below a phone speaker's range"). The body
-        // moves UP AN OCTAVE (root: 37–131 Hz — the weight returns on
-        // real speakers, the top themes now thump on the phone), and a
-        // beater CLICK in the 2.5 kHz band the snare/hi-hat already own
-        // makes the attack land where the device is loud.
-        this._tone({ t, type: 'sine', f0: th.root * wr, f1: th.root * 0.64 * wr, dur: 0.3, gain: strong ? 1.0 : 0.48, attack: 0.004 }, this._musicGain);
-        this._noiseHit({ t, dur: 0.03, gain: strong ? 0.15 : 0.07, type: 'bandpass', f0: 2500, q: 1.2 }, this._musicGain); // the beater click — the kick's "tack" (the band the device hears)
-        if (this._boss && strong)
+        // speaker's floor: the same diagnosed failure as the air triad.
+        // The body sits at root (37–131 Hz) and a beater CLICK in the
+        // 2.5 kHz band the snare/hi-hat already own makes the attack land
+        // where the device is loud. Gains: 1 strong / 2 weak / 3 ghost —
+        // the ghost rides just above the weak (the syncopation is a timing
+        // surprise, not a volume one).
+        this._tone({ t, type: 'sine', f0: th.root * wr, f1: th.root * 0.64 * wr, dur: 0.3, gain: k === 1 ? 1.0 : k === 2 ? 0.48 : 0.55, attack: 0.004 }, this._musicGain);
+        this._noiseHit({ t, dur: 0.03, gain: k === 1 ? 0.15 : k === 2 ? 0.07 : 0.09, type: 'bandpass', f0: 2500, q: 1.2 }, this._musicGain); // the beater click — the kick's "tack" (the band the device hears)
+        if (this._boss && k === 1)
           this._tone({ t, type: 'sine', f0: th.root * 0.5 * wr, f1: th.root * 0.32 * wr, dur: 0.24, gain: 0.42, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2; b59.43 ×1.31: 0.32 → 0.42) — b59.67: up an octave (root/2), now a true sub an octave under the raised kick
       }
       if (percOn) {
+        // the SNARE. b59.49 (device): "I can't hear any drums other than
+        // the ticking" — the drive was kick + tick, the kit had no snare.
+        // Now: the backbeat (1) lands on beats 2 & 4 (the old code fired
+        // step 4 only — the comment said "2 and 4", the grid makes it
+        // true), and the fill-roll hits (2) climb the last 16ths into the
+        // downbeat (the gain steps up 0.05 per 16th — the roll ACCELERATES
+        // by ear even at a fixed tempo).
+        const s = dr.snare ? dr.snare[idx] : 0;
+        if (s)
+          this._noiseHit({ t, dur: s === 2 ? 0.08 : 0.1, gain: s === 2 ? (this._boss ? 0.25 : 0.16) + 0.05 * (idx - 11) : (this._boss ? 0.3 : 0.15), type: 'bandpass', f0: 2200, q: 0.9 }, this._musicGain);
+        // the HAT: closed "tick" (1) on the offbeats (A bars) or 8ths
+        // (B bars / thick swarm), the OPEN hat (2) on the fill bar's
+        // "and of four" (longer decay — the lean into the new phrase).
+        const h = dr.hat ? dr.hat[idx] : 0;
+        if (h)
+          this._noiseHit({ t, dur: h === 2 ? 0.28 : 0.045, gain: h === 2 ? 0.13 : 0.16 * (this._boss ? 1 : 0.7), type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain);
         // The percussive layer. R59.3 (device): "make the warden music
         // more exciting — a bass pluck instrument and a percussive
         // element": the bass pluck is a REAL instrument, not a thump — it
@@ -1243,16 +1297,7 @@ export class GameAudio {
         const ch = this._chordIdx != null ? th.scale[this._chordIdx % th.scale.length] : 0;
         const bf = th.root * 2 * Math.pow(2, ch / 12) * wr;
         if (this._boss || bar.pulse[idx])
-          this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.58 * pm, attack: 0.003 }, this._musicGain); // R59.9 ×2: 0.22 → 0.44; b59.43 ×1.31: 0.44 → 0.58; b59.49: boss 0.29
-        if (idx % 4 === 2) // the HAT on the offbeat ("and"): 7kHz, dry, tight — the "tick" the device already hears, so its level stays put
-          this._noiseHit({ t, dur: 0.045, gain: 0.16 * (this._boss ? 1 : 0.7), type: 'highpass', f0: 7000, q: 0.7 }, this._musicGain); // R59.9 ×2: 0.06 → 0.12; b59.43 ×1.33: 0.12 → 0.16
-        // b59.49 (device): "I can't hear any drums other than the ticking
-        // (maybe hi hat or snare?)" — the drive was kick + tick: there was
-        // no SNARE in the kit at all. Backbeat snare (2.2kHz bandpass, dry,
-        // tight) on beats 2 and 4: the kit now has three voices — kick
-        // (eighths) / snare (backbeat) / hat (offbeats).
-        if (this._boss && idx % 8 === 4)
-          this._noiseHit({ t, dur: 0.1, gain: 0.3, type: 'bandpass', f0: 2200, q: 0.9 }, this._musicGain);
+          this._tone({ t, type: 'triangle', f0: bf, f1: bf * 0.985, dur: 0.3, gain: 0.58 * pm, attack: 0.003 }, this._musicGain); // R59.9 ×2: 0.22 → 0.44; b59.43 ×1.31: 0.44 → 0.58; b59.49: boss 0.29 — (the hat and snare above it now come from the b59.70 drum grids)
       }
       const deg = bar.pluck[idx];
       if (deg != null && deg < th.scale.length) {
