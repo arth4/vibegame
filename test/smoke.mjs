@@ -887,12 +887,14 @@ function checkState(g) {
   assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
   // b59.31 (player): the PASSIVE TIER — the pure-stat lanes (fire rate,
   // move speed, HP, mote reach). Max 5, no branch (the cap IS the cut).
-  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant'];
+  // b59.97 (player): the XP lane (hoard) and the mote-heal lane (leech)
+  // join the tier — their branches are cut.
+  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant', 'hoard', 'leech'];
   for (const id of PASSIVE) {
     const m = MUTATIONS.find((x) => x.id === id);
     assert(m && m.passive === true && m.max === 5 && m.apex === undefined, `I: ${id} is passive (max 5, no branch)`);
   }
-  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 5 passives');
+  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 7 passives');
   // Every ACTIVE card runs to level 8 (b59.96: was 10 — the branch is the
   // 8th pick) with universal mechanical text and exactly THREE apexes.
   // Apex ids are unique per card (the sim keys its hooks on them).
@@ -4083,24 +4085,12 @@ function checkState(g) {
     const hp1 = p.hp;
     step();
     assert(Math.abs((p.hp - hp1) - 3) < 1e-9, `Y: sap — three levels mend ${(p.hp - hp1).toFixed(1)} HP per mote`);
-    // thirst: the heal scales with need (×4 at empty)
-    g.apexChosen['leech'] = 'thirst';
-    p.hp = 1;
-    g.motes.push(makeMote(p.x, p.y, 1));
-    const hp2 = p.hp;
-    step();
-    assert(Math.abs((p.hp - hp2) - 12) < 0.5, `Y: sap/thirst — near empty, the mote mends ×4 (${(p.hp - hp2).toFixed(1)} HP)`);
-    // blood debt: below half HP the mote-heal doubles
-    g.apexChosen['leech'] = 'heartseed';
-    p.hp = 100;
-    g.motes.push(makeMote(p.x, p.y, 1));
-    const hp3 = p.hp;
-    step();
-    assert(Math.abs((p.hp - hp3) - 6) < 0.5, `Y: sap/blood debt — below half HP, the mote mends double (${(p.hp - hp3).toFixed(1)} HP)`);
+    // (b59.97: Sap is passive, max 5, no branch — the Thirst / Blood Debt
+    // apex pins retire with the branch; the flat per-mote heal below is
+    // the whole card.)
     // b59.93 (player: "per mote irrespective of its value"): the b59.42
     // ×worth scale is CUT — an 8-worth mote mends for the SAME flat amount
     // as a 1-worth mote.
-    delete g.apexChosen['leech'];
     p.stats.moteHeal = 3;
     p.hp = 500;
     g.motes.length = 0;

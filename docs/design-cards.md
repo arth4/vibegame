@@ -219,8 +219,9 @@ the index past the end.
   partner card (Reaper→Finisher, Longshot Feed→Long Shot, Second Skin→Ward,
   Momentum Dash→Kill Momentum); the ASCEND screen dims + tags it only while the
   partner is unowned (it still works if you pick the partner later).
-- `rollOptions` keeps a card in the pool until its count hits its max (8 active
-  / 5 passive — b59.96: was 10 active). Picking an active at count 7 does
+- `rollOptions` keeps a card in the pool until its count hits its max (max 8
+  active / max 5 passive — b59.96: active cap 10 → 8; b59.97: the XP lane
+  and the mote-heal lane join the passive tier, 5 → 7 passives). Picking an active at count 7 does
   **not** apply an 8th increment — it opens the **apex screen**. A passive's
   5th pick just applies.
 - Choosing an apex: `mutCount[id] = 8`, the apex `apply` runs, the choice is

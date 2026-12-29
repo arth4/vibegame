@@ -436,9 +436,10 @@ skill still matters (kiting, saving the dash, baiting packs).
   designed for SYNERGY with the other cards (a dash build reads differently
   from a kiting build from an OVERDRIVE build). Picking one IS the
   level-8 upgrade: the card maxes, leaves the pool, and the level-up chain
-  resumes. 33 active cards × 3 =
-  99 designed apexes; the sim keys each one on its id
-  (`game.apexChosen[cardId]`). The five passive cards have no branch.
+  resumes. 31 active cards × 3 =
+  93 designed apexes (b59.97: 33 → 31 actives); the sim keys each one on its
+  id (`game.apexChosen[cardId]`). The seven passive cards have no branch
+  (b59.97: the XP lane and the mote-heal lane joined the tier).
   The deep's ten cards are max-1 rule-inversions, never in the pool
   (b59.31 grew the deep from three to nine, b59.32 added Simulacrum; the
   offer recurs every 4th Warden kill). The ASCEND screen says the permanence out loud, beats in

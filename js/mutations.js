@@ -127,15 +127,15 @@ export const MUTATIONS = [
     // collected (+1 per level). Motes are the game's movement economy —
     // the card pays for the same walking the run already demands, and a
     // shot that misses heals nothing.
-    id: 'leech', name: 'Sap', icon: '⌬', max: 8, tint: '#d0fbb6', hue: 214,
+    id: 'leech', name: 'Sap', icon: '⌬', max: 5, tint: '#d0fbb6', hue: 214,
     desc: 'Motes you collect heal you: +1 HP each.', // b59.93: flat per mote (the b59.42 "by the mote's worth" scale is cut)
     up: '+1 HP per mote per level.',
     apply: (g) => { g.player.stats.moteHeal += 1; },
-    apex: [
-      { id: 'drain', name: 'Drain', desc: '+2 HP per collected mote.', apply: (g) => { g.player.stats.moteHeal += 2; } },
-      { id: 'thirst', name: 'Thirst', desc: 'The lower your HP, the more motes heal you (up to ×4 at empty).', apply: () => {} },
-      { id: 'heartseed', name: 'Blood Debt', desc: 'Below half HP: mote healing is doubled.', apply: () => {} },
-    ],
+    // b59.97 (player: "same for the hp more mutation" — confirmed: Sap):
+    // the mote-heal lane joins the PASSIVE TIER (max 5, no branch). The
+    // three apexes (Drain / Thirst / Blood Debt) retire with the branch;
+    // their sim hooks are cut in game.js.
+    passive: true,
   },
   {
     id: 'crit', name: 'Critical Flash', icon: '✦', max: 8, tint: '#e2fbb6', hue: 160,
@@ -452,16 +452,17 @@ export const MUTATIONS = [
     ],
   },
   {
-    // Meta-economy: the rate of the whole run.
-    id: 'hoard', name: 'Knowledge Hoard', icon: '❖', max: 8, tint: '#f6ffd6', hue: 60,
+    // Meta-economy: the rate of the whole run. b59.97 (player: "xp
+    // mutation should be passive card lower max level and no split
+    // choice"): the XP lane moves to the PASSIVE TIER (max 5, no branch)
+    // — "more XP" is a pure-stat read and doesn't need an identity. The
+    // three apexes (Compound / Overstudy / Echo) retire with the branch;
+    // their sim hooks are cut in game.js.
+    id: 'hoard', name: 'Knowledge Hoard', icon: '❖', max: 5, tint: '#f6ffd6', hue: 60,
     desc: '+8% XP from all sources.',
     up: '+8% XP.',
     apply: (g) => { g.player.stats.xpMult *= 1.08; },
-    apex: [
-      { id: 'compound', name: 'Compound', desc: 'Each level-up you take grants +2% XP permanently.', apply: () => {} },
-      { id: 'overstudy', name: 'Overstudy', desc: 'While OVERDRIVE: +25% XP.', apply: () => {} },
-      { id: 'echo', name: 'Echo', desc: 'For 5s after each level-up: XP ×3.', apply: () => {} },
-    ],
+    passive: true,
   },
   {
     // Meter fuel: the kill's glow feed.

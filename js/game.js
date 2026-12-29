@@ -277,7 +277,6 @@ export class Game {
       frenzyT: 0,                 // Executioner/Frenzy apex: +25% fire rate window
       berserkT: 0,                // Momentum/Berserk apex: -20% dmg taken window
       riotT: 0,                   // Repulsor/Riot apex: x3 knockback window
-      xpEchoT: 0,                 // Hoard/Echo apex: x3 XP window after a level-up
     };
   }
 
@@ -858,7 +857,6 @@ export class Game {
     if (p.frenzyT > 0) p.frenzyT -= dt;
     if (p.berserkT > 0) p.berserkT -= dt;
     if (p.riotT > 0) p.riotT -= dt;
-    if (p.xpEchoT > 0) p.xpEchoT -= dt;
     // b59.31 Kill Momentum: one stack expires every 2s after the last kill
     // (the streak cools, it doesn't cliff). The Echo Kill apex detonates the
     // lost stacks in a ring as they fall.
@@ -926,18 +924,12 @@ export class Game {
   gainGlow(v) { this.glow = clamp(this.glow + v, 0, this.glowCap()); }
 
   // b59.41 Sap (the lifesteal rework): how much HP ONE collected mote
-  // heals. Base is the stat (+1/level, +2 at the Drain apex). Thirst scales
-  // it by how empty you are (up to ×4 at 0 HP — the heal scales with need,
-  // exactly as the old lifesteal did), and Blood Debt doubles it below
-  // half. Returns 0 when the card isn't built (the common case: no branch
-  // work per mote).
+  // heals — the flat stat (+1 per level). b59.97: Sap is a PASSIVE (max 5,
+  // no branch), so the Thirst / Blood Debt apex scaling is cut; b59.93
+  // already cut the ×worth scale. Returns 0 when the card isn't built
+  // (the common case: no work per mote).
   moteHealValue() {
-    const p = this.player;
-    let h = p.stats.moteHeal;
-    if (h <= 0) return 0;
-    if (this.apex('leech') === 'thirst') h *= 1 + (1 - p.hp / p.maxHp) * 3;
-    if (this.apex('leech') === 'heartseed' && p.hp < p.maxHp * 0.5) h *= 2;
-    return h;
+    return this.player.stats.moteHeal || 0;
   }
   flare() {
     const F = CFG.glow.flare;
@@ -2370,14 +2362,10 @@ export class Game {
   }
 
   gainXp(v) {
-    // b59.31 Knowledge Hoard: xpMult is the card level scaling; the apexes
-    // layer on — Overstudy: +25% while OVERDRIVE; Echo: x3 for 5s after a
-    // level-up.
-    const p = this.player;
-    let mult = p.stats.xpMult;
-    if (this.apexChosen.hoard === 'overstudy' && this.overdrive) mult *= 1.25;
-    if (this.apexChosen.hoard === 'echo' && p.xpEchoT > 0) mult *= 3;
-    p.xp += v * mult;
+    // Knowledge Hoard: xpMult is the card level scaling (+8%/level).
+    // b59.97: Hoard is a PASSIVE (max 5, no branch) — the Overstudy / Echo
+    // apex multipliers are cut with the branch.
+    this.player.xp += v * this.player.stats.xpMult;
   }
 
   dropMotes(e) {
@@ -2398,10 +2386,8 @@ export class Game {
       p.level++;
       p.xpNext = Math.floor(CFG.xp.basePerLevel * Math.pow(CFG.xp.growth, p.level - 1));
       this.pendingLevels++;
-      // b59.31 Hoard apexes: Compound banks +2% XP per level taken; Echo
-      // opens the x3 window (each new level refreshes it).
-      if (this.apexChosen.hoard === 'compound') p.stats.xpMult += 0.02;
-      if (this.apexChosen.hoard === 'echo') p.xpEchoT = 5;
+      // (b59.31's Hoard apexes — Compound / Echo — are cut with the branch,
+      // b59.97: Hoard is passive, max 5, no split.)
     }
     if (this.pendingLevels > 0 && this.mode === 'playing') {
       this.levelUpOptions = rollOptions(this);
