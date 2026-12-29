@@ -3090,15 +3090,26 @@ export class Renderer {
         continue;
       }
       const gs = glowSprite(projC || p.color);
+      // b59.119 (device: the stacked homing bolts read as ONE huge glowy
+      // blob in the glow worlds — the additive light of N full-weight
+      // glows sums into a mass): RENDER-ONLY — the seeker bolt carries
+      // HALF the visual weight of a gun bolt (its b59.117 half damage,
+      // now also half the visual mass): tighter glow reach (6.8r → 4.8r),
+      // lower additive alpha (0.95 → 0.6), a smaller white core. The bolt
+      // is a small dart; a swarm of darts sums to a swarm, not a blob.
+      // Behaviour (homing, speed, damage, spread) is untouched — the
+      // player vetoed behaviour changes for appearance's sake.
+      const sk = !!p.seeker;
+      const glowR = sk ? 2.4 : 3.4, glowA = sk ? 0.6 : 0.95;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.95;
+      ctx.globalAlpha = glowA;
       ctx.translate(x, y); ctx.rotate(ang); ctx.scale(1.8 * stretchM, 0.85 * wideM);
-      ctx.drawImage(gs, -r * 3.4, -r * 3.4, r * 6.8, r * 6.8);
+      ctx.drawImage(gs, -r * glowR, -r * glowR, r * glowR * 2, r * glowR * 2);
       ctx.restore();
       // World-unit radius: core() scales by ss internally — passing the
       // pre-scaled r shrank the core to r·S² on phones (QA R41).
-      this.core(x, y, p.radius * (p.crit ? 1.15 : 0.9), '#ffffff');
+      this.core(x, y, p.radius * (p.crit ? 1.15 : sk ? 0.75 : 0.9), '#ffffff');
     }
 
     // Enemy projectiles — soft puffs (theirs: slow, soft, dark centre).
