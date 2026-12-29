@@ -22,6 +22,7 @@ import { CARD_FLAVOR, placeName } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
 import { cleared, titleForDepth, highestTitle, newTitle, sanitizeName, insertScore, MAX_SCORES } from '../js/scores.js';
+import { createDebugTracker, buildReport } from '../js/debug.js';
 import { measureAll, scaleInvarianceGuard } from './size-probe.mjs';
 import { readFileSync } from 'fs';
 
@@ -4186,6 +4187,65 @@ function checkState(g) {
   gz.toTitle();
   assert(gz.mode === 'title', 'Z: a finished run retires to the menu (the PLAY / HIGH SCORES doors)');
   console.log('Z run records | the title thresholds (clear 10/15/20), the first-time-only ceremony, the name rule, the top-5 list, the menu door — all asserted');
+}
+
+// --- AA: debug mode (b59.104) — the run tracker + the copyable report -----
+// The tracker rides the sim's real events (start / boss / bossdown /
+// descend / gameover) and polls the level; the report is the plain-text
+// block the ?debug panel prints on the end screen. Pin the SHAPE of that
+// block: a Warden fight gets a duration, each world a span, the route a
+// line, and a surfaced run reads SURFACED (not "died").
+{
+  const dt = 1 / 60;
+  const { g } = makeGame();
+  const tr = createDebugTracker(g);
+  // In-progress: a started run with no gameover yet is "in progress".
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+  for (let i = 0; i < 60; i++) { g.update(dt); tr.tick(); } // ~1s of run
+  assert(tr.report().includes('(run in progress)'), 'AA: a live run reports in-progress');
+  // Levels are a state the tracker polls: bump the player, tick, and the
+  // times land at the run clock.
+  p.level = 3;
+  tr.tick();
+  assert(tr.data.levels.length === 2 && tr.data.levels[0].lv === 2 && tr.data.levels[1].lv === 3, `AA: two level-ups recorded (got ${tr.data.levels.length})`);
+  // A real Warden fight: the heartbeat's own door spawns it, a big hit kills it.
+  g.depthTimer = CFG.depth.every - 0.01;
+  g.update(dt);
+  assert(g.bossAlive(), 'AA: the debug spawn door (depthTimer at the mark) spawns the Warden');
+  const w0 = tr.data.wardens[0];
+  assert(w0 && w0.theme === 'neon' && w0.depth === 1 && w0.end == null, 'AA: the fight opens on spawn (theme/depth stamped, not yet closed)');
+  for (let i = 0; i < 90; i++) { g.update(dt); tr.tick(); } // 1.5s of fight before the killing blow
+  g.damageEnemy(g.enemies.find((e) => e.boss && !e.dead), 1e9);
+  assert(w0.end != null && w0.end > w0.start, `AA: the fight closes on the kill (start ${w0.start.toFixed(1)} → ${w0.end == null ? '—' : w0.end.toFixed(1)})`);
+  // A real descent: the Warden's death opened the fork; walk the first gate.
+  assert(g.portals.length >= 1, 'AA: the Warden death opened the fork');
+  const theme2 = g.portals[0].theme;
+  g.descendPortal(g.portals[0]);
+  for (let i = 0; i < 30; i++) { g.update(dt); tr.tick(); }
+  assert(g.theme === theme2 && g.depth === 2, `AA: the debug descent walked the real flow (d2 ${g.theme})`);
+  const [wA, wB] = tr.data.worlds;
+  assert(wB.theme === theme2 && wB.depth === 2, 'AA: the second world span opened on the descent');
+  assert(Math.abs(wA.end - wB.start) < 1e-6, 'AA: the world spans are contiguous (no gap at the gate)');
+  // The end: a death, and the copyable block.
+  g.die();
+  const rep = tr.report();
+  assert(rep.includes('DEEP DIMENSIONS — RUN REPORT'), 'AA: the report header');
+  assert(rep.includes('result: died'), 'AA: a death run reads "died"');
+  assert(rep.includes('LV2 ') && rep.includes('LV3 '), 'AA: the level times are in the block');
+  assert(rep.includes('#1  Neon Cave  d1  fight'), 'AA: the Warden fight line (world, depth, fight)');
+  assert(rep.includes(placeName(theme2) + '  d2  '), 'AA: the second world span is in the block');
+  assert(tr.data.worlds.every((w) => w.end != null), 'AA: the final world span is closed at death');
+  // A surfaced run (the b59.103 finale) reads SURFACED, and the route ends on The Surface.
+  const g2 = new Game(); g2.setCamera(1280, 720);
+  const tr2 = createDebugTracker(g2);
+  g2.start();
+  g2.surface();
+  const r2 = tr2.report();
+  assert(r2.includes('result: SURFACED'), 'AA: the finale run reads SURFACED (never "died")');
+  assert(r2.includes('The Surface'), 'AA: the route line ends on The Surface');
+  console.log('AA debug report | the run tracker rides the real events, the report block carries the level times / Warden fights / world spans / the surfaced read — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

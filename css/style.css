@@ -679,3 +679,36 @@ body.touch .touch-only { display: block; }
 }
 .cer-title.on { opacity: 1; }
 
+/* ------------------------------------------------------- DEBUG (b59.104) */
+/* Only exists in the DOM when ?debug is on — a production URL builds
+   none of this. Bottom-left (the HUD owns the top, the dash pad owns
+   the bottom-right, pause sits bottom-center). Above the overlays:
+   +LV is useful WHILE the EVOLVE screen is up. */
+#dbg-panel {
+  position: absolute; left: calc(10px * var(--us, 1)); bottom: calc(10px * var(--us, 1));
+  z-index: 30; padding: 6px;
+  background: rgba(4,5,14,0.82); border: 1px solid rgba(95,215,255,0.4); border-radius: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#dbg-panel.hidden { display: none; }
+.dbg-title { font-size: 10px; letter-spacing: 0.3em; color: rgba(95,215,255,0.85); margin-bottom: 5px; }
+.dbg-grid { display: grid; grid-template-columns: repeat(3, max-content); gap: 4px; }
+#dbg-panel button, #dbg-panel select {
+  font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe9ff;
+  background: rgba(95,215,255,0.08); border: 1px solid rgba(95,215,255,0.35);
+  border-radius: 4px; padding: 5px 6px; cursor: pointer; max-width: 92px;
+}
+#dbg-panel button:active { background: rgba(95,215,255,0.3); }
+/* The report on the end screen — a <details> inside #gameover. */
+.dbg-report { width: min(100%, 560px); margin-top: 8px; text-align: left; }
+.dbg-report summary { cursor: pointer; color: #7fd7ff; font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; }
+.dbg-pre {
+  max-height: 38vh; overflow: auto; white-space: pre;
+  font: 11px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: #bfe3ff;
+  background: rgba(0,0,0,0.45); border: 1px solid rgba(95,215,255,0.25); border-radius: 6px; padding: 8px;
+}
+.dbg-copy {
+  margin-top: 6px; font: 600 11px/1 ui-monospace, monospace; color: #0a0c14;
+  background: #7fd7ff; border: none; border-radius: 4px; padding: 6px 12px; cursor: pointer;
+}
+

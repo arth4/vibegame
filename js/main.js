@@ -7,6 +7,7 @@ import { createUI } from './ui.js';
 import { GameAudio } from './audio.js';
 import { input, initInput, initTouch, clearEdges } from './input.js';
 import { titleForDepth, newTitle, sanitizeName, insertScore } from './scores.js';
+import { createDebugTracker, createDebugPanel } from './debug.js';
 
 const canvas = document.getElementById('game');
 const root = document.getElementById('ui-root');
@@ -28,6 +29,13 @@ game.holdOnStart = !!(
 // (If a future player says "run 2 feels the same", meta-progression comes
 // back then, named by the player — FE R36.)
 const ui = createUI(root, game);
+
+// b59.104 (player): DEBUG MODE — `?debug` in the URL. The tracker is
+// event-pure (smoke-pinned, case AA); the panel is DOM and built only
+// when the flag is on. A production URL never constructs either.
+const DEBUG = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
+const dbgTracker = DEBUG ? createDebugTracker(game) : null;
+const dbgPanel = DEBUG ? createDebugPanel(root, game, dbgTracker) : null;
 
 initInput();
 initTouch(() => game.mode === 'playing'); // right-half dash zone only fires in-run
@@ -271,6 +279,8 @@ function frame(now) {
   ui.updateHud();
   ui.updateDash();
   ui.tick(now); // b59.47: the ceremony's beats (no-op when it isn't playing)
+  // b59.104: the debug tracker polls the level state; the panel mirrors the mode.
+  if (dbgTracker) { dbgTracker.tick(); dbgPanel.setMode(game.mode); }
   // b59.41: the end screen's door reads DEAD (dim, no pointer) until the
   // wait is up, then it answers — and pulses, so the eye knows the door is
   // open. b59.57: the door is REMEMBER (CONTINUE is gone); b59.47's
