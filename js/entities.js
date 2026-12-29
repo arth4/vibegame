@@ -468,7 +468,7 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'strike'; e.stateT = CFG.warden.acts.strike.windup;
           e.strikeX = p.x; e.strikeY = p.y;
           e.strikeAng = rand(0, TAU);
-          game.audio.play('shockwaveTelegraph');
+          game.audio.play('strikeTelegraph'); // b59.112: the strike's own voice (the sky charges) — the generic rumble said nothing about what was coming
         }
         else if (k === 'well') {
           // b59.25 (FE act): THE STAR FALLS — the red giant doesn't lunge,

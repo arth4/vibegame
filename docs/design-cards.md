@@ -83,12 +83,16 @@ the classic 0.9 s back exactly.
    never had. Apex: **Gambit** (while lit, kills heal 4) / **Ember Dash** (while
    lit, the dash hits +50%) / **Last Flame** (crossing below half HP bursts 1×
    shot damage within 100px and refunds 2 glow).
-3. **Blade Dash** (`phase`, ex-Swift Phase) — *the dash as a commit*: the dash
-   itself deals +20% damage per level (applies to the flare burn too). Apex:
-   **Rephase** (each dash: untouchable 0.4s) / **Deadly Edge** (dashes +150% vs
-   creatures below half HP — the Bleeder build's dash) / **Momentum Dash**
-   (each dash grants a Kill Momentum stack, `needs: momentum`). The old
-   cooldown apex (Blur) is gone — the lane now lives in the Coolant passive.
+3. **Long Dash** (`phase`, ex-Blade Dash ex-Swift Phase) — *the dash as a
+   commitment to distance* (b59.112 player: "dash damage mutation card replace
+   with length increase"): the dash runs +15% duration per level at the same
+   speed — it travels FARTHER — and invulnerability lasts the WHOLE dash (+0.02
+   keeps the base 0.18s), so a longer dash is invincible longer. The dash still
+   hits on contact (the commit stays). Apex: **Rephase** (i-frames linger 0.4s
+   after the dash ends) / **Deadly Edge** (dashes +150% vs creatures below half
+   HP — the Bleeder build's dash) / **Momentum Dash** (each dash grants a Kill
+   Momentum stack, `needs: momentum`). The old cooldown apex (Blur) is gone —
+   the lane now lives in the Coolant passive.
 
 The other expansion actives (Executioner, Ablative Plating, Knowledge Hoard,
 Glow Capacitor, Repulsor Rounds, Kill Momentum) are unchanged — see the git
@@ -107,17 +111,18 @@ meta-curve.
 `CFG.deep.offerEvery: 4`; the offer is `game.deepOffer` (3 cards), decline is
 the index past the end.
 
-- **Nova Crown ❋** (`crown`) — the pulse is replaced: a nova every 1.0 s,
-  2.4× shot in 160 px (radius scales with Heavy Shot's projRadius), no
-  projectiles. The nova is `s.damage × 2.4 × streak` — damage cards, Kill
-  Momentum, OVERDRIVE and the beacon all ride it; shot count (Split),
-  pierce, crit and fire rate stop applying (fixed 1.0 s pulse, no crit:
-  "a pulse, not a shot"). The card text says the inheritance out loud
-  (b59.31 player: "does this void my bullet upgrades?" must not be a
-  question the poster has to answer). **b59.31 FE fix:** it now FEEDS the
-  drive — +1 per creature struck, cap +3 per nova (against the 5/s decay:
-  a strong engine, not the Sustained-class lock). It and Nova Step are two
-  different answers — the presence and the skill ceiling.
+- **Wadded Shot ❂** (`crown`, b59.112 — replaces Nova Crown, which replaced
+  the pulse; the player cut that lane, and the held b59.101 Cooked Rounds
+  never shipped and is retired by this) — the gun STAYS, the salvo FUSES:
+  every shot becomes ONE round with `dmg = 2 × s.damage × boost ×
+  (projCount + seeker × hunter)` and `radius = (projCount + seeker) ×
+  projRadius` — 2× the SUM of the volley's damage at the SUM of its sizes.
+  Everything rides it: damage cards, Kill Momentum, OVERDRIVE (central in
+  damageEnemy), the beacon, crit (one roll for the round), pierce, Heavy
+  Shot's size (every fused size scales with projRadius). Split feeds it —
+  more shots, a bigger round; the Overload 9th-shot beam is its own weapon
+  and still fires. With Simulacrum, each body fuses its OWN salvo (two
+  worms, two wadded rounds).
 - **Remembered ∞** (`remembered`) — at 0 HP with drive ≥ 20 (3×/run): shatter
   instead of die — burn all drive, 4 s absence, re-form at half HP + 3 s
   invuln. Gate: Last Light (50+) → Remembered (20+) → death.
@@ -179,9 +184,10 @@ the index past the end.
   on the survivor); the HP bar SPLITS IN TWO — the left half is the left
   body, the right half the right, both the same red, and the wounded half
   flashes white on the frames ITS pool paid (`p.hurtT` / `ec.hurtT`). The pick is a beat (deep's voice + flash + a burst per
-  body), not a silent frame. Inter-deep: **Crown of Light** — the nova
-  replaces both pulses, the echo becomes a body, not a gun (its radius
-  covers the offset); **Remembered** — while the main is absent the echo
+  body), not a silent frame. Inter-deep: **Wadded Shot** — each body fuses
+  its OWN salvo: two worms, two wadded rounds (the echo's gun feeds the
+  same stats, so both rounds carry the same 2×-sum); **Remembered** — while
+  the main is absent the echo
   stands frozen in the field: it can be hit, can shatter, does not fire;
   the pair resumes when the main reforms (Simulacrum + Remembered is the
   "a run that doesn't end" build — known, not an exploit). The dash phases

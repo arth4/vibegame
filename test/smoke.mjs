@@ -1009,20 +1009,25 @@ function checkState(g) {
       assert(Math.abs(p.stats.dashCdMax - 0.9) < 1e-6, `I: coolant — 5 levels restore the classic 0.9 (${p.stats.dashCdMax})`);
       assert(p.stats.dashCdCut === 5, 'I: coolant — the level counter tracks');
     }
-    // Blade Dash (ex-Swift Phase): the dash itself hits harder, +20%/level.
+    // Long Dash (b59.112, ex-Blade Dash — the player traded dash DAMAGE
+    // for dash LENGTH): +15%/level duration (same speed → farther travel),
+    // i-frames last the whole dash (+0.02 keeps the base 0.18s).
     {
-      const bd = makeEnemy('mote', p.x + 12, p.y, 1);
+      const ld = MUTATIONS.find((m) => m.id === 'phase');
+      assert(ld.name === 'Long Dash', `I: long dash — the slot is the length card (${ld.name})`);
+      for (let i = 0; i < 8; i++) ld.apply(g); // max level: +120% duration
+      assert(Math.abs(p.stats.dashExtend - 1.2) < 1e-6, `I: long dash — 8 levels = +120% (${p.stats.dashExtend})`);
+      const bd = makeEnemy('mote', p.x + 30, p.y, 1); // inside the dash reach (32+4), out of contact (18) — nothing else may touch p.invuln
       bd.hp = 1e4; bd.maxHp = 1e4;
       g.enemies.push(bd);
-      p.stats.dashEdge = 0;
-      p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
-      const plain = 1e4 - bd.hp;
-      bd.hp = 1e4; p.stats.dashEdge = 1.0; // +5 levels (+100%)
-      p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false;
-      const edged = 1e4 - bd.hp;
-      assert(plain > 0, `I: blade dash — the plain dash lands (${plain.toFixed(1)} dmg)`);
-      assert(edged > plain * 1.8, `I: blade dash — the dash hits harder with edge (${edged.toFixed(0)} vs ${plain.toFixed(0)})`);
-      p.stats.dashEdge = 0;
+      p.dashCd = 0; p.dashActive = false; p.invuln = 0;
+      g.input.dash = true; g.update(dt); g.input.dash = false;
+      // the trigger frame already decayed dashT/invuln by dt — assert the
+      // FULL window the card promised (distance = speed × time rides dashT).
+      assert(Math.abs(p.dashT - (CFG.dash.time * 2.2 - dt)) < 1e-6, `I: long dash — the burst runs 2.2× the base time (${p.dashT.toFixed(3)}s vs ${(CFG.dash.time * 2.2).toFixed(3)}s)`);
+      assert(Math.abs(p.invuln - (CFG.dash.time * 2.2 + 0.02 - dt)) < 1e-6, `I: long dash — i-frames last the whole dash (+0.02) (${p.invuln.toFixed(3)}s)`);
+      assert(bd.hp < 1e4, 'I: long dash — the dash still hits on contact (the commit stays)');
+      p.stats.dashExtend = 0;
     }
   }
   console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
@@ -1099,24 +1104,33 @@ function checkState(g) {
     assert(typeof gt.beaconTint() === 'string', `J: beacon tint valid holding ${c.id} (no throw)`);
   }
 
-  // Crown of Light: the nova replaces the pulse — 1.0s, 2.4× damage to
-  // everything within 160px, no projectiles.
-  p.stats.nova = 1; g.novaT = 0; p.stats.damage = 12;
-  g.glow = 50; g.hitstop = 0; // 50 = NOT overdrive: the 2.4x baseline stays clean (R48)
-  g.motes.length = 0; // the Warden-death motes (+2 glow) would feed the meter
-                      // across the 60 OVERDRIVE line mid-window
-  const mk = (dx, dy) => { const m = makeEnemy('mote', p.x + dx, p.y + dy, 1); m.hp = m.maxHp = 1000; g.enemies.push(m); return m; };
-  const c1 = mk(50, 0), c2 = mk(120, 0), c3 = mk(300, 0); // 300px: out of range through the drift
-  const glowBefore = g.glow;
-  for (let i = 0; i < 70; i++) g.update(dt); // exactly one nova (at 1.0s)
-  assert(Math.abs(c1.hp - (1000 - 28.8)) < 0.01 && Math.abs(c2.hp - (1000 - 28.8)) < 0.01,
-    `J: crown — in-range motes took exactly 2.4× damage (${c1.hp.toFixed(1)})`);
-  assert(c3.hp === 1000, 'J: crown — the nova does not reach beyond its radius');
-  assert(g.projectiles.length === 0, 'J: crown — no projectiles (the worm IS the weapon)');
-  // b59.31 FE: the crown FEEDS the drive — 2 in-range hits = +2, against a
-  // 5.83 decay over 70 frames: net ≥ −4 (motes only add), never OD.
-  assert(g.glow >= glowBefore - 4 && g.glow < 60,
-    `J: crown — the nova feeds the drive (glow ${glowBefore} → ${g.glow.toFixed(1)})`);
+  // Wadded Shot (b59.112, deep, ex-Nova Crown): the salvo FUSES into one
+  // round — 2× the sum of every shot's damage (fan + homing) at the sum of
+  // their sizes. The gun STAYS: a wadded shot IS a shot (unlike the retired
+  // nova, which replaced the pulse).
+  {
+    const save = { damage: p.stats.damage, projCount: p.stats.projCount, seeker: p.stats.seeker, projRadius: p.stats.projRadius, crit: p.stats.crit, fireRate: p.stats.fireRate, overload: p.stats.overload };
+    p.stats.wadded = 1; p.stats.damage = 12;
+    p.stats.projCount = 3; p.stats.seeker = 1; p.stats.crit = 0;
+    p.stats.projRadius = 5; p.stats.overload = 0;
+    g.streakMult = 0; g.glow = 50; g.motes.length = 0; // 50 = NOT overdrive: the 2× baseline stays clean
+    p.stats.fireRate = 0; // hermetic: no auto-fire (the manual salvo is the only shot)
+    g.projectiles.length = 0;
+    const wk = makeEnemy('mote', p.x + 80, p.y, 1);
+    wk.hp = 1e6; wk.maxHp = 1e6; wk.speed = 0;
+    g.enemies.push(wk);
+    g.fireSalvo(wk);
+    assert(g.projectiles.length === 1, `J: wadded — the whole salvo is ONE round (${g.projectiles.length})`);
+    const wpr = g.projectiles[0];
+    assert(wpr.radius === 4 * 5, `J: wadded — the round is the SUM of its shots' sizes (r=${wpr.radius} = 4×5)`);
+    assert(Math.abs(wpr.dmg - 2 * 12 * (3 + 1)) < 0.01, `J: wadded — the round carries 2× the SUM of their damage (${wpr.dmg.toFixed(1)} = 2×48)`);
+    const hpBefore = wk.hp;
+    let guard = 0;
+    while (g.projectiles.length && guard++ < 60) g.update(dt); // the round flies and lands
+    assert(Math.abs((hpBefore - wk.hp) - 96) < 0.01, `J: wadded — the round strikes for exactly its carried damage (delta ${(hpBefore - wk.hp).toFixed(1)})`);
+    Object.assign(p.stats, save);
+    p.stats.wadded = 0;
+  }
   // Remembered: shatter, not die — burn all glow, be absent, re-form at half.
   p.stats.remembered = 1; p.shattersLeft = 3;
   p.absentT = 0; g.glow = 60; p.invuln = 0; p.hp = 1;
@@ -1383,6 +1397,36 @@ function checkState(g) {
     DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8d);
     assert(p8d.maxHp === 50 && p8d.hp === 1 && p8d.echo && p8d.echo.hp === 0 && p8d.echo.alive === false,
       'J: simulacrum — a 1-HP pick births no body (the remainder is 0)');
+    // b59.112 (device: "the copy is not treated as a full player: can't
+    // enter the portal"): the gate is a PAIR door — either body walking in
+    // takes the descent, and the gate swallows both (the pair straddles
+    // the gate centre; the echo comes through).
+    {
+      const { g: g8e } = makeGame();
+      g8e.start();
+      const p8e = g8e.player;
+      p8e.maxHp = 100; p8e.hp = 100; p8e.stats.presence = 0; p8e.stats.overload = 0; p8e.xpNext = 1e9;
+      DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(g8e);
+      p8e.maxHp = 1e6; p8e.hp = 1e6; p8e.echo.maxHp = 1e6; p8e.echo.hp = 1e6;
+      g8e.motes.length = 0; g8e.enemies.length = 0;
+      const off = CFG.deep.simulacrum.offset;
+      const dBefore = g8e.depth;
+      const gx = 400, gy = p8e.y;
+      p8e.x = gx - off / 2; p8e.y = gy;
+      g8e.syncEcho();
+      g8e.portals.push({ x: gx, y: gy, t: 0, theme: g8e.pickTheme(g8e.theme) });
+      g8e.update(dt); // the main is at the gate centre: the pair descends
+      assert(g8e.depth === dBefore + 1, `J: simulacrum — the pair descends through the gate (d${dBefore} → d${g8e.depth})`);
+      assert(p8e.echo && p8e.echo.alive && p8e.echo.x === p8e.x + off && p8e.echo.y === p8e.y,
+        'J: simulacrum — the echo comes through: re-glued beside the main in the new world');
+      // the ECHO walking in also takes the pair — the copy is a full player.
+      p8e.x = gx - off / 2 - (CFG.portal.r + 20); // the main stands well outside the disc
+      p8e.y = gy;
+      g8e.syncEcho(); // the echo (main + off) is back inside the disc
+      g8e.portals.push({ x: gx, y: gy, t: 0, theme: g8e.pickTheme(g8e.theme) });
+      g8e.update(dt);
+      assert(g8e.depth === dBefore + 2, `J: simulacrum — the ECHO walking into the gate descends the pair too (d${g8e.depth})`);
+    }
     // b59.33 (player): Afterstep — the ELEVENTH deep card. A dash leaves a
     // 1-second window to dash again (a free second phase). The cooldown runs
     // normally during the window (no penalty for skipping); chaining it

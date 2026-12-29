@@ -480,9 +480,10 @@ skill still matters (kiting, saving the dash, baiting packs).
   knockback), Kill Momentum (rhythm: damage per kill-streak stack),
   Seismic Dash (the dash as ground control: a shock wave of damage + slow
   at your feet), Bloodfurnace (HP as a fuel gauge: below half HP, damage
-  scales with how low you are), and Blade Dash (the dash as a commit:
-  the dash itself hits harder, +20%/level — the old Swift Phase's
-  cooldown lane moved to the Coolant passive). Mote Call,
+  scales with how low you are), and Long Dash (b59.112, ex-Blade Dash —
+  the dash as a commitment to distance: +15%/level duration = farther
+  travel, i-frames last the whole dash — the old Swift Phase's cooldown
+  lane moved to the Coolant passive). Mote Call,
   Swift Stride, and Coolant are the passive-tier stat lanes. b59.44 (player: "I don't like either of these cards" — rejected both first drafts, picked two from a nine-option menu): Slow Time is replaced by Overload (the BIG-SWING lane — every 9th shot becomes a beam through the whole arena, 3× shot damage, when you can pay 20 drive (−1/level); broke, it fires plain) and Slow Mending by Presence (the PROXIMITY lane — creatures within 140px take +12%/level from you, Warden included: standing close is the cost). Hyper
   Rounds is retired (FE cut: shot speed is unfeelable in an auto-aim
   game). Full spec + all 99 apexes: `docs/design-cards.md`.
@@ -503,14 +504,15 @@ skill still matters (kiting, saving the dash, baiting packs).
   eleven are held the deep falls silent (which effectively never happens — a
   long run's three offers show nine of the eleven: the set keeps a secret).
   The deep is the run's slow meta-curve.
-  - **Nova Crown ❋** — the pulse is replaced: a nova every 1.0 s, 2.4×
-    damage to everything within 160 px, no projectiles. The worm *is* the
-    weapon. The nova IS your shot damage — damage cards, Kill Momentum and
-    the beacon all land on it, and Heavy Shot's size widens the blast;
-    what stops counting is shot COUNT, pierce, crit and fire rate (the
-    pulse is a fixed 1.0 s). It also FEEDS the drive: +1 per creature
-    struck (up to +3 per nova) — the engine answer to Nova Step's skill
-    answer (FE b59.31: the two novas must be two different answers).
+  - **Wadded Shot ❂** (b59.112 — replaces Nova Crown; the player cut the
+    nova, which replaced your gun) — the gun STAYS, and the salvo FUSES:
+    every shot fires a single round carrying 2× the SUM of all its shots'
+    damage (the Split fan + the Seekers, Hunter's double included) at the
+    SUM of their sizes. Nothing is voided — damage cards, Kill Momentum,
+    OVERDRIVE, the beacon, crit, pierce all ride the round; more shots = a
+    bigger, harder round (the one-true-shot identity: max Split + Seeker
+    = a single monster aimed at the Warden). The Overload beam is its own
+    weapon — the 9th shot still beamed.
   - **Remembered ∞** — at 0 hp with drive ≥ 20 (3×/run): you shatter instead
     of dying — burn all your drive, be absent 4 s (the world runs around the
     absence), re-form where you shattered at half HP + 3 s invuln. Gate

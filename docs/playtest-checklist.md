@@ -28,8 +28,9 @@ more visible dust motes than before.
 When the 4th (then 8th, 12th…) Warden dies: the field bursts, a beat of dark,
 a new sound, and then **THE DEEP OFFERS — take one — or pass**: three cards
 drawn from the eleven you don't already hold, plus a fourth, quieter slot
-(∅ Decline). A card you take is gone from the pool. The eleven: Nova Crown ❋
-(your pulse is a nova that replaces your bullets) · Remembered ∞ (you shatter
+(∅ Decline). A card you take is gone from the pool. The eleven: Wadded Shot ❂
+(your shots wad into one — 2× the combined damage, the sum of their size) ·
+Remembered ∞ (you shatter
 instead of dying, 3×) · Undying Drive ◈ (your drive bar never decays) ·
 Nova Step ➤ (your dash detonates) · Deadfall ❊ (every kill you make
 detonates) · Relentless ⌗ (your kill-streak beacon never goes out) ·
@@ -90,6 +91,12 @@ chaining it restarts your cooldown).
 - [ ] *(b59.50, device)* **The Seismic Dash's wave:** when you dash with Seismic Dash, can you SEE the ground wave now — a warm ring blooming out of your feet at the wave's radius?
 - [ ] *(b59.52, device)* **The Hadal angler turns as one creature:** while steering in Hadal, do the body, the tail fin and the glowing lure all swing around the same point (the head) now — no piece orbiting its own centre?
 - [ ] *(b59.52, device)* **The Hadal ground has no tile seams:** the pale strata bands in the background — do the cell flips/stitches you saw before still show up, or is the field clean now?
+- [ ] *(b59.112, device)* **The Tempest strike is readable:** in the storm, when the Warden calls the weather, a RED BAND across the whole screen should be visible from the FIRST frame it declares (not "a noise and then a flash"), with bright edges at its limits, a pulsing cross where the player WAS, and a white-hot core in the last moment — plus its own rising electric-charging sound (not the generic rumble). Should be dodgeable by crossing the band's edge during the ~0.8s windup.
+- [ ] *(b59.112, device)* **Long Dash:** with the card, each dash should carry you FARTHER and the i-frames should cover the WHOLE dash (no more "hit at the end of the dash") — the dash no longer deals its old contact damage.
+- [ ] *(b59.112, device)* **Wadded Shot (deep offer):** when offered at the 4th Warden, taking it should make every volley ONE big round — 2× the combined damage of all your shots (including the fan and homing bolts) at the sum of their sizes; the gun still fires on normal cadence, and the Overload beam still comes.
+- [ ] *(b59.112, device)* **The Foundry buzzsaws:** after a stomp, the saws should ride the VISIBLE tear line only (never shoot off its ends), and they should read as BIG SLOW movers (crossing the floor in ~2s), not tiny fast flecks.
+- [ ] *(b59.112, device)* **Simulacrum + the portal:** with the copy, EITHER body walking into a gate should descend the PAIR — both beetles come through the gate and the copy keeps up in the next world.
+- [ ] *(b59.112, device)* **The bog with Simulacrum:** (a) the two fireflies should be the SAME colour (the copy no longer washed gold by the other's light), and (b) the two pools should feel like two lanterns, not a strobe — dimmer, and flickering out of step with each other.
 - [ ] *(b59.111, device)* **The ledger is right-aligned and the ceremony is a black room:** (a) HIGH SCORES — every row (name + title + score/depth/date) should read as ONE right-anchored line: the score/date at the right edge, the name sitting right next to it (not a name stranded at the left edge of the row). (b) When the title ceremony plays, the background should be COMPLETELY black — no ghost of the game world behind the text.
 - [ ] *(b59.110, device)* **The ceremony is owed every time, and the ledger rows are one line:** (a) finish ANY run that reaches depth 11+ (even one after you already earned that title) — the title ceremony should play again, not skip to the stats; a run that dies at depth ≤10 still skips it. (b) Open HIGH SCORES from the menu — every row (name + title + score/depth/date) should sit on ONE line, no wrapped "Depths / Master / Name" stacks.
 - [ ] *(b59.108, device — first time a title ceremony plays on this device)* **The title ceremony holds its place and has a door:** earn a title (debug: `?debug` → pause → jump DEPTH past the title threshold, e.g. 16 for Depths Master, resume → DIE). When the ceremony plays: the lines should be CENTERED on screen from the first line and STAY put as each new line fades in (no bottom-anchored pair, no jump when the gold title lands). ~2s after the title, a **CONTINUE** button should fade in — tapping it closes the ceremony and takes you straight to the HIGH SCORES page (an auto-advance also lands a few seconds later if you just watch). If the screen freezes with all the text and no button after ~7s, the old loop-crash is back — send it back hard.

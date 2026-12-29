@@ -3462,6 +3462,7 @@ export class Renderer {
     // shared the Warden's hazard-ring shape (FE b50 first-class finding).
     // b59.31: the meter's fullness is measured against the CAP (the Bank
     // apex grows it), and the OVERDRIVE flag is the sim's own verdict.
+    this.drawSwampPools(g, sx, sy); // b59.112: every lit pool, under every body
     this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive);
     // b59.32 Simulacrum (deep): the second you — the same worm beside you at
     // the widened offset, its own pool. b59.33 (PLAYER CALL): the echo wears
@@ -3477,7 +3478,7 @@ export class Renderer {
       const off = CFG.deep.simulacrum.offset;
       this.drawPlayer({ ...g.player, x: ec.x, y: ec.y, hp: ec.hp, maxHp: ec.maxHp, absentT: 0,
         trail: g.player.trail.map((t) => ({ x: t.x + off, y: t.y, life: t.life })) },
-        sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive, null);
+        sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive, null, Math.PI); // b59.112: the echo's lantern breathes half a cycle out of phase
     }
 
     for (const pt of g.particles) {
@@ -4561,7 +4562,40 @@ export class Renderer {
   // (same hue at lower alpha was invisible at 9px centre-to-centre).
   // The tint mixes every body colour toward the target; the shape, the
   // halo language, and the meter read are unchanged.
-  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, odOn = false, tint = null) {
+  // b59.112 (device: "having two spotlights flicker is too bright" + "the
+  // copy is a different colour"): the swamp's ground pools paint as a
+  // PRE-PASS — every lit pool goes down BEFORE any body is drawn. The old
+  // order (pool → main body → pool → echo body) let the echo's 700+px
+  // additive pool repaint over the MAIN beetle, washing it gold. Now each
+  // body stays the dark beetle its own pool is meant to frame. The pools
+  // are also DIMMER (center 0.38+0.18g → 0.26+0.12g) — one pool was a
+  // lantern, two in-phase flickers were a strobe — and the echo breathes
+  // HALF A CYCLE out of phase with the main (ph = π), so the two lanterns
+  // never peak at the same instant.
+  drawSwampPools(g, sx, sy) {
+    if (this.game.theme !== 'swamp') return;
+    const ctx = this.ctx, S = this.ss;
+    const p = g.player;
+    const glowFrac = g.glow / g.glowCap();
+    const bodies = [];
+    if (p.absentT <= 0) bodies.push({ x: p.x, y: p.y, r: p.radius, ph: 0 });
+    if (p.echo && p.echo.alive) bodies.push({ x: p.echo.x, y: p.echo.y, r: p.radius, ph: Math.PI });
+    for (const b of bodies) {
+      const x = sx(b.x), y = sy(b.y);
+      const lp = 0.6 + 0.4 * Math.sin(this.bgTime * 5 + 1 + b.ph);
+      const pr = b.r * (52 + 30 * glowFrac) * S * (0.92 + 0.08 * lp);
+      const pa = (0.75 + 0.25 * lp);
+      const pg = ctx.createRadialGradient(x, y, 0, x, y, pr);
+      pg.addColorStop(0, `rgba(255, 216, 92, ${(0.26 + 0.12 * glowFrac) * pa})`);
+      pg.addColorStop(0.55, `rgba(255, 190, 58, ${(0.11 + 0.06 * glowFrac) * pa})`);
+      pg.addColorStop(1, 'rgba(255, 170, 40, 0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, pr, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  drawPlayer(p, sx, sy, streakMult, glowFrac = 1, odOn = false, tint = null, ph = 0) {
     if (p.absentT > 0) return; // Remembered: the shattered worm doesn't exist
     const ctx = this.ctx;
     const S = this.ss; // world->screen scale
@@ -4683,23 +4717,9 @@ export class Renderer {
     // so the silhouette stays a beetle, not a ball of light. It breathes on
     // the lantern's phase and scales with the fuel (OVERDRIVE = wider pool —
     // the glow mechanic made visible in this one world).
-    if (this.game.theme === 'swamp') {
-      const lp = 0.6 + 0.4 * Math.sin(this.bgTime * 5 + 1);
-      // R56 device pass: the first pool (center ~0.2 alpha) read as a whisper
-      // on the mud — the sanctioned exception had to be VISIBLE to justify
-      // itself. Doubled: a warm pool the size of the beetle's own light reach,
-      // bright at the point under the lantern. The body stays dark — a dark
-      // beetle on lit mud is exactly the contrast the pool exists to make.
-      const pr = p.radius * (52 + 30 * glowFrac) * S * (0.92 + 0.08 * lp);
-      const pa = (0.75 + 0.25 * lp);
-      const pg = ctx.createRadialGradient(x, y, 0, x, y, pr);
-      pg.addColorStop(0, `rgba(255, 216, 92, ${(0.38 + 0.18 * glowFrac) * pa})`);
-      pg.addColorStop(0.55, `rgba(255, 190, 58, ${(0.17 + 0.10 * glowFrac) * pa})`);
-      pg.addColorStop(1, 'rgba(255, 170, 40, 0)');
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = pg; ctx.beginPath(); ctx.arc(x, y, pr, 0, TAU); ctx.fill();
-      ctx.restore();
-    }
+    // (b59.112: the swamp ground pool moved to drawSwampPools — a pre-pass
+    // that paints every pool before any body, so the echo's light can no
+    // longer repaint the main beetle.)
 
     // b53 (FE b50 first-class finding): the streak ring is GONE. It was the
     // game's hazard shape — the Warden's charge telegraphs are rings, the
@@ -5073,15 +5093,17 @@ export class Renderer {
             // R46 FE gate: the lantern was a 0.38r dot — on the bog it had
             // to POP. Now an additive warm-gold halo + a bigger white-hot
             // core, pulsing on the same breath.
-            const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1);
+            const lp = 0.6 + 0.4 * Math.sin(t * 5 + 1 + ph); // b59.112: per-body phase (the echo's lantern is out of breath with the main's)
             const lx = bx - c * rPx * 0.8, ly = by - s * rPx * 0.8;
             const lr = rPx * (0.62 + 0.14 * lp); // b49: the lantern pops to anchor the lifted beetle
             // R54 device pass: the 3.0×r / 0.9-alpha halo blew the beetle out
             // into "a glowing orange ball" (the player couldn't see what the
             // character was). The LIGHT now lives in the ground pool above —
             // the lantern is a contained lamp: tight halo, bright but small.
+            // b59.112 (device: "two spotlights flicker is too bright"): the
+            // halo dims too — 0.42+0.2·lp → 0.30+0.14·lp.
             const lg = ctx.createRadialGradient(lx, ly, 0, lx, ly, lr * 2.1);
-            lg.addColorStop(0, `rgba(255, 214, 80, ${0.42 + 0.2 * lp})`);
+            lg.addColorStop(0, `rgba(255, 214, 80, ${0.30 + 0.14 * lp})`);
             lg.addColorStop(0.45, 'rgba(255, 186, 50, 0.16)');
             lg.addColorStop(1, 'rgba(255, 160, 30, 0)');
             ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -5270,7 +5292,7 @@ export class Renderer {
     let tele = 0;
     let ph = 1; // overall alpha for the Warden body (1 = solid)
     if (e.kind === 'warden') {
-      tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
+      tele = e.state === 'telegraph' ? 1 : e.state === 'strike' ? 1 : e.state === 'charge' ? 0.5 : 0; // b59.112: the strike body runs the same windup heat as the lunge
       // b59.38 (abyss): THE CLOAK — the Deep One VANISHES: the body fades
       // out, then it reappears elsewhere. b59.89 (player: "while the light
       // is moving, the Warden should disappear completely"): the old 12%
@@ -6154,29 +6176,59 @@ export class Renderer {
           // windup displacement (~232 units), so the band always runs
           // corner to corner.
           const L = (Math.hypot(this.game.viewW, this.game.viewH) / (2 * this.vs) + 300) * S;
-          // R59.20 FE fold: in the final 0.3s the sky CHARGES — the band
-          // brightens hard and the core runs white-blue. Red = hazard
-          // (the cross window); the impact is lightning (identity).
+          // b59.112 (device: "I don't know what their attack was — it made
+          // a noise and then the screen flashed red"): the old band was
+          // 10% alpha for the first half of the windup and a pale-pink
+          // 3px core the second — on a phone it did not exist. The channel
+          // is now RED FROM FRAME ONE: a solid hazard band (α floor 0.35)
+          // with bright lethal BOUNDARY EDGES at its limits (the seam
+          // grammar — "get fully across these and you are clear"), a
+          // pulsing CROSS at the locked spot (the gaze grammar — where the
+          // player WAS), and a white-hot core in the final 0.3s. In-world
+          // only — the red-EDGE reservation is untouched (no border flash).
           const ch = Math.max(0, (swT - 0.625) / 0.375);
+          const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * 10);
           // the marked spot: the danger zone where the player WAS
-          ctx.fillStyle = withAlpha('#ff5252', (0.05 + 0.10 * swT) * ph);
+          ctx.fillStyle = withAlpha('#ff5252', (0.10 + 0.12 * swT) * ph);
           ctx.beginPath(); ctx.arc(tx, ty, (st.width / 2 + 16) * S, 0, TAU); ctx.fill();
-          ctx.strokeStyle = withAlpha('#ff5252', (0.25 + 0.45 * swT) * ph);
-          ctx.lineWidth = Math.max(1, 3 * S);
-          ctx.beginPath(); ctx.arc(tx, ty, (st.width / 2 + 16) * S, 0, TAU); ctx.stroke();
-          // the channel itself: a wide faint band + a bright core, charging up
-          ctx.strokeStyle = withAlpha('#ff5252', (0.10 + 0.22 * swT + 0.28 * ch) * ph);
+          // the pulsing cross at the locked point (gaze pattern)
+          const pu = 1 + 0.25 * Math.sin(this.bgTime * 14);
+          ctx.strokeStyle = withAlpha(ch > 0 ? '#ffffff' : '#ff5252', (0.6 + 0.3 * pulse) * ph);
+          ctx.lineWidth = Math.max(1.5, 2 * S);
+          ctx.beginPath(); ctx.arc(tx, ty, (st.width / 2 + 8) * S * pu, 0, TAU); ctx.stroke();
+          const cr = (st.width / 2 + 16) * S * pu;
+          ctx.beginPath();
+          ctx.moveTo(tx - cr, ty); ctx.lineTo(tx + cr, ty);
+          ctx.moveTo(tx, ty - cr); ctx.lineTo(tx, ty + cr);
+          ctx.stroke();
+          // the channel: the wide RED band — visible from frame one, charging
+          ctx.strokeStyle = withAlpha('#ff5252', (0.35 + 0.30 * swT + 0.20 * ch) * ph);
           ctx.lineWidth = Math.max(2, st.width * S);
           ctx.beginPath();
           ctx.moveTo(tx - ca * L, ty - sa * L);
           ctx.lineTo(tx + ca * L, ty + sa * L);
           ctx.stroke();
-          ctx.strokeStyle = withAlpha(mixHex('#ffd7d7', '#dff4ff', ch), (0.30 + 0.45 * swT + 0.25 * ch) * ph);
-          ctx.lineWidth = Math.max(1, 3 * S);
+          // the lethal boundary edges at the band's limits (seam grammar)
+          const nx = -sa, ny = ca, hw = (st.width / 2) * S;
+          ctx.strokeStyle = withAlpha('#ff9090', (0.55 + 0.35 * pulse) * ph);
+          ctx.lineWidth = Math.max(1, 2 * S);
           ctx.beginPath();
-          ctx.moveTo(tx - ca * L, ty - sa * L);
-          ctx.lineTo(tx + ca * L, ty + sa * L);
+          ctx.moveTo(tx - ca * L + nx * hw, ty - sa * L + ny * hw);
+          ctx.lineTo(tx + ca * L + nx * hw, ty + sa * L + ny * hw);
           ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(tx - ca * L - nx * hw, ty - sa * L - ny * hw);
+          ctx.lineTo(tx + ca * L - nx * hw, ty + sa * L - ny * hw);
+          ctx.stroke();
+          // the white-hot core in the final 0.3s (the sky is about to break)
+          if (ch > 0) {
+            ctx.strokeStyle = withAlpha('#ffffff', (0.40 + 0.50 * ch) * ph);
+            ctx.lineWidth = Math.max(1.5, 3 * S);
+            ctx.beginPath();
+            ctx.moveTo(tx - ca * L, ty - sa * L);
+            ctx.lineTo(tx + ca * L, ty + sa * L);
+            ctx.stroke();
+          }
         }
         const pp = this.game.player;
         // wind-up: a dashed line that tracks you, so the charge is dodgeable

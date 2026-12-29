@@ -153,7 +153,6 @@ export class Game {
     this.deepOffer = null;   // b59.31: this moment's 3 cards (from the ten-card deep)
     this.deepChosen = null; // last card id, or 'declined'
     this.warDrum = false;   // b59.31: War Drum — recomputed each frame (a Warden is alive)
-    this.novaT = 0;         // Crown of Light: seconds since the last nova
     this.streak = 0;     // kill streak (the "beacon")
     this.streakT = 0;    // time since last kill
     this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
@@ -231,7 +230,7 @@ export class Game {
         dashCdMax: CFG.dash.cooldown,
         dashCdBase: CFG.dash.cooldown, // b59.31: Coolant subtracts from THIS (additive −10%/lvl)
         dashCdCut: 0,                  // b59.31: Coolant passive level
-        dashEdge: 0,                   // b59.31: Blade Dash — dash damage bonus (+0.2/lvl)
+        dashExtend: 0,                 // b59.112: Long Dash (ex-Blade Dash) — dash duration bonus (+0.15/lvl); distance and i-frames ride it
         seeker: 0,
         aoeRadius: 0,
         aoeDmg: 0,
@@ -241,7 +240,7 @@ export class Game {
         overload: 0,   // Overload (b59.44, replaces Deep Charge): stacks — the 9th shot becomes a meter-gated beam
         ward: 0,       // Ward (b57 rework of Repulsor): stacks (max 2) — a shield absorbs the next hit, then recharges
         scorch: 0,     // Scorch (b57 rework of Breakthrough): stacks (max 2) — shots apply a burn
-        nova: 0,       // Crown of Light (deep card): 1 = the worm IS the weapon
+        wadded: 0,     // Wadded Shot (deep card, b59.112, ex-Nova Crown): 1 = the salvo fuses into one round
         remembered: 0, // Remembered (deep card): 1 = shatter, not die (glow is the life bank)
         hardlight: 0,  // Hard Light (deep card): 1 = no decay, kills feed +2
         novaStep: 0,   // Nova Step (deep card, b59.31): 1 = the dash detonates
@@ -372,7 +371,12 @@ export class Game {
         // The descent is a beat you TAKE (R39 QA N1): an absent (shattered)
         // player can't take it — the check resumes on the first frame back.
         // Without this, shattering inside the trigger descended the corpse.
-        if (p.absentT <= 0 && Math.hypot(p.x - pt.x, p.y - pt.y) < CFG.portal.r + p.radius) {
+        // b59.112 (device: "the copy is not treated as a full player: can't
+        // enter the portal"): the ECHO is a full player — either body walking
+        // into the gate takes the descent.
+        const ec = p.echo;
+        if (p.absentT <= 0 && (Math.hypot(p.x - pt.x, p.y - pt.y) < CFG.portal.r + p.radius
+          || (ec && ec.alive && Math.hypot(ec.x - pt.x, ec.y - pt.y) < CFG.portal.r + p.radius))) {
           this.descendPortal(pt);
           break;
         }
@@ -653,7 +657,8 @@ export class Game {
       // b59.38 (myth): THE IDOL'S GAZE — DASHING breaks the root (the
       // counter costs the dash you already pay).
       if (p.rootT > 0) p.rootT = 0;
-      p.dashT = CFG.dash.time;
+      // b59.112 Long Dash: a longer dash at the same speed travels FARTHER.
+      p.dashT = CFG.dash.time * (1 + p.stats.dashExtend);
       p.dashCd = p.stats.dashCdMax;
       p.dashHit = new Set(); // creatures already hit by this dash
       p.novaFired = false;   // b59.31: the Nova Step burst is ONCE per dash (dashHit ticks every frame)
@@ -718,8 +723,10 @@ export class Game {
         this.addShake(5);
       }
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
-      // b59.31 Blade Dash/Rephase apex: a dash phases you through for 0.4s.
-      p.invuln = Math.max(p.invuln, this.apex('phase') === 'rephase' ? 0.4 : CFG.dash.invuln);
+      // b59.112: i-frames last the WHOLE dash (+0.02 keeps the base 0.18s —
+      // a longer dash is invincible longer, the card's promise). Rephase
+      // apex: the phase LINGERS 0.4s after the dash ends.
+      p.invuln = Math.max(p.invuln, p.dashT + 0.02 + (this.apex('phase') === 'rephase' ? 0.4 : 0));
       this.audio.play('dash');
       this.addShake(3);
       // Flare Dash: at 40+ glow the dash IS a flare (reuses the flare ring
@@ -979,8 +986,8 @@ export class Game {
     // b59.31 Flare Dash/Embers apex: the flare reaches 40px wider.
     const reach = p.radius + (big ? F.baseReach + (p.stats.dashFlare - 1) * F.reachStep + (this.apex('flaredash') === 'embers' ? 40 : 0) : 18);
     const kb = big ? 620 : CFG.dash.knockback;
-    // b59.31 Blade Dash: the dash itself hits harder (+20%/level, max 10).
-    const edge = 1 + (p.stats.dashEdge || 0);
+    // (b59.112: the dash-damage lane is gone with Blade Dash — the card is
+    // Long Dash now; the dash still hits at its base 1.5× on contact.)
     // b59.31 Flare Dash/Inferno apex: the flare burns twice as hot.
     const flareDmg = F.baseDmg + (p.stats.dashFlare - 1) * F.dmgStep;
     // Bloodfurnace/Ember Dash apex: a lit furnace makes the dash burn +50%
@@ -997,7 +1004,7 @@ export class Game {
           hits.add(e);
           // b59.31 Blade Dash/Deadly Edge apex: low-vitality creatures take +150%.
           const deadly = this.apex('phase') === 'deathedge' && e.hp < e.maxHp * 0.5 ? 2.5 : 1;
-          this.damageEnemy(e, p.stats.damage * (big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 1.5) * ember * edge * deadly); // scales with your weapon, so it never becomes the flat "safe" answer
+          this.damageEnemy(e, p.stats.damage * (big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 1.5) * ember * deadly); // scales with your weapon, so it never becomes the flat "safe" answer
           const d = Math.hypot(dx, dy) || 1;
           e.kbx += (dx / d) * kb;
           e.kby += (dy / d) * kb;
@@ -1109,6 +1116,19 @@ export class Game {
     if (this.cracks) for (const c of this.cracks) if (c.hissStop) c.hissStop();
     this.cracks = [];
     this.chillZones = []; // b59.28: the frost is this room's floor too — it never drags the next world's feet
+    // b59.112 (device: "the copy … can't enter the portal"): the descent is
+    // a PAIR event — the gate swallows both bodies. The pair straddles the
+    // gate centre (the 0.3s flash is the beat that covers the reposition);
+    // the echo re-glues at its offset the next frame, in the new world.
+    // No echo: nothing moves (the walk-in position IS the descent).
+    {
+      const p2 = this.player;
+      if (p2.echo && p2.echo.alive) {
+        p2.x = pt.x - CFG.deep.simulacrum.offset / 2;
+        p2.y = pt.y;
+        this.syncEcho();
+      }
+    }
     this.depthTimer = 0;
     this.recomputeScale();
     const d = this.director;
@@ -1153,14 +1173,8 @@ export class Game {
   updateFiring(dt) {
     const p = this.player;
     if (p.absentT > 0) return; // Remembered: no worm, no light
-    // Crown of Light (deep card): the worm IS the weapon — a nova every
-    // 1.0s. Replaces the pulse entirely (no projectiles, no seekers, no
-    // split/pierce). R48: it fires in every state — there is no dim.
-    if (p.stats.nova) {
-      this.novaT += dt;
-      if (this.novaT >= CFG.deep.nova.interval) { this.novaT = 0; this.novaBurst(); }
-      return;
-    }
+    // (b59.112: Crown of Light is retired — its deep slot is Wadded Shot,
+    // which keeps the gun and fuses the salvo in fireSalvo.)
     // b59.32 Simulacrum: keep the second body glued beside the main
     // ("move together") before anything aims or fires off its position.
     const ec = p.echo;
@@ -1253,6 +1267,32 @@ export class Game {
       const free = this.overdrive && this.apex('overload') === 'freeburn';
       if ((this.shotN + 1) % CFG.overload.every === 0 && (free || this.glow >= cost)) beamShot = true;
     }
+    // b59.112 Wadded Shot (deep, ex-Nova Crown): the whole salvo FUSES into
+    // one round — 2× the SUM of every shot's damage (fan + homing) at the
+    // sum of their sizes. The gun STAYS: Split feeds it (more shots = a
+    // bigger, harder round), Seekers ride in (Hunter doubles their share).
+    // The Overload 9th-shot beam is its own weapon — it still fires.
+    if (s.wadded) {
+      if (beamShot) {
+        this.fireBeam(fx, fy, base, s.damage * dmgBoost);
+        this.shotN++;
+        return;
+      }
+      const hunter = this.apex('seeker') === 'hunter' ? 2 : 1;
+      const count = n + s.seeker;
+      const sumDmg = s.damage * dmgBoost * (n + s.seeker * hunter);
+      const crit = chance(s.crit + (this.overdrive && this.apexChosen.executioner === 'overclock' ? 0.15 : 0));
+      const pr = makeProjectile(fx, fy, base, s, crit);
+      pr.dmg = sumDmg * CFG.deep.wadded.dmgMul; // 2× the sum of them all
+      pr.radius = count * s.projRadius;         // the sum of their sizes
+      pr.seeker = false; pr.homing = false;     // one round, straight at the target
+      this.projectiles.push(pr);
+      this.shotN++; // ONE shot, however many bolts it was
+      if (this.apex('range') === 'longfuse') pr.life *= 1.35;
+      if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
+      this.audio.play('shoot');
+      return;
+    }
     const from = this.projectiles.length;
     for (let i = 0; i < n; i++) {
       if (beamShot) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); beamShot = false; firedBeam = true; continue; }
@@ -1318,41 +1358,6 @@ export class Game {
     this.flash(0.08, '#fff3c4');
     this.addShake(hits ? 5 : 2);
     this.audio.play('flare');
-  }
-
-  // Crown of Light (deep card): the pulse that replaced the beam. Same light
-  // per target as a base beam (2.4× at 1.0s), but it fills the room. Uses
-  // fireSalvo's boost chain (beacon); the OVERDRIVE +20% applies centrally in
-  // damageEnemy like every other hit. No crit (a pulse, not a shot). A
-  // phased Warden is a ghost: it passes through.
-  novaBurst() {
-    const p = this.player, s = p.stats, N = CFG.deep.nova;
-    const R = N.radius * (s.projRadius / 5); // base projRadius is 5 → 160px
-    const boost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
-    const dmg = s.damage * N.dmgMul * boost;
-    // b59.51 (player): the worm IS the weapon — with Simulacrum there are
-    // TWO worms. Each body novas on its own centre; a creature caught by
-    // both takes both (two first-class players, one run).
-    let hit = 0;
-    for (const b of [p, p.echo && p.echo.alive ? p.echo : null]) {
-      if (!b) continue;
-      for (const e of this.enemies) {
-        if (e.dead) continue;
-        if (e.kind === 'warden' && e.state === 'cloak') continue;
-        const rr = R + e.radius;
-        if (dist2(b.x, b.y, e.x, e.y) <= rr * rr) { this.damageEnemy(e, dmg); hit++; }
-      }
-    }
-    if (hit) {
-      this.flash(0.1, '#fff3c4');
-      this.addShake(4);
-      this.flareRing = 0; // the nova wears the flare ring as its face
-      this.audio.play('flare');
-      // b59.31 FE: the crown FEEDS the drive bar — +1 per creature struck
-      // (cap +3/tick against the 5/s decay: a strong engine, not a lock).
-      // It is the "presence" answer; Nova Step is the "skill" answer.
-      this.gainGlow(Math.min(hit, N.driveCap) * N.drivePerHit);
-    }
   }
 
   // b59.85 (pantry): THE FORK — a shot strikes the sliding fork: the
@@ -1526,17 +1531,31 @@ export class Game {
     const cool = opts.cool ?? s.cool;
     const band = opts.band ?? s.band;
     // b59.78: the saws ride the VISIBLE line only — the jag runs out to
-    // spawnRadius (past the wall, clipped by the rim), but their
-    // ping-pong is clamped to the arena: the ray–circle solve for the
-    // two rim crossings (the stomp point is inside, so both roots
-    // exist). No arena yet: the full jag.
+    // spawnRadius (past the wall, clipped by the rim). b59.112 (device:
+    // "the buzz saws don't stay on the line — they shoot off the end"):
+    // the ping-pong is clamped to the jag points INSIDE the clip circle —
+    // render.js clips the drawn tear at arena.r − 10, and the old
+    // ray–circle solve (full r) sat 10px past the tear's drawn end, while
+    // a wall-kissed stomp (disc ≤ 0) fell back to ±spawnRadius and let the
+    // saws ride a line the floor never drew. The saws now turn exactly
+    // where the visible tear ends; a tear too short to host them gets
+    // none. No arena yet: the full jag (nothing is clipped).
     let sawT0 = -jag[jag.length - 1].t, sawT1 = jag[jag.length - 1].t;
-    if (this.arena) {
+    let sawsOk = true;
+    if (this.arena && opts.saws) {
+      const rEff = this.arena.r - 10; // the drawn tear's end (drawCrack's clip)
       const caA = Math.cos(ang), saA = Math.sin(ang);
-      const dxA = x - this.arena.x, dyA = y - this.arena.y;
-      const bq = dxA * caA + dyA * saA;
-      const disc = this.arena.r * this.arena.r - (dxA * dxA + dyA * dyA) + bq * bq;
-      if (disc > 0) { const rt = Math.sqrt(disc); sawT0 = -bq - rt; sawT1 = -bq + rt; }
+      let minT = null, maxT = null;
+      for (const q of jag) {
+        const px = x + caA * q.t - saA * q.o, py = y + saA * q.t + caA * q.o;
+        const dxA = px - this.arena.x, dyA = py - this.arena.y;
+        if (dxA * dxA + dyA * dyA <= rEff * rEff) {
+          if (minT === null || q.t < minT) minT = q.t;
+          if (maxT === null || q.t > maxT) maxT = q.t;
+        }
+      }
+      if (minT === null || maxT - minT < 60) sawsOk = false; // a wall-kiss tear: no rail for the teeth
+      else { sawT0 = minT; sawT1 = maxT; }
     }
     // Never a grid: at most maxLive HOT cracks at once. A third stomp
     // seals the oldest early — it jumps straight into its cool and seals.
@@ -1568,8 +1587,8 @@ export class Game {
       contactCd: 0,
       hissStopped: false,
       burn: opts.burn !== false, // b59.78: the stomp's crack is spectacle + rail only (burn: false); the ember seam (default) keeps the burn
-      saws: opts.saws ? [] : null, // b59.78: THE FOUNDRY PLACES them — the stomp's teeth, riding the line
-      sawDmg: opts.saws ? opts.saws.dmg : 0, // 0.8× the boss's contact, snapshotted at placement
+      saws: opts.saws && sawsOk ? [] : null, // b59.78: THE FOUNDRY PLACES them — the stomp's teeth, riding the visible line (b59.112: a tear that can't show them hosts none)
+      sawDmg: opts.saws && sawsOk ? opts.saws.dmg : 0, // 0.8× the boss's contact, snapshotted at placement
       sawT0, sawT1,
       sawClock: 0,
       sawsPlaced: 0,

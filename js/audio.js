@@ -574,6 +574,20 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.7, gain: 0.045, type: 'lowpass', f0: 90, f1: 260 });
           break;
         }
+        case 'strikeTelegraph': {
+          // b59.112 (device: the Tempest strike read as "a noise, then the
+          // screen flashed red"): the strike gets its OWN voice — not the
+          // generic ground rumble the ring shares. The storm's identity is
+          // the sky CHARGING: a thin electric whine rising 320→1400Hz across
+          // the 0.8s windup (a detuned pair so it shimmers) over a high static
+          // bed. The player HEARS the lightning building before it lands.
+          if (t - this._lastStrikeTel < 0.6) return; // one charge per windup
+          this._lastStrikeTel = t;
+          this._tone({ t, type: 'sine', f0: 320, f1: 1400, dur: 0.8, gain: 0.10, attack: 0.25 });
+          this._tone({ t, type: 'triangle', f0: 322, f1: 1390, dur: 0.8, gain: 0.05, attack: 0.3 });
+          this._noiseHit({ t: t + 0.15, dur: 0.65, gain: 0.05, type: 'highpass', f0: 2400, f1: 5200 });
+          break;
+        }
         case 'shockwave': {
           // The ring detonates: sub-thump, louder than 'boss' but ~0.4s — the
           // short decay is what keeps the 'hurt' audible when the ring

@@ -87,12 +87,18 @@ export const MUTATIONS = [
     // this slot became the dash-POWER active — the skill verb gets a commit
     // lane of its own. (id kept: the 19 themed flavor names + the rephase /
     // drift sim hooks still key on 'phase'.)
-    id: 'phase', name: 'Blade Dash', icon: '⇶', max: 8, tint: '#b7fbb6', hue: 286,
-    desc: 'Dashes deal +20% damage.',
-    up: 'Dashes deal +20% damage again.',
-    apply: (g) => { g.player.stats.dashEdge += 0.2; },
+    // b59.112 (player: "dash damage mutation card replace with length
+    // increase (further and invincible for longer as dash takes a longer)"):
+    // the card is LONG DASH — +15%/level duration (same speed → the dash
+    // travels farther), and invulnerability lasts the WHOLE dash, so a
+    // longer dash is invincible longer. The dash still hits on contact
+    // (the commit stays — Deadly Edge keys on it).
+    id: 'phase', name: 'Long Dash', icon: '⇶', max: 8, tint: '#b7fbb6', hue: 286,
+    desc: 'Your dash goes 15% farther, and you are invincible for the whole dash.',
+    up: 'Your dash goes 15% farther again.',
+    apply: (g) => { g.player.stats.dashExtend += 0.15; },
     apex: [
-      { id: 'rephase', name: 'Rephase', desc: 'Each dash makes you untouchable for 0.4s.', apply: () => {} },
+      { id: 'rephase', name: 'Rephase', desc: 'Your invulnerability lingers 0.4s after the dash ends.', apply: () => {} },
       { id: 'deathedge', name: 'Deadly Edge', desc: 'Dashes deal +150% damage to creatures below half HP.', apply: () => {} },
       { id: 'drift', name: 'Momentum Dash', desc: 'Each dash grants a Kill Momentum stack.', needs: 'momentum', apply: () => {} },
     ],
@@ -502,13 +508,18 @@ export const MUTATIONS = [
 // the offer recurs, the identity holds).
 export const DEEP_CARDS = [
   {
-    id: 'crown', name: 'Nova Crown', icon: '❋', hue: 322, tint: '#b6fbc9',
-    // b59.31 FE: the crown FEEDS the drive bar — it is the engine answer
-    // (set-and-forget presence) while Nova Step is the skill answer.
-    // (b59.31 player: the text must not read as "your build is void" —
-    // the nova IS your shot damage, so the damage cards still land.)
-    desc: 'Your pulse: 2.4× shot to everything near — damage cards count. Feeds drive +1 per creature struck (max +3 per nova).', // b59.50 (device: the long descs scrolled the deep screen) — 170 → 111, the b59.31 "your build is not void" clause kept
-    apply: (g) => { g.player.stats.nova = 1; g.novaT = 0; },
+    id: 'crown', name: 'Wadded Shot', icon: '❂', hue: 322, tint: '#b6fbc9', // the deep band (316–344°) holds — the beacon floor still telegraphs it
+    // b59.112 (player: "group all your projectiles into one big one that
+    // does 2x damage (the sum of them all) and has size equal to the sum of
+    // their size (includes the projectiles from the fan shot and homing) —
+    // call it Wadded Shot"): it takes the deep slot — Nova Crown is retired
+    // (it replaced your gun; the player cut that lane), and the held
+    // Cooked Rounds (b59.101, never shipped) is retired by it. The gun
+    // STAYS: every salvo FUSES into a single round carrying 2× the sum of
+    // all its shots' damage (fan + homing) at the sum of their sizes.
+    // More shots = a bigger round (Split feeds it, Seekers ride in).
+    desc: 'Your shots wad into one: a single round carries 2× the combined damage, at the sum of all their size.',
+    apply: (g) => { g.player.stats.wadded = 1; },
   },
   {
     id: 'remembered', name: 'Remembered', icon: '∞', hue: 336, tint: '#c6fbc4',
