@@ -684,22 +684,35 @@ body.touch .touch-only { display: block; }
    none of this. Bottom-left (the HUD owns the top, the dash pad owns
    the bottom-right, pause sits bottom-center). Above the overlays:
    +LV is useful WHILE the EVOLVE screen is up. */
+/* b59.106 (device: "I still don't see anything"): the panel was a near-black
+   box with a 40%-alpha border in a dark corner of a dark game — it was
+   THERE, it was just quiet. Debug UI is diagnostic; it may be loud. */
 #dbg-panel {
   position: absolute; left: calc(10px * var(--us, 1)); bottom: calc(10px * var(--us, 1));
-  z-index: 30; padding: 6px;
+  z-index: 30; padding: 7px;
   pointer-events: auto; /* #ui-root is pointer-events:none since the first commit — the buttons must opt back in (the .goname pattern, b59.59) or every tap sails through to the dash zone */
-  background: rgba(4,5,14,0.82); border: 1px solid rgba(95,215,255,0.4); border-radius: 8px;
+  background: rgba(6,26,40,0.94); border: 2px solid rgba(95,215,255,0.95); border-radius: 8px;
+  box-shadow: 0 0 18px rgba(95,215,255,0.35);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 #dbg-panel.hidden { display: none; }
-.dbg-title { font-size: 10px; letter-spacing: 0.3em; color: rgba(95,215,255,0.85); margin-bottom: 5px; }
+.dbg-title { font-size: 11px; font-weight: 800; letter-spacing: 0.3em; color: #7fd7ff; margin-bottom: 6px; }
 .dbg-grid { display: grid; grid-template-columns: repeat(3, max-content); gap: 4px; }
 #dbg-panel button, #dbg-panel select {
-  font: 600 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; color: #cfe9ff;
-  background: rgba(95,215,255,0.08); border: 1px solid rgba(95,215,255,0.35);
-  border-radius: 4px; padding: 5px 6px; cursor: pointer; max-width: 92px;
+  font: 700 11px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; color: #e8f6ff;
+  background: rgba(95,215,255,0.16); border: 1px solid rgba(95,215,255,0.75);
+  border-radius: 4px; padding: 6px; cursor: pointer; max-width: 96px;
 }
-#dbg-panel button:active { background: rgba(95,215,255,0.3); }
+#dbg-panel button:active { background: rgba(95,215,255,0.4); }
+/* The title-screen announcement (b59.106) — sits under the build tag in
+   .t-bottom. If the player can find the tag, they can find this. */
+.dbg-badge {
+  background: #7fd7ff; color: #04101a;
+  font: 800 max(10px, calc(13px * var(--us, 1)))/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.18em; text-indent: 0.18em;
+  padding: calc(4px * var(--us, 1)) calc(10px * var(--us, 1)); border-radius: 4px;
+  box-shadow: 0 0 14px rgba(95,215,255,0.55);
+}
 /* The report on the end screen — a <details> inside #gameover. */
 .dbg-report { width: min(100%, 560px); margin-top: 8px; text-align: left; pointer-events: auto; } /* same #ui-root opt-in — the summary + COPY must be tappable */
 .dbg-report summary { cursor: pointer; color: #7fd7ff; font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; }

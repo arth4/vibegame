@@ -116,6 +116,18 @@ export function buildReport(d) {
 // ---------------------------------------------------------------------------
 export function createDebugPanel(root, game, tracker) {
   const RUN_MODES = ['playing', 'paused', 'levelup', 'deepchoice', 'apex'];
+  // b59.106 (player: "put something in the title screen to show I'm in
+  // debug mode too"): the title screen is where the player looks, so the
+  // MODE announces itself there — a bright badge under the build tag.
+  // It is also the diagnostic: badge present = this build runs debug and
+  // the URL flag was read; badge absent = stale build (the tag says which).
+  const tBottom = root.querySelector('#title .t-bottom');
+  if (tBottom) {
+    const badge = document.createElement('div');
+    badge.className = 'dbg-badge';
+    badge.textContent = 'DEBUG MODE — ON';
+    tBottom.appendChild(badge);
+  }
   const panel = document.createElement('div');
   panel.id = 'dbg-panel';
   const depthOpts = CFG.themes.active
