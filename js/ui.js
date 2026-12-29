@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.107</div>
+      <div class="build-tag">b59.108</div>
     </div>
   </div>
 
@@ -152,11 +152,14 @@ export function createUI(root, game) {
 
   <!-- b59.47: THE TITLE CEREMONY — plays once per device, the first time a
        run earns a title. A moment: the screen goes dark, the recognition
-       lands in two lines (3s / 4s), the title reveals. Unskippable. -->
+       lands in two lines (3s / 4s), the title reveals (7s), and CONTINUE
+       becomes the door (b59.108: the moment now hands it over; the
+       auto-advance stays as the safety net). -->
   <div id="ceremony" class="overlay ceremony hidden">
     <div class="cer-line cer-l1" id="cer-l1"></div>
-    <div class="cer-line cer-l2 hidden" id="cer-l2"></div>
-    <div class="cer-title hidden" id="cer-title"></div>
+    <div class="cer-line cer-l2" id="cer-l2"></div>
+    <div class="cer-title" id="cer-title"></div>
+    <button id="cer-continue" class="menu-btn cer-continue">CONTINUE</button>
   </div>
   `;
 
@@ -181,7 +184,7 @@ export function createUI(root, game) {
     toast: q('#depth-toast'), zoneHint: q('#zone-hint'),
     // b59.47: the name prompt, the title ceremony, the ledger page.
     goName: q('#go-name'), goConfirm: q('#go-confirm'), goTitleHint: q('#go-titlehint'),
-    ceremony: q('#ceremony'), cerL1: q('#cer-l1'), cerL2: q('#cer-l2'), cerTitle: q('#cer-title'),
+    ceremony: q('#ceremony'), cerL1: q('#cer-l1'), cerL2: q('#cer-l2'), cerTitle: q('#cer-title'), cerContinue: q('#cer-continue'),
     highscores: q('#highscores'), scoresEmpty: q('#scores-empty'), scoreRows: q('#score-rows'),
   };
   // b59.47: the ledger page's open state (it is NOT a game mode — the sim
@@ -577,45 +580,57 @@ export function createUI(root, game) {
   // --- b59.47: the title ceremony -------------------------------------------
   // The player's script, on the beats they set: the screen goes dark,
   // "In recognition of your brave venture through {N} depth", 3s,
-  // "we award you the title of", 4s, the title. Unskippable — a moment,
-  // the end screen's grammar (b59.41). main.js drives tick() each frame
-  // and pays the voice through the hooks.
-  const CER = { l2: 3000, reveal: 7000, out: 10500 };
+  // "we award you the title of", 4s, the title. A moment with a door:
+  // CONTINUE appears after the reveal (b59.108), the auto-advance is the
+  // safety net. main.js drives tick() each frame and pays the voice
+  // through the hooks (cer.hooks — b59.108 fixed the scope crash).
+  // b59.108 (device): the lines sat at the BOTTOM until the title's
+  // auto-margin re-centered the group, and once the text was in there was
+  // no door. Both fixed: (1) every line keeps its layout box — opacity
+  // fades only, space reserved — so the block never moves as lines land;
+  // (2) CONTINUE is the door at the 8.5s mark (the title's fade has just
+  // settled), the auto-advance (now 14s) is only the safety net.
+  const CER = { l2: 3000, reveal: 7000, btn: 8500, out: 14000 };
   let cer = null;
   function startCeremony({ n, title, name }, hooks) {
-    cer = { t0: performance.now(), hooks, shownL2: false, shownTitle: false, done: false };
+    cer = { t0: performance.now(), hooks, shownL2: false, shownTitle: false, shownBtn: false, done: false };
     el.cerL1.textContent = `In recognition of your brave venture through ${n} depth`;
     el.cerL2.textContent = 'we award you the title of';
     el.cerTitle.textContent = `${title} ${name}`;
     el.cerL1.classList.remove('on');
-    el.cerL2.classList.add('hidden'); el.cerL2.classList.remove('on');
-    el.cerTitle.classList.add('hidden'); el.cerTitle.classList.remove('on');
+    el.cerL2.classList.remove('on');
+    el.cerTitle.classList.remove('on');
+    el.cerContinue.classList.remove('on'); // invisible + untappable until its beat
     el.ceremony.classList.remove('hidden');
     void el.ceremony.offsetWidth; // reflow: the first fade needs a start frame
     el.cerL1.classList.add('on');
     hooks.onStart && hooks.onStart();
   }
+  function finishCeremony() {
+    if (!cer || cer.done) return;
+    cer.done = true;
+    el.ceremony.classList.add('hidden');
+    cer.hooks.onDone && cer.hooks.onDone();
+  }
+  el.cerContinue.addEventListener('pointerdown', (e) => e.stopPropagation());
+  el.cerContinue.addEventListener('click', (e) => { e.stopPropagation(); finishCeremony(); });
   function tick(now) {
     if (!cer || cer.done) return;
     const t = now - cer.t0;
     if (t >= CER.l2 && !cer.shownL2) {
       cer.shownL2 = true;
-      el.cerL2.classList.remove('hidden');
-      void el.cerL2.offsetWidth; // reflow: the fade needs a start frame
       el.cerL2.classList.add('on');
     }
     if (t >= CER.reveal && !cer.shownTitle) {
       cer.shownTitle = true;
-      el.cerTitle.classList.remove('hidden');
-      void el.cerTitle.offsetWidth;
       el.cerTitle.classList.add('on');
-      hooks.onReveal && hooks.onReveal();
+      cer.hooks.onReveal && cer.hooks.onReveal();
     }
-    if (t >= CER.out) {
-      cer.done = true;
-      el.ceremony.classList.add('hidden');
-      hooks.onDone && hooks.onDone();
+    if (t >= CER.btn && !cer.shownBtn) {
+      cer.shownBtn = true;
+      el.cerContinue.classList.add('on');
     }
+    if (t >= CER.out) finishCeremony();
   }
 
   return { setMode, updateHud, updateDash, showGameOver, setMuted, updateScores, startCeremony, tick, openScores, closeScores, isScoresOpen };

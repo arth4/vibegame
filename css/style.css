@@ -660,8 +660,16 @@ body.touch .touch-only { display: block; }
 
 /* The title ceremony — the screen goes DARKER than any overlay (the room
    closes in), the recognition lands in two whisper lines, the title
-   reveals in the gold lockup treatment. */
-.overlay.ceremony { background: rgba(2,3,8,0.94); }
+   reveals in the gold lockup treatment.
+   b59.108 (device): the lines sat at the BOTTOM until the title's
+   auto-margin re-centered the group (a `display:none` line is not a flex
+   item, so while it was hidden the group had no bottom auto-margin). The
+   ceremony's content is short and never overflows, so it uses plain
+   centering — and every line keeps its layout box (opacity fades only,
+   space reserved), so the block never moves as the lines land. */
+.overlay.ceremony { background: rgba(2,3,8,0.94); justify-content: center; }
+.overlay.ceremony > :first-child { margin-top: 0; }
+.overlay.ceremony > :last-child { margin-bottom: 0; }
 .cer-line {
   font-size: max(13px, calc(21px * var(--us, 1))); letter-spacing: 0.18em;
   color: var(--muted); opacity: 0; transition: opacity 1.2s ease;
@@ -678,6 +686,17 @@ body.touch .touch-only { display: block; }
   opacity: 0; transition: opacity 1.4s ease;
 }
 .cer-title.on { opacity: 1; }
+/* b59.108: CONTINUE is the ceremony's door — it fades in a beat after the
+   title has settled (the 8.5s mark in ui.js) and hands off to the ledger.
+   It reserves its space from frame 1 (opacity-only fade, never display
+   none) so the centered block doesn't shift when it appears. Invisible
+   = untappable, so the moment can't be closed early by a stray tap. */
+.cer-continue {
+  margin-top: calc(28px * var(--us, 1));
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.8s ease, transform 0.12s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+}
+.cer-continue.on { opacity: 1; pointer-events: auto; }
 
 /* ------------------------------------------------------- DEBUG (b59.104) */
 /* Only exists in the DOM when ?debug is on — a production URL builds
