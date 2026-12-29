@@ -64,11 +64,11 @@ export const CFG = {
 
   xp: {
     basePerLevel: 6,
-    growth: 1.05,        // b59.90 (player): 1.22 → 1.05 — the ramp is nearly
-                         // FLAT (L1→2 6, L10→11 8, L20→21 10): evolves keep
-                         // arriving constantly; depth XP scaling paces the
-                         // run now, not the level curve (was 1.22, before
-                         // that 1.32)
+    growth: 1.10,        // b59.90 (player): 1.22 → 1.05 flattened it —
+                         // b59.92 (player: "a bit too drastic"): 1.05 → 1.10,
+                         // the halfway point (L1→2 6, L10→11 14, L20→21 34):
+                         // evolves stay frequent, the late game gets a real
+                         // ramp again (was 1.05, before that 1.22, 1.32)
     magnetBase: 90,        // light-mote pull radius (R56: 120→90 — the R38 lock
                            // guarantees a started pull always collects, so the
                            // old "safe" radius no longer earns its reach)
