@@ -44,9 +44,9 @@ export const MUTATIONS = [
     // (The step is NOT halved — FE/QA probe: halved steps broke the
     // mid-run pressure curve; the cap IS the power cut.)
     id: 'rapid', name: 'Rapid Pulse', icon: '≋', max: 5, tint: '#f4fbb6', hue: 108,
-    desc: '+20% firing rate.',
-    up: '+20% firing rate.',
-    apply: (g) => { g.player.stats.fireRate *= 1.2; },
+    desc: '+5% firing rate.',
+    up: '+5% firing rate.',
+    apply: (g) => { g.player.stats.fireRate *= 1.05; }, // b59.98: 1.2 → 1.05 — Fever (+15%/lvl while OVERDRIVE) is now the serious lane
     passive: true,
   },
   {
