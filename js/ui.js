@@ -114,7 +114,7 @@ export function createUI(root, game) {
         the deep's own minor-third voice when it speaks (audio 'deep').
        Nothing on it looks like EVOLVE. -->
   <div id="deepchoice" class="overlay hidden">
-    <div class="deep-halo"></div>
+    <div class="deep-veil"><div class="deep-halo"></div></div>
     <h2 class="deep-title">THE DEEP OFFERS</h2>
     <p class="lsub deep-sub">the deep opens its hand — take one, or pass <span class="keys hint-keys">[1&nbsp;/&nbsp;2&nbsp;/&nbsp;3&nbsp;/&nbsp;4]</span></p>
     <div class="cards deepcards"></div>

@@ -488,6 +488,16 @@ body.touch .touch-only { display: block; }
 #deepchoice {
   background: radial-gradient(ellipse at 50% 64%, rgba(16,8,32,0.84) 0%, rgba(5,2,12,0.95) 52%, rgba(1,0,4,0.98) 100%);
 }
+/* b59.76 (device: "the deep card screen still causes scrollbars — maybe the
+   purple background, not the cards"): it WAS the halo. The overlay is the
+   scroll container (overflow-y: auto, the b59.66 card-screen safety net),
+   and the halo breathes scale(1.03) — 3% past the overlay's box, which
+   creates a sliver of scrollable overflow → the scrollbar. The veil clips
+   the breath at the overlay's edge (the gradient is transparent by 62%
+   radius, so nothing visible is cut) while the zoom stays fully felt. */
+.deep-veil {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+}
 .deep-halo {
   position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 62%, rgba(122,80,255,0.10) 0%, rgba(122,80,255,0.04) 34%, transparent 62%);
