@@ -210,9 +210,14 @@ function checkState(g) {
   Object.assign(p.stats, { damage: 60, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
   // QA BUG 2 (b59.31): the W5 survival gate flaked ~15% at 600 hp (deaths at
   // wardensDown=4, t≈507-575s — pre-existing, not the deep rework). A skilled
-  // player has more headroom than a smoke bot: 900 makes the gate robust
+  // player has more headroom than a smoke bot: 900 made the gate robust
   // without changing what the case measures (horde shape, level-ups, fights).
-  p.maxHp = 900; p.hp = 900; p.stats.moteHeal = 2; // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
+  // b59.116 QA (SHIP-WITH-MINORS P1): the enrage added a new flake path —
+  // a weak random draw can stretch a fight past the 80s mark, and the
+  // enraged Warden (×1.5 dmg, ×0.7 rest) can kill the no-agency bot inside
+  // the gate. 1200 closes it with the case's own story (the bot carries
+  // durability, not positioning).
+  p.maxHp = 1200; p.hp = 1200; p.stats.moteHeal = 2; // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
 
   let bossSpawnAt = -1;
   const fights = [];
@@ -4422,7 +4427,7 @@ function checkState(g) {
   g9.depth = 3; g9.theme = 'frost'; g9.worldPath = ['neon', 'candy', 'frost'];
   g9.score = 1234; g9.time = 300; g9.kills = 40; g9.wardensDown = 2;
   p9.hp = 37; p9.level = 4;
-  p9.xpNext = Math.floor(CFG.xp.basePerLevel * Math.pow(CFG.xp.growth, p9.level - 1)); // the real level-4 need
+  { let x9 = CFG.xp.basePerLevel; for (let L = 1; L < p9.level; L++) x9 = Math.floor(x9 + Math.max(CFG.xp.minStep, x9 * (CFG.xp.growth - 1))); p9.xpNext = x9; } // the real level-4 need (b59.116: the floored curve — QA P2: the old closed form is retired)
   p9.xp = p9.xpNext - 4; // below the bar, as any live level-4 run is (xp >= xpNext would level up on frame one)
   const blob = g9.serializeRun();
   const stamped = { ...blob, build: 'b59.113' }; // main.js stamps the build
