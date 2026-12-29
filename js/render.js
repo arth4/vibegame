@@ -5213,12 +5213,16 @@ export class Renderer {
     // b57 Ward: the shield is UP — a cool rim ring around the body. Cool
     // cyan, off the warm player channel and the red hazard channel: it reads
     // as "protected" at a glance, and it vanishes the moment it's spent.
+    // b59.94 (player: "the blue circle for the player shield should be
+    // bigger"): the offset doubles 7 → 14 — the ring now sits clearly
+    // AROUND the body instead of hugging it, and the line keeps its weight
+    // at the new radius.
     if (p.stats.ward && p.wardUp) {
       ctx.strokeStyle = withAlpha('#8fd8ff', 0.75);
-      ctx.lineWidth = Math.max(1.5, 2.5 * S);
-      ctx.beginPath(); ctx.arc(x, y, (pr + 7) * S, 0, TAU); ctx.stroke();
+      ctx.lineWidth = Math.max(1.5, 3 * S);
+      ctx.beginPath(); ctx.arc(x, y, (pr + 14) * S, 0, TAU); ctx.stroke();
       ctx.fillStyle = withAlpha('#8fd8ff', 0.07);
-      ctx.beginPath(); ctx.arc(x, y, (pr + 7) * S, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, (pr + 14) * S, 0, TAU); ctx.fill();
     }
     // b45 bloom fold: the heart point-light shrinks to an inner accent —
     // the silhouette bloom above carries the body's glow now.
