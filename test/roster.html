@@ -117,6 +117,25 @@ kinds.forEach((k, i) => {
   roster[k] = stage(k, a, 200 + (i % 2) * 70);
 });
 const diag = params.get('diag') === '1';
+const cloakMode = params.get('cloak') === '1';
+if (cloakMode) {
+  // THE CLOAK's tell (b59.86), staged mid-vanish: the Deep One fades at
+  // the vanish point, the lure mark burrows toward "150px behind the
+  // player" laying its seam, the countdown ring tightens from the sting's
+  // 190px reach. Pre-run the REAL sim 16 frames (the tell is whatever the
+  // sim produces), then the loop freezes the frame mid-tell.
+  const cl = CFG.warden.acts.cloak;
+  warden.x = px - 400; warden.y = py; warden.stageX = px - 400; warden.stageY = py;
+  warden.state = 'cloak'; warden.stateT = cl.vanish;
+  warden.cloakX = warden.x; warden.cloakY = warden.y; warden.cloakTrail = [];
+  for (let i = 0; i < 16; i++) {
+    for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+    warden.x = px - 400; warden.y = py;
+    game.update(1 / 60);
+    if (warden.state !== 'cloak') break;
+  }
+}
 
 document.getElementById('tag').textContent = `roster: ${theme} d${depth}`;
 
@@ -126,18 +145,27 @@ function loop() {
   // Keep the roster: cull the director's ambient spawns, hold the player.
   for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
   p.x = px; p.y = py; p.vx = 0; p.vy = 0;
-  game.update(1 / 60);
-  // A STAGED frame, not a fight: pin every kept actor to its stage spot
-  // and hold the Warden in a clean chase (no verb, no lunge).
-  for (const e of keep) { e.x = e.stageX; e.y = e.stageY; }
-  warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
-  if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+  if (cloakMode) {
+    // FROZEN mid-vanish: the pre-run above laid the seam; hold the ghost
+    // at the vanish point, no sim advance (the tell holds mid-tell).
+    warden.x = px - 400; warden.y = py;
+  } else {
+    game.update(1 / 60);
+    // A STAGED frame, not a fight: pin every kept actor to its stage spot
+    // and hold the Warden in a clean chase (no verb, no lunge).
+    for (const e of keep) { e.x = e.stageX; e.y = e.stageY; }
+    warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
+    if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+  }
   renderer.draw(1 / 60);
   frames++;
   const scr = (e) => `${Math.round((e.x - p.x) * renderer.vs + VW / 2)},${Math.round((e.y - p.y) * renderer.vs + VH / 2)}`;
+  const lure = cloakMode && warden.cloakX !== undefined
+    ? ` | lure=${Math.round((warden.cloakX - p.x) * renderer.vs + VW / 2)},${Math.round((warden.cloakY - p.y) * renderer.vs + VH / 2)} stateT=${warden.stateT.toFixed(2)}`
+    : '';
   document.getElementById('tag').textContent = diag
     ? `f${frames} ${game.mode} keep=${keep.size} vs=${renderer.vs.toFixed(3)} | p=${VW / 2},${VH / 2} | ` +
-      Object.entries(roster).map(([n, e]) => `${n} ${scr(e)}`).join(' ')
+      Object.entries(roster).map(([n, e]) => `${n} ${scr(e)}`).join(' ') + lure
     : `roster: ${theme} d${depth}`;
   if (frames < 240) requestAnimationFrame(loop);
   } catch (err) {

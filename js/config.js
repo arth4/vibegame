@@ -548,11 +548,11 @@ export const CFG = {
           // b43 self-review: the cloth is the SURFACE (v1's 8-cell 0.16/0.5
           // grid read as a giant chessboard); crumbs rise to the mid layer;
           // the plates + real fork/knife are the fingerprint, softened.
-          { tile: 'tablecloth', alpha: 0.13, s: 700, z: 1.0, drift: [0, 0], add: false }, // checkered cloth (surface)
-          { tile: 'crumbs', alpha: 0.45, s: 500, z: 1.0, drift: [0, 0], add: false, noflip: true }, // crumb mottle (source-over)
+          { tile: 'tablecloth', alpha: 0.92, s: 700, z: 1.0, drift: [0, 0], add: false }, // b59.88 (AC #1): the gingham IS the surface (the 0.13 brown smear over brown was the mud field)
+          { tile: 'crumbs', alpha: 0.30, s: 500, z: 1.0, drift: [0, 0], add: false, noflip: true }, // b59.88: flour dust + crumb speckle, quiet under the check
           // FE flag: plate clusters + cutlery sat on a lockable 2x3 lattice
           // — the per-cell offset breaks it.
-          { tile: 'utensils', alpha: 0.5, s: 800, z: 1.0, drift: [0, 0], add: false, jit: 25 },    // plates + fork/knife (fingerprint)
+          { tile: 'utensils', alpha: 0.85, s: 800, z: 1.0, drift: [0, 0], add: false, jit: 25 },    // b59.88 (AC #3/#4/#5): plates + cutlery with contact shadows, real presence on the cloth
         ],
         dust: { color: '#e8c890', alpha: 0.05 },
         wall: {   // the table edge — wood band, warm rim, warm pulse

@@ -553,11 +553,16 @@ const SKINS = {
     // THE ANT — warm amber, 3 body segments (head+thorax+abdomen = the worm's
     // 3 segments, a perfect fit).
     player: { body: '#d89048', core: '#ffe8c0', heart: '#fff2e0', head: '#fffdf4' },
-    // cool sugar/crumb tones break the warm wood table.
-    enemy: { mote: '#a8e0f0', dart: '#c0ecf5', husk: '#80c8e0', spitter: '#b8d8f0' },
+    // b59.88 (AC #4): the light gingham floor buries the old pale blues —
+    // the swarm is now a SATURATED blue (the numbers' b50 fix, same logic:
+    // threat = a saturated hue against the light field, not a pale tint).
+    enemy: { mote: '#3585c0', dart: '#4fb0e8', husk: '#2a6ba4', spitter: '#3d9fd8' },
     warden: { spore: '#d8e0e8', ring: '#2a3038', void: '#14181c' },
     proj: '#ffe9a8',
-    mote: '#fff0c0',
+    // b59.88 (AC #4 re-verify): the pale cream motes sank into the cream
+    // squares — the want channel is now a SATURATED gold (visible on both
+    // square colours).
+    mote: '#f2a51e',
     relight: { color: '#fffef8', haloMul: 2.2, coreMul: 2.0, ring: true },
     shape: {
       mote: { object: 'crumb' },      dart: { object: 'sugar', mass: 0.65 }, // R59.21 (true-min probe): the ink capsule IS the dart's measured body; 0.5 → 0.65 so the floor holds at the twinkle's minimum (still inside Case N's [0.45, 1] ink floor)
@@ -1854,10 +1859,26 @@ function makeTiles() {
     // 0.16/0.5 contrast read as a GIANT BROWN CHESSBOARD (the frame's
     // protagonist). Now 12 cells, closer tones (0.10/0.28) — the cloth is
     // the SURFACE, and the config α (0.30→0.13) keeps it under the crumbs.
-    tablecloth: () => canvasTile(256, [222, 202, 168], (x, y) => {
-      const u = x / 256, v = y / 256;
-      const cell = (Math.floor(u * 12) + Math.floor(v * 12)) % 2;
-      return cell ? 0.10 : 0.28;
+    // b59.88 (AC #1, device: "nasty brown background"): the mud field is
+    // dead. The old brown check sat at 0.13 alpha over a brown gradient —
+    // a shimmer in mud; the frame's protagonist was "brown". Now the cloth
+    // is the SURFACE (α 0.92 in config): a cream weave with red threads,
+    // a deeper red at the crossings — a real gingham's three values, the
+    // kitchen's strongest archetype. The even weave is the SUBJECT
+    // (guardrail-exempt regularity, the desert's positive example). 512²
+    // bake (the R46 downscale rule — threads stay crisp).
+    // b59.88 AC re-verify fold: the check was a washed salmon and the
+    // loudest layer in the frame. Now: a DEEPER, CLEANER red (less green —
+    // true gingham red, not salmon) on a calmer 5-pair weave — more
+    // character, less shouting, and the player's amber pulls away from a
+    // true red better than from salmon.
+    tablecloth: () => objTile(512, (u, v, x, y) => {
+      const g = 512 / 5; // one red+cream thread pair (×5 = exactly 512: torus-exact)
+      const vu = (x % g) < g * 0.5; // a red vertical thread
+      const vv = (y % g) < g * 0.5; // a red horizontal thread
+      if (vu && vv) return [0.72, 0.20, 0.17, 1]; // the crossing: deep red
+      if (vu || vv) return [0.85, 0.30, 0.25, 1]; // one thread: clean red
+      return [0.95, 0.91, 0.84, 1];               // the cream weave
     }),
     // PANTRY — crumb mottle (source-over).
     crumbs: () => canvasTile(256, [200, 170, 120], (x, y) => {
@@ -1879,24 +1900,41 @@ function makeTiles() {
       return objTile(S, (u, v, x, y) => {
         let R = 0, G = 0, B = 0, A = 0;
         const over = (c, al) => { if (al <= 0.003) return; R = c[0] * al + R * (1 - al); G = c[1] * al + G * (1 - al); B = c[2] * al + B * (1 - al); A = al + A * (1 - al); };
-        const china = [0.82, 0.78, 0.7], well = [0.7, 0.66, 0.58], metal = [0.52, 0.54, 0.58];
+        // b59.88 (AC #3/#4/#5): the plates SIT on the cloth — a soft
+        // contact shadow (light from upper-left), ivory china a shade under
+        // the cloth's white, a recessed well. The cutlery is DARK steel
+        // with one bright glint along the edge — readable at phone scale,
+        // and the frame's one elongated element (AC #6: the circular
+        // overload).
+        const china = [0.88, 0.85, 0.78], well = [0.68, 0.64, 0.55],
+              steel = [0.40, 0.43, 0.49], glint = [0.96, 0.98, 1.0];
+        // pass 1: the contact shadows (offset down-right of each plate)
+        for (const p of plates) {
+          let dx = Math.abs(x - (p.x + p.r * 0.18)); if (dx > S / 2) dx = S - dx;
+          let dy = Math.abs(y - (p.y + p.r * 0.24)); if (dy > S / 2) dy = S - dy;
+          const d = Math.hypot(dx, dy);
+          if (d < p.r * 1.15) over([0.24, 0.18, 0.12], 0.20 * (1 - d / (p.r * 1.15)));
+        }
+        // pass 2: the plates themselves
         for (const p of plates) {
           let dx = Math.abs(x - p.x); if (dx > S / 2) dx = S - dx;
           let dy = Math.abs(y - p.y); if (dy > S / 2) dy = S - dy;
           const d = Math.hypot(dx, dy);
-          if (d < p.r * 0.72) over(well, 0.85);           // the recessed well
-          if (d > p.r * 0.72 && d < p.r) over(china, 0.9); // the rim ring
+          if (d < p.r * 0.72) over(well, 0.9);             // the recessed well
+          if (d > p.r * 0.72 && d < p.r) over(china, 0.95); // the rim ring
           if (d > p.r && d < p.r + 1.2) over([0.45, 0.42, 0.36], 0.6);
         }
-        // fork: 3 tines + neck + handle
-        for (const t of [-4, 0, 4])
-          if (Math.abs(x - fx - t) < 1.2 && y > fy - 30 && y < fy - 15) over(metal, 0.8);
-        if (Math.abs(x - fx) < 4 && y > fy - 16 && y < fy - 10) over(metal, 0.8);
-        if (Math.abs(x - fx) < 2 && y > fy - 11 && y < fy + 26) over(metal, 0.8);
-        // knife: blade (rounded tip) + handle
-        if (Math.abs(x - kx) < 4.5 && y > ky - 26 && y < ky) over(metal, 0.8);
-        if (Math.hypot(x - kx, y - (ky - 26)) < 4.5 && y < ky - 26) over(metal, 0.8);
-        if (Math.abs(x - kx) < 2.5 && y > ky && y < ky + 26) over(metal, 0.8);
+        // fork: 3 tines + neck + handle, dark steel + a glint line
+        for (const t of [-5, 0, 5])
+          if (Math.abs(x - fx - t) < 1.8 && y > fy - 32 && y < fy - 16) over(steel, 0.9);
+        if (Math.abs(x - fx) < 5 && y > fy - 17 && y < fy - 11) over(steel, 0.9);
+        if (Math.abs(x - fx) < 2.6 && y > fy - 12 && y < fy + 28) over(steel, 0.9);
+        if (Math.abs(x - fx + 1.4) < 1 && y > fy - 12 && y < fy + 28) over(glint, 0.55);
+        // knife: blade (rounded tip) + handle, glint along the blade edge
+        if (Math.abs(x - kx) < 6 && y > ky - 28 && y < ky) over(steel, 0.9);
+        if (Math.hypot(x - kx, y - (ky - 28)) < 6 && y < ky - 28) over(steel, 0.9);
+        if (Math.abs(x - kx) < 3.2 && y > ky && y < ky + 28) over(steel, 0.9);
+        if (Math.abs(x - kx + 4.6) < 1 && y > ky - 28 && y < ky) over(glint, 0.6);
         return [R, G, B, A];
       });
     },
@@ -7412,16 +7450,68 @@ export class Renderer {
       corePx(ctx, r * 0.45, -r * 0.25, r * 0.2, '#ffffff');
       corePx(ctx, r * 0.45, r * 0.25, r * 0.2, '#ffffff');
       ctx.restore();
-    } else if (obj === 'spoon') { // THE SPOON — a giant spoon, bowl toward you
-      // R59.21 (N.2 gate): 1.5× the player's perceived size — the pantry
-      // player is the campaign's biggest body (the ant), so the Spoon's
-      // handle and bowl both grow (bowl 0.85 → 1.05r, handle 1.6 → 1.95r).
+    } else if (obj === 'spoon') { // THE SPOON — a giant steel spoon, bowl toward you
+      // b59.88 (AC #2, device: "the spoon still sucks"): the blob-on-a-stick
+      // is dead. The spoon now has ANATOMY — an elliptical dished bowl
+      // (recessed well + specular glint), a neck that narrows where it meets
+      // the bowl, a handle tapering to a flat butt. Steel is the FORM (a
+      // real spoon is steel — the form sells the object); the HAZARD at
+      // rest is the spoon's own THEME-BLUE presence light (the glow pool
+      // on the cloth under the bowl — drawn first, below; the red rim line
+      // was cut on device: "the spoon looks good apart from the red
+      // circle", the amber was cut: "doesn't blend into the red", and the
+      // player set the final colour: "a blue colour would be better to
+      // match the enemy colour"). The universal red stays where it always
+      // was (telegraph line, charge); at telegraph the steel also heats
+      // toward the red. R59.21's gate holds: the bowl's max radius is
+      // still 1.05r.
+      const steel = tele > 0 ? mixHex('#c8ccd4', bodyC, 0.45 * tele) : '#c8ccd4';
+      const steelDark = tele > 0 ? mixHex('#8f95a0', bodyC, 0.45 * tele) : '#8f95a0';
+      const bc = 1.18 * r, bRx = 1.05 * r, bRy = 0.78 * r;
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-      const hdl = roundedRectPts(-r * 1.45, 0, r * 1.95, r * 0.45, r * 0.22);
-      fillPoly(ctx, hdl, bodyC); strokePoly(ctx, hdl, Math.max(1, 2 * S), edgeC);
-      const bowl = discPts(r * 1.1, 0, r * 1.05);
-      fillPoly(ctx, bowl, bodyC); strokePoly(ctx, bowl, Math.max(1, 2.5 * S), edgeC);
-      fillPoly(ctx, discPts(r * 1.25, 0, r * 0.65), light, 0.5);
+      // b59.88 — the spoon's presence light, through four device calls:
+      // (1) "the spoon looks good apart from the red circle" — the red rim
+      // LINE was cut (a ring painted on steel reads as a circle on a
+      // plate); (2) AC re-verify: the replacement glow must be a visible
+      // fact at rest, not a whisper the check eats (the firefly-lantern
+      // guardrail); (3) "the amber halo is to faint to see" → near-opaque
+      // pool (a value lift, not a hue tint); (4) "it's transparent orange
+      // on red" → "a blue colour would be better to match the enemy
+      // colour" — the FINAL call: the pool is the THEME'S threat BLUE (the
+      // enemy's own channel), complementary to the gingham's red. The
+      // steel stays a clean object, the light is the only thing that says
+      // "do not touch": quiet at rest, loud at telegraph. The decorative
+      // cutlery stays cold; the universal red stays on the telegraph line
+      // + charge.
+      const glowA = 0.85 + 0.10 * tele;
+      const hg = ctx.createRadialGradient(bc, 0, bRx * 0.25, bc, 0, bRx * 1.7);
+      hg.addColorStop(0, 'rgba(150, 215, 255, ' + glowA.toFixed(3) + ')');
+      hg.addColorStop(0.55, 'rgba(70, 150, 235, ' + (glowA * 0.55).toFixed(3) + ')');
+      hg.addColorStop(1, 'rgba(70, 150, 235, 0)');
+      ctx.globalAlpha = ph;
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(bc, 0, bRx * 1.7, 0, TAU); ctx.fill();
+      // the handle: flat butt, tapering into the neck
+      const hdl = [[-2.05 * r, -0.15 * r], [-0.6 * r, -0.10 * r], [-0.6 * r, 0.10 * r], [-2.05 * r, 0.15 * r], [-2.2 * r, 0]];
+      fillPoly(ctx, hdl, steel); strokePoly(ctx, hdl, Math.max(1, 2 * S), edgeC);
+      // a glint along the handle's top edge
+      line(ctx, -2.0 * r, -0.07 * r, -0.75 * r, -0.045 * r, Math.max(1, 1.4 * S), mixHex(steel, '#ffffff', 0.55), 0.6);
+      // the neck: narrows where it meets the bowl
+      const neck = [[0.3 * r, -0.17 * r], [-0.62 * r, -0.10 * r], [-0.62 * r, 0.10 * r], [0.3 * r, 0.17 * r]];
+      fillPoly(ctx, neck, steel); strokePoly(ctx, neck, Math.max(1, 1.6 * S), edgeC);
+      // the bowl: an ellipse (seen from just above), dished
+      ctx.beginPath(); ctx.ellipse(bc, 0, bRx, bRy, 0, 0, TAU);
+      ctx.fillStyle = steel; ctx.fill();
+      ctx.lineWidth = Math.max(1, 2.5 * S); ctx.strokeStyle = edgeC; ctx.stroke();
+      // the recessed well (the dish)
+      ctx.beginPath(); ctx.ellipse(bc + 0.05 * r, 0.02 * r, bRx * 0.70, bRy * 0.60, 0, 0, TAU);
+      ctx.fillStyle = steelDark; ctx.fill();
+      // a specular glint on the upper-left rim
+      ctx.beginPath(); ctx.ellipse(bc, 0, bRx * 0.965, bRy * 0.90, 0, Math.PI * 1.08, Math.PI * 1.34);
+      ctx.lineWidth = Math.max(1, 1.8 * S);
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.7 * ph;
+      ctx.stroke();
       ctx.restore();
     } else if (obj === 'infinity') { // THE OROBOROS — a giant chalk lemniscate
       // The blackboard's boss: two chalk loops that breathe and drift. Chalk
