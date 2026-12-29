@@ -580,10 +580,11 @@ function checkState(g) {
     // broke: the 9th shot goes out plain
     go.glow = 10;
     assert(beamFire() === 1, 'F: overload — broke, the 9th shot is a normal shot');
-    // cost scaling: level 10 pays 11 (20 − 9)
-    po.stats.overload = 10;
-    go.glow = 11;
-    assert(beamFire() === 0, 'F: overload — level 10 pays 11 drive (cost −1/level)');
+    // cost scaling: level 7 pays 14 (20 − (7−1)) — b59.96: the ceiling is
+    // 8, so the deepest normal level is 7 (the 8th pick is the branch).
+    po.stats.overload = 7;
+    go.glow = 14;
+    assert(beamFire() === 0, 'F: overload — level 7 pays 14 drive (cost −1/level)');
     // Freeburn: while OVERDRIVE the beam costs nothing
     go.apexChosen.overload = 'freeburn';
     go.glow = 70;
@@ -892,13 +893,13 @@ function checkState(g) {
     assert(m && m.passive === true && m.max === 5 && m.apex === undefined, `I: ${id} is passive (max 5, no branch)`);
   }
   assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 5 passives');
-  // Every ACTIVE card runs to level 10 with universal mechanical text and
-  // exactly THREE apexes (the Level-10 branch). Apex ids are unique per
-  // card (the sim keys its hooks on them).
+  // Every ACTIVE card runs to level 8 (b59.96: was 10 — the branch is the
+  // 8th pick) with universal mechanical text and exactly THREE apexes.
+  // Apex ids are unique per card (the sim keys its hooks on them).
   assert(MUTATIONS.every((m) => typeof m.desc === 'string' && m.desc.length > 0), 'I: every card carries universal desc');
   assert(MUTATIONS.every((m) => typeof m.up === 'string' && m.up.length > 0), 'I: every card carries universal up');
   for (const m of MUTATIONS.filter((m) => !m.passive)) {
-    assert(m.max === 10, `I: ${m.id} is max 10`);
+    assert(m.max === 8, `I: ${m.id} is max 8`);
     assert(Array.isArray(m.apex) && m.apex.length === 3, `I: ${m.id} has exactly 3 apexes`);
     const ids = m.apex.map((a) => a.id);
     assert(new Set(ids).size === 3, `I: ${m.id} apex ids are unique`);
@@ -920,8 +921,8 @@ function checkState(g) {
     for (const id of allIds)
       assert(set[id].name !== baseName(id) && set[id].name.length <= 20, `I: flavor — ${theme}/${id} is actually renamed`);
   }
-  // Maxed cards leave the pool — at 10 for actives, at 5 for passives.
-  g.mutCount.beam = 10; // Focal Beam maxed (via its apex)
+  // Maxed cards leave the pool — at 8 for actives, at 5 for passives.
+  g.mutCount.beam = 8; // Focal Beam maxed (via its apex)
   for (let r = 0; r < 200; r++)
     assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: a maxed active never rolls');
   delete g.mutCount.beam;
@@ -929,7 +930,7 @@ function checkState(g) {
   for (let r = 0; r < 200; r++)
     assert(!rollOptions(g).some((m) => m.id === 'rapid'), 'I: a maxed passive never rolls');
   delete g.mutCount.rapid;
-  // The 1.5x stack weight, measured: with beam owned (1/10, 38-card pool),
+  // The 1.5x stack weight, measured: with beam owned (1/8, 38-card pool),
   // beam lands in ~11.5% of 3-draw rolls (weighted) vs ~7.9% uniform.
   // 2000 rolls: weighted mean ~231 (sigma ~14.3); the band [190, 272] is
   // ±~2.9 sigma — a green run flakes in ~1 run in 500, and a regression to
@@ -939,24 +940,26 @@ function checkState(g) {
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
   assert(beamRolls >= 190 && beamRolls <= 272,
     `I: 1.5x weight — beam in ${beamRolls}/2000 rolls (expected ~231, uniform would be ~158)`);
-  // The APEX FLOW, headless: at count 9 the pick does NOT apply a 10th
-  // increment — it opens the branch. The apex pick IS level 10: the card
-  // maxes, leaves the pool, and the level-up chain resumes.
-  g.mutCount.beam = 9;
+  // The APEX FLOW, headless: at count 7 the pick does NOT apply an 8th
+  // increment — it opens the branch (b59.96: was count 9 / level 10). The
+  // apex pick IS level 8: the card maxes, leaves the pool, and the
+  // level-up chain resumes.
+  g.mutCount.beam = 7;
   g.pendingLevels = 1;
   g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'beam')];
   g.mode = 'levelup';
   g.chooseMutation(0);
-  assert(g.mode === 'apex', 'I: the 10th pick opens the apex screen (mode "apex")');
-  assert(g.mutCount.beam === 9, 'I: the apex screen does NOT apply a 10th increment');
+  assert(g.mode === 'apex', 'I: the 8th pick opens the apex screen (mode "apex")');
+  assert(g.mutCount.beam === 7, 'I: the apex screen does NOT apply an 8th increment');
   g.chooseApex(0);
-  assert(g.mutCount.beam === 10, 'I: choosing the apex maxes the card at 10');
+  assert(g.mutCount.beam === 8, 'I: choosing the apex maxes the card at 8');
   assert(g.apexChosen.beam === 'surge', 'I: the chosen apex is recorded');
   assert(g.mode === 'playing', 'I: the chain resumes after a single pending level');
   for (let r = 0; r < 100; r++)
     assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: an apexed card never rolls again');
   // A second pending level: the apex returns to the level-up screen.
-  g.mutCount.ward = 9;
+  // b59.96: the branch is the 8th pick (count 7).
+  g.mutCount.ward = 7;
   g.pendingLevels = 1;
   g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'ward')];
   g.mode = 'levelup';

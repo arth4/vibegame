@@ -5,12 +5,15 @@
 //     `desc`/`up` state WHAT THE CARD DOES mechanically, identically in every
 //     world. Read the line alone and you know the effect — the title is
 //     flavour, never meaning.
-//   * EVERY CARD RUNS TO LEVEL 10. Levels 1–9 are the card's normal scaling
-//     (`apply`, called per pick). The 10th pick does NOT apply a 10th
-//     increment — it opens the 3-way APEX screen. Picking an apex is the
-//     level-10 upgrade: mutually exclusive, permanent, the card leaves the
-//     pool at 10. The apex is designed for SYNERGY with the other cards —
-//     the three choices each point a specific build.
+//   * EVERY ACTIVE CARD RUNS TO LEVEL 8 (b59.96, player: max at 8, branch
+//     at 8, "don't change any numbers" — the per-level steps and the three
+//     apex choices are byte-identical; only the ceiling moved). Levels 1–7
+//     are the card's normal scaling (`apply`, called per pick). The 8th
+//     pick does NOT apply an 8th increment — it opens the 3-way APEX
+//     screen. Picking an apex is the level-8 upgrade: mutually exclusive,
+//     permanent, the card leaves the pool at 8. The apex is designed for
+//     SYNERGY with the other cards — the three choices each point a
+//     specific build.
 //   * 36 cards: the original 26 + 10 new lanes (economy, sustain, mobility,
 //     shot tempo, crit power, reduction, XP, meter fuel, control, kill rhythm).
 //
@@ -23,7 +26,7 @@ import { burst } from './entities.js'; // b59.32: Simulacrum's first-appearance 
 
 export const MUTATIONS = [
   {
-    id: 'beam', name: 'Focal Beam', icon: '✷', max: 10, tint: '#fafbb6', hue: 92,
+    id: 'beam', name: 'Focal Beam', icon: '✷', max: 8, tint: '#fafbb6', hue: 92,
     desc: '+30% shot damage.',
     up: 'Another +30% shot damage.',
     apply: (g) => { g.player.stats.damage *= 1.3; },
@@ -47,7 +50,7 @@ export const MUTATIONS = [
     passive: true,
   },
   {
-    id: 'split', name: 'Split Shot', icon: '⋈', max: 10, tint: '#effbb6', hue: 124,
+    id: 'split', name: 'Split Shot', icon: '⋈', max: 8, tint: '#effbb6', hue: 124,
     desc: '+1 projectile per volley.',
     up: '+1 projectile per volley.',
     apply: (g) => { g.player.stats.projCount += 1; },
@@ -58,7 +61,7 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'pierce', name: 'Piercing Shot', icon: '→', max: 10, tint: '#e9fbb6', hue: 142,
+    id: 'pierce', name: 'Piercing Shot', icon: '→', max: 8, tint: '#e9fbb6', hue: 142,
     desc: 'Shots pass through +1 creature.',
     up: 'Shots pass through +1 more creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
@@ -69,7 +72,7 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 10, tint: '#effbb6', hue: 124,
+    id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 8, tint: '#effbb6', hue: 124,
     desc: 'Shot size +35%, shot damage +8%.',
     up: 'Shot size +35%, shot damage +8%.',
     apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
@@ -84,7 +87,7 @@ export const MUTATIONS = [
     // this slot became the dash-POWER active — the skill verb gets a commit
     // lane of its own. (id kept: the 19 themed flavor names + the rephase /
     // drift sim hooks still key on 'phase'.)
-    id: 'phase', name: 'Blade Dash', icon: '⇶', max: 10, tint: '#b7fbb6', hue: 286,
+    id: 'phase', name: 'Blade Dash', icon: '⇶', max: 8, tint: '#b7fbb6', hue: 286,
     desc: 'Dashes deal +20% damage.',
     up: 'Dashes deal +20% damage again.',
     apply: (g) => { g.player.stats.dashEdge += 0.2; },
@@ -124,7 +127,7 @@ export const MUTATIONS = [
     // collected (+1 per level). Motes are the game's movement economy —
     // the card pays for the same walking the run already demands, and a
     // shot that misses heals nothing.
-    id: 'leech', name: 'Sap', icon: '⌬', max: 10, tint: '#d0fbb6', hue: 214,
+    id: 'leech', name: 'Sap', icon: '⌬', max: 8, tint: '#d0fbb6', hue: 214,
     desc: 'Motes you collect heal you: +1 HP each.', // b59.93: flat per mote (the b59.42 "by the mote's worth" scale is cut)
     up: '+1 HP per mote per level.',
     apply: (g) => { g.player.stats.moteHeal += 1; },
@@ -135,7 +138,7 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'crit', name: 'Critical Flash', icon: '✦', max: 10, tint: '#e2fbb6', hue: 160,
+    id: 'crit', name: 'Critical Flash', icon: '✦', max: 8, tint: '#e2fbb6', hue: 160,
     desc: '+15% crit chance (crits deal 200%, chance caps at 100%).',
     up: '+15% crit chance (caps at 100%).',
     apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.15); },
@@ -146,7 +149,7 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 10, tint: '#dcfbb6', hue: 178,
+    id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 8, tint: '#dcfbb6', hue: 178,
     desc: 'Also fire 1 homing bolt per volley (full damage, slower).',
     up: '+1 homing bolt per volley.',
     apply: (g) => { g.player.stats.seeker += 1; },
@@ -157,7 +160,7 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'aoe', name: 'Detonator', icon: '✹', max: 10, tint: '#d6fbb6', hue: 196,
+    id: 'aoe', name: 'Detonator', icon: '✹', max: 8, tint: '#d6fbb6', hue: 196,
     desc: 'Kills explode: +55 blast radius, +14 blast damage.',
     up: '+55 blast radius, +14 blast damage.',
     apply: (g) => { g.player.stats.aoeRadius += 55; g.player.stats.aoeDmg += 14; },
@@ -168,7 +171,7 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'thorns', name: 'Thorns', icon: '◬', max: 10, tint: '#bdfbb6', hue: 268,
+    id: 'thorns', name: 'Thorns', icon: '◬', max: 8, tint: '#bdfbb6', hue: 268,
     desc: 'Reflect 30% of contact damage.',
     up: 'Reflect +30%.',
     apply: (g) => { g.player.stats.thorns += 0.3; },
@@ -180,7 +183,7 @@ export const MUTATIONS = [
   },
   {
     // b57: the killing blow. Wounded creatures take +75%/level.
-    id: 'finisher', name: 'Finisher', icon: '✂', max: 10, tint: '#b6fbc0', hue: 316,
+    id: 'finisher', name: 'Finisher', icon: '✂', max: 8, tint: '#b6fbc0', hue: 316,
     desc: 'Creatures below half HP take +75% damage from you.',
     up: '+75% to the wounded.',
     apply: (g) => { g.player.stats.finisher += 1; },
@@ -192,8 +195,9 @@ export const MUTATIONS = [
   },
   {
     // b59.31 max 10: the drive cost drops 20 → 11, the burn widens +4px and
-    // hits +0.25× per level (CFG.flareDash).
-    id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 10, tint: '#b6fbca', hue: 344,
+    // hits +0.25× per level (CFG.flareDash). b59.96: max 8 — the cost now
+    // bottoms out at 13 (20 − 7).
+    id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 8, tint: '#b6fbca', hue: 344,
     desc: 'With 40+ drive: your dash blazes wide and hits for 4× shot damage. Costs 20 drive (−1 per level).',
     up: 'Burn 4px wider, drive cost −1, damage +0.25×.',
     apply: (g) => { g.player.stats.dashFlare += 1; },
@@ -211,7 +215,7 @@ export const MUTATIONS = [
     // coming; let it run dry and the 9th shot goes out plain. The same
     // spend grammar as Flare Dash (with 40+... costs 20), so the rule is
     // one the deck already knows.
-    id: 'overload', name: 'Overload', icon: '⋔', max: 10, tint: '#fff0b6', hue: 48,
+    id: 'overload', name: 'Overload', icon: '⋔', max: 8, tint: '#fff0b6', hue: 48,
     desc: 'Every 9th shot becomes a beam: 3× shot damage, it pierces the whole arena. Costs 20 drive.', // b59.50 (device: "text too long") — 117 → 85, the doubled "20 drive" gone
     up: 'Beam +0.25× damage, cost −1.',
     apply: (g) => { g.player.stats.overload += 1; },
@@ -223,7 +227,7 @@ export const MUTATIONS = [
   },
   {
     // b57: a damage-over-time lane. b59.31 max 10: 4 dps/level for 2s.
-    id: 'scorch', name: 'Scorch', icon: '♨', max: 10, tint: '#e2fbb6', hue: 160,
+    id: 'scorch', name: 'Scorch', icon: '♨', max: 8, tint: '#e2fbb6', hue: 160,
     desc: 'Shots apply a burn: 4 damage/s per level, for 2s.',
     up: 'Burn damage +4/s.',
     apply: (g) => { g.player.stats.scorch += 1; },
@@ -235,7 +239,7 @@ export const MUTATIONS = [
   },
   {
     // b59.31 max 10: the OVERDRIVE kill refund grows +3 → +11 across levels.
-    id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 10, tint: '#b6fbc5', hue: 330,
+    id: 'blackfeast', name: 'Gilded Feast', icon: '◑', max: 8, tint: '#b6fbc5', hue: 330,
     desc: 'While OVERDRIVE: kills refund +3 drive (+1 more per level).',
     up: '+1 more drive per kill.',
     apply: (g) => { g.player.stats.blackFeast += 1; },
@@ -247,7 +251,7 @@ export const MUTATIONS = [
   },
   {
     // b59.31 max 10: revive HP 50% + 5%/level.
-    id: 'lastlight', name: 'Second Wind', icon: '❂', max: 10, tint: '#c3fbb6', hue: 250,
+    id: 'lastlight', name: 'Second Wind', icon: '❂', max: 8, tint: '#c3fbb6', hue: 250,
     desc: 'Once: dying at 50+ drive burns it all and revives you at 50% HP (+5% per level).',
     up: 'You revive 5% fuller.',
     apply: (g) => { g.player.stats.lastLight += 1; },
@@ -259,7 +263,7 @@ export const MUTATIONS = [
   },
   {
     // b57: the defensive tempo card. b59.31 max 10: recharge 8s − 0.6s/level.
-    id: 'ward', name: 'Ward', icon: '⬡', max: 10, tint: '#ffe9b6', hue: 50,
+    id: 'ward', name: 'Ward', icon: '⬡', max: 8, tint: '#ffe9b6', hue: 50,
     desc: 'A shield absorbs the next hit. Recharges in 8s (−0.6s per level).',
     up: 'Recharge 0.6s faster.',
     apply: (g) => { g.player.stats.ward += 1; },
@@ -271,7 +275,7 @@ export const MUTATIONS = [
   },
   {
     // b57: the tempo lane. +15% fire rate per level while OVERDRIVE.
-    id: 'fever', name: 'Fever', icon: '☄', max: 10, tint: '#b6fbca', hue: 344,
+    id: 'fever', name: 'Fever', icon: '☄', max: 8, tint: '#b6fbca', hue: 344,
     desc: 'While OVERDRIVE: +15% firing rate.',
     up: 'Another +15% firing rate.',
     apply: (g) => { g.player.stats.overdrivePulse += 1; },
@@ -287,7 +291,7 @@ export const MUTATIONS = [
   },
   {
     // b57: dashing arms the floor. b59.31 max 10: +60 dmg and +25px per level.
-    id: 'dashbomb', name: 'Delayed Fuse', icon: '⊙', max: 10, tint: '#ffd9b6', hue: 24,
+    id: 'dashbomb', name: 'Delayed Fuse', icon: '⊙', max: 8, tint: '#ffd9b6', hue: 24,
     desc: 'Your dash leaves a bomb where you were: 120 damage, 90px blast, 3s fuse.',
     up: '+60 damage, +25px blast.',
     apply: (g) => { g.player.stats.dashBomb += 1; },
@@ -300,7 +304,7 @@ export const MUTATIONS = [
   {
     // b57: the crowd lane. b59.31 max 10: hop damage 50% → 90%, a second
     // hop at L4, a third at L7.
-    id: 'arc', name: 'Chain Arc', icon: '↯', max: 10, tint: '#c9e2fb', hue: 205,
+    id: 'arc', name: 'Chain Arc', icon: '↯', max: 8, tint: '#c9e2fb', hue: 205,
     desc: 'Shots arc to the nearest creature on hit (50% damage).',
     up: 'Hops hit harder; a new hop at L4 and L7.',
     apply: (g) => { g.player.stats.arc += 1; },
@@ -312,7 +316,7 @@ export const MUTATIONS = [
   },
   {
     // b57: every shot comes back. b59.31 max 10: return leg ×1.5 → ×2.3.
-    id: 'boomerang', name: 'Boomerang', icon: '↩', max: 10, tint: '#f0d9fb', hue: 285,
+    id: 'boomerang', name: 'Boomerang', icon: '↩', max: 8, tint: '#f0d9fb', hue: 285,
     desc: 'Shots curve back and strike new enemies on the way home (return leg ×1.5).',
     up: 'Return leg hits 10% harder.',
     apply: (g) => { g.player.stats.boomerang += 1; },
@@ -324,7 +328,7 @@ export const MUTATIONS = [
   },
   {
     // b57: the rhythm card. b59.31 max 10: wider, stronger (slow caps at 85%).
-    id: 'well', name: 'Gravity Well', icon: '◎', max: 10, tint: '#e2d9fb', hue: 265,
+    id: 'well', name: 'Gravity Well', icon: '◎', max: 8, tint: '#e2d9fb', hue: 265,
     desc: 'Every kill opens a slowing well at the corpse (2.5s, slows 35%).',
     up: 'Wider, stronger well.',
     apply: (g) => { g.player.stats.well += 1; },
@@ -337,7 +341,7 @@ export const MUTATIONS = [
   // --- Skill set (b57): cards that pay in a player DECISION ---------------
   {
     // b59.28: the dash's wake. b59.31 max 10: +2% and +0.1s per level.
-    id: 'slipstream', name: 'Slipstream', icon: '≫', max: 10, tint: '#c8f4fb', hue: 190,
+    id: 'slipstream', name: 'Slipstream', icon: '≫', max: 8, tint: '#c8f4fb', hue: 190,
     desc: 'After dashing: +30% move speed for 1.2s (+2% and +0.1s per level).',
     up: 'Wake +2% faster, 0.1s longer.',
     apply: (g) => { g.player.stats.slipstream += 1; },
@@ -349,7 +353,7 @@ export const MUTATIONS = [
   },
   {
     // b57: kiting is a damage source. b59.31 max 10: +75% scaling per level.
-    id: 'range', name: 'Long Shot', icon: '↔', max: 10, tint: '#c9fbf2', hue: 165,
+    id: 'range', name: 'Long Shot', icon: '↔', max: 8, tint: '#c9fbf2', hue: 165,
     desc: 'Shots hit harder the farther they fly (+100% at 300px).',
     up: '+75% more distance scaling.',
     apply: (g) => { g.player.stats.range += 1; },
@@ -379,7 +383,7 @@ export const MUTATIONS = [
     // contact creature you brawl up close, so the field already covers it
     // and there is no reason to special-case the boss. No card text names
     // the Warden (the desc is the universal mechanical line).
-    id: 'presence', name: 'Presence', icon: '❍', max: 10, tint: '#c9fbd9', hue: 140,
+    id: 'presence', name: 'Presence', icon: '❍', max: 8, tint: '#c9fbd9', hue: 140,
     desc: 'Creatures within 140px of you take +12% damage from you.',
     up: '+12% to creatures in range.',
     apply: (g) => { g.player.stats.presence += 1; },
@@ -400,7 +404,7 @@ export const MUTATIONS = [
   {
     // b59.31 (player): the dash as GROUND CONTROL. The old Hyper Rounds is
     // retired (shot speed was unfeelable in an auto-aim game — FE cut).
-    id: 'seismic', name: 'Seismic Dash', icon: '∿', max: 10, tint: '#f6d6b6', hue: 28,
+    id: 'seismic', name: 'Seismic Dash', icon: '∿', max: 8, tint: '#f6d6b6', hue: 28,
     desc: 'Your dash sends a shockwave: creatures within 120px take 1× shot damage and are slowed 35% for 1s.',
     up: '+8px wave radius, +2% slow.',
     apply: (g) => { g.player.stats.seismic += 1; },
@@ -413,7 +417,7 @@ export const MUTATIONS = [
   {
     // b59.31 (player): HP as a fuel gauge. The lower you burn, the hotter
     // you hit — the risk build the pool never had.
-    id: 'furnace', name: 'Bloodfurnace', icon: '▼', max: 10, tint: '#ffb6b6', hue: 4,
+    id: 'furnace', name: 'Bloodfurnace', icon: '▼', max: 8, tint: '#ffb6b6', hue: 4,
     desc: 'Below half HP: +12% damage per level, scaled by how low you are (full at empty).',
     up: '+12% furnace power.',
     apply: (g) => { g.player.stats.furnace += 1; },
@@ -425,7 +429,7 @@ export const MUTATIONS = [
   },
   {
     // Crit power: what a crit DOES once the crit lands.
-    id: 'executioner', name: 'Executioner', icon: '✵', max: 10, tint: '#fbb6c8', hue: 340,
+    id: 'executioner', name: 'Executioner', icon: '✵', max: 8, tint: '#fbb6c8', hue: 340,
     desc: '+50% crit damage.',
     up: '+50% crit damage.',
     apply: (g) => { g.player.stats.critDmg += 0.5; },
@@ -437,7 +441,7 @@ export const MUTATIONS = [
   },
   {
     // Reduction: the damage-taken lane the pool never had.
-    id: 'plating', name: 'Ablative Plating', icon: '▣', max: 10, tint: '#e8e2fb', hue: 255,
+    id: 'plating', name: 'Ablative Plating', icon: '▣', max: 8, tint: '#e8e2fb', hue: 255,
     desc: 'Take 6% less damage from all sources (80% cap).',
     up: '−6% damage taken.',
     apply: (g) => { g.player.stats.armor += 0.06; },
@@ -449,7 +453,7 @@ export const MUTATIONS = [
   },
   {
     // Meta-economy: the rate of the whole run.
-    id: 'hoard', name: 'Knowledge Hoard', icon: '❖', max: 10, tint: '#f6ffd6', hue: 60,
+    id: 'hoard', name: 'Knowledge Hoard', icon: '❖', max: 8, tint: '#f6ffd6', hue: 60,
     desc: '+8% XP from all sources.',
     up: '+8% XP.',
     apply: (g) => { g.player.stats.xpMult *= 1.08; },
@@ -461,7 +465,7 @@ export const MUTATIONS = [
   },
   {
     // Meter fuel: the kill's glow feed.
-    id: 'capacitor', name: 'Drive Capacitor', icon: '◍', max: 10, tint: '#fff0b6', hue: 48,
+    id: 'capacitor', name: 'Drive Capacitor', icon: '◍', max: 8, tint: '#fff0b6', hue: 48,
     desc: 'Kills feed +15% more drive.',
     up: '+15% more drive per kill.',
     apply: (g) => { g.player.stats.glowMult += 0.15; },
@@ -473,7 +477,7 @@ export const MUTATIONS = [
   },
   {
     // Control: the shot as a body-mover.
-    id: 'repulse', name: 'Repulsor Rounds', icon: '⊕', max: 10, tint: '#d0c9fb', hue: 260,
+    id: 'repulse', name: 'Repulsor Rounds', icon: '⊕', max: 8, tint: '#d0c9fb', hue: 260,
     desc: 'Landed shots push creatures back (+60 push per level).',
     up: '+60 push.',
     apply: (g) => { g.player.stats.knockback += 60; },
@@ -485,7 +489,7 @@ export const MUTATIONS = [
   },
   {
     // Rhythm: the kill-streak as a damage engine.
-    id: 'momentum', name: 'Kill Momentum', icon: '✺', max: 10, tint: '#ffd9c9', hue: 18,
+    id: 'momentum', name: 'Kill Momentum', icon: '✺', max: 8, tint: '#ffd9c9', hue: 18,
     desc: '+4% damage per live kill-streak stack (max 10; stacks fade 2s after the last kill).',
     up: 'Each stack hits +4% harder.',
     apply: (g) => { g.player.stats.momentum += 1; },
@@ -642,7 +646,7 @@ const RAD = {
 
 export function rollOptions(game, count = 3) {
   // All 36 cards are in the pool from run 1 (R36: the Lumen gate is gone).
-  // Weighted pick: a card you already own (any level below 10) rolls at 1.5x
+  // Weighted pick: a card you already own (any level below its max) rolls at 1.5x
   // — the build nudges toward coherence without railroading.
   const available = MUTATIONS.filter((m) => (game.mutCount[m.id] || 0) < m.max);
   const weight = (m) => ((game.mutCount[m.id] || 0) > 0 ? 1.5 : 1);

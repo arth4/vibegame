@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.92</div>
+      <div class="build-tag">b59.96</div>
     </div>
   </div>
 
@@ -363,9 +363,10 @@ export function createUI(root, game) {
       const taken = game.mutCount[m.id] || 0;
       const fl = cardFlavor(game.theme, m.id);
       // A repeat pick shows WHAT CHANGES at this level, not the effect
-      // again (b59.28). The 10th pick shows the branch itself.
-      const desc = taken === 9 && m.max === 10
-        ? 'LEVEL 10 — choose its final form.'
+      // again (b59.28). The 8th pick (b59.96: was the 10th) shows the
+      // branch itself.
+      const desc = taken === 7 && m.max === 8
+        ? 'LEVEL 8 — choose its final form.'
         : (taken > 0 && m.up) ? m.up : m.desc;
       const card = document.createElement('button');
       card.className = 'card';

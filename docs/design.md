@@ -427,14 +427,16 @@ skill still matters (kiting, saving the dash, baiting packs).
   levels of Coolant (−10% each, additive, of the base) buy the classic
   0.9 s back — so the cooldown is an investment, not a freebie.
 - **Projectiles**: speed, size, damage, pierce, lifetime.
-- **Every card runs to level 10, and level 10 is a BRANCH** (b59.31,
-  player directive). Levels 1–9 are the card's normal scaling. The 10th
-  pick does not apply a 10th increment — it opens the **apex screen**
-  (mode `apex`, the EVOLVE frame renamed ASCEND): three mutually-exclusive
-  upgrades for that one card, each designed for SYNERGY with the other
-  cards (a dash build reads differently from a kiting build from an
-  OVERDRIVE build). Picking one IS the level-10 upgrade: the card maxes,
-  leaves the pool, and the level-up chain resumes. 33 active cards × 3 =
+- **Every active card runs to level 8, and level 8 is a BRANCH** (b59.31,
+  player directive; b59.96: ceiling 10 → 8, "don't change any numbers" —
+  the per-level steps and apex choices are untouched). Levels 1–7 are the
+  card's normal scaling. The 8th pick does not apply an 8th increment —
+  it opens the **apex screen** (mode `apex`, the EVOLVE frame renamed
+  ASCEND): three mutually-exclusive upgrades for that one card, each
+  designed for SYNERGY with the other cards (a dash build reads differently
+  from a kiting build from an OVERDRIVE build). Picking one IS the
+  level-8 upgrade: the card maxes, leaves the pool, and the level-up chain
+  resumes. 33 active cards × 3 =
   99 designed apexes; the sim keys each one on its id
   (`game.apexChosen[cardId]`). The five passive cards have no branch.
   The deep's ten cards are max-1 rule-inversions, never in the pool

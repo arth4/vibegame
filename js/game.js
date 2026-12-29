@@ -261,7 +261,8 @@ export class Game {
         slipstream: 0,    // Slipstream (b59.28, replaces Parry): stacks (max 2) — dashing leaves a wake: +30% move speed for 1.2s / 1.8s (L2)
         range: 0,          // Long Shot (b57, skill): stacks (max 2) — the farther a shot flies, the harder it hits
         // --- b59.31 (player): the 10-card expansion — every stat a new card
-        // scales. All cards are now max 10 with a 3-way apex branch at L10.
+        // scales. b59.96: active cards are max 8 with a 3-way apex branch
+        // at L8 (the per-level steps are unchanged).
         armor: 0,          // Ablative Plating: flat % damage reduction (cap 80%)
         xpMult: 1,         // Knowledge Hoard: multiplies all XP gained
         glowMult: 1,       // Glow Capacitor: multiplies glow gained from kills
@@ -2445,10 +2446,12 @@ export class Game {
   chooseMutation(i) {
     if (this.mode !== 'levelup' || !this.levelUpOptions) return;
     const m = this.levelUpOptions[i];
-    // b59.31 (player): the 10th pick is the BRANCH. The card sits at level 9;
-    // instead of applying a 10th increment, open the 3-way apex screen — the
-    // player's pick there IS the level-10 upgrade.
-    if (m.max === 10 && (this.mutCount[m.id] || 0) === 9) {
+    // b59.31 (player): the last pick is the BRANCH. The card sits at level
+    // max-1; instead of applying the final increment, open the 3-way apex
+    // screen — the player's pick there IS the level-max upgrade.
+    // b59.96 (player): the ceiling moved 10 → 8 — the branch is the 8th
+    // pick (card at level 7); no per-level numbers changed.
+    if (m.max === 8 && (this.mutCount[m.id] || 0) === 7) {
       this.apexCard = m;
       this.mode = 'apex';
       // b59.31 FE: give the ASCEND a beat — the deep-offer's dark breath,
@@ -2470,14 +2473,15 @@ export class Game {
   }
 
   // b59.31: pick ONE of the card's three mutually-exclusive apex upgrades.
-  // The card maxes at 10 and leaves the pool; the choice is recorded for the
-  // sim (apexChosen) and the run's story.
+  // The card maxes at its max and leaves the pool; the choice is recorded
+  // for the sim (apexChosen) and the run's story. b59.96: the count is the
+  // card's OWN max (was hardcoded 10 — wrong the moment the ceiling moved).
   chooseApex(i) {
     if (this.mode !== 'apex' || !this.apexCard) return;
     const m = this.apexCard;
     const a = m.apex[i];
     if (!a) return;
-    this.mutCount[m.id] = 10;
+    this.mutCount[m.id] = m.max;
     this.apexChosen[m.id] = a.id;
     this.lastMut = m.id;
     a.apply(this);

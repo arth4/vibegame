@@ -11,6 +11,10 @@ Two player calls, one build:
    are offered **three mutually-exclusive apex upgrades** for that one card — pick
    one, it is permanent, the card is maxed. The three must feel different and must
    be designed for *synergy with other cards*.
+   > **b59.96 (player):** the ceiling moved **10 → 8** and the branch to the
+   > **8th pick** — "don't change any numbers" (the per-level steps and the
+   > three apex choices are byte-identical). Read "level 10 / 10th pick /
+   > levels 1–9" below as "level 8 / 8th pick / levels 1–7".
 
 ---
 
@@ -215,10 +219,11 @@ the index past the end.
   partner card (Reaper→Finisher, Longshot Feed→Long Shot, Second Skin→Ward,
   Momentum Dash→Kill Momentum); the ASCEND screen dims + tags it only while the
   partner is unowned (it still works if you pick the partner later).
-- `rollOptions` keeps a card in the pool until its count hits its max (10 active
-  / 5 passive). Picking an active at count 9 does **not** apply a 10th
-  increment — it opens the **apex screen**. A passive's 5th pick just applies.
-- Choosing an apex: `mutCount[id] = 10`, the apex `apply` runs, the choice is
+- `rollOptions` keeps a card in the pool until its count hits its max (8 active
+  / 5 passive — b59.96: was 10 active). Picking an active at count 7 does
+  **not** apply an 8th increment — it opens the **apex screen**. A passive's
+  5th pick just applies.
+- Choosing an apex: `mutCount[id] = 8`, the apex `apply` runs, the choice is
   recorded (`game.apexChosen[cardId]`), and the level-up chain resumes. The three
   are mutually exclusive by construction (one pick, card leaves the pool).
 - The ASCEND screen: permanence said out loud ("final: this card won't be
