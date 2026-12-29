@@ -2732,10 +2732,15 @@ function checkState(g) {
       'S: a Warden killed mid-swim — no stale ball states, the sim keeps running');
   }
   // b59.27: the Foundry's THE FOUNDRY SLAMS — the new verb `stomp`
-  // (phase 1+). The ring is the DELIVERY (the shock verb's look and
-  // budget, one-shot); the CRACK is the VERB: a jagged tear in the floor
-  // at the locked stomp point that stays `life` seconds, burns on the
-  // standard contact pass, then cools and seals.
+  // (phase 1+). b59.78 (device: the stomp was wearing the shockwave's
+  // red ring, and its dark-line tell was invisible on the phone): the
+  // delivery ring is GONE (the red wave is the shock verb's alone),
+  // the CRACK is the VERB — a jagged tear at the locked stomp point
+  // that stays `life` seconds as INERT spectacle + rail (the line
+  // itself deals no damage; the ember seam, the default crack, keeps
+  // the burn) — and the FOUNDRY PLACES three saws on the line from
+  // its own landing point: each rides it back and forth until the
+  // crack cools, 0.8× the boss's contact number at placement.
   g.theme = 'mecha';
   assert(!gate('mecha', 0, 'stomp'), 'S: the stomp is never in the phase-0 read');
   assert(gate('mecha', 1, 'stomp') && gate('mecha', 2, 'stomp'), 'S: the Foundry owns the stomp from phase 1');
@@ -2773,11 +2778,12 @@ function checkState(g) {
     assert(w.stompX === px0 && w.stompY === py0, 'S: the stomp point locks at windup start — it never re-centers');
     assert(w.state === 'stompLand', `S: the mass lands and the crack fires (${w.state})`);
     assert(g.cracks.length === 1 && Math.hypot(g.cracks[0].x - px0, g.cracks[0].y - py0) < 1, 'S: the crack lands exactly at the locked stomp point');
-    assert(g.shockwave !== null, 'S: the delivery ring fires from the stomp point');
+    assert(g.shockwave === null, 'S: b59.78 — no delivery ring: the red wave belongs to the shock verb alone');
     assert(p.hp === hpLift, 'S: the lift costs a standing player nothing — the ghost is a warning, not a threat');
-    // 2. the crack burns at the STANDARD contact number (mote's dmg),
-    //    on the standard cadence — a floor that bites like a body, not
-    //    a damage number with a line shape
+    // 2. the DEFAULT crack (the ember seam's) still burns at the
+    //    STANDARD contact number (mote's dmg), on the standard
+    //    cadence — b59.78 took the burn off the stomp's crack only
+    //    (burn: false)
     for (const e of g.enemies) e.dead = true;
     g.cracks = []; g.shockwave = null;
     p.invuln = 0; p.hurtChain = 0;
@@ -2791,38 +2797,41 @@ function checkState(g) {
     let ticks = 1, guard2 = 0;
     while (guard2++ < 150) { g.update(1 / 60); if (p.hp < hpC - crackDmg - 0.5) { ticks++; break; } }
     assert(ticks >= 2, 'S: the crack ticks on a cadence (the 0.6s guard + i-frames), not every frame');
-    // 3. the delivery ring is one-shot at shock's budget: a player 100px
-    //    off the line is crossed exactly once and takes exactly that
+    // 2b. b59.78: the STOMP's crack is inert — standing on the hot tear
+    //     burns nothing (the saws are the teeth now)
+    for (const e of g.enemies) e.dead = true;
+    g.cracks = []; g.shockwave = null;
+    p.invuln = 0; p.hurtChain = 0;
+    g.addCrack(p.x, p.y, 0, g.crackJag(), false, { burn: false });
+    const hpInert = p.hp;
+    guard = 0;
+    while (guard++ < 90) g.update(1 / 60); // 1.5s standing on the tear
+    assert(p.hp === hpInert, 'S: b59.78 — the stomp crack is inert: the line itself deals no damage');
+    // 3. b59.78: the PLACED SAWS — three of them, off the Warden's own
+    //    landing point (the crack's centre) at the interval, riding the
+    //    line; a player ON the line is crossed and takes 0.8× the
+    //    boss's contact number (snapshotted at placement). The Warden
+    //    starts 300px ABOVE the line so its lift path never crosses the
+    //    test player, and the first saw (dir +1) passes the player
+    //    100px down-range ~0.11s after its own placement — well before
+    //    the landed Warden can reach them, so the bite is unambiguous.
     for (const e of g.enemies) e.dead = true;
     g.cracks = []; g.shockwave = null;
     p.invuln = 0; p.hurtChain = 0;
     const sx0 = p.x + 200, sy0 = p.y;
-    p.x = sx0; p.y = sy0 - 100; // 100px off the line: clear of the band
-    const w3 = makeEnemy('warden', sx0 + 300, sy0, 1);
+    p.x = sx0 + 100; p.y = sy0; // ON the line, 100px down-range
+    const w3 = makeEnemy('warden', sx0 + 300, sy0 - 300, 1);
     w3.maxHp = 1e9; w3.hp = 1e9; w3.phase = 1;
     w3.state = 'stompLift'; w3.stateT = s.lift;
     w3.stompX = sx0; w3.stompY = sy0; w3.stompAng = 0; w3.stompJag = g.crackJag();
     g.enemies.push(w3);
-    const hpRing = p.hp;
-    // run until the impact has happened (w3 left the lift) AND the ring
-    // has fully expanded — the ring only EXISTS after the impact frame.
-    // depthScale drifts with run time, so the budget is snapshotted on
-    // the frame the ring first exists (the ring applies it near-then).
-    // b59.69: the sweep now crosses the WHOLE room (max = far rim), so it no
-    // longer expires inside the old 200-frame budget — the block ends when
-    // the crossing has LANDED (the one-shot), and the still-sweeping ring is
-    // parked (the next case is a fresh game). Ending on expiry here would
-    // leave the landed Warden chasing the test player into a contact hit
-    // and corrupt the exact-budget assert.
-    guard = 0; let scaleAtImpact = null;
-    while (guard++ < 200) {
-      g.update(1 / 60);
-      if (scaleAtImpact === null && g.shockwave) scaleAtImpact = g.depthScale.dmg;
-      if (scaleAtImpact !== null && (hpRing - p.hp) >= CFG.warden.shockwave.dmg * scaleAtImpact - 0.05) break; // the crossing has landed
-    }
-    const ringDmg = CFG.warden.shockwave.dmg * scaleAtImpact;
-    assert(scaleAtImpact !== null && Math.abs((hpRing - p.hp) - ringDmg) < 0.05, `S: the delivery ring is one-shot at shock's budget (${(hpRing - p.hp).toFixed(2)} vs ${ringDmg.toFixed(2)})`);
-    g.shockwave = null; // the sweep keeps running — park it, the block is done
+    const sawBudget = CFG.warden.acts.stomp.saws.dmgMul * w3.dmg; // 0.8× the boss's contact, at placement
+    const hpSaw = p.hp;
+    guard = 0;
+    while (p.hp >= hpSaw && guard++ < 900) g.update(1 / 60);
+    assert(p.hp < hpSaw, 'S: b59.78 — a placed saw bites on crossing (the ring is gone — this is the stomp threat now)');
+    assert(Math.abs((hpSaw - p.hp) - sawBudget) < 0.05, `S: b59.78 — the saw deals 0.8× the boss's contact (${(hpSaw - p.hp).toFixed(2)} vs ${sawBudget.toFixed(2)})`);
+    assert(g.shockwave === null, 'S: b59.78 — the slam throws no ring at all');
     // 4. the Warden is immune to its own crack — the floor answers to
     //    the Foundry (it stands on its own fracture the whole aftermath)
     for (const e of g.enemies) e.dead = true;
@@ -2859,9 +2868,9 @@ function checkState(g) {
     while (g.cracks.length && guard++ < (s.life + s.cool) * 60 + 30) g.update(1 / 60);
     assert(g.cracks.length === 0, `S: the crack seals after life + cool (${(s.life + s.cool).toFixed(1)}s) — no residual geometry`);
     // 8. the mid-lift kill: gravity doesn't care — the mass still lands
-    //    (the delivery ring fires), but the crack seals immediately
-    //    (life 0: no author left to keep it hot). Free spectacle, no
-    //    free hazard.
+    //    (b59.78: nothing fires — the ring is gone), but the crack
+    //    seals immediately (life 0: no author left to keep it hot, or
+    //    to place its saws). Free spectacle, no free hazard.
     for (const e of g.enemies) e.dead = true;
     g.cracks = []; g.shockwave = null;
     const w5 = makeEnemy('warden', px0 + 300, py0 + 400, 1);
@@ -2869,11 +2878,11 @@ function checkState(g) {
     w5.state = 'stompLift'; w5.stateT = s.lift;
     w5.stompX = px0; w5.stompY = py0; w5.stompAng = 0.8; w5.stompJag = g.crackJag();
     g.enemies.push(w5);
-    p.x = px0 + 420; p.y = py0 + 420; // far from the stomp point: the ring (max 300) never reaches
+    p.x = px0 + 420; p.y = py0 + 420; // far from the stomp point
     g.damageEnemy(w5, 1e9); // killed in the air
     g.update(1 / 60);
-    assert(g.shockwave !== null, "S: killed in the air — the mass still lands (the ring fires)");
-    assert(g.cracks.length === 1 && g.cracks[0].life === 0, "S: the killed Warden's crack seals immediately (life 0)");
+    assert(g.shockwave === null, 'S: b59.78 — killed in the air: the mass still lands, but nothing fires');
+    assert(g.cracks.length === 1 && g.cracks[0].life === 0 && g.cracks[0].saws === null, "S: the killed Warden's crack seals immediately (life 0) and carries no saws (no author to place them)");
     guard = 0;
     while (g.cracks.length && guard++ < 120) g.update(1 / 60);
     assert(g.cracks.length === 0, 'S: the killed Warden\'s crack is gone after its short cool');

@@ -2879,13 +2879,63 @@ export class Renderer {
       // the rim occludes it, like the wall occludes everything else
       const clip = g.arena || null;
       const stompB = g.enemies.find((e) => e.boss && e.state === 'stompLift');
-      if (stompB) this.drawCrack(stompB.stompX, stompB.stompY, stompB.stompAng, stompB.stompJag, sx, sy, 0, true, clip);
+      if (stompB) {
+        this.drawCrack(stompB.stompX, stompB.stompY, stompB.stompAng, stompB.stompJag, sx, sy, 0, true, clip);
+        // b59.78 (device: "the foundry warden skill is badly telegraphed"):
+        // the ghost was a DARK fracture on a dark floor — invisible on the
+        // phone. The landing point now wears a PULSING molten marker (the
+        // mecha threat channel — white-hot core, orange rim; NOT hazard
+        // red, so the charge-line split the b59.27 grammar demands still
+        // holds): the line says where the tear RUNS, the dot says where
+        // to NOT BE, and both charge up as the lift winds down.
+        const lift = CFG.warden.acts.stomp.lift;
+        const u = 1 - Math.max(0, stompB.stateT) / lift; // 0 → 1 over the lift
+        const px = sx(stompB.stompX), py = sy(stompB.stompY);
+        const mr = (30 + 8 * Math.sin(this.bgTime * 14)) * S * (0.75 + 0.35 * u);
+        ctx.strokeStyle = withAlpha('#ff7a1a', 0.45 + 0.45 * u);
+        ctx.lineWidth = Math.max(2, 4 * S);
+        ctx.beginPath(); ctx.arc(px, py, mr, 0, TAU); ctx.stroke();
+        ctx.fillStyle = withAlpha('#fff0d2', 0.25 + 0.45 * u);
+        ctx.beginPath(); ctx.arc(px, py, Math.max(3, 7 * S), 0, TAU); ctx.fill();
+      }
       if (g.cracks) for (const c of g.cracks) {
         const hot = c.age < c.life;
         // k = the heat: 1 while hot, fading to 0 over the cool as the
         // foundry re-pours its floor (the hiss is the ear version of this)
         const coolK = hot ? 1 : Math.max(0, 1 - (c.age - c.life) / c.cool);
         this.drawCrack(c.x, c.y, c.ang, c.jag, sx, sy, hot ? 1 : coolK * 0.85, false, clip);
+        // b59.78: the PLACED SAWS — a spinning steel disc with a molten
+        // heart, riding the line (the crack's straight centre; the jag's
+        // ±13px wobble stays inside the 46px band). Floor-level, like
+        // the rail they ride; a short bright streak marks their travel.
+        if (c.saws) for (const s of c.saws) {
+          const wx = c.x + Math.cos(c.ang) * s.t, wy = c.y + Math.sin(c.ang) * s.t;
+          if (!vis(wx, wy)) continue;
+          const x = sx(wx), y = sy(wy);
+          const r = Math.max(4, CFG.warden.acts.stomp.saws.r * S);
+          const spin = this.bgTime * 12 + s.t * 0.02;
+          ctx.strokeStyle = withAlpha('#ff9a3a', 0.5);
+          ctx.lineWidth = Math.max(1, 3 * S);
+          ctx.beginPath();
+          ctx.moveTo(x - Math.cos(c.ang) * s.dir * 26 * S, y - Math.sin(c.ang) * s.dir * 26 * S);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(30, 22, 16, 0.92)';
+          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#ffd9a0', 0.95);
+          ctx.lineWidth = Math.max(1, 2 * S);
+          for (let k = 0; k < 8; k++) {
+            const ta = spin + k * TAU / 8;
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(ta) * r * 0.75, y + Math.sin(ta) * r * 0.75);
+            ctx.lineTo(x + Math.cos(ta) * r * 1.25, y + Math.sin(ta) * r * 1.25);
+            ctx.stroke();
+          }
+          ctx.fillStyle = withAlpha('#ff7a1a', 0.9);
+          ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#fff3dd';
+          ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, TAU); ctx.fill();
+        }
       }
     }
 
@@ -7158,7 +7208,10 @@ export class Renderer {
       ctx.strokeStyle = 'rgba(8, 5, 4, 0.5)';
       ctx.lineWidth = 56 * S;
       path(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(32, 22, 15, 0.6)';
+      // b59.78 (device): the core line lifts a notch out of the dark floor
+      // (32,22,15 @0.6 was unfindable on the phone) — still dark, still no
+      // glow: the b59.27 "no second red line" grammar holds.
+      ctx.strokeStyle = 'rgba(58, 40, 26, 0.8)';
       ctx.lineWidth = 10 * S;
       path(); ctx.stroke();
     } else {

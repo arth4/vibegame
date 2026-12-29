@@ -564,6 +564,15 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.12, gain: 0.12, type: 'highpass', f0: 2200, q: 0.7 });
           break;
         }
+        case 'sawPlace': {
+          // b59.78: THE FOUNDRY PLACES — a saw drops onto the line: a
+          // metallic CLACK (the disc seats on steel) under a short
+          // rising BUZZ (the blade spins up). Three of these at 0.55s —
+          // the placing itself is the sound.
+          this._noiseHit({ t, dur: 0.08, gain: 0.16, type: 'highpass', f0: 1800, q: 1.0 });
+          this._tone({ t: t + 0.012, type: 'sawtooth', f0: 210, f1: 430, dur: 0.32, gain: 0.055, attack: 0.012, filterFreq: 1400 });
+          break;
+        }
         // b59.27 (QA N1): the crack's hiss moved to startCrackHiss() below
         // — it's a per-crack voice with a STOP handle, because the decay
         // clock must end when the crack seals early or the descent takes

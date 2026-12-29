@@ -1319,15 +1319,19 @@ function updateWarden(e, game, dt, ang) {
     }
     e.angle = angleTo(e.x, e.y, e.stompX, e.stompY);
     if (e.stateT <= 0) {
-      // the STOMP: the mass lands on the point. The ring (the shock
-      // verb's look and budget, one-shot) is the DELIVERY; the crack at
-      // the locked point is the VERB.
+      // b59.78 (device: "it was doing a move that looked like a
+      // shockwave attack"): the delivery ring is GONE — it wore the
+      // shock verb's red identity (a high-level move, minus its
+      // telegraph); the red wave is the shock verb's alone (d4+). The
+      // crack at the locked point is the VERB and the work: the line
+      // itself is inert, and the FOUNDRY PLACES three saws on it from
+      // this very point (the crack's centre) — they ride the line until
+      // it cools, 0.8× a body touch each.
       e.x = e.stompX; e.y = e.stompY;
-      // b59.69: the delivery ring is the same sweep — sized to the far rim
-      // from the locked stomp point (one ring identity).
-      const a = game.arena;
-      game.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: a ? Math.hypot(e.stompX - a.x, e.stompY - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
-      game.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag);
+      game.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, false, {
+        burn: false,
+        saws: { dmg: CFG.warden.acts.stomp.saws.dmgMul * e.dmg }, // 0.8× the boss's contact, at placement
+      });
       game.addShake(24); // the campaign's biggest (the boss-kill hitstop shake is 18)
       game.audio.play('stompImpact');
       e.state = 'stompLand';
@@ -1339,7 +1343,8 @@ function updateWarden(e, game, dt, ang) {
   if (e.state === 'stompLand') {
     // b59.27 (FE): the aftermath breath — the crack hisses, the plates
     // settle, the Foundry stands on the point it just broke and throws
-    // nothing (the ring was the verb's delivery — one thing at a time).
+    // nothing (the saws are the crack's — placed on their own cadence,
+    // b59.78).
     moveToward(e, p, e.speed * 0.3 * rest, dt);
     if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;

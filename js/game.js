@@ -1536,6 +1536,19 @@ export class Game {
     const life = opts.life ?? s.life;
     const cool = opts.cool ?? s.cool;
     const band = opts.band ?? s.band;
+    // b59.78: the saws ride the VISIBLE line only — the jag runs out to
+    // spawnRadius (past the wall, clipped by the rim), but their
+    // ping-pong is clamped to the arena: the ray–circle solve for the
+    // two rim crossings (the stomp point is inside, so both roots
+    // exist). No arena yet: the full jag.
+    let sawT0 = -jag[jag.length - 1].t, sawT1 = jag[jag.length - 1].t;
+    if (this.arena) {
+      const caA = Math.cos(ang), saA = Math.sin(ang);
+      const dxA = x - this.arena.x, dyA = y - this.arena.y;
+      const bq = dxA * caA + dyA * saA;
+      const disc = this.arena.r * this.arena.r - (dxA * dxA + dyA * dyA) + bq * bq;
+      if (disc > 0) { const rt = Math.sqrt(disc); sawT0 = -bq - rt; sawT1 = -bq + rt; }
+    }
     // Never a grid: at most maxLive HOT cracks at once. A third stomp
     // seals the oldest early — it jumps straight into its cool and seals.
     // (weight × life math should make this rare; the cap makes it impossible.)
@@ -1565,6 +1578,12 @@ export class Game {
       dmg: CFG.creatures.mote.dmg,
       contactCd: 0,
       hissStopped: false,
+      burn: opts.burn !== false, // b59.78: the stomp's crack is spectacle + rail only (burn: false); the ember seam (default) keeps the burn
+      saws: opts.saws ? [] : null, // b59.78: THE FOUNDRY PLACES them — the stomp's teeth, riding the line
+      sawDmg: opts.saws ? opts.saws.dmg : 0, // 0.8× the boss's contact, snapshotted at placement
+      sawT0, sawT1,
+      sawClock: 0,
+      sawsPlaced: 0,
     };
     // the hiss is the decay clock — a killed Warden's crack hisses only
     // its short cool; QA N1: the voice is stoppable (early seal, descent)
@@ -1602,6 +1621,29 @@ export class Game {
       // An early seal stops it earlier (addCrack's cap block).
       const clock = c.life === 0 ? c.cool : c.life;
       if (!c.hissStopped && c.age >= clock) { c.hissStopped = true; if (c.hissStop) c.hissStop(); }
+      // b59.78: THE FOUNDRY PLACES — while the crack is hot, a saw pops
+      // out of the Warden's own landing point (the crack's centre) every
+      // interval — the stagger IS the placing — and rides the line back
+      // and forth until the crack cools. The saws die with the rail
+      // (an early seal from the maxLive cap kills them too: age ≥ life).
+      if (c.saws) {
+        const sw = CFG.warden.acts.stomp.saws;
+        if (c.age < c.life && c.sawsPlaced < sw.count) {
+          c.sawClock += dt;
+          while (c.sawClock >= sw.interval && c.sawsPlaced < sw.count) {
+            c.sawClock -= sw.interval;
+            c.saws.push({ t: 0, dir: c.sawsPlaced % 2 ? -1 : 1 }); // fan out both ways from the Warden
+            c.sawsPlaced++;
+            this.audio.play('sawPlace');
+          }
+        }
+        for (const s of c.saws) {
+          s.t += s.dir * sw.speed * dt;
+          if (s.t >= c.sawT1) { s.t = c.sawT1; s.dir = -1; }
+          else if (s.t <= c.sawT0) { s.t = c.sawT0; s.dir = 1; }
+        }
+        if (c.age >= c.life) c.saws.length = 0; // the rail cools — the saws stop with it
+      }
     }
     // The burn: the standard contact pass — the same number as a mote
     // touch (c.dmg), the same 0.6s cadence, the same i-frames + dash
@@ -1610,6 +1652,7 @@ export class Game {
     // floor answers to the Foundry).
     if (pl.invuln <= 0 && !pl.dashActive) {
       for (const c of this.cracks) {
+        if (!c.burn) continue; // b59.78: the stomp's crack is inert — the saws are the teeth now (ember's seam keeps the burn)
         if (c.age >= c.life || c.contactCd > 0) continue; // cooling: the hiss has stopped
         const dx = pl.x - c.x, dy = pl.y - c.y;
         const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
@@ -1624,6 +1667,26 @@ export class Game {
           const t = clamp(dx * ca + dy * sa, -half, half);
           this.threatHit(c.x + t * ca, c.y + t * sa, c.dmg * this.depthScale.dmg, null, false, 'crack');
           break; // one tick per frame, same as the contact pass
+        }
+      }
+      // b59.78: the PLACED SAWS — 0.8× the boss's contact number
+      // (snapshotted at placement), the i-frame + dash grammar of every
+      // other hit; the hit buys 0.6s of invuln, which IS the cadence.
+      // The Warden is immune by construction, like the line.
+      {
+        const sr = CFG.warden.acts.stomp.saws;
+        outer: for (const c of this.cracks) {
+          if (!c.saws) continue;
+          const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
+          for (const s of c.saws) {
+            const wx = c.x + ca * s.t, wy = c.y + sa * s.t;
+            const rr = sr.r + pl.radius;
+            const ddx = wx - pl.x, ddy = wy - pl.y;
+            if (ddx * ddx + ddy * ddy < rr * rr) {
+              this.threatHit(wx, wy, c.sawDmg, null, false, 'crack'); // "the crack in the floor" — the saw is the crack's
+              break outer; // one bite per frame
+            }
+          }
         }
       }
     }
@@ -1961,13 +2024,10 @@ export class Game {
       this.audio.play('exhale');
       if (e.state === 'stompLift') {
         // b59.27 (FE ticket §10.10): killed in the air — gravity doesn't
-        // care. The mass still lands (the delivery ring, the biggest
-        // shake), but the crack seals immediately: no author is left to
-        // keep it hot. Free spectacle, no free hazard.
-        // b59.69: the delivery ring is the same sweep — sized to the far rim
-        // from the locked stomp point (one ring identity).
-        const a = this.arena;
-        this.shockwave = { x: e.stompX, y: e.stompY, r: 0, max: a ? Math.hypot(e.stompX - a.x, e.stompY - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false };
+        // care. The mass still lands (the biggest shake), but the crack
+        // seals immediately: no author is left to keep it hot — or to
+        // place its saws. Free spectacle, no free hazard. (b59.78: the
+        // delivery ring is gone with the stomp's — nothing fires.)
         this.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, true);
         this.addShake(24);
         this.audio.play('stompImpact');
