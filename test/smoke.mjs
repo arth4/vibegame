@@ -3725,9 +3725,12 @@ function checkState(g) {
 {
   // 1) The Warden HP curve: the explicit d1-d4 table (d1 unchanged — the
   //    FE b59.15 first gate stays the learnable one), then ×1.5 from d4.
-  assert(CFG.warden.hpEarly.length === 4 && wardenHp(1) === 7500 && wardenHp(2) === 15000 && wardenHp(3) === 24000 && wardenHp(4) === 34000,
-    `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — d1 untouched at 7500)`);
-  assert(Math.abs(wardenHp(5) - 34000 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - 34000 * Math.pow(CFG.warden.hpGrowth, 6)) < 1,
+  // b59.74 (player: "reduce warden health at all depths by one third"): the
+  // whole curve is the b59.67 table × 2/3 (d4 34000 → 22667, rounded).
+  const d4 = CFG.warden.hpEarly[3];
+  assert(CFG.warden.hpEarly.length === 4 && wardenHp(1) === 5000 && wardenHp(2) === 10000 && wardenHp(3) === 16000 && wardenHp(4) === d4,
+    `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — the b59.67 table × 2/3)`);
+  assert(Math.abs(wardenHp(5) - d4 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d4 * Math.pow(CFG.warden.hpGrowth, 6)) < 1,
     `Y: depth 5+ continues the ×${CFG.warden.hpGrowth} growth from the d4 value (d5 ${wardenHp(5).toFixed(0)}, d10 ${wardenHp(10).toFixed(0)})`);
   assert(wardenHp(2) > wardenHp(1) && wardenHp(3) > wardenHp(2) && wardenHp(4) > wardenHp(3) && wardenHp(5) > wardenHp(4), 'Y: the whole HP curve rises — the late game doesn\'t dip');
 
@@ -3997,7 +4000,7 @@ function checkState(g) {
   }
 
   checkState(g);
-  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit/heart land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (7.5k / 15k / 24k / 34k) — + sap mends off the light');
+  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit/heart land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (5k / 10k / 16k / 22667 — the b59.41 table × 2/3, b59.74) — + sap mends off the light');
 }
 
 // --- Z: run records (b59.47) — names, titles, the top-5 list --------------

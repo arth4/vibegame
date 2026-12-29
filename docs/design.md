@@ -134,9 +134,9 @@ skill still matters (kiting, saving the dash, baiting packs).
    was fighting d15 bodies without having descended). The old first-descent
    cliff (d2 = 2.2×) is 1.6×; d20 is 12.4×, was ~24×. The Warden keeps its
    own HP TABLE (b59.41, device — "Wardens 2, 3 and 4 die too quickly"):
-    d1 7500 / d2 15000 / d3 24000 / d4 34000, d5+ continues ×1.5 from the
+    d1 5000 / d2 10000 / d3 16000 / d4 22667 (b59.74: the b59.41 table × 2/3), d5+ continues ×1.1 from the
     d4 value (wardenHp in director.js; the FE b59.15 first gate stays the
-    learnable one — d1 unchanged).
+    learnable one).
 - **The Warden's threat dial** (b59.36, player device — "wardens don't feel
    like a threat, very easy to dodge"): the read window tightens and the
    arrival is faster — charge tell 0.7s → 0.55s at 520 → 560 px/s

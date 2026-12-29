@@ -869,7 +869,7 @@ export const CFG = {
     // (projectiles are the Warden's) stands. (QA N1: the old `ranged` flag
     // was dead — no consumer; the comment carries the meaning now.)
     spitter: { hp: 32,  speed: 88,  dmg: 4.5, radius: 14, xp: 3,  color: '#ff6ad5', weight: 7,  unlock: 140 }, // b59.56: 8 → 4.5 with the rest of the swarm (d20 touch 38.4 → 21.6)
-    warden:  { hp: 7500, speed: 120, dmg: 12, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): 22 → 26 — a hit must COST. b59.55 (player: "max dmg warden depth 20 most powerful hits are around 100hp"): 26 → 12 — with the 0.2 damage step (d20 = 4.8×), a plain touch is 57.6 and the heaviest verb (the drop, ×1.8) is 103.7: the d20 Warden's peak hit costs about a bare pool, and its body is a real hit, not a mine. The shockwave's base (b59.68: 14 × 4.8 = 67.2 at d20) sits under the drop's peak — the ring is a threat, not a killer
+    warden:  { hp: 5000, speed: 120, dmg: 12, radius: 40, xp: 40, color: '#ff5252', boss: true }, // hp is a makeEnemy placeholder — spawnWarden overrides it with wardenHp(depth) (the table in the warden block below). b59.36 (player, device: "wardens don't feel like a threat"): 22 → 26 — a hit must COST. b59.55 (player: "max dmg warden depth 20 most powerful hits are around 100hp"): 26 → 12 — with the 0.2 damage step (d20 = 4.8×), a plain touch is 57.6 and the heaviest verb (the drop, ×1.8) is 103.7: the d20 Warden's peak hit costs about a bare pool, and its body is a real hit, not a mine. The shockwave's base (b59.68: 14 × 4.8 = 67.2 at d20) sits under the drop's peak — the ring is a threat, not a killer
   },
 
   warden: {
@@ -877,7 +877,8 @@ export const CFG = {
                          // wardenHp (director.js): depths 1-4 run the explicit table below, depth 5+
                          // continues ×1.1 from the d4 value. The old ×1.5 kept the late fight a
                          // constant-size event against multiplicative builds; the player wants the
-                         // late Wardens to fall as their build outgrows them (d20: 22.3M → 156k).
+                         // late Wardens to fall as their build outgrows them (b59.74, after the
+                          // ×2/3 drop: d20 ≈ 104k).
     // b59.41 (device: "Wardens 2, 3 and 4 die too quickly"): the early
     // fights are FLAT against a multiplicative build - by depth 4 the
     // player's damage has grown ~4x but the Warden's hp only 3.4x, so the
@@ -885,7 +886,12 @@ export const CFG = {
     // (d1 unchanged: the FE b59.15 first gate stays the learnable one),
     // and depth 5+ continues the x1.1 growth from the d4 value (b59.67,
     // was x1.5) - the whole curve rises, the late game doesn't dip.
-    hpEarly: [7500, 15000, 24000, 34000],
+    // b59.74 (player: "reduce warden health at all depths by one third"):
+    // the WHOLE curve drops a clean ×2/3 (the last entry rounds 22666.67 →
+    // 22667, off an exact third by 1/3 of an HP point). d5+ keeps the ×1.1
+    // continuation from the new d4 value, so every depth lands at 2/3 of
+    // its b59.67 value (d20: 156k → ~104k).
+    hpEarly: [5000, 10000, 16000, Math.round(34000 * 2 / 3)],
     // b59.36 (player, device: "wardens don't feel like a threat — very easy
     // to dodge"): the read window tightens and the arrival is faster. The
     // fairness contract holds — the tell is still visible from frame one and
