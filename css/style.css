@@ -364,7 +364,12 @@ body.touch .hint-keys { display: none; }
    inside it — the browser was breaking BETWEEN "LV" and the number.
    nowrap makes the badge one atomic token: it can wrap to the next line
    as a whole, never split. */
-.lvbadge { white-space: nowrap; font-size: max(8px, calc(10px * var(--us, 1))); color: var(--muted); border: 1px solid rgba(138,146,184,0.4); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
+/* b59.120 (device: "colour the level indicator a different colour so it
+   stands out a little bit against the wall of text"): muted → AMBER, the
+   UI's one warm accent (the design rule on line 1) and the same accent as
+   the HUD's LV readout and the card icon — level = amber everywhere, so
+   the badge reads as a label, not a word in the sentence. */
+.lvbadge { white-space: nowrap; font-size: max(8px, calc(10px * var(--us, 1))); color: var(--amber); font-weight: 700; border: 1px solid rgba(255,211,106,0.45); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
 /* b59.31 FE: an apex whose partner card you don't own — dimmed and tagged,
    a dependency trap becomes an informed choice. */
 .card-dim { opacity: 0.55; }
