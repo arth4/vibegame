@@ -592,20 +592,28 @@ function updateWarden(e, game, dt, ang) {
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'field') {
-          // b59.37: THE CAVE SETS THE FLOOR — a 0.6s press, then five
-          // zones pop up scattered across the arena, each with its own
-          // pie-clock countdown. The one NEAREST the player ticks out
-          // first — the triage order is written on the floor, and you
-          // can't leave all five at once.
+          // b59.37: THE CAVE SETS THE FLOOR — a 0.6s press, then the
+          // zones come. b59.99 (player: "shouldn't all appear at once...
+          // same duration but stagger their appearance, and a max
+          // distance from the player so they're not on the other side of
+          // the arena"): zones now APPEAR one at a time, 0.45s apart
+          // (nearest first — the triage order is the appearance order),
+          // each with the SAME 1.0s pie fuse, and none spawn more than
+          // ~220px from where you stand. Fairness unchanged: a zone is
+          // never on the floor before its own 1.0s countdown.
           const fd = CFG.warden.acts.field;
           const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
           const pts = [];
           for (let i = 0; i < fd.n; i++) {
-            const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * ac.r * 0.75;
-            pts.push({ x: ac.x + Math.cos(a) * rr, y: ac.y + Math.sin(a) * rr });
+            let x = p.x, y = p.y, tries = 0;
+            do {
+              const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * fd.maxSpawn;
+              x = p.x + Math.cos(a) * rr; y = p.y + Math.sin(a) * rr;
+            } while (tries++ < 8 && game.arena && Math.hypot(x - ac.x, y - ac.y) > ac.r * 0.8);
+            pts.push({ x, y });
           }
           pts.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
-          e.fieldZones = pts.map((z, i) => ({ x: z.x, y: z.y, t: fd.first + i * fd.step, popped: false, popT: 0 }));
+          e.fieldZones = pts.map((z, i) => ({ x: z.x, y: z.y, appear: fd.appear + i * fd.step, t: fd.fuse, shown: false, popped: false, popT: 0 }));
           e.fieldPopSnd = false;
           e.state = 'fieldSlam';
           e.stateT = fd.slam;
@@ -1461,26 +1469,33 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'fieldSlam') {
-    // the press. The zones are already marked (visible from frame one
-    // of the slam) and every pie clock is already running — the 0.6s
-    // crouch is the Warden's committed, vulnerable beat.
+    // the press. b59.99: the zones are NOT marked during the crouch —
+    // they appear one at a time once the floor starts ticking, each
+    // with its own full 1.0s fuse (the crouch stays the Warden's
+    // committed, vulnerable beat).
     if (e.stateT <= 0) {
       const fd = CFG.warden.acts.field;
       e.state = 'field';
-      e.stateT = fd.first + (fd.n - 1) * fd.step + 0.3;
+      e.stateT = fd.appear + (fd.n - 1) * fd.step + fd.fuse + 0.3;
     }
     return;
   }
 
   if (e.state === 'field') {
-    // the floor ticks: each zone pops on its own clock (the nearest to
-    // the player first — the triage order). The Warden drifts (0.3×):
-    // the floor is the verb, not the body.
+    // the floor ticks: zones APPEAR staggered (b59.99: nearest first,
+    // 0.45s apart) and each pops on its own full fuse (1.0s for all —
+    // the triage order is now the appearance order). The Warden drifts
+    // (0.3×): the floor is the verb, not the body.
     moveToward(e, p, e.speed * 0.3 * rest, dt);
     const fd = CFG.warden.acts.field;
     let anyPop = false;
     for (const z of e.fieldZones) {
       if (z.popT > 0) { z.popT -= dt; continue; }
+      if (!z.shown) {
+        z.appear -= dt;
+        if (z.appear <= 0) z.shown = true; // on the floor: its 1.0s fuse is live
+        continue;
+      }
       z.t -= dt;
       if (!z.popped && z.t <= 0) {
         z.popped = true;

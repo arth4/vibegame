@@ -5764,8 +5764,8 @@ export class Renderer {
         }
         if (e.fieldZones) {
           const fd = CFG.warden.acts.field;
-          const maxT = fd.first + (fd.n - 1) * fd.step;
           for (const z of e.fieldZones) {
+            if (!z.shown) continue; // b59.99: the floor appears zone by zone
             const zx = sx(z.x), zy = sy(z.y);
             if (z.popped) {
               if (z.popT > 0) { // the pop: a white flash ring off the zone
@@ -5776,10 +5776,10 @@ export class Renderer {
               }
               continue;
             }
-            // the countdown: a pie clock that DRAINS as the zone's t runs
-            // out — you can tell at a glance which one pops first (the
-            // triage order is written on the floor).
-            const frac = Math.max(0, Math.min(1, z.t / maxT));
+            // the countdown: a pie clock that DRAINS as the zone's fuse
+            // runs out (b59.99: every fuse is the same 1.0s — the pie
+            // shows how long THIS zone has been on the floor).
+            const frac = Math.max(0, Math.min(1, z.t / fd.fuse));
             ctx.fillStyle = withAlpha('#ff5252', (0.08 + 0.10 * (1 - frac)) * ph);
             ctx.beginPath(); ctx.arc(zx, zy, fd.r * S, 0, TAU); ctx.fill();
             ctx.strokeStyle = withAlpha('#ff5252', 0.45 * ph);

@@ -3144,7 +3144,7 @@ function checkState(g) {
 {
   const swc = CFG.warden.acts.sweep, fdc = CFG.warden.acts.field, ecc = CFG.warden.acts.echo;
   assert(swc && fdc && ecc, 'W: the base pool grew three zone verbs (drop / field / echo)');
-  assert(fdc.r === 130, 'W: b59.83 — the field zones doubled in radius (65 → 130); the floor is the enemy');
+  assert(fdc.r === 184, 'W: b59.99 — the field zones doubled in AREA (65 → 130 → 184); the floor is the enemy');
   assert(CFG.warden.rest.min > 0 && CFG.warden.rest.min < CFG.warden.rest.max, `W: the rest dial is one knob (CFG.warden.rest ${CFG.warden.rest.min}–${CFG.warden.rest.max}s × tempo)`);
   assert(CFG.warden.cooldowns.sweep > CFG.warden.cooldowns.charge && CFG.warden.cooldowns.field >= CFG.warden.cooldowns.sweep,
     'W: the cooldown dial — the big zones sit out the pool longer than the core verbs');
@@ -3277,29 +3277,35 @@ function checkState(g) {
     w.maxHp = 1e9; w.hp = 1e9; w.phase = 2;
     w.cds = { field: CFG.warden.cooldowns.field }; // what the roll would arm
     g.enemies.push(w);
-    // declare it the way the roll would: 5 scattered, nearest-first clocks
+    // declare it the way the roll would (b59.99): 5 near the player,
+    // appearing one at a time (nearest first), each with the same fuse
     w.fieldZones = [
-      { x: ax + 120, y: ay, t: fdc.first, popped: false, popT: 0 },
-      { x: ax + 250, y: ay - 100, t: fdc.first + fdc.step, popped: false, popT: 0 },
-      { x: ax - 200, y: ay + 180, t: fdc.first + 2 * fdc.step, popped: false, popT: 0 },
-      { x: ax + 300, y: ay + 220, t: fdc.first + 3 * fdc.step, popped: false, popT: 0 },
-      { x: ax - 320, y: ay - 260, t: fdc.first + 4 * fdc.step, popped: false, popT: 0 },
+      { x: ax + 120, y: ay, appear: fdc.appear, t: fdc.fuse, shown: false, popped: false, popT: 0 },
+      { x: ax + 250, y: ay - 100, appear: fdc.appear + fdc.step, t: fdc.fuse, shown: false, popped: false, popT: 0 },
+      { x: ax - 200, y: ay + 180, appear: fdc.appear + 2 * fdc.step, t: fdc.fuse, shown: false, popped: false, popT: 0 },
+      { x: ax + 300, y: ay + 220, appear: fdc.appear + 3 * fdc.step, t: fdc.fuse, shown: false, popped: false, popT: 0 },
+      { x: ax - 320, y: ay - 260, appear: fdc.appear + 4 * fdc.step, t: fdc.fuse, shown: false, popped: false, popT: 0 },
     ];
     w.fieldPopSnd = false;
     w.state = 'fieldSlam'; w.stateT = fdc.slam;
     let guard = 0;
     while (w.state === 'fieldSlam' && guard++ < 50) g.update(1 / 60);
     assert(w.state === 'field', `W: the press resolves into the ticking floor — ${w.state}`);
-    // the player stands in the NEAREST zone (the shortest clock) — it pops on them
+    // b59.99 fairness: at the floor's first tick, NOTHING is marked yet —
+    // the first zone has a full 1.0s before it even appears
+    assert(w.fieldZones.every((z) => !z.shown), 'W: b59.99 — no zone is on the floor before its own appearance (fairness)');
+    // the player stands in the NEAREST zone (first to appear) — it pops on them
     p.x = ax + 120; p.y = ay;
     const hp0 = p.hp;
     let guard2 = 0;
-    while (!w.fieldZones[0].popped && guard2++ < 80) { ster(); g.update(1 / 60); }
-    assert(Math.abs((hp0 - p.hp) - w.dmg * fdc.dmgMul) < 1, `W: the nearest zone popped on the player — the triage order is written on the floor (${(hp0 - p.hp).toFixed(1)})`);
+    while (!w.fieldZones[0].popped && guard2++ < 200) { ster(); g.update(1 / 60); }
+    assert(Math.abs((hp0 - p.hp) - w.dmg * fdc.dmgMul) < 1, `W: the first zone (nearest) popped on the player — the appearance order is the triage order (${(hp0 - p.hp).toFixed(1)})`);
     // a player who triaged is owed nothing by the remaining pops
+    // (b59.99: the zones are bigger, so actually walk out of the cluster)
+    p.x = ax - 500; p.y = ay;
     const hp1 = p.hp;
     let guard3 = 0;
-    while (w.state === 'field' && guard3++ < 240) { ster(); g.update(1 / 60); }
+    while (w.state === 'field' && guard3++ < 320) { ster(); g.update(1 / 60); }
     assert(w.state === 'chase' && w.fieldZones === null, `W: the field clears (no relic) — ${w.state}`);
     assert(p.hp === hp1, 'W: the remaining pops owed nothing to a player who triaged');
     assert(w.cds && w.cds.field > 0, `W: the field sat down its cooldown (${w.cds.field.toFixed(1)}s)`);
