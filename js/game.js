@@ -1389,9 +1389,12 @@ export class Game {
         this.shotN++;
         return;
       }
-      const hunter = this.apex('seeker') === 'hunter' ? 2 : 1;
+      // b59.117 (player): the homing bolts ride in at their HALF share
+      // (the base bolt is half damage; the Hunter apex restores full) —
+      // the fused round counts what the bolts actually carried.
+      const seekerShare = this.apex('seeker') === 'hunter' ? 1 : 0.5;
       const count = n + s.seeker;
-      const sumDmg = s.damage * dmgBoost * (n + s.seeker * hunter);
+      const sumDmg = s.damage * dmgBoost * (n + s.seeker * seekerShare);
       const crit = chance(s.crit + (this.overdrive && this.apexChosen.executioner === 'overclock' ? 0.15 : 0));
       const pr = makeProjectile(fx, fy, base, s, crit);
       pr.dmg = sumDmg * CFG.deep.wadded.dmgMul; // 2× the sum of them all
@@ -1418,8 +1421,14 @@ export class Game {
     for (let i = 0; i < s.seeker; i++) {
       const pr = makeProjectile(fx, fy, base + rand(-0.5, 0.5), s, false);
       pr.seeker = true;
-      // b59.31 Seeker/Hunter apex: homing bolts deal double.
-      pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 2 : 1);
+      // b59.117 (player: "make homing shots half damage by default — so not
+      // Pareto dominating the other projectile increases"): the base bolt is
+      // HALF a shot's damage — homing is now a real trade (reliability for
+      // yield), and Split's full-damage fan is a live choice again. The
+      // b59.31 Hunter apex restores the bolt to FULL (its "double" is off
+      // the half base — the apex identity: "your homing hits as hard as
+      // your gun").
+      pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 1 : 0.5);
       this.projectiles.push(pr);
     }
     this.shotN++; // b59.50: ONE shot, however many bolts it threw
@@ -1956,6 +1965,16 @@ export class Game {
     // b59.31 deep cards that ride every hit:
     // War Drum — while a Warden lives, the drums play (flag set per frame).
     if (this.warDrum) dmg *= 1.5;
+    // b59.117 (FE act): THE BREAKDOWN — past the enrage mark the Warden
+    // takes growing damage (breakPer10 per 10s over, capped at breakCap):
+    // the fight that drags is the fight that ENDS. Without it the enrage
+    // was a death sentence for a slow build (meaner Warden, no
+    // convergence); with it, the white-hot body reads as breaking down,
+    // not just holding back no more.
+    if (e.boss && e.enraged) {
+      const over = (e.fightT || 0) - CFG.warden.enrage.at;
+      if (over > 0) dmg *= Math.min(CFG.warden.enrage.breakCap, 1 + CFG.warden.enrage.breakPer10 * (over / 10));
+    }
     // Death Throes — below 10% HP, the endgame spike (b59.51: EITHER body
     // on its last fumes lights the spike — the pair is one player).
     if (S.deathThroes && this.bodyLow(0.1)) dmg *= 2;
@@ -1981,12 +2000,17 @@ export class Game {
     e.hitFlash = 1;
     // (b59.41: the old lifesteal block is GONE — Sap now heals off the
     // light you collect, not the damage you deal. See moteHealValue().)
-    // Warden weight: a beat (brief freeze + shake + flash) each time it weakens past 75/50/25%.
+    // Warden weight: a beat (brief freeze + shake) each time it weakens past
+    // 75/50/25%. b59.117 (device: "the screen flash + sound on phase change
+    // feels like being damaged"): the beat's screen flash is GONE — a full
+    // red tint read as player damage, and red is the hazard/low-HP channel.
+    // The weight is the freeze + shake; the read moved to the Warden itself
+    // (the phase pulse) and the boss bar (the phase ticks).
     if (e.boss && e.hp > 0) {
       const frac = e.hp / e.maxHp;
       const last = e.phaseFrac !== undefined ? e.phaseFrac : 1;
       for (const th of [0.75, 0.5, 0.25]) {
-        if (last > th && frac <= th) { this.hitstop = Math.max(this.hitstop, 0.06); this.addShake(9); this.flash(0.18, e.color); break; }
+        if (last > th && frac <= th) { this.hitstop = Math.max(this.hitstop, 0.06); this.addShake(9); break; }
       }
       e.phaseFrac = frac;
       // R59.19: the PHASE SHIFT — crossing one of THIS Warden's band
@@ -2010,8 +2034,17 @@ export class Game {
           e.restT = tier.rest; // FE b59.19: tapered per tier (0.9 / 0.75 / 0.6)
           this.hitstop = Math.max(this.hitstop, 0.1);
           this.addShake(12);
-          this.flash(0.25, e.color);
-          this.audio.play('phase');
+          // b59.117 (device: "the screen flash + sound on phase change feels
+          // like being damaged — another way to show the phase increase?"):
+          // the screen flash and the glitch voice are GONE. The shift reads
+          // two other ways, both off the hazard channel: (1) the Warden's
+          // own body flares WHITE-HOT for a beat (e.phasePulse — the
+          // phase-heat language, local to the body, works on every
+          // background, never collides with the red attack tells), and
+          // (2) the boss bar's phase tick lights (the standing state: which
+          // phase you're in, at a glance, no re-learning per fight).
+          e.phasePulse = 1;
+          e.phasePulseDelay = 0.2; // FE b59.117: crest AFTER the hit-flash
         }
       }
     }

@@ -142,7 +142,7 @@ ui.updateScores(scoreList);
 // (death OR surfacing — a finished run retires its save). The blob is
 // STAMPED with the build: a future code change discards a shape it no
 // longer understands instead of corrupting a run (QA B2's shape rule).
-const BUILD = 'b59.116';
+const BUILD = 'b59.117';
 const SAVE_KEY = 'deepdimensions.save';
 const loadSave = () => {
   const v = loadJSON(SAVE_KEY, null);
@@ -210,6 +210,11 @@ game.on('start', () => { audio.setIntensity(0); audio.setDim(false); audio.setBo
 // run earned (if any) — into the top-5 list. Once per run. When a
 // ceremony is owed, this is also what plays it.
 const goName = document.getElementById('go-name');
+// b59.117 (device: "the name text box can only have letters written in,
+// not space or other chars, auto delete them"): the letters-only rule
+// (sanitizeName) now applies WHILE you type, not just at commit — spaces
+// and every other character are stripped live (input covers paste too).
+goName.addEventListener('input', () => { const c = sanitizeName(goName.value); if (c !== goName.value) goName.value = c; });
 const goConfirm = document.getElementById('go-confirm');
 function commitRun() {
   if (!pendingRun || runCommitted) return;

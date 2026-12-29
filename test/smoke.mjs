@@ -1142,11 +1142,13 @@ function checkState(g) {
     assert(g.projectiles.length === 1, `J: wadded — the whole salvo is ONE round (${g.projectiles.length})`);
     const wpr = g.projectiles[0];
     assert(wpr.radius === 4 * 5, `J: wadded — the round is the SUM of its shots' sizes (r=${wpr.radius} = 4×5)`);
-    assert(Math.abs(wpr.dmg - 2 * 12 * (3 + 1)) < 0.01, `J: wadded — the round carries 2× the SUM of their damage (${wpr.dmg.toFixed(1)} = 2×48)`);
+    // b59.117: the homing bolt rides in at its HALF share (base bolt = half
+    // damage; no Hunter apex here) — 2× the sum of what the salvo carried.
+    assert(Math.abs(wpr.dmg - 2 * 12 * (3 + 0.5)) < 0.01, `J: wadded — the round carries 2× the SUM of their damage (${wpr.dmg.toFixed(1)} = 2×42, the bolt at half)`);
     const hpBefore = wk.hp;
     let guard = 0;
     while (g.projectiles.length && guard++ < 60) g.update(dt); // the round flies and lands
-    assert(Math.abs((hpBefore - wk.hp) - 96) < 0.01, `J: wadded — the round strikes for exactly its carried damage (delta ${(hpBefore - wk.hp).toFixed(1)})`);
+    assert(Math.abs((hpBefore - wk.hp) - 84) < 0.01, `J: wadded — the round strikes for exactly its carried damage (delta ${(hpBefore - wk.hp).toFixed(1)})`);
     Object.assign(p.stats, save);
     p.stats.wadded = 0;
   }
@@ -4460,6 +4462,84 @@ function checkState(g) {
   g10.update(1 / 60);
   assert(g10.mode === 'playing', 'BB: the resumed run is live and playing');
   console.log('BB run save   | the pick log replays the build, the route restores, stale/corrupt blobs are discarded — all asserted');
+}
+
+// --- CC: b59.117 device folds — the phase read moves off-screen, homing
+//       bolts yield their Pareto dominance, and the enrage converges -----
+{
+  // 1) The homing bolt: HALF a shot's damage by default (b59.117 player —
+  //    "so not Pareto dominating the other projectile increases"); the
+  //    Hunter apex restores it to full (its "double" is off the half base).
+  {
+    const { g: gh } = makeGame();
+    gh.start();
+    const ph = gh.player;
+    ph.maxHp = 1e6; ph.hp = 1e6; ph.xpNext = 1e9;
+    ph.stats.fireRate = 0; // hermetic: no auto-fire (the manual salvo is the only shot)
+    const target = makeEnemy('mote', ph.x + 80, ph.y, 1);
+    target.hp = 1e9; target.maxHp = 1e9; target.speed = 0;
+    gh.enemies.push(target);
+    gh.projectiles.length = 0;
+    gh.fireSalvo(target);
+    const plain = gh.projectiles[0].dmg;
+    ph.stats.seeker = 1;
+    gh.projectiles.length = 0;
+    gh.fireSalvo(target);
+    const bolt = gh.projectiles.find((q) => q.seeker);
+    assert(bolt && Math.abs(bolt.dmg - plain * 0.5) < 0.01, `CC: the homing bolt is HALF a shot's damage (${bolt ? bolt.dmg.toFixed(1) : 'n/a'} vs plain ${plain.toFixed(1)})`);
+    gh.apexChosen.seeker = 'hunter';
+    gh.projectiles.length = 0;
+    gh.fireSalvo(target);
+    const hbolt = gh.projectiles.find((q) => q.seeker);
+    assert(hbolt && Math.abs(hbolt.dmg - plain) < 0.01, `CC: the Hunter apex restores the bolt to FULL (${hbolt ? hbolt.dmg.toFixed(1) : 'n/a'} = the plain bolt)`);
+  }
+  // 2) The phase read moves OFF the screen (device: the flash + glitch
+  //    voice read as player damage): neither the 75/50/25 weight beat nor
+  //    the phase shift flashes the screen; the shift fires the body pulse
+  //    (render-side) that replaces them.
+  {
+    const { g: gp } = makeGame();
+    gp.start();
+    const pp = gp.player;
+    pp.maxHp = 1e6; pp.hp = 1e6; pp.xpNext = 1e9;
+    const wp = makeEnemy('warden', pp.x + 100, pp.y, 1);
+    wp.maxHp = 1e9; wp.hp = 1e9; wp.state = 'chase'; wp.stateT = 5;
+    wp.baseDmg = wp.dmg; wp.baseSpeed = wp.speed; wp.phase = 0; wp.phaseFrac = 1;
+    wp.phaseThs = [0.5]; // a 2-phase fight (d6-8)
+    gp.enemies.push(wp);
+    gp.flashA = 0;
+    gp.damageEnemy(wp, 0.26 * wp.maxHp); // 100% → 74%: crosses the 75% weight beat only
+    assert(gp.flashA === 0, `CC: the 75% weight beat flashes NO screen (flashA ${gp.flashA})`);
+    gp.flashA = 0;
+    gp.damageEnemy(wp, 0.26 * wp.maxHp); // 74% → 48%: crosses the 50% phase threshold
+    assert(wp.phase === 1 && wp.phasePulse > 0, `CC: the shift fires the body pulse (phase ${wp.phase}, pulse ${wp.phasePulse.toFixed(2)})`);
+    assert(gp.flashA === 0, `CC: the phase shift flashes NO screen (flashA ${gp.flashA})`);
+  }
+  // 3) THE BREAKDOWN (FE act on b59.116): past the enrage mark the Warden
+  //    takes growing damage — the dragging fight converges, capped.
+  {
+    const { g: gb } = makeGame();
+    gb.start();
+    const pb = gb.player;
+    pb.maxHp = 1e6; pb.hp = 1e6; pb.xpNext = 1e9;
+    gb.glow = 0; gb.overdrive = false; // hermetic: the ×1.2 OVERDRIVE line must not ride the pin
+    const wb = makeEnemy('warden', pb.x + 100, pb.y, 1);
+    wb.maxHp = 1e9; wb.hp = 1e9; wb.state = 'chase'; wb.stateT = 5;
+    wb.baseDmg = wb.dmg; wb.baseSpeed = wb.speed; wb.phase = 0;
+    gb.enemies.push(wb);
+    wb.enraged = true; wb.enrageMul = CFG.warden.enrage.dmgMul;
+    wb.fightT = CFG.warden.enrage.at + 20;
+    const hp0 = wb.hp;
+    gb.damageEnemy(wb, 100);
+    const want1 = 100 * (1 + CFG.warden.enrage.breakPer10 * 2); // 20s over → +30%
+    assert(Math.abs((hp0 - wb.hp) - want1) < 0.01, `CC: the breakdown — 20s over the mark the Warden takes +${CFG.warden.enrage.breakPer10 * 200}% (${(hp0 - wb.hp).toFixed(1)} vs ${want1})`);
+    wb.fightT = CFG.warden.enrage.at + 200;
+    const hp1 = wb.hp;
+    gb.damageEnemy(wb, 100);
+    const want2 = 100 * CFG.warden.enrage.breakCap; // the cap
+    assert(Math.abs((hp1 - wb.hp) - want2) < 0.01, `CC: the breakdown caps at ×${CFG.warden.enrage.breakCap} (${(hp1 - wb.hp).toFixed(1)} vs ${want2})`);
+  }
+  console.log('CC b59.117 folds | homing bolt half (Hunter full), the phase read off-screen (no screen flash, body pulse), the enrage breakdown converges — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

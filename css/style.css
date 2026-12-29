@@ -155,8 +155,15 @@ html, body {
   z-index: 12;
 }
 .bosslabel { font-size: max(8px, calc(10px * var(--us, 1))); letter-spacing: 0.4em; color: #ff8a8a; }
-.bosstrack { width: 100%; height: max(5px, calc(10px * var(--us, 1))); background: rgba(0,0,0,0.6); border: 1px solid rgba(255,82,82,0.5); border-radius: 5px; overflow: hidden; }
+.bosstrack { width: 100%; height: max(5px, calc(10px * var(--us, 1))); background: rgba(0,0,0,0.6); border: 1px solid rgba(255,82,82,0.5); border-radius: 5px; overflow: hidden; position: relative; }
 .bossfill { height: 100%; width: 100%; background: #ff5252; box-shadow: 0 0 12px rgba(255,82,82,0.7); }
+/* b59.117 (device): the phase ticks — the standing "which phase" read
+   (the shift's screen flash + glitch voice read as player damage and are
+   gone). One white tick per threshold; it lights as the bar drains past
+   it. White, not red: the hazard channel stays the attack tells. */
+.bossticks { position: absolute; inset: 0; pointer-events: none; }
+.bosstick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255,255,255,0.30); }
+.bosstick.lit { background: #ffffff; box-shadow: 0 0 6px rgba(255,255,255,0.9); }
 /* small viewports: the pinned boss bar is on (the Warden is the threat) */
 body.small #bossbar { display: flex; }
 

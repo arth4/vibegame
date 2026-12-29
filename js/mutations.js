@@ -156,12 +156,12 @@ export const MUTATIONS = [
   },
   {
     id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 8, tint: '#dcfbb6', hue: 178,
-    desc: 'Also fire 1 homing bolt per volley (full damage, slower).',
+    desc: 'Also fire 1 homing bolt per volley (half damage, slower).',
     up: '+1 homing bolt per volley.',
     apply: (g) => { g.player.stats.seeker += 1; },
     apex: [
       { id: 'swarm', name: 'Swarm', desc: '+3 homing bolts per volley.', apply: (g) => { g.player.stats.seeker += 3; } },
-      { id: 'hunter', name: 'Hunter', desc: 'Homing bolts deal double damage.', apply: () => {} },
+      { id: 'hunter', name: 'Hunter', desc: 'Homing bolts hit as hard as your gun (full damage).', apply: () => {} },
       { id: 'lockon', name: 'Lock On', desc: 'Homing bolts acquire targets at double range.', apply: () => {} },
     ],
   },

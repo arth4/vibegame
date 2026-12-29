@@ -201,7 +201,13 @@ skill still matters (kiting, saving the dash, baiting packs).
    stamped on its shockwave) and the inter-verb rest ×0.7. The cue is the
    body going WHITE-HOT (pixel-first, per the b59.115 rule); the rising
    growl embellishes. The ticking clock that keeps a tanky bar from being
-   an unkillable wall — the pressure beat of a long fight.
+   an unkillable wall — the pressure beat of a long fight. **b59.117 (FE
+   act): the breakdown** — past the mark the Warden also takes growing
+   damage (+15% per 10s over, capped at ×2.5): the enrage's "ticking
+   clock" was mechanically unsupported (meaner, never more killable — a
+   dragging fight had no convergence, a death sentence for a slow build),
+   and the white-hot body now reads as angry AND cracking. Every dragging
+   fight converges; a pure kiter still faces the meaner Warden.
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some
@@ -264,7 +270,14 @@ skill still matters (kiting, saving the dash, baiting packs).
   (×0.85 / ×0.72 / ×0.58), its damage and speed step up off the fight's
   BASE — never off a shifted stat (+12 / +25 / +40% damage, +5 / +8 /
   +12% speed) — and it takes a visible breath (~0.9 s at half speed):
-  the pressure/release hinge of the fight. Phase 0 is byte-identical to
+  the pressure/release hinge of the fight. b59.117 (device: "the screen
+  flash + sound on phase change feels like being damaged"): the shift's
+  screen flash and glitch voice are GONE (a full red tint reads as player
+  damage; red is the hazard/low-HP channel) — the shift now reads as the
+  Warden's own body flaring WHITE-HOT for a beat (the phase pulse, the
+  phase-heat language) and a white tick on the boss bar lighting as the
+  bar drains past the threshold; the 75/50/25 weight beat keeps its
+  freeze + shake but loses its flash. Phase 0 is byte-identical to
   the pre-R59.19 Warden, so early gates stay learnable; a late Warden is
   longer (more thresholds to read) and more powerful (its final phase
   hits +40% and hunts 42% faster) — and (b59.84) the BASE VERBS SCALE: the summon's call converts (motes → spitters → husks as the Warden breaks) and the radial burst becomes a volley of up to four rotating rings, each reaching further (the dial = WHEN, the weight = HOW OFTEN, this = HOW HARD). Theme verb accents (`tune.verbs`) are
@@ -450,7 +463,9 @@ skill still matters (kiting, saving the dash, baiting packs).
    (solid-classical — THE HERO, a spear-bearing figure in gold+marble /
    shadow harpies / THE GORGON), **pantry** (solid-domestic — THE ANT at a
    picnic / crumb swarm / THE SPOON). b44: **numbers** (typographic — Σ /
-   drifting digits / THE OROBOROS ∞), **desert** (solid-arid — THE LIZARD /
+   drifting digits / THE OROBOROS ∞; b59.117: the OROBOROS draws ×2 —
+   the player's "twice as big" call, the b59.49 scorpion precedent:
+   draw-only, hitbox and the fight stand), **desert** (solid-arid — THE LIZARD /
    peppergrass beetles / THE SCORPION), **microbe** (solid-petri — THE
    CILLIATE / bacteria rods / THE PHAGE), **space** (celestial-glow — THE
    MOON / the asteroid belt / THE RED GIANT; distinct from starlight's

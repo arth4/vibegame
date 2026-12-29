@@ -336,6 +336,17 @@ function updateWarden(e, game, dt, ang) {
     e.dmg *= e.enrageMul;
     game.audio.play('enrage');
   }
+  // b59.117: the phase pulse — the shift's body-local white-hot beat
+  // (0.6s). Replaces the retired screen flash + glitch voice (the device
+  // read them as player damage). FE b59.117: the threshold hit lands
+  // hitFlash=1 on the SAME frame — two white flares cresting together read
+  // as "I took a hit", not "it shifted". The 0.2s delay holds the pulse
+  // through the hit-flash fade so the flare crests during the Warden's
+  // visible breath (the inhale), not the impact.
+  if (e.phasePulse > 0) {
+    if (e.phasePulseDelay > 0) e.phasePulseDelay = Math.max(0, e.phasePulseDelay - dt);
+    else e.phasePulse = Math.max(0, e.phasePulse - dt / 0.6);
+  }
   // b59.84: the radial's PENDING RINGS — the Warden keeps chasing while the
   // volley runs, and each ring fires from WHEREVER IT IS when it comes due
   // (a standing boss would be a sitting duck). Rotated half a shot-gap from

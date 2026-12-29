@@ -913,7 +913,16 @@ export const CFG = {
     // clock that keeps a tanky bar from being an unkillable wall — the
     // pressure/release beat the FE wants instead of "a new HP bar". A d1
     // fight (5k hp) never reaches it; the trigger is self-limiting.
-    enrage: { at: 80, dmgMul: 1.5, restMul: 0.7 },
+    enrage: { at: 80, dmgMul: 1.5, restMul: 0.7, breakPer10: 0.15, breakCap: 2.5 },
+    // b59.117 (FE act on b59.116): THE BREAKDOWN — the enrage's "ticking
+    // clock" claim was mechanically unsupported: it made the Warden MEANER
+    // but never more KILLABLE, so a dragging fight was a longer, meaner
+    // fight with no convergence (a death sentence, not a fail-safe). Past
+    // the mark the Warden now takes growing damage — breakPer10 per 10s
+    // over the mark, capped at breakCap — "it's breaking down, not just
+    // getting angrier." Every dragging fight converges; a pure kiter still
+    // faces the meaner Warden (the 80s clock keeps its anti-kite job), and
+    // the white-hot body reads as angry AND cracking.
     // b59.36 (player, device: "wardens don't feel like a threat — very easy
     // to dodge"): the read window tightens and the arrival is faster. The
     // fairness contract holds — the tell is still visible from frame one and

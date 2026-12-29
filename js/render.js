@@ -1252,13 +1252,19 @@ function makeTiles() {
     // CANDYLAND — sprinkles (THE fingerprint): 26 thin rounded capsules
     // ("jimmies") in FIVE pastels — the colour variety is what reads as
     // candy, not bone (all-cream probed as bone/lichen). Each: flat pastel
-    // body + same-hue dark 1px edge + a tiny white shine. Kept inside a
-    // margin — seamless by construction. b59.28 (AC): 34 → 26 — the field
-    // was dense enough the small enemies nearly sank in it; the gummy +
-    // candyArrow still read as candy, the actors get to breathe.
+    // body + same-hue dark 1px edge + a tiny white shine. b59.28 (AC):
+    // 34 → 26 — the field was dense enough the small enemies nearly sank
+    // in it; the gummy + candyArrow still read as candy, the actors get to
+    // breathe. b59.117 (device: "seam lines on the edges of the tiles
+    // creating grid lines"): the old margin-contained bake left an EMPTY
+    // 10px frame at every tile edge — tiled at 420px that empty frame IS
+    // the grid. Now FULL-BLEED placement with torus-wrapped evaluation
+    // (each jimmy evaluated at its 9 wrapped offsets, the starField
+    // recipe): a jimmy that crosses an edge continues on the other side,
+    // no empty band, seam-exact by construction.
     sprinkles: () => {
       const S = 256, rng = mulberry32(13);
-      const N = 26, margin = 10;
+      const N = 26;
       const pastels = [
         [1.0, 0.96, 0.85],  // cream
         [0.72, 1.0, 0.87],  // mint
@@ -1270,7 +1276,7 @@ function makeTiles() {
       for (let i = 0; i < N; i++) {
         const body = pastels[(rng() * pastels.length) | 0];
         sp.push({
-          x: margin + rng() * (S - 2 * margin), y: margin + rng() * (S - 2 * margin),
+          x: rng() * S, y: rng() * S, // full-bleed — the wrap below keeps the seam exact
           ang: rng() * Math.PI, len: 8 + rng() * 6, w: 2.7 + rng() * 1.1,
           body, edge: [body[0] * 0.55, body[1] * 0.38, body[2] * 0.5],
         });
@@ -1278,17 +1284,29 @@ function makeTiles() {
       return objTile(S, (u, v, x, y) => {
         let R = 0, G = 0, B = 0, A = 0;
         for (const s of sp) {
-          const dx0 = x - s.x, dy0 = y - s.y;
+          // b59.117 (QA P2-1): the rotation is the same for every wrapped
+          // copy — hoist it out of the offset loop (9× fewer cos/sin, no
+          // visual delta). The bbox precheck skips the 8 offsets that can't
+          // reach the pixel (max capsule reach ~9.3px < 12): the 9-offset
+          // torus bake lands back in the old margin-bake's cost class, so
+          // the candy world's first frame doesn't pay 31M extra hypots.
           const c = Math.cos(-s.ang), sn = Math.sin(-s.ang);
-          const lx = dx0 * c - dy0 * sn, ly = dx0 * sn + dy0 * c;
-          const hx = Math.abs(lx) - s.len / 2, hy = Math.abs(ly) - s.w / 2;
-          const d = Math.hypot(Math.max(hx, 0), Math.max(hy, 0)) + Math.min(Math.max(hx, hy), 0);
-          let col = null, al = 0;
-          if (d < s.w - 0.7) { col = s.body; al = 1; }             // flat pastel body
-          else if (d < s.w + 0.35) { col = s.edge; al = 0.85; }    // dark edge
-          const sdx = lx + s.len * 0.24, sdy = ly;                 // shine dot
-          if (Math.hypot(sdx, sdy) < 0.9) { col = [1, 1, 1]; al = 0.9; }
-          if (col) { R = Math.max(R, col[0]); G = Math.max(G, col[1]); B = Math.max(B, col[2]); A = Math.max(A, al); }
+          // 9 wrapped offsets: a capsule near an edge is also the capsule
+          // near the opposite edge (torus-exact — no clipped body, no
+          // empty margin band at the seam).
+          for (let kx = -1; kx <= 1; kx++) for (let ky = -1; ky <= 1; ky++) {
+            const dx0 = x - s.x + kx * S, dy0 = y - s.y + ky * S;
+            if (dx0 * dx0 + dy0 * dy0 > 144) continue; // 12² — 8 of 9 offsets miss
+            const lx = dx0 * c - dy0 * sn, ly = dx0 * sn + dy0 * c;
+            const hx = Math.abs(lx) - s.len / 2, hy = Math.abs(ly) - s.w / 2;
+            const d = Math.hypot(Math.max(hx, 0), Math.max(hy, 0)) + Math.min(Math.max(hx, hy), 0);
+            let col = null, al = 0;
+            if (d < s.w - 0.7) { col = s.body; al = 1; }             // flat pastel body
+            else if (d < s.w + 0.35) { col = s.edge; al = 0.85; }    // dark edge
+            const sdx = lx + s.len * 0.24, sdy = ly;                 // shine dot
+            if (Math.hypot(sdx, sdy) < 0.9) { col = [1, 1, 1]; al = 0.9; }
+            if (col) { R = Math.max(R, col[0]); G = Math.max(G, col[1]); B = Math.max(B, col[2]); A = Math.max(A, al); }
+          }
         }
         return [R, G, B, A];
       });
@@ -5330,6 +5348,14 @@ export class Renderer {
     // thunderbird's slate wings stay slate, their RED parts burn.
     const heat = e.kind === 'warden' && e.phase >= 2 ? (e.phase >= 3 ? 0.8 : 0.32) : 0; // 0.8: FE re-check — 0.65 read as "pink bird", the desperate tier must be the hottest thing in the run
     if (heat > 0) color = mixHex(color, '#ffffff', heat);
+    // b59.117 (device): THE PHASE PULSE — the shift's moment. The screen
+    // flash + glitch voice read as player damage, so the cue moved onto the
+    // body: a 0.6s white-hot flare as the Warden inhales its new phase.
+    // Local to the body (works on every background), off the hazard
+    // channel (never collides with the red attack tells), and it stacks
+    // with the standing phase-heat steps above — the shift is a visible
+    // INHALE into a hotter colour that then holds.
+    if (e.kind === 'warden' && e.phasePulse > 0) color = mixHex(color, '#ffffff', 0.45 * e.phasePulse);
     // b59.28 (FE act): the overclocked Core runs WHITE-HOT while the frenzy
     // lives — and in the still windup that arms it (the body is the tempo's
     // tell, not just the clock). The burnout vents the opposite: a dimmed,
@@ -7622,7 +7648,13 @@ export class Renderer {
       // chalk's worn heart.
       // b44 FE fold #2: Warden scale — reach 1.17r → 1.6r (a boss, not a
       // big pickup).
-      ctx.save(); ctx.translate(x, y); ctx.rotate(ang * 0.3 + Math.sin(t * 0.7) * 0.15);
+      // b59.117 (player: "maybe blackboard warden twice as big"): draw-only
+      // ×2 — the exact b59.49 scorpion precedent (the identical call, the
+      // R59.15 thunderbird ruling: a boss's place in the world is a draw
+      // call, not a balance change — hitbox untouched, the fight stands).
+      // The lemniscate's chalk strokes thicken with it (a bigger chalk
+      // stroke, on-board).
+      ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); ctx.rotate(ang * 0.3 + Math.sin(t * 0.7) * 0.15);
       const p = 1 + 0.05 * Math.sin(t * 1.4);
       // b44 rep pass: v1's loops overlapped — a VENN DIAGRAM. b45 AC fold:
       // two TANGENT circles still read as Venn (the loops never pinch). Now

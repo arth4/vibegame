@@ -49,7 +49,7 @@ export const MUSIC_THEMES = {
   frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620, walk: [-1, -1, 1, -2], pluckDur: 1.3, echo: 0.6 }, // D2 dorian: cold rings, wide echo
   abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1], pluckDur: 1.2, echo: 0.5, oct: 4 }, // E1 phrygian: the melody crawls deep — b59.72: at ×2 it sat IN the bass's band (masked); b59.73 (player: "adjust all levels where the pluck is too low, and create a new rule"): at ×3 its SINE base was 123.6 Hz — under the phone floor (150 Hz for sines: a pure wave has no harmonics to carry it). ×4 (164.8 Hz) is now the lowest base any world may hold — the b59.73 phone-pluck-floor rule, pinned in smoke Case P
   inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360, walk: [-1, 1, -2, 1], pluckDur: 0.5, echo: 0.3 }, // the drip — short, dry
-  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2], pluckDur: 0.8, echo: 0.4, oct: 4 }, // E2 major penta: bouncy toy square, up high
+  candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2], pluckDur: 0.8, echo: 0.4, oct: 4, pluckVol: 0.7 }, // E2 major penta: bouncy toy square, up high — b59.117 (device: "bring down pluck instrument volume to 70%"): the SQUARE is the brighest pluck in the set (no low fundamental to soften it) at a high bright — the candy floor presses; 0.7 brings it under the other toy timbres
   starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640, swing: 0.15, walk: [2, 1, 2, -1], pluckDur: 1.0, echo: 0.7, oct: 4 }, // G2 lydian: floating up, far echo
   circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'square',   bpm: 88, bright: 760, walk: [1, -1, 1, 2], pluckDur: 0.55, echo: 0 }, // A2 + flat6: wired, chromatic, crisp — no cavern
   ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520, walk: [-1, 1, -1, 2], pluckDur: 1.3, echo: 0.6, oct: 3 }, // B1 dorian: the slow swell, down deep — b59.72 (device: "in the shark theme I don't hear the pluck"): at ×2 the melody (123–224 Hz) was the SAME band as the bass pluck (root×2, ~6× its gain) — masked; at ×3 (185–337 Hz) it sits a fifth above the bass, the way every healthy world does
@@ -1514,12 +1514,15 @@ export class GameAudio {
         // same level" — the staccato (Warden drive) IS the accepted level;
         // the long pluck comes down to meet it: 0.103 → 0.069 (both plucks
         // one level now), echo scales with its source (0.024 → 0.016).
-        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: 0.069, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
+        // th.pluckVol: a per-world pluck-level override (b59.117 candy 0.7 —
+        // the device call; defaults 1, the R59.13 one-pluck-level baseline).
+        const pv = th.pluckVol != null ? th.pluckVol : 1;
+        this._tone({ t: t + swing, type: th.pluck, f0: f, dur: stacc ? 0.22 : (th.pluckDur || 0.9) * dMul, gain: 0.069 * pv, attack: 0.004, filterFreq: Math.round(th.bright * 4), filterQ: 0.5 }, this._musicGain);
         // the cavern echo: per-world probability (th.echo) — circuit and
         // mecha are dry rooms, crystal and space ring far.
         const echoP = th.echo != null ? th.echo : 0.5;
         if (!stacc && Math.random() < echoP)
-          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.016, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (scales with the pluck: R59.9 ×0.7, R59.11 ×0.7, R59.13 ×0.67)
+          this._tone({ t: t + swing + 0.3, type: th.pluck, f0: f, dur: 0.5, gain: 0.016 * pv, attack: 0.01, filterFreq: 1800, filterQ: 0.5 }, this._musicGain); // cavern echo (scales with the pluck: R59.9 ×0.7, R59.11 ×0.7, R59.13 ×0.67, b59.117 pluckVol)
       }
     } catch (e) {}
     this._stepIdx = (idx + 1) % 16;

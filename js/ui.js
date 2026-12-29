@@ -9,7 +9,7 @@ import { cardFlavor, placeName } from './flavor.js';
 
 export function createUI(root, game) {
   root.innerHTML = `
-  <div id="bossbar" class="hidden"><div class="bosslabel">WARDEN</div><div class="bosstrack"><div class="bossfill"></div></div></div>
+  <div id="bossbar" class="hidden"><div class="bosslabel">WARDEN</div><div class="bosstrack"><div class="bossfill"></div><div class="bossticks"></div></div></div>
   <div id="hud" class="hidden">
     <div class="hud-left">
       <!-- b59.33 Simulacrum (PLAYER CALL): the bar splits in TWO — the left
@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.116</div>
+      <div class="build-tag">b59.117</div>
     </div>
   </div>
 
@@ -200,7 +200,7 @@ export function createUI(root, game) {
     time: q('.time'), score: q('.score'),
     best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
     dashbtn: q('#dashbtn'),
-    bossbar: q('#bossbar'), bossfill: q('.bossfill'),
+    bossbar: q('#bossbar'), bossfill: q('.bossfill'), bossticks: q('.bossticks'),
     pauseBtn: q('#pause-btn'),
     title: q('#title'), titleBest: q('.tb'),
     glowfill: q('.glowfill'), glowtext: q('.glowtext'), odtag: q('.odtag'),
@@ -366,7 +366,22 @@ export function createUI(root, game) {
     const w = game.enemies.find((e) => e.boss && !e.dead);
     const showBoss = !!w && (game.mode === 'playing' || game.mode === 'levelup' || game.mode === 'paused');
     el.bossbar.classList.toggle('hidden', !showBoss);
-    if (showBoss) el.bossfill.style.width = (Math.max(0, w.hp / w.maxHp) * 100) + '%';
+    if (showBoss) {
+      el.bossfill.style.width = (Math.max(0, w.hp / w.maxHp) * 100) + '%';
+      // b59.117 (device): THE PHASE TICKS — the standing "which phase"
+      // state. The shift's screen flash + glitch voice read as player
+      // damage, so the phase read moved off-screen: one white tick per
+      // threshold on the boss bar, lit as the bar drains past it. Works
+      // on every background (it's the bar, not the world), off the
+      // hazard channel (white, not red). 1-phase Wardens have no ticks.
+      const ths = w.phaseThs || [];
+      if (el.bossticks.dataset.pc !== String(ths.length)) {
+        el.bossticks.dataset.pc = String(ths.length);
+        el.bossticks.innerHTML = ths.map((th) => '<i class="bosstick" style="left:' + (th * 100) + '%"></i>').join('');
+      }
+      const ticks = el.bossticks.children;
+      for (let i = 0; i < ticks.length; i++) ticks[i].classList.toggle('lit', w.phase > i);
+    }
   }
 
   let dashPrevReady = true; // b59.35: the ready-pulse fires on the crossing, not every frame
