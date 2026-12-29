@@ -3020,7 +3020,24 @@ export class Renderer {
         const sporeBody = mixHex(pc, '#000000', 0.06);
         const sporeEdge = mixHex(pc, '#000000', 0.72); // AC r2 polish: rim a touch darker — sell "heavy mass", not "pale pearl", in the static frame
         const sporeHi = mixHex(pc, '#ffffff', 0.4);
-        const sr = r * 1.4 * S;
+        // b59.67 (device: "I don't need to know the target, I just need to
+        // SEE the projectile"): the body grows r*1.4 → r*2.1 (a ~6px dot at
+        // phone scale crawling at ~70px/s was a smudge — the HITBOX stays
+        // 11, so you now see it well before it can touch you), and a matte
+        // wet smear carries the last 0.16s of its path behind it — the
+        // crawl from the heron to your last spot is trackable. No target
+        // marker (player-rejected the lock ring): the spore itself is the
+        // read, in the heron's own pale (the bird's identity).
+        const sr = r * 2.1 * S;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = withAlpha(sporeEdge, 0.4);
+        ctx.lineWidth = Math.max(1.5, sr * 0.8);
+        ctx.beginPath();
+        ctx.moveTo(sx(p.x - p.vx * 0.16), sy(p.y - p.vy * 0.16));
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.restore();
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = 'rgba(16,20,16,0.32)';
         ctx.beginPath(); ctx.ellipse(x, y + sr * 0.6, sr * 1.05, sr * 0.5, 0, 0, TAU); ctx.fill();
@@ -5169,9 +5186,6 @@ export class Renderer {
     let ph = 1; // overall alpha for the Warden body (1 = solid)
     if (e.kind === 'warden') {
       tele = e.state === 'telegraph' ? 1 : e.state === 'charge' ? 0.5 : 0;
-      // A3 phase: untargetable ghost — a void flicker (it drifts, so it reads
-      // as evading, not a frozen bug). Stays RED: the hue table is reserved.
-      if (e.state === 'phase') ph = 0.25 + 0.15 * Math.sin(this.bgTime * 20);
       // b59.38 (abyss): THE CLOAK — the Deep One VANISHES: the body fades
       // out over the vanish (gone by the end, then it reappears elsewhere).
       if (e.state === 'cloak') {
@@ -5906,37 +5920,22 @@ export class Renderer {
         ctx.moveTo(ax, ay - cr); ctx.lineTo(ax, ay + cr);
         ctx.stroke();
       }
-      if (e.state === 'ballLoop' || e.state === 'ballClose' || e.state === 'ballPack') {
-        // THE BALL CLOSES (b59.46 device fold) — the LOCKED SPOT. The
-        // tell was "the shark's loop, no marker" (b59.26) and it failed on
-        // device: "no telegraph, it just spun around me — stand still?".
-        // The dashed ring is drawn at the FINAL close radius on where the
-        // player WAS when the loop began (universal hazard red — the spot
-        // that gets squashed): swim OUT of it. During the close, the
-        // sardine band is drawn as a circle at its current radius — the
-        // shrinking ring is the clock, the bodies are the spectacle.
+      if (e.state === 'ballStand' || e.state === 'ballSwim') {
+        // THE SHARK CIRCLES (b59.67 device redesign) — the LARGE red
+        // ring at the lap radius, around the locked centre. It fades in
+        // across the stand (the tell) and holds through the swim — the
+        // shark laps ON this line, so the ring is where the body bites.
+        // The middle (inside) and outside are both clean: stand in the
+        // middle, or swim out past the ring.
         const bb = CFG.warden.acts.ball;
         const bx2 = sx(e.ballX), by2 = sy(e.ballY);
-        const lu = e.state === 'ballLoop' ? 1 - Math.max(0, e.stateT) / bb.loop : 1; // fades in across the loop
-        const da = (0.3 + 0.5 * Math.min(1, lu)) * ph;
+        const lu = e.state === 'ballStand' ? 1 - Math.max(0, e.stateT) / bb.stand : 1; // fades in across the stand
+        const da = (0.35 + 0.45 * Math.min(1, lu)) * ph;
         ctx.strokeStyle = withAlpha('#ff5252', da);
-        ctx.lineWidth = Math.max(1.5, (2 + 2 * Math.min(1, lu)) * S);
+        ctx.lineWidth = Math.max(1.5, (2.5 + 2 * Math.min(1, lu)) * S);
         ctx.setLineDash([Math.max(4, 7 * S), Math.max(3, 5 * S)]);
-        ctx.beginPath(); ctx.arc(bx2, by2, bb.r1 * S, 0, TAU); ctx.stroke();
+        ctx.beginPath(); ctx.arc(bx2, by2, bb.ringR * S, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
-        const cc = (4 + 3 * Math.min(1, lu)) * S;
-        ctx.strokeStyle = withAlpha('#ff8080', da);
-        ctx.lineWidth = Math.max(1.5, 2 * S);
-        ctx.beginPath();
-        ctx.moveTo(bx2 - cc, by2); ctx.lineTo(bx2 + cc, by2);
-        ctx.moveTo(bx2, by2 - cc); ctx.lineTo(bx2, by2 + cc);
-        ctx.stroke();
-        if (e.state === 'ballClose') {
-          // the ring itself (a sardine-teal circle: the school's own colour)
-          ctx.strokeStyle = withAlpha('#b8ecf5', 0.4 * ph);
-          ctx.lineWidth = Math.max(1, 2 * S);
-          ctx.beginPath(); ctx.arc(bx2, by2, e.ballR * S, 0, TAU); ctx.stroke();
-        }
       }
       if (e.bubble) {
         // THE COOKING — the inflating bubble (the grow is the clock):
@@ -7632,6 +7631,22 @@ export class Renderer {
       strokePoly(ctx, body, Math.max(1, 2.8 * S), edgeC);
       // the photosphere limb — continuous, hugging the disc (additive)
       strokeArc(ctx, x, y, R * 0.98, 0, TAU, Math.max(1.5, 2.5 * S), '#ffb060', 0.55, true);
+      // b59.67 (device: "add some suction indicators like a ripple
+      // inwards"): while the well is live, INWARD ripples — rings born at
+      // the well's true radius, pulled into the star, fading as they go.
+      // The room leans IN; this is what you watch. Starlight-blue, not
+      // hazard red: the well never damages — the red star is the hazard
+      // (drifting INTO it is the read).
+      if (well > 0) {
+        const WR = CFG.warden.acts.well.radius * S;
+        for (let i = 0; i < 4; i++) {
+          const frac = (t * 0.8 + i * 0.25) % 1; // a 1.25s inward trip, staggered
+          const rr = WR * (1 - frac);
+          if (rr < R) continue; // once past the limb the star owns the frame
+          const a = Math.sin(frac * Math.PI) * 0.5 * well; // born at the edge, gone at the star
+          strokeArc(ctx, x, y, rr, 0, TAU, Math.max(1.5, 2.5 * S), '#8fa8ff', a, true);
+        }
+      }
     } else if (obj === 'thunderbird') { // THE THUNDERBIRD - a wide angular storm bird
       // b45 (AC directive 5: a real object body): the WARDEN is the
       // lightning's maker — two broad pointed wings, a hazard-red diamond

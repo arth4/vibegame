@@ -1210,9 +1210,19 @@ export class GameAudio {
         // 0.38/0.18 → 0.76/0.36. b59.43 (device): "increase percussion
         // volume in general" — another ×1.33: 1.0/0.48 (the master
         // compressor is the ceiling, not a reason to stay small).
-        this._tone({ t, type: 'sine', f0: th.root * 0.5 * wr, f1: th.root * 0.32 * wr, dur: 0.3, gain: strong ? 1.0 : 0.48, attack: 0.004 }, this._musicGain);
+        // b59.67 (device: "I can hear the snare and hi-hats but still
+        // can't hear the kick drum at all"): the thump was a pure sine at
+        // root/2 (18–65 Hz across the themes) — entirely under a phone
+        // speaker's floor: the same diagnosed failure as the air triad
+        // ("37–260 Hz, mostly below a phone speaker's range"). The body
+        // moves UP AN OCTAVE (root: 37–131 Hz — the weight returns on
+        // real speakers, the top themes now thump on the phone), and a
+        // beater CLICK in the 2.5 kHz band the snare/hi-hat already own
+        // makes the attack land where the device is loud.
+        this._tone({ t, type: 'sine', f0: th.root * wr, f1: th.root * 0.64 * wr, dur: 0.3, gain: strong ? 1.0 : 0.48, attack: 0.004 }, this._musicGain);
+        this._noiseHit({ t, dur: 0.03, gain: strong ? 0.15 : 0.07, type: 'bandpass', f0: 2500, q: 1.2 }, this._musicGain); // the beater click — the kick's "tack" (the band the device hears)
         if (this._boss && strong)
-          this._tone({ t, type: 'sine', f0: th.root * 0.25 * wr, f1: th.root * 0.17 * wr, dur: 0.24, gain: 0.42, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2; b59.43 ×1.31: 0.32 → 0.42)
+          this._tone({ t, type: 'sine', f0: th.root * 0.5 * wr, f1: th.root * 0.32 * wr, dur: 0.24, gain: 0.42, attack: 0.003 }, this._musicGain); // the sub under the drive (downbeats only — the eighths are busy; R59.9 ×2; b59.43 ×1.31: 0.32 → 0.42) — b59.67: up an octave (root/2), now a true sub an octave under the raised kick
       }
       if (percOn) {
         // The percussive layer. R59.3 (device): "make the warden music

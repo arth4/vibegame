@@ -473,7 +473,7 @@ export const CFG = {
       // is bigger, slower and FEWER (a fish in the open, not a bug in a cave).
       ocean: {
         bg0: '#04141c', bg1: '#0d4250', hue: 195, vign: '#01080b',
-        tune: { spawn: 0.7, scale: 1.45, verbs: { summon: 1.6 }, acts: { 1: { verb: 'ball' } } },   // R43: fewer, bigger, slower; R58.8: the leviathan CALLS THE SHOAL; R59.21 (N.2 perceived floor): 1.40 → 1.45 — the sardines fatten (the fish player trims to pay for it); b59.26 (FE act): THE BALL CLOSES from phase 1 — everything about it is VISIBLE (fish, a ring, a wall on a clock you can watch), so it earns the early door the well had to take at phase 2
+        tune: { spawn: 0.7, scale: 1.45, verbs: { summon: 1.6 }, acts: { 1: { verb: 'ball' } } },   // R43: fewer, bigger, slower; R58.8: the leviathan CALLS THE SHOAL; R59.21 (N.2 perceived floor): 1.40 → 1.45 — the sardines fatten (the fish player trims to pay for it); b59.26 (FE act): THE BALL CLOSES from phase 1; b59.67 (device): redesigned as THE SHARK CIRCLES — the stand-still + large ring tell makes the whole move VISIBLE (a predator that stops, a ring that says where it will be, a lap you can watch), so it earns the early door the well had to take at phase 2
         ground: [
           // 0.16 → 0.20 (R43 FE fold #5): ocean-plain was the murkiest empty
           // world — the shafts carry "open water," so a touch more contrast.
@@ -656,7 +656,7 @@ export const CFG = {
       // cave swarm (the red giant included).
       space: {
         bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
-        tune: { spawn: 0.8, scale: 1.3, verbs: { phase: 1.3 }, acts: { 2: { verb: 'well' } } },   // R44: roomier belt; R58.8: adrift — the giant DRIFTS (A3 phase accent); b59.25 (FE act): THE STAR FALLS from phase 2 — an invisible force is the hardest read in the batch, so it's earned
+        tune: { spawn: 0.8, scale: 1.3, acts: { 1: { verb: 'well' } } },   // R44: roomier belt; b59.25 (FE act): THE STAR FALLS — b59.67 (player): the A3 phase accent is RETIRED (player: "remove that, it's not good") and the well drops to phase 1 — at d6-8 (two phases) it is the fight's heartbeat, and its 9s cooldown makes it the signature the highest-cooldown rule protects
         ground: [
           { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 1.0, drift: [0, 0], add: true },   // stars + dust (anchor, additive)
           { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 1.0, drift: [0, 0], add: true }, // milky haze (additive)
@@ -873,17 +873,18 @@ export const CFG = {
   },
 
   warden: {
-    hpGrowth: 1.5,       // d5+ continuation factor for wardenHp (director.js): depths 1-4 run the
-                         // explicit table below, depth 5+ continues ×1.5 from the d4 value — the fight can't win
-                         // stays a constant-size event against multiplicative builds (linear
-                         // can’t win that race — measured).
+    hpGrowth: 1.1,       // b59.67 (player: "let's make the 1.5 to 1.1"): d5+ continuation factor for
+                         // wardenHp (director.js): depths 1-4 run the explicit table below, depth 5+
+                         // continues ×1.1 from the d4 value. The old ×1.5 kept the late fight a
+                         // constant-size event against multiplicative builds; the player wants the
+                         // late Wardens to fall as their build outgrows them (d20: 22.3M → 156k).
     // b59.41 (device: "Wardens 2, 3 and 4 die too quickly"): the early
     // fights are FLAT against a multiplicative build - by depth 4 the
     // player's damage has grown ~4x but the Warden's hp only 3.4x, so the
     // gate stops being an event. Depth 1-4 now run an explicit table
     // (d1 unchanged: the FE b59.15 first gate stays the learnable one),
-    // and depth 5+ continues the x1.5 growth from the d4 value - the
-    // whole curve rises, the late game doesn't dip.
+    // and depth 5+ continues the x1.1 growth from the d4 value (b59.67,
+    // was x1.5) - the whole curve rises, the late game doesn't dip.
     hpEarly: [7500, 15000, 24000, 34000],
     // b59.36 (player, device: "wardens don't feel like a threat — very easy
     // to dodge"): the read window tightens and the arrival is faster. The
@@ -901,7 +902,6 @@ export const CFG = {
     // A2 d4-6 / A3 d7+, assigned in spawnWarden) so a repeat Warden is not "the
     // same three moves with a new HP bar" (FE variety directive). Same red silhouette.
     shockwave: { radius: 300, speed: 460, telegraph: 0.55, dmg: 20 }, // A2+: expanding "don't be HERE" ground ring; dmg is BASE, × depthScale.dmg at fire. b59.36 (device): telegraph 0.7 → 0.55, dmg 16 → 20 — the ring gets shorter to read and dearer to ignore
-    phase: { duration: 1.2 }, // A3 only: untargetable drift — evasion, not a freeze (a frozen ghost reads as a bug)
     // R59.19 (player directive: "wardens should feel different at different
     // themes and depth levels (getting harder); different phases depending on
     // health left; late wardens have more phases to pick from and are more
@@ -948,7 +948,7 @@ export const CFG = {
     // fight presses harder without changing any single move's cadence.
     rest: { min: 1.1, max: 1.9 },
     cooldowns: {
-      charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, phase: 3.5,
+      charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, // b59.67: the A3 phase ghost is retired (player: "remove that, it's not good") — its 3.5s cooldown goes with it
       sweep: 6.0, field: 7.0, echo: 5.0,
       // b59.41 (device: the kiting-range complaint) — the room-verbs:
       // seam 6.5 / pursuit 5.5 / heart 7.5. They land on you from anywhere
@@ -975,8 +975,8 @@ export const CFG = {
       strike: { weight: 0.22, windup: 0.8, width: 46, dmgMul: 1.5 }, // storm: the Tempest CALLS THE WEATHER — a channel through your LAST position; cross it in the 0.8s or eat it (dmg rides the Warden's tier)
       statues: { n: 2, scale: 2.2, speedMul: 1 / 3, hpMul: 1.6, dmgMul: 1.2 }, // myth: the temple CONSCRIPTS ITS OWN STATUES — two GIANT slow sentinels (husk 20 → 44: a full size class above the world's own 1.4-scaled husks at 28, a step under the Warden's 56) instead of the mote ring
       scoop: { telegraph: 1.0, speedMul: 0.65, radiusMul: 1.35 }, // pantry: the Spoon SCOOPS — same lunge, longer windup, slower sweep, wider ladle
-      well: { weight: 0.30, swell: 0.9, hold: 2.5, collapse: 0.9, radius: 460, force: 150, moteForce: 160, projForce: 80 }, // space: the red giant THE STAR FALLS (b59.25, FE act) — it doesn't lunge, it COLLAPSES: swell (0.9s tell — the star grows a visible step and red-shifts) → hold (2.5s — the room leans: player drift at the near side = force px/s, half the player's 290, so holding the stick directly away ALWAYS wins) → collapse (0.9s implosion, the snap-back breath). The well never damages — the ROOM does (drift into the star, a charge line, the swarm). Motey witnesses drift at moteForce (their damping caps the terminal lean), stray shots bend at projForce. Dashing puts you outside the current — the counter.
-      ball: { weight: 0.30, loop: 0.9, close: 2.0, pack: 0.9, r0: 460, r1: 110, hitMul: 1.2, fish: 16, loopR: 260 }, // ocean: the Great White THE BALL CLOSES (b59.26, FE act) — a NEW verb no other world owns: a closing boundary MADE OF BODIES (a circle that closes on a spot is the ocean's shape in the fight-variety table). The centre locks ONCE at the tell (where the player was) and never re-centers — a ring that follows is a gotcha. The tell IS the Warden: the shark makes a tight loop (0.9s, no marker, no drawn circle). Then the field's OWN sardines (recycled live motes/darts — still damageable: shooting the wall is a visible wrong answer) orbit the locked centre and the ring swims in r0→r1 over 2.0s — the fish's inward motion IS the clock. Fairness invariant: a player swimming out from the first frame of the tell clears the ring with margin (player 290 outswims the ring's 175 px/s closure, QA-verified). ONE compression hit at the pack (hitMul 1.2 = statues' budget, the family twin's numbers, riding the Warden's tier dmg) to anyone inside r1 — applied by the act, never per-fish contact stacking. The sardines disperse after: the ball is a moment, not a relic. The counter: swim out before it closes — the ball cannot be killed, kited, or parried, only LEFT.
+      well: { weight: 0.30, swell: 0.9, hold: 2.5, collapse: 0.9, radius: 460, force: 200, moteForce: 210, projForce: 110 }, // space: the red giant THE STAR FALLS (b59.25, FE act) — it doesn't lunge, it COLLAPSES: swell (0.9s tell — the star grows a visible step, red-shifts, and PLAYS its voice) → hold (2.5s — the room leans: player drift at the near side = force px/s, 69% of the player's 290 (b59.67, player: "a bit stronger, not enough to completely prevent movement") — standing still now drags, holding the stick directly away still ALWAYS wins) → collapse (0.9s implosion, the snap-back breath). b59.67: INWARD RIPPLES (render) carry the pull — rings born at this radius, pulled into the star. The well never damages — the ROOM does (drift into the star, a charge line, the swarm). Motey witnesses drift at moteForce (their damping caps the terminal lean), stray shots bend at projForce. Dashing puts you outside the current — the counter.
+      ball: { weight: 0.30, stand: 0.9, swim: 1.0, ringR: 260 }, // ocean: the Great White THE SHARK CIRCLES (b59.67, device redesign of THE BALL CLOSES: "I like the swim move, it's just poorly telegraphed... before the move the shark stands still and then a large red ring appears around the point where the player currently is, after some time the shark will do the quick swim following this path (damaging if contacts). Then remove the other part of the attack" + "stay perfectly in the middle and you'll also be ok"). The sardine wall and the 1.2× compression are GONE — the shark's BODY is the whole threat (standard Warden contact on the normal pass: the 0.6s cadence, i-frames, dash exemption). The tell is two beats: the shark STANDS STILL (stand — a predator sizing you up, the telegraph voice) while a LARGE red ring fades in at ringR around the locked centre (render.js — the ring IS the lap line, where the body will be); then the QUICK SWIM (swim — the shark eases onto the ring and takes ~a lap around it). The centre locks ONCE at the tell (where the player was) and never re-centers — a ring that follows is a gotcha. The answers, both clean: stand in the MIDDLE (the lap is ringR out — 260 − 40 warden body − 12 player ≈ 208px of air, config-asserted in Case S) or swim OUT past the ring; the ring's line is where it bites.
       stomp: { weight: 0.30, lift: 0.9, land: 0.9, life: 8, cool: 0.9, band: 46, maxLive: 2, minAngle: 0.6 }, // mecha: the Foundry SLAMS (b59.27, FE act) — the ring is the DELIVERY (the shock verb's look and budget, one-shot, reused untouched), the CRACK is the VERB: a jagged tear in the b59.22 floor at the locked stomp point that STAYS ~2 verb cycles (life), burns on the standard enemy-contact pass (mote's 14, the 0.6s cadence, the game's i-frames — a floor that bites like a body), then cools (cool) and seals — the foundry re-pours its own floor. Fairness invariant: a player who sees the ghost line on the first frame of the windup is fully clear before impact — lift × player speed (0.9 × 290 = 261px) ≥ 4 × band (184), config-asserted in Case S. The stomp point locks at windup START on the player's position (the aim-lock grammar), the ring expands from behind a player who stepped off the line — one movement answers both beats. The Warden re-stomps with two learned rules: a new crack's angle differs from every live crack by ≥ minAngle (no two live cracks run parallel — the floor reads as damage, never a grid), and weight × life math caps maxLive hot cracks (a third stomp seals the oldest early — asserted, not hoped). The Warden is immune to its own crack and crosses it free (it's a floor that bites the player, the fantasy: the floor answers to the Foundry).
       // b59.28 (FE theme-act completion, 13 worlds): the campaign's remaining
       // Warden acts. The same two shapes — a NEW verb (its own state, joins

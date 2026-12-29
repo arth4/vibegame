@@ -121,29 +121,6 @@ export function updateEnemy(e, game, dt) {
   // R48: the lost-sight drift is gone with the dim — every enemy, in every
   // state of the light, chases what it can see, which is you.
 
-  // b59.26 (FE): THE BALL CLOSES — this fish is in the ring: it swims out
-  // to the ring from wherever the shoal turn caught it, then RIDES it in,
-  // orbiting the locked centre. The school holds its formation (knockback
-  // aside, the current owns the fish) — a bait ball is a cohesive thing.
-  // The fish stays a NORMAL damageable enemy: shooting the wall is a
-  // visible wrong answer, and a shot fish simply thins the ring. If the
-  // ring's source is gone (the Warden died mid-ball), the flag is cleared
-  // right here — the fish rejoin the school and the cull resumes.
-  if (e.ball) {
-    const w = game.ballSource;
-    if (!w || w.state === 'ballLoop') { if (e.ball.rs) e.radius = e.ball.rs; e.ball = null; } // the ring is gone: back to the school, back to its own size
-    else {
-      e.ball.a += dt * 0.7 * (e.ball.w || 1); // the slow orbit (fish in a school don't spin) — at its own pace
-      if (e.ball.r == null) e.ball.r = Math.hypot(e.x - w.ballX, e.y - w.ballY); // join from where the fish is
-      const ringR = w.ballR * (0.94 + 0.06 * Math.sin(e.t * 2 + e.seed)); // the organic wobble (a band, not a line)
-      e.ball.r = damp(e.ball.r, ringR, 5, dt); // the swim to the ring, then the ride in as it closes
-      e.x = w.ballX + Math.cos(e.ball.a) * e.ball.r;
-      e.y = w.ballY + Math.sin(e.ball.a) * e.ball.r;
-      e.angle = e.ball.a + Math.PI / 2; // face along the school
-      return;
-    }
-  }
-
   switch (e.kind) {
     case 'mote':
     case 'husk':
@@ -255,7 +232,7 @@ export function wardenVerbPool(game, e, applyCds = true) {
   const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
   const acc = (tw && tw.tune && tw.tune.verbs) || {};
   const W = e.arch >= 3
-    ? { phase: 0.15, charge: 0.25, radial: 0.20, shock: 0.20, summon: 0.20 }
+    ? { charge: 0.25, radial: 0.20, shock: 0.20, summon: 0.20 } // b59.67 (player: "remove that, it's not good"): the A3 phase ghost is GONE — an untouchable boss window read as "nothing hurts it". A3 now runs the A2 pool; its escalation stays the phase spine + the depth scaling
     : e.arch === 2
       ? { charge: 0.30, radial: 0.25, shock: 0.20, summon: 0.25 }
       : { charge: 0.40, radial: 0.30, summon: 0.30 };
@@ -389,12 +366,13 @@ function updateWarden(e, game, dt, ang) {
     // b59.28: the overclocked Core HUNTS at 1.5× while the frenzy lives.
     moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest * (e.frenzyT > 0 ? CFG.warden.acts.overclock.speedMul : 1), dt);
     if (e.stateT <= 0) {
-      // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave; A3
-      // adds phase. R58.8 (FE variety pass: "the moveset is world-invariant
+      // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave
+      // (b59.67: the A3 phase ghost is retired — A3 runs the A2 pool).
+      // R58.8 (FE variety pass: "the moveset is world-invariant
       // — one choreography in 20 bodies"): the base weights are the old
       // chains EXACTLY (A1 charge .40 / radial .30 / summon .30; A2 .30/.25/
-      // .20/.25; A3 phase .15 / charge .25 / radial .20 / shock .20 / summon
-      // .20), but each world's tune.verbs multiplies the verbs its character
+      // .20/.25; A3 the same as A2), but each world's
+      // tune.verbs multiplies the verbs its character
       // owns — the Tempest charges, the Open Water summons the shoal, the
       // Foundry slams, the peppermint spins — then the roll normalizes.
       // Same machine, twenty accents. b59.37: the pool is built in
@@ -462,25 +440,26 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'wellSwell';
           e.stateT = CFG.warden.acts.well.swell;
           e.wellAmt = 0;
+          game.audio.play('shockwaveTelegraph'); // b59.67 (device: the well was the only signature with no voice — the tell is HEARD before it is seen)
         }
         else if (k === 'ball') {
-          // b59.26 (FE act): THE BALL CLOSES — a closing boundary made of
-          // bodies. The centre locks ONCE, at the tell, on where the
-          // player WAS — it never re-centers (a ring that follows is a
-          // gotcha). b59.46 (device fold): the "shark IS the announcement,
-          // no marker" tell failed on device ("no telegraph, it just spun
-          // around me — stand still?") — the locked spot is now DRAWN
-          // (the danger ring at the final close radius, render.js) and the
-          // tell has the standard telegraph voice.
+          // b59.26 (FE act) → b59.67 (device redesign): THE SHARK
+          // CIRCLES. The sardine ball + compression are gone — the
+          // shark's BODY is the whole threat (standard contact on the
+          // normal pass). The tell is two beats: the shark STANDS STILL
+          // (ballStand) while the large red ring fades in at ringR
+          // around the locked centre (render.js — the ring IS the lap
+          // line), then the QUICK SWIM laps the ring (ballSwim). The
+          // centre locks ONCE, at the tell, on where the player WAS —
+          // it never re-centers (a ring that follows is a gotcha).
           const b = CFG.warden.acts.ball;
-          e.state = 'ballLoop';
-          e.stateT = b.loop;
+          e.state = 'ballStand';
+          e.stateT = b.stand;
           e.ballX = p.x; e.ballY = p.y; // the locked centre (the player's spot at the tell)
           e.loopAng0 = Math.atan2(e.y - p.y, e.x - p.x); // the shark's angle about the centre
           e.loopT = 0;
           e.loopR0 = Math.max(60, Math.hypot(e.x - p.x, e.y - p.y)); // ease from where the shark IS
-          e.ballR = b.r0;
-          game.audio.play('shockwaveTelegraph'); // b59.46: the tell is HEARD, not just swam at
+          game.audio.play('shockwaveTelegraph'); // the tell is HEARD, not just stood at
         }
         else if (k === 'stomp') {
           // b59.27 (FE act): THE FOUNDRY SLAMS — the ring is the
@@ -811,7 +790,6 @@ function updateWarden(e, game, dt, ang) {
           if (best) best.infect = cr.mark; // the swell (render reads it)
           game.audio.play('shockwaveTelegraph');
         }
-        else { e.state = 'phase'; e.stateT = CFG.warden.phase.duration; game.audio.play('phase'); }
         break;
       }
     }
@@ -1285,91 +1263,34 @@ function updateWarden(e, game, dt, ang) {
     return;
   }
 
-  if (e.state === 'ballLoop') {
-    // b59.26 (FE): the tell IS the Warden — the shark accelerates and
-    // makes a tight loop around the locked centre (no marker, no drawn
-    // circle: the shark IS the announcement, the way a real one stirs a
-    // school before the ball forms).
+  if (e.state === 'ballStand') {
+    // b59.67 (device): the FIRST beat of the tell — the shark STOPS.
+    // A predator that sizes you up: perfectly still (no drift, no
+    // throw) while the large red ring fades in around the locked
+    // centre (render.js). The stand is the read: middle or out.
+    if (e.stateT <= 0) {
+      e.state = 'ballSwim';
+      e.stateT = CFG.warden.acts.ball.swim;
+      game.audio.play('shockwave'); // the burst — the swim starts
+    }
+    return;
+  }
+
+  if (e.state === 'ballSwim') {
+    // b59.67 (device): the QUICK SWIM — the shark eases onto the ring
+    // and laps it (~a full lap, facing along the water). The BODY is
+    // the threat: standard Warden contact on the normal pass, so the
+    // ring's line is where it bites. The middle (inside the lap) and
+    // outside are both clean — the answers the tell promises.
     const b = CFG.warden.acts.ball;
-    e.loopT += dt / b.loop;
+    e.loopT += dt / b.swim;
     const u = Math.min(1, e.loopT);
-    const lr = e.loopR0 + (b.loopR - e.loopR0) * Math.min(1, e.loopT / 0.17); // ease onto the loop (no snap)
+    const lr = e.loopR0 + (b.ringR - e.loopR0) * Math.min(1, e.loopT / 0.17); // ease onto the ring (no snap)
     const a = e.loopAng0 + u * Math.PI * 1.9; // ~a full lap
     e.x = e.ballX + Math.cos(a) * lr;
     e.y = e.ballY + Math.sin(a) * lr;
-    e.angle = a + Math.PI / 2; // face along the loop
+    e.angle = a + Math.PI / 2; // face along the lap
     if (e.stateT <= 0) {
-      // the shoal turns: the field's OWN sardines join the ring (recycled
-      // live enemies — still damageable, still counted; the wall you can
-      // shoot is a visible wrong answer, not a mechanic). b59.26 AC fold
-      // (the ring reads SCHOOL, not symbol): sardines (the pointed-head
-      // form) first, dart-sparkles only as fill; a real school is ragged —
-      // varied sizes, varied pace, uneven spacing.
-      e.state = 'ballClose';
-      e.stateT = b.close;
-      e.ballR = b.r0;
-      let n = 0;
-      for (const pass of ['mote', 'dart']) {
-        for (const m of game.enemies) {
-          if (n >= b.fish) break;
-          if (m.boss || m.dead || m === e) continue;
-          if (m.kind !== pass) continue;
-          // QA MAJOR (b59.26): the angle is the fish's ACTUAL bearing about
-          // the centre, not a roll — with a random angle the join frame
-          // re-placed every fish at (its radius, a random angle): a
-          // one-frame teleport up to 2d px. Actual bearing + the radius
-          // ease = the swim, from wherever the shoal turn caught it.
-          m.ball = { a: Math.atan2(m.y - e.ballY, m.x - e.ballX), w: rand(0.8, 1.2) }; // varied pace: the spacing breathes
-          m.ball.rs = m.radius;                            // the school is ragged: size variance
-          m.radius = m.radius * rand(0.85, 1.2);
-          n++;
-        }
-      }
-    }
-    return;
-  }
-
-  if (e.state === 'ballClose') {
-    // b59.26 (FE): the ring swims inward — the fish's inward motion IS
-    // the clock. The centre never moves; the shark drifts in slow and
-    // throws nothing — the ring is the verb, one thing at a time.
-    const b = CFG.warden.acts.ball;
-    const u = 1 - e.stateT / b.close;
-    e.ballR = b.r0 + (b.r1 - b.r0) * u;
-    moveToward(e, { x: e.ballX, y: e.ballY }, e.speed * 0.15 * rest, dt);
-    if (e.stateT <= 0) {
-      // the compression: ONE hit, statues' budget (1.2×), to anyone inside
-      // the packed ball — applied by the act, never per-fish stacking.
-      e.state = 'ballPack';
-      e.stateT = b.pack;
-      const d = Math.hypot(p.x - e.ballX, p.y - e.ballY);
-      if (d < b.r1 + p.radius && p.invuln <= 0 && !p.dashActive) {
-        game.threatHit(e.ballX, e.ballY, e.dmg * b.hitMul, null, true, 'ball'); // b59.32: the packed ball's centre chooses the body
-      }
-      game.audio.play('shockwave'); // the muffled underwater thump — not a hit sound
-      game.addShake(5);
-    }
-    return;
-  }
-
-  if (e.state === 'ballPack') {
-    // b59.26 (FE): the pack — the school compresses into a dense ball
-    // (the spectacle beat, the ocean's postcard image), then DISPERSES
-    // back into the normal pool. The ball is a moment, not a relic.
-    const b = CFG.warden.acts.ball;
-    const u = 1 - e.stateT / b.pack;
-    e.ballR = b.r1 * (1 - 0.5 * u); // packing tight
-    moveToward(e, { x: e.ballX, y: e.ballY }, e.speed * 0.15 * rest, dt);
-    if (e.stateT <= 0) {
-      for (const m of game.enemies) {
-        if (!m.ball || m.dead) continue;
-        const a = Math.atan2(m.y - e.ballY, m.x - e.ballX);
-        m.kbx = Math.cos(a) * rand(120, 220); // the disperse: scatter outward
-        m.kby = Math.sin(a) * rand(120, 220);
-        m.radius = m.ball.rs || m.radius; // back to its own size
-        m.ball = null;
-      }
-      e.ballR = 0;
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
@@ -1961,15 +1882,6 @@ function updateWarden(e, game, dt, ang) {
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
-    return;
-  }
-
-  if (e.state === 'phase') {
-    // A3: untargetable for a moment (see game.js projectile/aim skips). It
-    // drifts at 0.4x toward the player rather than freezing — a frozen
-    // untargetable boss reads as a bug, a drifting one reads as evading.
-    moveToward(e, p, e.speed * 0.4 * rest, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;
   }
 

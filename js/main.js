@@ -220,30 +220,18 @@ function doorTap() {
 }
 goConfirm.addEventListener('pointerdown', (e) => e.stopPropagation());
 goConfirm.addEventListener('click', (e) => { e.stopPropagation(); doorTap(); });
-// ENTER in the name field: when a title is owed and unclaimed, it is the
-// ceremony's door — stopPropagation so it is NOT also the retry.
-// Otherwise it bubbles to the window handler and is the retry, as always
-// (b59.41) — QA B3 (b59.47): an unconditional stopPropagation left a dead
-// ENTER on the common (no-ceremony) path.
-goName.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
-  if (pendingRun && pendingRun.owed && !runCommitted) {
-    e.stopPropagation();
-    commitRun();
-  }
-});
+// b59.67 (player): ENTER is dead on the death screen — in the name field
+// and everywhere. REMEMBER is the only door; the field is for the name.
 
 function startGame() {
-  if (game.mode === 'title') {
-    // b59.47: the ledger page is open — its BACK is the only door.
-    if (ui.isScoresOpen()) return;
-    game.start(); ui.setMode(); return;
-  }
-  // b59.41: game-over answers only after the wait (ENTER — the tap-anywhere
-  // door is gone; that's how the end screen got skipped). b59.57: the ENTER
-  // door and the REMEMBER button share doorTap — commit, ceremony if owed,
-  // then the ledger.
-  if (game.mode === 'gameover') doorTap();
+  // b59.67 (player: "remove that text and functionality"): ENTER no longer
+  // opens anything on the death screen — REMEMBER is its only door (the
+  // name stays prefilled from the last run, but the tap is still the tap).
+  // ENTER is the title screen's door only.
+  if (game.mode !== 'title') return;
+  // b59.47: the ledger page is open — its BACK is the only door.
+  if (ui.isScoresOpen()) return;
+  game.start(); ui.setMode();
 }
 
 // b59.47 (player flow): the menu doors. The ledger page is a UI layer

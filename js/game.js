@@ -454,16 +454,12 @@ export class Game {
     const ws = this.enemies.find((e) => e.boss && (e.state === 'wellSwell' || e.state === 'wellHold' || e.state === 'wellCollapse')) || null;
     this.wellSource = ws;
     this.audio.setWell(!!ws && ws.state !== 'wellCollapse');
-    // b59.26 (FE act): THE BALL CLOSES — this frame's ring source (the
-    // fish in the ring read it in updateEnemy; one frame of lag is
-    // invisible on a smooth closure). The current DRONE sounds only while
-    // the ring is closing — the world-true ear tell, the well's semitone
-    // as its precedent (setBall no-ops when unchanged, per-frame is free).
-    // A Warden killed mid-ball stops matching: the drone ends and the
-    // fish's ball flag is cleared in updateEnemy (back to the school).
-    const bs = this.enemies.find((e) => e.boss && (e.state === 'ballLoop' || e.state === 'ballClose' || e.state === 'ballPack')) || null;
-    this.ballSource = bs;
-    this.audio.setBall(!!bs && bs.state === 'ballClose');
+    // b59.67: THE SHARK CIRCLES — the DRONE sounds while the swim is
+    // on (the world-true ear tell; the stand has the telegraph voice
+    // from the dispatch). A Warden killed mid-swim stops matching and
+    // the drone ends with the body. setBall no-ops when unchanged.
+    const bs = this.enemies.find((e) => e.boss && e.state === 'ballSwim') || null;
+    this.audio.setBall(!!bs);
     // Scorch (b57): the burn ticks in sim time — it freezes with the world,
     // like everything. Kills credit normally (the burn IS your damage).
     // b59.31: the burn table also serves the Plating/Molten Core apex (which
@@ -601,7 +597,7 @@ export class Game {
 
     // Cleanup
     // Bosses are exempt from the distance cull so a player can't out-run a Warden to make it vanish.
-    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || e.ball || dist(e.x, e.y, this.player.x, this.player.y) < this.cullR)); // b59.26: ring fish are exempt — the ring's own radius is their leash
+    this.enemies = this.enemies.filter((e) => !e.dead && (e.boss || dist(e.x, e.y, this.player.x, this.player.y) < this.cullR));
     this.projectiles = this.projectiles.filter((p) => !p.dead && p.life > 0);
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => !p.dead && p.life > 0);
     // Locked (mid-pull) motes are cull-exempt like bosses: sustained movement
@@ -1034,7 +1030,7 @@ export class Game {
       if (b === p) p.novaFired = true; else b.novaFired = true;
       for (const e of this.enemies) {
         if (e.dead) continue;
-        if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost
+        if (e.kind === 'warden' && e.state === 'cloak') continue; // the cloaked Deep One is a ghost
         const dx = e.x - b.x, dy = e.y - b.y;
         if (dx * dx + dy * dy <= NS.radius * NS.radius) {
           this.damageEnemy(e, p.stats.damage * NS.dmgMul);
@@ -1231,7 +1227,7 @@ export class Game {
     let best = null, bestD2 = range * range;
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost: auto-fire must not burn bullets on it
+      if (e.kind === 'warden' && e.state === 'cloak') continue; // the cloaked Deep One is a ghost: auto-fire must not burn bullets on it
       const dx = e.x - ax, dy = e.y - ay;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD2) { bestD2 = d2; best = e; }
@@ -1307,7 +1303,7 @@ export class Game {
     let hits = 0;
     for (const e of this.enemies) {
       if (e.dead) continue;
-      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // a ghost: shots pass through
+      if (e.kind === 'warden' && e.state === 'cloak') continue; // a ghost: shots pass through
       const rx = e.x - fx, ry = e.y - fy;
       const along = rx * dx + ry * dy;
       if (along < -e.radius || along > O.len + e.radius) continue;
@@ -1352,7 +1348,7 @@ export class Game {
       if (!b) continue;
       for (const e of this.enemies) {
         if (e.dead) continue;
-        if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue;
+        if (e.kind === 'warden' && e.state === 'cloak') continue;
         const rr = R + e.radius;
         if (dist2(b.x, b.y, e.x, e.y) <= rr * rr) { this.damageEnemy(e, dmg); hit++; }
       }
@@ -1385,7 +1381,7 @@ export class Game {
     }
     for (const e of this.enemies) {
       if (e.dead || p.hit.has(e)) continue;
-      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is untargetable — a shot passes through
+      if (e.kind === 'warden' && e.state === 'cloak') continue; // the cloaked Deep One is untargetable — a shot passes through
       const rr = p.radius + e.radius;
       const dx = e.x - p.x, dy = e.y - p.y;
       if (dx * dx + dy * dy <= rr * rr) {
@@ -1688,7 +1684,7 @@ export class Game {
     let best = null, bestD = arcR * arcR;
     for (const e of this.enemies) {
       if (e.dead || e === src || p.hit.has(e)) continue;
-      if (e.kind === 'warden' && (e.state === 'phase' || e.state === 'cloak')) continue; // phased Warden / cloaked Deep One is a ghost
+      if (e.kind === 'warden' && e.state === 'cloak') continue; // the cloaked Deep One is a ghost
       const dx = e.x - src.x, dy = e.y - src.y;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD) { bestD = d2; best = e; }
@@ -2114,8 +2110,7 @@ export class Game {
     const noun = (this.theme && WARDEN_NOUN[this.theme]) || 'Warden';
     if (bossHit) return src ? 'the ' + noun
       : (cause === 'shockwave' ? "the " + noun + "'s shockwave"
-        : cause === 'ball' ? 'the closing shoal' // b59.26 (QA N): the compression is the FISH, not the shark — name the verb that killed
-        : "the " + noun + "'s attack");
+        : "the " + noun + "'s attack"); // b59.67: the 'ball' (closing shoal) cause is gone with the compression — a lap kill is the shark's body, named by the noun
     if (src) return 'swarmed by the ' + src.kind + 's'; // "by the darts" reads as a swarm, not a board game (FE)
     if (cause === 'crack') return 'the crack in the floor'; // b59.27: name the verb that killed — the floor that bit back
     return 'the swarm';

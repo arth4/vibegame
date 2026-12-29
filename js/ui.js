@@ -75,7 +75,7 @@ export function createUI(root, game) {
       <!-- R58 (device): the build tag came back. b57's cleanup removed it,
            which hid the stale-build problem — the device ran the old music
            engine and nobody could tell. The tag is the verification. -->
-      <div class="build-tag">b59.66</div>
+      <div class="build-tag">b59.67</div>
     </div>
   </div>
 
@@ -128,7 +128,9 @@ export function createUI(root, game) {
     <div class="stats"></div>
     <!-- b59.41 (device: a tap in the death's middle skipped the end
          screen): the end screen is a MOMENT, not a door — it waits out
-         the death, and the retry is its own button (or ENTER). -->
+         the death, and the retry is its own button. b59.67 (player):
+         ENTER is GONE from the death screen — REMEMBER is the only
+         door (the name stays prefilled from the last run). -->
     <!-- b59.47 (player idea): the run gets a NAME — letters only, max 12,
          prefilled with the last name (one tap confirms). b59.57: main.js
          commits it on the REMEMBER tap — the screen's only door. -->
@@ -142,7 +144,6 @@ export function createUI(root, game) {
       <button id="go-confirm" class="goname-confirm">REMEMBER</button>
     </div>
     <div id="go-titlehint" class="go-titlehint hidden">confirm your name — the deep has a title for you</div>
-    <div class="cta go-hint">or press <b>ENTER</b></div>
   </div>
 
   <!-- b59.47: THE TITLE CEREMONY — plays once per device, the first time a
