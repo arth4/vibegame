@@ -6,7 +6,7 @@ import { Renderer } from './render.js';
 import { createUI } from './ui.js';
 import { GameAudio } from './audio.js';
 import { input, initInput, initTouch, clearEdges } from './input.js';
-import { titleForDepth, newTitle, sanitizeName, insertScore } from './scores.js';
+import { titleForDepth, sanitizeName, insertScore } from './scores.js';
 import { createDebugTracker, createDebugPanel } from './debug.js';
 
 const canvas = document.getElementById('game');
@@ -120,22 +120,20 @@ const loadBest = () => {
 const saveBest = (v) => { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} };
 game.best = loadBest();
 
-// b59.47 (player idea): run records — the last name, the top-5 list, and
-// the titles earned (the ceremony is first-time-only). Same guarded
-// localStorage as the best score (privacy mode drops them silently).
+// b59.47 (player idea): run records — the last name and the top-5 list.
+// Same guarded localStorage as the best score (privacy mode drops them
+// silently). (b59.110: the earned-titles ledger is cut — the ceremony is
+// no longer first-time-only, so nothing reads the set anymore.)
 const NAME_KEY = 'deepdimensions.name';
 const SCORES_KEY = 'deepdimensions.scores';
-const TITLES_KEY = 'deepdimensions.titles';
 const loadJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 // QA B2 (b59.47): valid-JSON-wrong-shape (a hand-edited "foo", an entry
 // missing score) must not brick boot or kill the ceremony — shape the
 // loads, not just the parse.
 const asList = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e === 'object' && Number.isFinite(e.score));
-const asObj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 let lastName = loadJSON(NAME_KEY, '');
 let scoreList = asList(loadJSON(SCORES_KEY, []));
-let earnedTitles = asObj(loadJSON(TITLES_KEY, {}));
 ui.updateScores(scoreList);
 
 // b59.41 (device: "as my run ended I tapped the screen… which skipped the
@@ -146,11 +144,13 @@ const GO_WAIT = 1800;
 let overAt = 0;
 
 // The death flow (b59.47): on death, the run's title is computed (clearing
-// depth 10/15/20 = being on 11/16/21) and, if it is a NEW highest, the
-// ceremony is OWED — the name prompt's REMEMBER button pulses, the retry
-// stays dead, and the ceremony plays after the name is committed. Runs
-// with no ceremony owed keep the one-tap retry exactly (the name commits
-// on exit, prefilled — one tap is still one tap). QA B1 (b59.47): this is
+// depth 10/15/20 = being on 11/16/21) and, if the run EARNED a title, the
+// ceremony is OWED (b59.110: every time the condition is met, not just the
+// first — the moment belongs to the run, not to the ledger) — the name
+// prompt's REMEMBER button pulses, the retry stays dead, and the ceremony
+// plays after the name is committed. Runs with no title keep the one-tap
+// retry exactly (the name commits on exit, prefilled — one tap is still
+// one tap). QA B1 (b59.47): this is
 // the ONLY gameover handler — an older one ran second and wiped the name
 // prefill + the ceremony's affordances on every death.
 let pendingRun = null; // { stats, runTitle, owed }
@@ -165,7 +165,10 @@ game.on('gameover', (stats) => {
   // campaign's last beat is the title ceremony: name the run, then the
   // game's highest honor).
   const runTitle = titleForDepth(stats.surfaced ? stats.depth + 1 : stats.depth);
-  const owed = newTitle(earnedTitles, runTitle);
+  // b59.110 (player: "show the ceremony every time the condition is met,
+  // not just the first time"): the ceremony is owed by the run itself —
+  // every run that clears a threshold plays its title moment.
+  const owed = runTitle;
   pendingRun = { stats, runTitle, owed };
   runCommitted = false;
   ceremonyDone = true;
@@ -201,7 +204,6 @@ function commitRun() {
     ts: Date.now(),
   };
   scoreList = insertScore(scoreList, entry); saveJSON(SCORES_KEY, scoreList);
-  if (pendingRun.runTitle) { earnedTitles[pendingRun.runTitle.id] = 1; saveJSON(TITLES_KEY, earnedTitles); }
   ui.updateScores(scoreList);
   if (pendingRun.owed) {
     ceremonyDone = false;

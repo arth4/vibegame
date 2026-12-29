@@ -7,8 +7,10 @@
 // the title screen. CLEARING depth 10 / 15 / 20 ("all") earns a TITLE —
 // "clearing" depth N means passing its portal, i.e. being on depth N+1 —
 // and the first time a run earns a title higher than anything earned
-// before, the title ceremony plays (a higher title re-earns nothing;
-// one run crossing several thresholds only ever claims the highest).
+// and the title ceremony plays — b59.110 (player: "show the ceremony every
+// time the condition is met, not just the first time"): every run that
+// clears a threshold plays its title moment (one run crossing several
+// thresholds only ever claims the highest — one moment, not two).
 
 // Highest first — indexOf is the rank (0 = the summit).
 export const TITLES = [
@@ -24,20 +26,6 @@ export const cleared = (depth) => Math.max(0, (Number(depth) || 1) - 1);
 export function titleForDepth(depth) {
   const c = cleared(depth);
   return TITLES.find((t) => c >= t.clear) || null;
-}
-
-// earned: { dweller: 1, master: 1, ... } — the highest title owned so far.
-export function highestTitle(earned) {
-  return TITLES.find((t) => earned && earned[t.id]) || null;
-}
-
-// First-time-only: the ceremony plays only when the run's title is HIGHER
-// than the highest title already earned (or is the first title at all).
-export function newTitle(earned, runTitle) {
-  if (!runTitle) return null;
-  const best = highestTitle(earned);
-  if (!best) return runTitle;
-  return TITLES.indexOf(runTitle) < TITLES.indexOf(best) ? runTitle : null;
 }
 
 // Letters only (A–Z, case kept), max 12 — the player's input rule.

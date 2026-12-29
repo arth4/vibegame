@@ -21,7 +21,7 @@ import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
 import { SKINS, NEON_SKIN, BEATS, BG_MOTES } from '../js/render.js';
 import { GameAudio, MUSIC_THEMES, buildBar } from '../js/audio.js';
-import { cleared, titleForDepth, highestTitle, newTitle, sanitizeName, insertScore, MAX_SCORES } from '../js/scores.js';
+import { cleared, titleForDepth, sanitizeName, insertScore, MAX_SCORES } from '../js/scores.js';
 import { createDebugTracker, buildReport } from '../js/debug.js';
 import { measureAll, scaleInvarianceGuard } from './size-probe.mjs';
 import { readFileSync } from 'fs';
@@ -4151,18 +4151,12 @@ function checkState(g) {
   assert(titleForDepth(20) && titleForDepth(20).id === 'master', 'Z: death on 20 has cleared 19 — the Reaper needs all 20');
   assert(titleForDepth(21) && titleForDepth(21).id === 'reaper', 'Z: clear all 20 → Depths Reaper (death on 21)');
   assert(titleForDepth(40) && titleForDepth(40).id === 'reaper', 'Z: past the campaign the summit title holds');
-  // first-time-only: the ceremony plays only when the run's title is
-  // HIGHER than the highest title already earned.
-  assert(!newTitle({}, titleForDepth(5)), 'Z: no title, no ceremony');
-  assert(newTitle({}, titleForDepth(11)) && newTitle({}, titleForDepth(11)).id === 'dweller', 'Z: the first title is always new');
-  assert(!newTitle({ dweller: 1 }, titleForDepth(12)), 'Z: re-earning Dweller — no ceremony');
-  assert(newTitle({ dweller: 1 }, titleForDepth(16)) && newTitle({ dweller: 1 }, titleForDepth(16)).id === 'master', 'Z: Dweller → Master is new');
-  assert(!newTitle({ master: 1 }, titleForDepth(11)), 'Z: a lower run after Master — no ceremony');
-  assert(newTitle({ master: 1 }, titleForDepth(21)) && newTitle({ master: 1 }, titleForDepth(21)).id === 'reaper', 'Z: the summit is still new after Master');
-  assert(!newTitle({ reaper: 1 }, titleForDepth(40)), 'Z: once Reaper, nothing is new');
-  assert(!newTitle({ dweller: 1, master: 1, reaper: 1 }, titleForDepth(99)), 'Z: all three earned — the deep is quiet');
-  assert(highestTitle({ dweller: 1, master: 1 }) && highestTitle({ dweller: 1, master: 1 }).id === 'master', 'Z: the highest-title read');
-  assert(!highestTitle({}) && !highestTitle(null), 'Z: nothing earned, nothing owed');
+  // b59.110: the ceremony is owed by the RUN, not the ledger — every run
+  // that clears a threshold plays its title moment (the b59.47
+  // first-time-only gate is cut; re-earns and lower runs play too).
+  assert(titleForDepth(5) === null, 'Z: no title, no ceremony');
+  assert(titleForDepth(11) && titleForDepth(11).id === 'dweller', 'Z: a depth-11 death is owed its ceremony, every time');
+  assert(titleForDepth(16) && titleForDepth(16).id === 'master', 'Z: a re-earned Master plays its moment again');
   // the name: letters only (case kept), max 12, empty stays empty.
   assert(sanitizeName('Arthu') === 'Arthu', 'Z: a clean name passes');
   assert(sanitizeName('Deep Diver!') === 'DeepDiver', 'Z: spaces and specials are stripped');
@@ -4186,7 +4180,7 @@ function checkState(g) {
   gz.mode = 'gameover';
   gz.toTitle();
   assert(gz.mode === 'title', 'Z: a finished run retires to the menu (the PLAY / HIGH SCORES doors)');
-  console.log('Z run records | the title thresholds (clear 10/15/20), the first-time-only ceremony, the name rule, the top-5 list, the menu door — all asserted');
+  console.log('Z run records | the title thresholds (clear 10/15/20), the every-earned-title ceremony (b59.110), the name rule, the top-5 list, the menu door — all asserted');
 }
 
 // --- AA: debug mode (b59.104) — the run tracker + the copyable report -----

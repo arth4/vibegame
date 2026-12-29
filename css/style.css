@@ -640,9 +640,17 @@ body.touch .touch-only { display: block; }
 .menu-btn.primary:hover { border-color: var(--amber); }
 /* The ledger page (b59.47): the top 5 named runs by score, the title worn
    by the name. The head is the game-over lockup scaled down; five rows
-   must fit the 360px band. */
+   must fit the 360px band.
+   b59.110 (device: "the high score list is too narrow, too much line
+   break"): the width was `460px × --us` — the PROPORTIONAL UI scale, which
+   is for sizes, not for text lines. On a 360px band that is ~153px, so a
+   titled row ("Depths Master" + a 12-letter name + the nowrap meta)
+   wrapped the name into three lines. A text list follows the VIEWPORT:
+   full content width on phone, capped at 560px on desktop. Worst case
+   (24-char name + 29-char meta at the 10px font floor) measures ~290px —
+   inside the ~344px phone content box, so a row is one line. */
 .scores-head { font-size: max(14px, calc(28px * var(--us, 1))); letter-spacing: 0.18em; }
-.scorelist-page { margin-top: calc(10px * var(--us, 1)); max-width: calc(460px * var(--us, 1)); }
+.scorelist-page { margin-top: calc(10px * var(--us, 1)); width: min(100%, 560px); }
 .scores-empty { margin-top: calc(10px * var(--us, 1)); }
 .scorelist-head {
   font-size: max(9px, calc(12px * var(--us, 1))); letter-spacing: 0.3em; text-indent: 0.3em;

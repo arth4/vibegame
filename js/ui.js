@@ -79,7 +79,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.109</div>
+      <div class="build-tag">b59.110</div>
     </div>
   </div>
 
@@ -150,8 +150,10 @@ export function createUI(root, game) {
     <div id="go-titlehint" class="go-titlehint hidden">confirm your name — the deep has a title for you</div>
   </div>
 
-  <!-- b59.47: THE TITLE CEREMONY — plays once per device, the first time a
-       run earns a title. A moment: the screen goes dark, the recognition
+  <!-- b59.47: THE TITLE CEREMONY — plays every time a run earns a title
+       (b59.110: the moment belongs to the run, not the ledger — the
+       once-per-device gate is cut). A moment: the screen goes dark,
+       the recognition
        lands in two lines (3s / 4s), the title reveals (7s), and CONTINUE
        becomes the door (b59.108: the moment now hands it over; the
        auto-advance stays as the safety net). -->
