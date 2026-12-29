@@ -257,21 +257,14 @@ export function wardenVerbPool(game, e, applyCds = true) {
   if (ph >= CFG.warden.acts.seam.minPhase) W.seam = CFG.warden.acts.seam.weight;
   if (ph >= CFG.warden.acts.pursuit.minPhase) W.pursuit = CFG.warden.acts.pursuit.weight;
   if (ph >= CFG.warden.acts.heart.minPhase) W.heart = CFG.warden.acts.heart.weight;
-  // b59.79 (device d4 circuit + player: "It should be in the desperate
-  // phase, only high-level wardens have it"): the shockwave is the
-  // DESPERATE PHASE's verb — it joins the pool only in the Warden's LAST
-  // HP band, and only if the Warden has 3+ bands. The band table
-  // (CFG.warden.phases.count): d1 = 1 band (no desperate phase — never),
-  // d2-6 = 2 (their last band is phase 1 — below the 3-band floor,
-  // never), d7-9 = 3 (desperate = phase 2, at 1/3 HP), d10+ = 4
-  // (desperate = phase 3, at 1/4 HP). So the red wave first exists at
-  // d7, in the Warden's final third — the fight's pressure finale,
-  // always behind the tell. The fake-pool fakes without a depth fall
-  // back to 1 band and never earn it (the d1 answer, held in the pin).
-  {
-    const pc = (CFG.warden.phases.count.find(([d]) => game.depth <= d) || [0, 1])[1];
-    if (pc >= 3 && ph >= pc - 1) W.shock = 0.20;
-  }
+  // b59.80 (player: "just one number per ability that decides when
+  // it's done"): the shockwave rides the SAME single-dial grammar as
+  // every other phase-locked verb — minPhase, 0-based. 3 = the 4th
+  // phase: only a 4-band Warden (d10+) ever reaches it (at 1/4 HP);
+  // d1-9 max out at phase 2 or below and never earn it. (Replaces
+  // b59.79's "last band of a 3+ band Warden" special case — same
+  // idea, one number, and d7-9 lose it.)
+  if (ph >= CFG.warden.acts.shock.minPhase) W.shock = CFG.warden.acts.shock.weight;
   // b59.37 (player: "tune the ... cooldowns"): a verb that just fired
   // sits out the pool for its cooldown — the Warden cannot repeat
   // itself. If the WHOLE pool is cooling (a fast desperate phase), the

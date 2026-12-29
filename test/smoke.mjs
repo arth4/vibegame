@@ -3153,21 +3153,24 @@ function checkState(g) {
   const p2 = wardenVerbPool(fake, { arch: 1, phase: 2 });
   assert(p2.sweep !== undefined && p2.field !== undefined && p2.echo === undefined, 'W: phase 2 adds the field (it hunts)');
   assert(wardenVerbPool(fake, { arch: 1, phase: 3 }).echo !== undefined, 'W: phase 3 adds the echo (it is desperate)');
-  // b59.79: the shockwave is the DESPERATE PHASE's verb — last HP band,
-  // 3+ bands only (d7+). Depth-aware fakes (the bare fake above has no
-  // depth: the band table falls back to 1 band, so it never earns the
-  // wave — which is also the d1 answer).
+  // b59.80: the shockwave's single unlock dial (minPhase, 0-based —
+  // "one number per ability that decides when it's done"): 3 = the 4th
+  // phase, which only a 4-band Warden (d10+) ever reaches, at 1/4 HP.
+  // d1-9 max out at phase 2 or below and never earn it (b59.79's
+  // d7-9 desperate-band grant is gone).
+  assert(CFG.warden.acts.shock.minPhase === 3 && Math.abs(CFG.warden.acts.shock.weight - 0.20) < 1e-9,
+    'W: b59.80 — the shockwave dial is 3 (the 4th phase) at its old 0.20 weight');
   const fakeD = (d) => ({ theme: 'neon', depth: d });
-  assert(!wardenVerbPool(fakeD(1), { arch: 1, phase: 0 }).shock, 'W: b59.79 — d1 (one band) never earns the shockwave');
-  assert(!wardenVerbPool(fakeD(4), { arch: 2, phase: 1 }).shock, 'W: b59.79 — d4-6 (two bands): even their desperate band has no shockwave');
-  assert(!wardenVerbPool(fakeD(7), { arch: 3, phase: 1 }).shock, 'W: b59.79 — d7: the shockwave waits for the Warden to break');
-  assert(wardenVerbPool(fakeD(7), { arch: 3, phase: 2 }).shock !== undefined, 'W: b59.79 — d7 (three bands): the shockwave joins at the desperate phase (1/3 HP)');
-  assert(!wardenVerbPool(fakeD(10), { arch: 3, phase: 2 }).shock && wardenVerbPool(fakeD(10), { arch: 3, phase: 3 }).shock !== undefined, 'W: b59.79 — d10+ (four bands): the desperate band is the final quarter');
+  assert(!wardenVerbPool(fakeD(1), { arch: 1, phase: 0 }).shock, 'W: b59.80 — d1 (one band) never earns the shockwave');
+  assert(!wardenVerbPool(fakeD(4), { arch: 2, phase: 1 }).shock, 'W: b59.80 — d4-6 (two bands): no shockwave at any phase');
+  assert(!wardenVerbPool(fakeD(7), { arch: 3, phase: 2 }).shock, 'W: b59.80 — d7-9 (three bands) max out at phase 2: never');
+  assert(!wardenVerbPool(fakeD(10), { arch: 3, phase: 2 }).shock && wardenVerbPool(fakeD(10), { arch: 3, phase: 3 }).shock !== undefined,
+    'W: b59.80 — d10+ (four bands): the shockwave joins at phase 3 (1/4 HP), and only there');
   // the cooldown filter: a cooling verb sits out; a fully-cooling pool
   // clears its cds and rolls full (no frozen boss).
   const pcd = wardenVerbPool(fake, { arch: 1, phase: 3, cds: { sweep: 4 } });
   assert(pcd.sweep === undefined && pcd.echo !== undefined, 'W: a cooling verb sits out of the pool');
-  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9, seam: 9, pursuit: 9, heart: 9 } }; // b59.38: the neon Warden owns the unravel; b59.41: + the room-verbs — the full pool is 10 verbs
+  const eAll = { arch: 1, phase: 3, cds: { sweep: 9, field: 9, echo: 9, charge: 9, radial: 9, summon: 9, unravel: 9, seam: 9, pursuit: 9, heart: 9, shock: 9 } }; // b59.38: the neon Warden owns the unravel; b59.41: + the room-verbs; b59.80: + the shockwave at phase 3 — the full pool is 11 verbs
   assert(wardenVerbPool(fake, eAll).sweep !== undefined && Object.keys(eAll.cds).length === 0, 'W: a fully-cooling pool clears its cds and rolls full');
 
   // the drop's fairness invariant (config math, scale-free): the fuse
