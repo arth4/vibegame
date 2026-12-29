@@ -687,6 +687,7 @@ body.touch .touch-only { display: block; }
 #dbg-panel {
   position: absolute; left: calc(10px * var(--us, 1)); bottom: calc(10px * var(--us, 1));
   z-index: 30; padding: 6px;
+  pointer-events: auto; /* #ui-root is pointer-events:none since the first commit — the buttons must opt back in (the .goname pattern, b59.59) or every tap sails through to the dash zone */
   background: rgba(4,5,14,0.82); border: 1px solid rgba(95,215,255,0.4); border-radius: 8px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -700,7 +701,7 @@ body.touch .touch-only { display: block; }
 }
 #dbg-panel button:active { background: rgba(95,215,255,0.3); }
 /* The report on the end screen — a <details> inside #gameover. */
-.dbg-report { width: min(100%, 560px); margin-top: 8px; text-align: left; }
+.dbg-report { width: min(100%, 560px); margin-top: 8px; text-align: left; pointer-events: auto; } /* same #ui-root opt-in — the summary + COPY must be tappable */
 .dbg-report summary { cursor: pointer; color: #7fd7ff; font: 600 12px/1 ui-monospace, monospace; letter-spacing: 0.12em; }
 .dbg-pre {
   max-height: 38vh; overflow: auto; white-space: pre;
