@@ -2060,7 +2060,13 @@ function checkState(g) {
     // axes must exist and stay in audible range (register can't leave the
     // phone band, note length and echo are multipliers/probabilities).
     const oct = m.oct || (m.root < 61 ? 4 : 3);
-    assert(oct >= 2 && oct <= 6, `P: ${w} pluck register in [2, 6] octaves above root`);
+    assert(oct >= 3 && oct <= 6, `P: ${w} pluck register in [3, 6] octaves above root`);
+    // b59.72 (device: "in the shark theme I don't hear the pluck"): the
+    // melody's base (root×oct) must sit at least a FIFTH above the bass
+    // pluck's base (root×2) — at ×2 the deeps' melody was IN the bass's
+    // band (masked) and on the phone's floor.
+    assert(m.root * oct >= m.root * 2 * Math.pow(2, 7 / 12) - 1e-9,
+      `P: ${w} the melody sits a fifth above the bass (no same-band masking)`);
     assert((m.pluckDur || 0.9) >= 0.3 && (m.pluckDur || 0.9) <= 2, `P: ${w} pluck length in [0.3, 2]`);
     assert((m.echo != null ? m.echo : 0.5) >= 0 && (m.echo != null ? m.echo : 0.5) <= 1, `P: ${w} echo probability in [0, 1]`);
   }

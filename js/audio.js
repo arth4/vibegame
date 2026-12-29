@@ -30,9 +30,11 @@
 // moves: bouncy, crawling, twitchy, stamped), a pluck WAVEFORM per world's
 // material (neon buzzes like a sign, circuit/mecha/candy/microbe bite like
 // square, storm drives on sawtooth), the pluck FILTER coloured by the
-// world's own `bright`, `oct` (the melody's REGISTER — abyss/ocean/swamp
-// crawl two octaves under everyone, microbe/crystal/starlight/candy/pantry
-// float above), and `pluckDur`+`echo` (the note's LENGTH and how cavernous
+// world's own `bright`, `oct` (the melody's REGISTER — the deep family
+// abyss/ocean/swamp at ×3, the high family microbe/crystal/starlight/candy/
+// pantry at ×4; b59.72: the deeps were ×2, which put the melody IN the bass
+// pluck's band — masked and on the phone's floor), and `pluckDur`+`echo` (the
+// note's LENGTH and how cavernous
 // the world rings: ice rings long with a wide echo, inkwell drips short and
 // dry, space drifts long and far). The composition machinery (form,
 // cadences, determinism) is untouched — only the vocabulary per world changes.
@@ -43,12 +45,12 @@ export const MUSIC_THEMES = {
   neon:      { root: 55,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'sine',     pluck: 'sawtooth', bpm: 72, bright: 420, walk: [-2, -1, 1, 1, 2, -1], pluckDur: 0.8, echo: 0.3 }, // R59.3: the neon sign BUZZES (saw), not a warm pluck
   ember:     { root: 49,     scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'triangle', bpm: 76, bright: 380, walk: [-2, 1, 1, 2, -1, 2], pluckDur: 1.1, echo: 0.4 }, // R58.8 FE variety: G1 — its OWN key; embers smolder on (long, warm)
   frost:     { root: 73.42,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 68, bright: 620, walk: [-1, -1, 1, -2], pluckDur: 1.3, echo: 0.6 }, // D2 dorian: cold rings, wide echo
-  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1], pluckDur: 1.2, echo: 0.5, oct: 2 }, // E1 phrygian: the melody crawls two octaves DOWN
+  abyss:     { root: 41.2,   scale: [0, 1, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 62, bright: 300, walk: [-1, 1, -1, -1], pluckDur: 1.2, echo: 0.5, oct: 3 }, // E1 phrygian: the melody crawls deep — b59.72 (device: the pluck was inaudible in the deep themes): at ×2 the melody sat IN the bass pluck's band (root×2, ~6× its gain) and on the phone's floor; at ×3 it sits a fifth above the bass, still the deepest register in the campaign
   inkwell:   { root: 65.41,  scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'sine',     pluck: 'triangle', bpm: 70, bright: 360, walk: [-1, 1, -2, 1], pluckDur: 0.5, echo: 0.3 }, // the drip — short, dry
   candy:     { root: 82.41,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'square',   bpm: 92, bright: 700, swing: 0.2, walk: [2, 1, -1, 2], pluckDur: 0.8, echo: 0.4, oct: 4 }, // E2 major penta: bouncy toy square, up high
   starlight: { root: 98,     scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 74, bright: 640, swing: 0.15, walk: [2, 1, 2, -1], pluckDur: 1.0, echo: 0.7, oct: 4 }, // G2 lydian: floating up, far echo
   circuit:   { root: 110,    scale: [0, 3, 5, 6, 10],            third: null, pad: 'triangle', pluck: 'square',   bpm: 88, bright: 760, walk: [1, -1, 1, 2], pluckDur: 0.55, echo: 0 }, // A2 + flat6: wired, chromatic, crisp — no cavern
-  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520, walk: [-1, 1, -1, 2], pluckDur: 1.3, echo: 0.6, oct: 2 }, // B1 dorian: the slow swell, down deep
+  ocean:     { root: 61.74,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 66, bright: 520, walk: [-1, 1, -1, 2], pluckDur: 1.3, echo: 0.6, oct: 3 }, // B1 dorian: the slow swell, down deep — b59.72 (device: "in the shark theme I don't hear the pluck"): at ×2 the melody (123–224 Hz) was the SAME band as the bass pluck (root×2, ~6× its gain) — masked; at ×3 (185–337 Hz) it sits a fifth above the bass, the way every healthy world does
   garden:    { root: 87.31,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'triangle', bpm: 80, bright: 560, walk: [1, 2, -1, 1], pluckDur: 0.9, echo: 0.4 }, // F2 major: wandering
   myth:      { root: 55,     scale: [0, 2, 3, 5, 7, 8, 11],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, walk: [2, -1, 1, -2], pluckDur: 1.2, echo: 0.5 }, // A1 harmonic: stately, long notes
   pantry:    { root: 73.42,  scale: [0, 2, 4, 7, 9],             third: 'M',  pad: 'triangle', pluck: 'triangle', bpm: 84, bright: 580, walk: [1, -1, 1, 2], pluckDur: 0.6, echo: 0.3, oct: 4 }, // the quick skitter, up high
@@ -57,7 +59,7 @@ export const MUSIC_THEMES = {
   microbe:   { root: 130.81, scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 86, bright: 680, walk: [1, -1, 2, -2], pluckDur: 0.5, echo: 0.2, oct: 4 }, // C3: tiny square blips up high
   space:     { root: 41.2,   scale: [0, 2, 4, 6, 8, 10],         third: null, pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 380, walk: [2, 2, -1, -2], pluckDur: 1.4, echo: 0.7 }, // E1 whole-tone: adrift, the farthest echo
   storm:     { root: 55,     scale: [0, 2, 3, 5, 7, 8, 10],      third: 'm',  pad: 'triangle', pluck: 'sawtooth', bpm: 92, bright: 600, swing: 0.2, walk: [2, 1, 1, -1], pluckDur: 0.7, echo: 0.3 }, // driving sawtooth (92: the boss drive ×1.5 must stay under the 140 tempo ceiling)
-  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3, walk: [-1, -1, 1, -2], pluckDur: 1.5, echo: 0.6, oct: 2 }, // Bb1 dorian: lazy sludge, the lowest slowest notes
+  swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3, walk: [-1, -1, 1, -2], pluckDur: 1.5, echo: 0.6, oct: 3 }, // Bb1 dorian: lazy sludge, the lowest slowest notes — b59.72: same masking fix as ocean/abyss (×2 sat in the bass's band; ×3 a fifth above it)
   crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720, walk: [2, 1, 2, -1], pluckDur: 1.2, echo: 0.8, oct: 4 }, // F2 lydian: high shimmer, the longest echo
   mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 82, bright: 420, walk: [1, 2, -2, 1], pluckDur: 0.6, echo: 0 }, // D1: the foundry's iron stamped — dry, no cavern
 };
