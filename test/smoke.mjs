@@ -3153,6 +3153,16 @@ function checkState(g) {
   const p2 = wardenVerbPool(fake, { arch: 1, phase: 2 });
   assert(p2.sweep !== undefined && p2.field !== undefined && p2.echo === undefined, 'W: phase 2 adds the field (it hunts)');
   assert(wardenVerbPool(fake, { arch: 1, phase: 3 }).echo !== undefined, 'W: phase 3 adds the echo (it is desperate)');
+  // b59.79: the shockwave is the DESPERATE PHASE's verb — last HP band,
+  // 3+ bands only (d7+). Depth-aware fakes (the bare fake above has no
+  // depth: the band table falls back to 1 band, so it never earns the
+  // wave — which is also the d1 answer).
+  const fakeD = (d) => ({ theme: 'neon', depth: d });
+  assert(!wardenVerbPool(fakeD(1), { arch: 1, phase: 0 }).shock, 'W: b59.79 — d1 (one band) never earns the shockwave');
+  assert(!wardenVerbPool(fakeD(4), { arch: 2, phase: 1 }).shock, 'W: b59.79 — d4-6 (two bands): even their desperate band has no shockwave');
+  assert(!wardenVerbPool(fakeD(7), { arch: 3, phase: 1 }).shock, 'W: b59.79 — d7: the shockwave waits for the Warden to break');
+  assert(wardenVerbPool(fakeD(7), { arch: 3, phase: 2 }).shock !== undefined, 'W: b59.79 — d7 (three bands): the shockwave joins at the desperate phase (1/3 HP)');
+  assert(!wardenVerbPool(fakeD(10), { arch: 3, phase: 2 }).shock && wardenVerbPool(fakeD(10), { arch: 3, phase: 3 }).shock !== undefined, 'W: b59.79 — d10+ (four bands): the desperate band is the final quarter');
   // the cooldown filter: a cooling verb sits out; a fully-cooling pool
   // clears its cds and rolls full (no frozen boss).
   const pcd = wardenVerbPool(fake, { arch: 1, phase: 3, cds: { sweep: 4 } });

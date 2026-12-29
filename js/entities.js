@@ -232,9 +232,9 @@ export function wardenVerbPool(game, e, applyCds = true) {
   const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
   const acc = (tw && tw.tune && tw.tune.verbs) || {};
   const W = e.arch >= 3
-    ? { charge: 0.25, radial: 0.20, shock: 0.20, summon: 0.20 } // b59.67 (player: "remove that, it's not good"): the A3 phase ghost is GONE — an untouchable boss window read as "nothing hurts it". A3 now runs the A2 pool; its escalation stays the phase spine + the depth scaling
+    ? { charge: 0.25, radial: 0.20, summon: 0.20 } // b59.79 (device d4 circuit: "I thought the shockwave move was a high-level move"): SHOCK LEFT THE DEPTH POOLS — it is the desperate phase's verb now (see the gate below). The A3 phase ghost is still gone (b59.67): A3 runs the A2 pool + the desperate verb; its escalation stays the phase spine + the depth scaling
     : e.arch === 2
-      ? { charge: 0.30, radial: 0.25, shock: 0.20, summon: 0.25 }
+      ? { charge: 0.30, radial: 0.25, summon: 0.25 } // b59.79: shock gone from d4-6 — the red wave no longer leads a mid-tier fight
       : { charge: 0.40, radial: 0.30, summon: 0.30 };
   const acts = wardenActs(game);
   for (const key in acts) {
@@ -257,6 +257,21 @@ export function wardenVerbPool(game, e, applyCds = true) {
   if (ph >= CFG.warden.acts.seam.minPhase) W.seam = CFG.warden.acts.seam.weight;
   if (ph >= CFG.warden.acts.pursuit.minPhase) W.pursuit = CFG.warden.acts.pursuit.weight;
   if (ph >= CFG.warden.acts.heart.minPhase) W.heart = CFG.warden.acts.heart.weight;
+  // b59.79 (device d4 circuit + player: "It should be in the desperate
+  // phase, only high-level wardens have it"): the shockwave is the
+  // DESPERATE PHASE's verb — it joins the pool only in the Warden's LAST
+  // HP band, and only if the Warden has 3+ bands. The band table
+  // (CFG.warden.phases.count): d1 = 1 band (no desperate phase — never),
+  // d2-6 = 2 (their last band is phase 1 — below the 3-band floor,
+  // never), d7-9 = 3 (desperate = phase 2, at 1/3 HP), d10+ = 4
+  // (desperate = phase 3, at 1/4 HP). So the red wave first exists at
+  // d7, in the Warden's final third — the fight's pressure finale,
+  // always behind the tell. The fake-pool fakes without a depth fall
+  // back to 1 band and never earn it (the d1 answer, held in the pin).
+  {
+    const pc = (CFG.warden.phases.count.find(([d]) => game.depth <= d) || [0, 1])[1];
+    if (pc >= 3 && ph >= pc - 1) W.shock = 0.20;
+  }
   // b59.37 (player: "tune the ... cooldowns"): a verb that just fired
   // sits out the pool for its cooldown — the Warden cannot repeat
   // itself. If the WHOLE pool is cooling (a fast desperate phase), the
