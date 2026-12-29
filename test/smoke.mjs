@@ -3669,9 +3669,9 @@ function checkState(g) {
     let guard = 0;
     while (w.state !== 'chase' && guard++ < 60) step();
     assert(Math.abs((hp0 - p.hp) - w.dmg * wh.dmgMul) < 1, `X: whip — the swing lands ONCE for the whole arc (${(hp0 - p.hp).toFixed(1)})`);
-    // the answer: stay off it (the arc is close-range — the tax is proximity)
+    // the answer: stay off it (b59.75: the arc is now 400px reach — the tax is mid-range)
     gx();
-    const w2 = boss(px - 400, py, 1); // the player is now 400px out: beyond the crescent
+    const w2 = boss(px - 500, py, 1); // the player is now 500px out: beyond the doubled crescent
     w2.state = 'whipWind'; w2.stateT = wh.windup;
     w2.whipAng0 = 0; w2.whipHit = false;
     const hp1 = p.hp;
