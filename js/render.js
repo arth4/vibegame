@@ -6135,56 +6135,39 @@ export class Renderer {
         ctx.beginPath(); ctx.arc(bx2, by2, bb.ringR * S, 0, TAU); ctx.stroke();
         ctx.setLineDash([]);
       }
-      if (e.state === 'forkGlint' && e.forkA) {
-        // b59.85: THE FORK's tell — a glint at the entry rim + a scratch
-        // line showing the exact lane. The universal red, dashed — the
-        // seam's own grammar: the hazard is written on the floor before
-        // anything moves. The glint is where the steel will surface.
+      if (e.forkA) {
+        // b59.129 (player, device: "the fork and handle aren't connected
+        // and the fork is too small"): THE FORK — ONE connected silhouette,
+        // 30% bigger: a solid steel handle flowing straight into a 4-tine
+        // comb (the old draw's handle was a centre-anchored roundedRect
+        // placed where its LEFT edge should have been — a 0.34L air gap
+        // between handle and head, every frame). Tines-first, slow
+        // (220 < the walk's 290): the crossing IS the tell (b59.129 cut
+        // the pre-telegraph). The red-hot comb is the HAZARD channel and
+        // its span IS the sim's bite: fk.lead ± fk.half = 136±34 = the
+        // comb's 0.30L…0.5L span (b59.114's 1:1, held at the new size).
         const f = e.forkA;
-        const pulse = 0.5 + 0.5 * Math.sin(this.bgTime * 12);
-        ctx.strokeStyle = withAlpha('#ff5040', (0.5 + 0.3 * pulse) * ph);
-        ctx.lineWidth = Math.max(1.5, 3 * S);
-        ctx.setLineDash([16 * S, 12 * S]);
-        ctx.beginPath();
-        ctx.moveTo(sx(f.x0), sy(f.y0));
-        ctx.lineTo(sx(f.x0 + f.dx * f.len), sy(f.y0 + f.dy * f.len));
-        ctx.stroke();
-        ctx.setLineDash([]);
-        const gr = (5 + 5 * pulse) * S;
-        ctx.fillStyle = withAlpha('#ffffff', (0.5 + 0.4 * pulse) * ph);
-        ctx.beginPath(); ctx.arc(sx(f.x0), sy(f.y0), Math.max(1, gr), 0, TAU); ctx.fill();
-        ctx.fillStyle = withAlpha('#cdd6de', 0.6 * ph);
-        ctx.beginPath(); ctx.arc(sx(f.x0), sy(f.y0), Math.max(1, gr * 0.45), 0, TAU); ctx.fill();
-      }
-      if ((e.state === 'forkSlide' || e.state === 'forkRetract' || e.state === 'forkScrape') && e.forkA) {
-        // b59.85: THE FORK — a giant steel fork, tines-first (handle-first
-        // while it withdraws). Flat fill + hard edge, the pantry's object
-        // grammar: the steel is the FORM (a fork looks like a fork), the
-        // red-hot tine tips are the HAZARD channel (universal red).
-        const f = e.forkA;
-        const fk = CFG.warden.acts.fork; // b59.114: the hazard zone — sim and draw share one number
-        const ang = Math.atan2(f.dy, f.dx) + (e.state === 'forkRetract' ? Math.PI : 0);
+        const fk = CFG.warden.acts.fork; // the hazard zone — sim and draw share one number
+        const ang = Math.atan2(f.dy, f.dx);
         ctx.save(); ctx.translate(sx(e.forkX), sy(e.forkY)); ctx.rotate(ang);
-        const L = 260 * S, W = 14 * S; // a long object — the table's biggest tool
-        // the handle (the rounded end is the "kitchen" end)
-        const hdl = roundedRectPts(-L * 0.5, 0, L * 0.68, W, W * 0.5);
-        fillPoly(ctx, hdl, '#cdd6de'); strokePoly(ctx, hdl, Math.max(1, 2 * S), '#2a3038');
-        // the head: a trapezoid flaring out of the handle
-        const head = [[L * 0.18, -W * 0.6], [L * 0.30, -W * 1.25], [L * 0.30, W * 1.25], [L * 0.18, W * 0.6]];
-        fillPoly(ctx, head, '#cdd6de'); strokePoly(ctx, head, Math.max(1, 2 * S), '#2a3038');
-        // the four tines, with red-hot tips (the hazard)
+        const L = 340 * S, W = 16 * S; // the table's biggest tool
+        const s = 0.85 * W, tw = 0.17 * W;
+        const c = [-1.5 * s, -0.5 * s, 0.5 * s, 1.5 * s]; // tine centres, top first
+        // one closed silhouette: handle top edge -> up the comb's back
+        // edge -> the tine zigzag -> handle bottom edge (no internal
+        // seam: handle and tines are one object by construction)
+        const sil = [[-0.495 * L, -W * 0.5], [0.30 * L, -W * 0.5], [0.30 * L, c[0] - tw]];
         for (let i = 0; i < 4; i++) {
-          const ty = (i - 1.5) * W * 0.72;
-          const tine = [[L * 0.30, ty - W * 0.16], [L * 0.5, ty - W * 0.16], [L * 0.5, ty + W * 0.16], [L * 0.30, ty + W * 0.16]];
-          fillPoly(ctx, tine, '#cdd6de'); strokePoly(ctx, tine, Math.max(0.75, 1.4 * S), '#2a3038');
-          // b59.114 (audit, FE+QA): the red-hot span now runs the FULL tine
-          // zone (lead − half … lead + half = 78…130px) — exactly where the
-          // sim bites (entities.js reads the same fk.lead/fk.half). The old
-          // L*0.44…L*0.5 block left the first third of the tines plain
-          // steel while the bite claimed them.
-          const t0 = (fk.lead - fk.half) * S, t1 = (fk.lead + fk.half) * S;
-          const tip = [[t0, ty - W * 0.16], [t1, ty - W * 0.16], [t1, ty + W * 0.16], [t0, ty + W * 0.16]];
-          fillPoly(ctx, tip, withAlpha('#ff5040', 0.9 * ph));
+          sil.push([0.5 * L, c[i] - tw], [0.5 * L, c[i] + tw], [0.30 * L, c[i] + tw]);
+          if (i < 3) sil.push([0.30 * L, c[i + 1] - tw]);
+        }
+        sil.push([0.30 * L, W * 0.5], [-0.495 * L, W * 0.5]);
+        fillPoly(ctx, sil, '#cdd6de'); strokePoly(ctx, sil, Math.max(1, 2 * S), '#2a3038');
+        // the red-hot tine zone: exactly the sim's lead±half span — the
+        // sting and the red stay 1:1
+        ctx.fillStyle = withAlpha('#ff5040', 0.9 * ph);
+        for (let i = 0; i < 4; i++) {
+          ctx.fillRect((fk.lead - fk.half) * S, (c[i] - tw) * S, (2 * fk.half) * S, (2 * tw) * S);
         }
         ctx.restore();
       }

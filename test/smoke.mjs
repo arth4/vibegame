@@ -3850,41 +3850,47 @@ function checkState(g) {
     assert(Math.abs(p.vx) < 5 && Math.abs(p.vy) < 5, 'X: gaze — rooted: the feet are stone (the dash is the break)');
   }
 
-  // --- pantry: THE FORK — the cutlery answers; the lane is locked at the read
+  // --- pantry: THE FORK — the cutlery answers; the crossing IS the tell
   g.theme = 'pantry';
   g.arena = { x: px, y: py, r: 900, t: 0 };
   {
     gx();
     const fk = CFG.warden.acts.fork;
-    assert(fk.mark === 0.9 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 104 && fk.half === 26,
-      'X: fork — the dials (0.9s tell, 220px/s sweep, 3-shot stop, 1.3× tine, tine zone 104±26 = the drawn red span)');
+    assert(fk.cast === 0.5 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 136 && fk.half === 34,
+      'X: fork — the dials (0.5s stop, 220px/s crossing, 3-shot stop, 1.3× tine, tine comb 136±34 = the drawn red span)');
     assert(Math.abs(CFG.warden.cooldowns.fork - 8.0) < 1e-9, 'X: fork — the 8.0s heartbeat (the phase-1 signature)');
     // the real dispatch: the signature-lead takes the ready fork at phase 1
     const w = boss(px + 300, py, 1);
     w.state = 'chase'; w.stateT = 0; w.cds = {};
     step();
-    assert(w.state === 'forkGlint' && w.forkA, `X: fork — the pantry Warden LEADS with the fork (state ${w.state})`);
-    const f = w.forkA;
-    assert(Math.abs(Math.hypot(f.x0 - px, f.y0 - py) - 900) < 1, 'X: fork — the glint sits ON the rim (the kitchen side surfaces)');
-    assert(Math.abs(f.len - (Math.hypot(p.x - f.x0, p.y - f.y0) + 940)) < 2, 'X: fork — the lane runs through the player and OUT the far rim');
+    assert(w.state === 'forkCast' && !w.forkA, `X: fork — the pantry Warden LEADS with the fork and STOPS to call it (state ${w.state})`);
+    const wx0 = w.x, wy0 = w.y;
+    for (let i = 0; i < 10; i++) step(); // mid-cast
+    assert(w.state === 'forkCast' && w.x === wx0 && w.y === wy0, 'X: fork — the stop is a FULL stop (the steel is not on the table yet)');
     w.stateT = 0.01;
     step();
-    assert(w.state === 'forkSlide', `X: fork — the glint resolves into the sweep (${w.state})`);
+    assert(w.state === 'chase' && w.forkA, `X: fork — the fork surfaces at the rim and the Warden ATTACKS ON (state ${w.state})`);
+    // park the boss out of the 900px aim range (no autofire, no contact)
+    // for the exact reads below — the flight is state-independent anyway.
+    w.speed = 0; w.stateT = 999; w.x = px - 899; w.y = py;
+    const f = w.forkA;
+    assert(Math.abs(Math.hypot(f.x0 - p.x, f.y0 - p.y) - 900) < 1, 'X: fork — it surfaces ON the rim (the kitchen side)');
+    assert(Math.abs(f.len - (Math.hypot(p.x - f.x0, p.y - f.y0) + 940)) < 2, 'X: fork — the lane runs through the player and OUT the far rim (the full crossing)');
+    const Wf = wardenVerbPool(g, w);
+    assert(Wf.fork === undefined, 'X: fork — in flight, the fork sits out the pool (its 8s runs from the despawn)');
+    // the crossing: its own clock, at 220px/s, riding the locked lane
     const d0 = w.forkT;
     for (let i = 0; i < 30; i++) step();
-    assert(Math.abs(w.forkT - (d0 + 30 * fk.speed / 60)) < 1.5, `X: fork — it travels the lane at ${fk.speed}px/s`);
+    assert(w.forkA && Math.abs(w.forkT - (d0 + 30 * fk.speed / 60)) < 1.5, `X: fork — it crosses on its own clock at ${fk.speed}px/s while the fight runs on`);
     assert(Math.hypot(w.forkX - (f.x0 + f.dx * w.forkT), w.forkY - (f.y0 + f.dy * w.forkT)) < 1e-6, 'X: fork — the body rides the locked lane');
-    // the tines: one hit per slide, 1.3×
-    // b59.114 (audit, FE+QA): the bite moved to the DRAWN hazard channel —
-    // the red-hot tine zone (fk.lead ± fk.half ahead of the body centre).
-    // Both directions pinned: the plain steel behind the tines no longer
-    // bites; the tine zone does.
+    // the tines: one hit per crossing, 1.3× — the bite is the drawn comb
+    // (b59.114's 1:1, re-based: the red zone is 136±34 ahead of the body)
     p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0;
     p.x = w.forkX + f.dx * 30; p.y = w.forkY + f.dy * 30; // on the steel, behind the tines
     const hpSteel = p.hp;
     for (let i = 0; i < 10; i++) step();
-    assert(!w.forkHit && p.hp === hpSteel, 'X: fork — the steel behind the tines does not bite (the hazard is the drawn red zone, b59.114)');
-    p.x = w.forkX + f.dx * 104; p.y = w.forkY + f.dy * 104; // stand on the tine zone
+    assert(!w.forkHit && p.hp === hpSteel, 'X: fork — the steel behind the tines does not bite (the hazard is the drawn red comb)');
+    p.x = w.forkX + f.dx * 136; p.y = w.forkY + f.dy * 136; // stand on the tine zone
     const hp0 = p.hp;
     let guard = 0;
     while (!w.forkHit && guard++ < 90) step();
@@ -3892,35 +3898,35 @@ function checkState(g) {
     const hp1 = p.hp;
     p.x = w.forkX + f.dx * 200; p.y = w.forkY + f.dy * 200; // step off the lane
     for (let i = 0; i < 30; i++) step();
-    assert(p.hp === hp1, 'X: fork — one tine hit per slide (the pass is one threat)');
-    // the whiff: scrape at the far rim, the groove is laid, it withdraws
+    assert(p.hp === hp1, 'X: fork — one tine hit per crossing (the pass is one threat)');
+    // the whiff: it crosses the WHOLE arena and is GONE (no scrape, no
+    // retract) — the groove is laid on the lane, the 8s starts at despawn
     w.forkT = w.forkA.len - 2; // just short of the far rim
     let guard2 = 0;
-    while (w.state !== 'forkScrape' && guard2++ < 30) step();
-    assert(!!w.forkGroove && Math.abs(w.forkGroove.life - fk.grooveLife) < 0.2, 'X: fork — the whiff scrapes: the groove is laid on the lane it traveled');
-    let guard3 = 0;
-    while (w.state !== 'forkRetract' && guard3++ < 40) step();
-    assert(w.state === 'forkRetract', 'X: fork — after the scrape it withdraws out the entry rim');
-    w.forkT = 2; // fast-forward the return trip
-    let guard4 = 0;
-    while (w.state !== 'chase' && guard4++ < 30) step();
-    assert(w.state === 'chase' && w.forkA === null, 'X: fork — withdrawn: the lane is clear, the fight resumes');
-    assert(!!w.forkGroove, 'X: fork — the groove outlives the fork (it fades on its own clock)');
-    // the counter: three shots stop it dead mid-sweep
+    while (w.forkA && guard2++ < 30) step();
+    assert(w.forkA === null && !!w.forkGroove, 'X: fork — rim to rim and GONE (the lane is clear)');
+    assert(Math.abs(w.forkGroove.life - fk.grooveLife) < 0.2, 'X: fork — the groove is laid on the lane it traveled');
+    assert(w.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the despawn');
+    // the counter: three shots stop it dead mid-crossing
     gx();
     const w2 = boss(px + 300, py, 1);
     w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
-    step(); // the real dispatch: glint + the lane
+    step(); // the real dispatch: the cast
     w2.stateT = 0.01;
-    step();
-    assert(w2.state === 'forkSlide' && w2.forkA, `X: fork — the sweep runs (state ${w2.state})`);
+    step(); // the surface
+    assert(w2.forkA, `X: fork — the crossing runs (state ${w2.state})`);
+    w2.speed = 0; w2.stateT = 999; w2.x = px - 899; w2.y = py; // park (autofire can't clink the counter)
     w2.forkT = 300; // mid-lane
     const proj = () => ({ x: w2.forkX, y: w2.forkY, radius: 4, dead: false });
     g.forkShotStrike(proj(), w2);
-    assert(w2.forkHits === 1 && w2.state === 'forkSlide', 'X: fork — one shot: a clink, the sweep goes on');
+    assert(w2.forkHits === 1 && w2.forkA, 'X: fork — one shot: a clink, the crossing goes on');
     g.forkShotStrike(proj(), w2);
     g.forkShotStrike(proj(), w2);
-    assert(w2.forkHits === 3 && w2.state === 'forkScrape' && !!w2.forkGroove, 'X: fork — three stop it dead: it scrapes at its stop and lays the groove');
+    assert(w2.forkHits === 3 && w2.forkStopped, 'X: fork — three stop it dead mid-crossing');
+    let guard5 = 0;
+    while (w2.forkA && guard5++ < 10) step();
+    assert(w2.forkA === null && !!w2.forkGroove, 'X: fork — the stop despawns it: the groove runs to where it stopped');
+    assert(w2.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the stop-despawn too');
     g.arena = null;
   }
 

@@ -285,11 +285,21 @@ export function wardenVerbPool(game, e, applyCds = true) {
   // an empty pool reads as a bug; a fresh rotation doesn't.
   if (applyCds && e.cds) {
     const W2 = {};
-    for (const k in W) if (!(e.cds[k] > 0)) W2[k] = W[k];
+    for (const k in W) {
+      if (e.cds[k] > 0) continue;
+      // b59.129 (player): an in-flight fork is its own cooldown — the 8s
+      // starts when it DESPAWNS, not at the cast, so while the steel is on
+      // the table the fork sits out the pool by its own presence.
+      if (k === 'fork' && e.forkA) continue;
+      W2[k] = W[k];
+    }
     let s = 0;
     for (const k in W2) s += W2[k] * (acc[k] || 1);
     if (s > 0) return W2;
     e.cds = {};
+    // the desperate clear (whole pool cooling) still can't re-roll an
+    // in-flight fork — the steel is already on the table.
+    if (e.forkA && W.fork !== undefined) { const W3 = { ...W }; delete W3.fork; return W3; }
   }
   return W;
 }
@@ -431,6 +441,40 @@ function updateWarden(e, game, dt, ang) {
     }
   }
 
+  // b59.129 (player): THE FORK in flight — it crosses the arena on its
+  // OWN clock, independent of the Warden's state (the boss attacks on
+  // while the steel crosses). One tine hit per crossing — the bite is the
+  // DRAWN hazard (the red-hot comb = fk.lead ± fk.half ahead of the body
+  // centre; the render reads the same two numbers, b59.114's 1:1 held).
+  // Three shots stop it (e.forkStopped via game.forkShotStrike); either
+  // way the despawn lays the groove to where it stopped and arms the 8s
+  // heartbeat NOW (the cooldown runs from the despawn — player call).
+  if (e.forkA) {
+    const fk = CFG.warden.acts.fork;
+    const f = e.forkA;
+    e.forkT += fk.speed * dt;
+    const tt = Math.max(0, Math.min(f.len, e.forkT));
+    e.forkX = f.x0 + f.dx * tt; e.forkY = f.y0 + f.dy * tt;
+    const hx = e.forkX + f.dx * fk.lead, hy = e.forkY + f.dy * fk.lead;
+    if (!e.forkHit && p.invuln <= 0 && !p.dashActive &&
+        Math.hypot(p.x - hx, p.y - hy) < fk.half + p.radius) {
+      e.forkHit = true;
+      game.threatHit(hx, hy, e.dmg * fk.dmgMul, null, true, 'fork');
+    }
+    if (e.forkStopped || e.forkT >= f.len) {
+      game.audio.play('forkClatter');
+      game.addShake(6);
+      e.forkGroove = { x0: f.x0, y0: f.y0, x1: e.forkX, y1: e.forkY, life: fk.grooveLife };
+      e.forkA = null; e.forkX = 0; e.forkY = 0;
+      e.cds = e.cds || {};
+      e.cds.fork = CFG.warden.cooldowns.fork;
+    }
+  }
+  if (e.forkGroove) {
+    e.forkGroove.life -= dt;
+    if (e.forkGroove.life <= 0) e.forkGroove = null;
+  }
+
   if (e.state === 'enter') {
     moveToward(e, p, e.speed * rest, dt);
     if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
@@ -490,6 +534,11 @@ function updateWarden(e, game, dt, ang) {
         // Warden cannot repeat itself (the rhythm dial, per attack type).
         e.cds = e.cds || {};
         e.cds[k] = CFG.warden.cooldowns[k] || 3.5;
+        // b59.129 (player): the fork's cooldown starts when the fork
+        // DESPAWNS, not at the cast — while it's in flight the fork sits
+        // out the pool by its own presence (the e.forkA guard in
+        // wardenVerbPool); the 8s is armed on the despawn (flight block).
+        if (k === 'fork') delete e.cds[k];
         if (k === 'charge') {
           // R59.20: the Spoon's ladle — set at the READ so the windup can
           // wear it (longer telegraph; the body widens when the charge starts).
@@ -824,25 +873,17 @@ function updateWarden(e, game, dt, ang) {
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'fork') {
-          // b59.85: THE FORK — the spoon calls in its cutlery partner.
-          // A glint at the entry rim + a scratch line show the lane
-          // (0.9s); then the fork slides in tines-first from the rim.
-          // The lane is LOCKED AT THE READ (the player's position at the
-          // cast) — the threat never touches a moving player's current
-          // position (the cooking's fatal geometry), and the answer is
-          // written on the floor: step off the lane.
+          // b59.129 (player): THE FORK — the spoon calls in its cutlery
+          // partner. No pre-telegraph (the steel is slow and visible: it
+          // IS the tell): the Warden simply STOPS (the 0.5s read), the
+          // fork surfaces at the rim on the kitchen side, and crosses the
+          // WHOLE arena tines-first at 220px/s — slower than the walk
+          // (290) — until it exits the far rim. The Warden attacks on
+          // while it crosses (the flight block above); the 8s heartbeat
+          // starts at the despawn.
           const fk = CFG.warden.acts.fork;
-          const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
-          const ai = Math.atan2(ac.y - p.y, ac.x - p.x); // player→centre: the "kitchen" side
-          const x0 = ac.x + Math.cos(ai) * ac.r, y0 = ac.y + Math.sin(ai) * ac.r;
-          const dl = Math.hypot(p.x - x0, p.y - y0) || 1;
-          e.forkA = { x0, y0, dx: (p.x - x0) / dl, dy: (p.y - y0) / dl, len: dl + ac.r + 40 };
-          e.forkT = 0;           // distance traveled along the lane
-          e.forkX = x0; e.forkY = y0;
-          e.forkHits = 0; e.forkHit = false; e.forkStopped = false;
-          e.forkGroove = null;
-          e.state = 'forkGlint';
-          e.stateT = fk.mark;
+          e.state = 'forkCast';
+          e.stateT = fk.cast;
           game.audio.play('forkTing');
         }
         else if (k === 'chalk') {
@@ -1889,65 +1930,29 @@ function updateWarden(e, game, dt, ang) {
     return;
   }
 
-  if (e.state === 'forkGlint') {
-    // b59.85: THE TELL — a glint at the entry rim + a scratch line across
-    // the lane (render.js). The Warden drifts at 0.3×: the table, not the
-    // body, is the verb. The lane is already locked — this 0.9s is the
-    // read window (0.9s × 290 = 261px to step off the line).
-    moveToward(e, p, e.speed * 0.3 * rest, dt);
+  if (e.state === 'forkCast') {
+    // b59.129 (player): the read — the Spoon STANDS STILL while it calls
+    // the steel in (a FULL stop: the stop IS the tell — no scratch line,
+    // the slow visible crossing is the warning). When it's over the fork
+    // surfaces at the rim on the kitchen side — the lane locks through
+    // the player and OUT the far rim (the full crossing) — and the
+    // Warden ATTACKS ON: the fork then runs on its own clock (the flight
+    // block above), and the 8s heartbeat starts at the despawn.
     if (e.stateT <= 0) {
-      e.state = 'forkSlide';
-      e.stateT = 999; // runs until the scrape/withdraw below
+      const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
+      const ai = Math.atan2(ac.y - p.y, ac.x - p.x); // player→centre: the "kitchen" side
+      const x0 = ac.x + Math.cos(ai) * ac.r, y0 = ac.y + Math.sin(ai) * ac.r;
+      const dl = Math.hypot(p.x - x0, p.y - y0) || 1;
+      e.forkA = { x0, y0, dx: (p.x - x0) / dl, dy: (p.y - y0) / dl, len: dl + ac.r + 40 };
+      e.forkT = 0;           // distance traveled along the lane
+      e.forkX = x0; e.forkY = y0;
+      e.forkHits = 0; e.forkHit = false; e.forkStopped = false;
+      e.forkGroove = null;
       game.audio.play('forkSlide');
+      e.state = 'chase';
+      e.stateT = restInterval(tempo); // attack on while it crosses
     }
     return;
-  }
-  if (e.state === 'forkSlide' || e.state === 'forkRetract') {
-    // b59.85: THE SWEEP — the fork travels the locked lane, tines-first
-    // (retracting handle-first out the entry rim). The Spoon SUPERINTENDS
-    // at 0.4× from its side of the table. One tine hit per slide.
-    const fk = CFG.warden.acts.fork;
-    const f = e.forkA;
-    moveToward(e, p, e.speed * 0.4 * rest, dt);
-    const back = e.state === 'forkRetract';
-    e.forkT += (back ? -1 : 1) * fk.speed * dt;
-    const tt = Math.max(0, Math.min(f.len, e.forkT));
-    e.forkX = f.x0 + f.dx * tt; e.forkY = f.y0 + f.dy * tt;
-    // b59.114 (audit, FE+QA): the bite moved to the DRAWN hazard channel —
-    // the red-hot tine zone (fk.lead ± fk.half ahead of the body centre;
-    // the render reads the same two numbers, so sting and red stay 1:1).
-    // The old 42px circle at the body centre bit the plain-steel handle,
-    // 78px BEHIND the tips the draw marked as danger.
-    const hx = e.forkX + f.dx * fk.lead, hy = e.forkY + f.dy * fk.lead;
-    if (!back && !e.forkHit && p.invuln <= 0 && !p.dashActive &&
-        Math.hypot(p.x - hx, p.y - hy) < fk.half + p.radius) {
-      e.forkHit = true;
-      game.threatHit(hx, hy, e.dmg * fk.dmgMul, null, true, 'fork');
-    }
-    if (!back) {
-      if (e.forkT >= f.len) { // whiff: scrape at the far rim, then withdraw
-        e.state = 'forkScrape'; e.stateT = 0.5;
-        e.forkGroove = { x0: f.x0, y0: f.y0, x1: e.forkX, y1: e.forkY, life: fk.grooveLife };
-        game.audio.play('forkClatter');
-        game.addShake(6);
-      }
-    } else if (e.forkT <= 0) { // withdrawn out the entry rim — the lane is clear
-      e.state = 'chase'; e.stateT = restInterval(tempo);
-      e.forkA = null; e.forkX = 0; e.forkY = 0;
-    }
-    return;
-  }
-  if (e.state === 'forkScrape') {
-    // b59.85: the scrape — the fork digs in at the far rim (0.5s), the
-    // groove is laid, then it withdraws out the rim it came from.
-    if (e.stateT <= 0) { e.state = 'forkRetract'; e.stateT = 999; }
-    return;
-  }
-  if (e.forkGroove) {
-    // b59.85: the crumb-scraped groove fades on its own clock (a cosmetic
-    // scar — the whiff's consequence: even a perfect dodge marks the floor).
-    e.forkGroove.life -= dt;
-    if (e.forkGroove.life <= 0) e.forkGroove = null;
   }
 
   if (e.state === 'chalkMark') {

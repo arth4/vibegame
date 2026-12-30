@@ -347,9 +347,14 @@ skill still matters (kiting, saving the dash, baiting packs).
      growing edge).
    - candy PINBALL (p1) — three gumdrop balls ricochet off the arena
      wall for 3.5s (answer: weave the traffic).
-   - pantry FORK (p1) — a glint at the arena rim + a scratch line show
-     the lane (0.9s); a giant steel fork slides in tines-first from the
-     rim at 220px/s; three shots stop it dead; whiff = a scraped groove (answer: step off the lane, or spend the bullets).
+   - pantry FORK (p1) — b59.129: no pre-telegraph — the Warden STOPS
+     (0.5s, the read), a giant steel fork surfaces at the rim on the
+     kitchen side and crosses the WHOLE arena tines-first at 220px/s
+     (slower than the walk: the steel IS the tell) until it exits the
+     far rim and is gone; the Warden attacks on while it crosses, and
+     the 8s heartbeat starts when the fork despawns; three shots stop
+     it mid-crossing; a scraped groove marks the lane it traveled
+     (answer: step off the lane, or spend the bullets).
    - desert WHIP (p1) — a 120° crescent (r200) around the boss's OWN
      body, 0.5s windup aimed at you, one 180° swing (answer: the ONLY
      verb that punishes being NEAR — stay away when the tail rises).
