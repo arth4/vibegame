@@ -162,8 +162,7 @@ html, body {
    gone). One white tick per threshold; it lights as the bar drains past
    it. White, not red: the hazard channel stays the attack tells. */
 .bossticks { position: absolute; inset: 0; pointer-events: none; }
-.bosstick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255,255,255,0.30); }
-.bosstick.lit { background: #ffffff; box-shadow: 0 0 6px rgba(255,255,255,0.9); }
+.bosstick { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #000; } /* b59.130 (player: "notches hard to see, make them black"): BLACK cuts in the red fill — visible only while the HP still covers them (the phase still ahead); once the fill drains past, they sit on the dark track and disappear ("you don't really need to see them once the HP has passed them"). The old white glows shone where they mattered least. */
 /* small viewports: the pinned boss bar is on (the Warden is the threat) */
 body.small #bossbar { display: flex; }
 

@@ -5442,7 +5442,16 @@ export class Renderer {
       // never the cue, the volume is the escalation).
       const eg = this.skin.enemyGlow ?? 1;
       const haloK = e.kind === 'warden' ? [0.15, 0.45, 0.75, 1][e.phase || 0] ?? 1 : 1;
-      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), color, 0.95 * haloK * ph * fadeK, this.skin.material !== 'object');
+      // b59.130 (player, device: "the red glow that's supposed to show
+      // warden phase looks more white than red at low phase levels"):
+      // the phase ring keeps the Warden's hazard RED. It used to ride the
+      // body's `color` — the light skins (the pantry's steel spoon) made
+      // it glow WHITE, and at phase 2+ the white phase-heat washed every
+      // world's ring toward pink. The ring is the phase indicator
+      // (b59.121): red at every phase, in every world; the body's own
+      // heat-tint stays its separate read.
+      const haloC = e.kind === 'warden' ? e.color : color;
+      this.glow(x, y, r * (e.kind === 'warden' ? 3.4 : 3.1 * eg), haloC, 0.95 * haloK * ph * fadeK, this.skin.material !== 'object');
     }
 
     switch (e.kind) {

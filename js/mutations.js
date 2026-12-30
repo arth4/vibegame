@@ -100,7 +100,7 @@ export const MUTATIONS = [
     // is retired — the dash is a pure phase, and Deadly Edge (the apex) is
     // the dash's strike itself now.
     id: 'phase', name: 'Long Dash', icon: '⇶', max: 8, tint: '#b7fbb6', hue: 286,
-    desc: 'Your dash goes 15% farther — your dash invulnerability carries the extra distance.',
+    desc: 'Your dash goes 15% farther.', // b59.130 (player): the invulnerability clause was noise — the card says its gift
     up: 'Your dash goes 15% farther again.',
     apply: (g) => { g.player.stats.dashExtend += 0.15; },
     apex: [
@@ -318,7 +318,11 @@ export const MUTATIONS = [
     // hop at L4, a third at L7.
     id: 'arc', name: 'Chain Arc', icon: '↯', max: 8, tint: '#c9e2fb', hue: 205,
     desc: 'Shots arc to the nearest creature on hit (50% damage).',
-    up: 'Each arc hop hits +5% harder; +1 hop at levels 4 and 7.', // b59.102: reads standalone
+    // b59.130 (player: "just remove last bit and just write +1 hop when
+    // the card is level 4 or 7"): level-aware — the +1 hop is the news
+    // ONLY on the levels it lands (4 and 7); every other level says the
+    // +5% alone. The LV badge shows the level the pick reaches.
+    up: (lv) => (lv === 4 || lv === 7) ? 'Each arc hop hits +5% harder; +1 hop.' : 'Each arc hop hits +5% harder.',
     apply: (g) => { g.player.stats.arc += 1; },
     apex: [
       { id: 'storm', name: 'Storm', desc: 'Your arc hops one more time.', apply: () => {} },

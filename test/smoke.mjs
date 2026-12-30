@@ -920,7 +920,17 @@ function checkState(g) {
   // 8th pick) with universal mechanical text and exactly THREE apexes.
   // Apex ids are unique per card (the sim keys its hooks on them).
   assert(MUTATIONS.every((m) => typeof m.desc === 'string' && m.desc.length > 0), 'I: every card carries universal desc');
-  assert(MUTATIONS.every((m) => typeof m.up === 'string' && m.up.length > 0), 'I: every card carries universal up');
+  assert(MUTATIONS.every((m) => (typeof m.up === 'string' && m.up.length > 0) || typeof m.up === 'function'), 'I: every card carries universal up');
+  // b59.130 (player): Chain Arc's up is LEVEL-AWARE — "+1 hop" appears
+  // only on the levels the hop actually lands (4 and 7), never as
+  // standing copy; every other level says the +5% alone.
+  {
+    const am = MUTATIONS.find((m) => m.id === 'arc');
+    assert(typeof am.up === 'function', 'I: arc — level-aware up');
+    assert(am.up(4).includes('+1 hop') && am.up(7).includes('+1 hop'), 'I: arc — +1 hop is the news at 4 and 7');
+    assert(!am.up(3).includes('+1 hop') && !am.up(5).includes('+1 hop') && !am.up(8).includes('+1 hop'), 'I: arc — no hop copy on the other levels');
+    assert(am.up(3) === 'Each arc hop hits +5% harder.', 'I: arc — the base up reads standalone (the +5% alone)');
+  }
   for (const m of MUTATIONS.filter((m) => !m.passive)) {
     assert(m.max === 8, `I: ${m.id} is max 8`);
     assert(Array.isArray(m.apex) && m.apex.length === 3, `I: ${m.id} has exactly 3 apexes`);

@@ -296,8 +296,14 @@ skill still matters (kiting, saving the dash, baiting packs).
   screen flash and glitch voice are GONE (a full red tint reads as player
   damage; red is the hazard/low-HP channel) — the shift now reads as the
   Warden's own body flaring WHITE-HOT for a beat (the phase pulse, the
-  phase-heat language) and a white tick on the boss bar lighting as the
-  bar drains past the threshold; the 75/50/25 weight beat keeps its
+  phase-heat language). The STANDING phase read: the Warden's red halo
+  (whisper at phase 0 → full at phase 3 — b59.121; b59.130, device: it
+  used to ride the body's skin/heat colour and glowed WHITE on the light
+  skins, so the ring now keeps the Warden's hazard RED at every phase in
+  every world) + the boss bar's BLACK notch per threshold (b59.130,
+  device: "the notches hard to see" — a black cut in the red fill,
+  visible only while the HP still covers it). The 75/50/25 weight beat
+  keeps its
   freeze + shake but loses its flash. Phase 0 is byte-identical to
   the pre-R59.19 Warden, so early gates stay learnable; a late Warden is
   longer (more thresholds to read) and more powerful (its final phase

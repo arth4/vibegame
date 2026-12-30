@@ -81,7 +81,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.129</div>
+      <div class="build-tag">b59.130</div>
     </div>
   </div>
 
@@ -369,18 +369,16 @@ export function createUI(root, game) {
     if (showBoss) {
       el.bossfill.style.width = (Math.max(0, w.hp / w.maxHp) * 100) + '%';
       // b59.117 (device): THE PHASE TICKS — the standing "which phase"
-      // state. The shift's screen flash + glitch voice read as player
-      // damage, so the phase read moved off-screen: one white tick per
-      // threshold on the boss bar, lit as the bar drains past it. Works
-      // on every background (it's the bar, not the world), off the
-      // hazard channel (white, not red). 1-phase Wardens have no ticks.
+      // state on the boss bar (one per threshold; 1-phase Wardens have
+      // none). b59.130 (player: "the notches hard to see, make them
+      // black"): the ticks are BLACK cuts in the red fill — visible only
+      // while the HP still covers them (the phase still ahead), gone on
+      // the dark track once the fill drains past.
       const ths = w.phaseThs || [];
       if (el.bossticks.dataset.pc !== String(ths.length)) {
         el.bossticks.dataset.pc = String(ths.length);
         el.bossticks.innerHTML = ths.map((th) => '<i class="bosstick" style="left:' + (th * 100) + '%"></i>').join('');
       }
-      const ticks = el.bossticks.children;
-      for (let i = 0; i < ticks.length; i++) ticks[i].classList.toggle('lit', w.phase > i);
     }
   }
 
@@ -435,10 +433,13 @@ export function createUI(root, game) {
       const fl = cardFlavor(game.theme, m.id);
       // A repeat pick shows WHAT CHANGES at this level, not the effect
       // again (b59.28). The 8th pick (b59.96: was the 10th) shows the
-      // branch itself.
+      // branch itself. b59.130 (player): `up` may be a function of the
+      // level the pick REACHES (taken + 1, the LV badge) — Chain Arc says
+      // "+1 hop" only on the levels the hop actually lands (4 and 7).
+      const up = typeof m.up === 'function' ? m.up(taken + 1) : m.up;
       const desc = taken === 7 && m.max === 8
         ? 'LEVEL 8 — choose its final form.'
-        : (taken > 0 && m.up) ? m.up : m.desc;
+        : (taken > 0 && up) ? up : m.desc;
       const card = document.createElement('button');
       card.className = 'card';
       card.innerHTML = `
