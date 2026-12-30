@@ -279,16 +279,44 @@ export const MUTATIONS = [
   // differentiate → then "completely fresh" → then the card itself:
   // RETIRED. Gilded Feast / the blackfeast lane is gone from the pool —
   // Drive Capacitor owns the meter lane alone. 33 → 32 actives.)
+  // (b59.134, player: "Once per run revive mutation seems weird and
+  // conflicts with revive depth card, remove" — FE concurs: the revive
+  // fired off an UNMANAGED meter (a coin flip on the death frame), and
+  // the gate order (50+ before 20+) let it silently preempt Remembered
+  // most of the time. Second Wind / lastlight is RETIRED; Remembered —
+  // earned at a gate, 3× a run — is the only second chance.)
   {
-    // b59.31 max 10: revive HP 50% + 5%/level.
-    id: 'lastlight', name: 'Second Wind', icon: '❂', max: 8, tint: '#c3fbb6', hue: 250,
-    desc: 'Once: dying at 50+ drive burns it all and revives you at 50% HP (+5% per level).',
-    up: 'You revive at +5% more HP.', // b59.102: reads standalone
-    apply: (g) => { g.player.stats.lastLight += 1; },
+    // b59.134 (player: "Spend 80 drive summon a friend who shoots
+    // projectile..." + FE fold): he TRAILS your rear arc and RIDES your
+    // dash (a lagging pet — the game's one skill verb touches him: you
+    // dash a gap to save him, or dash away and leave him to the wolves),
+    // flees the nearest enemy, fires at the nearest enemy with your shot
+    // power, and takes half of everything that could hit you. The Warden
+    // never aims at him. He shatters; 80 + 2s brings him back. Only one.
+    id: 'friend', name: 'Friend', icon: '☺', max: 8, tint: '#fbb6f2', hue: 300,
+    desc: 'Spend 80 drive: a friend fires beside you. He trails your rear and rides your dash. Each: +30 friend HP, +25% friend damage.',
+    up: '+30 friend HP, +25% friend damage.',
+    apply: (g) => { g.player.stats.kin += 1; },
     apex: [
-      { id: 'rekindle', name: 'Rekindle', desc: 'You revive 25% fuller.', apply: () => {} },
-      { id: 'phoenix', name: 'Phoenix Flare', desc: 'Your re-light nuke reaches twice as far.', apply: () => {} },
-      { id: 'secondchance', name: 'Second Chance', desc: 'Second Wind works twice per run.', apply: () => {} },
+      { id: 'sturdy', name: 'Sturdy', desc: 'Your friend\'s max HP +50%.', apply: () => {} },
+      { id: 'bigmouth', name: 'Big Mouth', desc: 'Your friend\'s shots deal +50% damage.', apply: () => {} },
+      { id: 'quickheart', name: 'Quick Heart', desc: 'Your friend costs 20 less drive and returns in 1s instead of 2.', apply: () => {} },
+    ],
+  },
+  {
+    // b59.134 (player: "Satellite balls that circle you at fixed distance
+    // and deal contact damage..." + FE fold): the ring is SOLID — a bite
+    // shoves the enemy out along the ring normal, so the swarm bumps and
+    // re-approaches (a spiked ring, a moat). Edge-triggered: one bite per
+    // contact-enter, a lingering overlap doesn't re-bite.
+    id: 'moons', name: 'Moons', icon: '☾', max: 8, tint: '#b6d9ff', hue: 210,
+    desc: 'Each: a moon circles you and bites enemies it touches (one shot of damage, and a shove).',
+    up: '+1 moon.',
+    apply: (g) => { g.player.stats.moons += 1; },
+    apex: [
+      { id: 'spike', name: 'Spike Ring', desc: 'Moon bites shove enemies twice as hard.', apply: () => {} },
+      { id: 'fangs', name: 'Fanged', desc: 'Moon bites deal +50% damage.', apply: () => {} },
+      { id: 'gyro', name: 'Gyroscope', desc: 'Your moons orbit 50% faster.', apply: () => {} },
     ],
   },
   {

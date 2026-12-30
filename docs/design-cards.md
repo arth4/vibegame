@@ -98,6 +98,46 @@ The other expansion actives (Executioner, Ablative Plating, Knowledge Hoard,
 Glow Capacitor, Repulsor Rounds, Kill Momentum) are unchanged — see the git
 history of this file for the original ten-card draft.
 
+### b59.134 — the committee's batch (player: "Big idea, get the committee")
+
+FE round complete: the batch ships, but **the friend only as the FE's folded
+spec** — the as-specced symmetric leash was "a second gun wearing a friend's
+costume" (no player verb touched him; a companion you can't influence is sad,
+not fun). The fold makes the dash his lifeline.
+
+1. **Friend ☺** (`friend`, max 8, 3-way apex) — *the friend you can lose.*
+   Spend 80 drive: a friend fires beside you with your shot power
+   (dmg ×(1.0 + 0.25/lvl); lv8 = 2.75× — under any real Split stack: his
+   value is the DECISION, not the total). He **trails a rear arc ~200px
+   behind your heading** and **rides your dash** (a lagging pet: the spring
+   zips him across a dash — you dash a gap to save him, or dash away and
+   leave him to the wolves). He flees the nearest enemy inside 90px. He
+   takes **0.5×** of everything that could hit you (body contact, bolts,
+   and every central-hazard path via `threatHit`; dashing phases him
+   through). The Warden never aims at him. Shatters on death (burst + the
+   shatter SFX — a beat); the game re-pays 80 after 2s — a broke meter
+   keeps him dead. 60+30/lvl HP (lv8 = 270). Render: a simple smiley face
+   tinted with the player's current world-skin (player art call: "one of
+   you"), white hurt-flash, dark-ink eyes and smile. Apex: **Sturdy**
+   (+50% HP) / **Big Mouth** (+50% shot dmg) / **Quick Heart** (−20 drive,
+   1s return). The re-roll (⤨) unwinds a held friend — a hand that doesn't
+   re-deal him shatters him (the live body is not a stat).
+2. **Moons ☾** (`moons`, max 8, 3-way apex) — *the solid ring.* Level n =
+   n moons on a fixed 70px orbit at 2.2 rad/s. **Edge-triggered bite**:
+   one full shot of damage per contact-enter (a lingering overlap doesn't
+   re-bite). The FE fold — the ring is SOLID: a bite **shoves the enemy
+   35px along the ring normal** (the swarm bumps, bounces, re-approaches:
+   a spiked ring, a moat); the Warden is chipped but never shoved (it's a
+   mountain). Apex: **Spike Ring** (×2 shove) / **Fanged** (+50% bite) /
+   **Gyroscope** (+50% orbit).
+3. **Second Wind ❂ (`lastlight`) — RETIRED** (player: "Once per run revive
+   mutation seems weird and conflicts with revive depth card, remove"; FE
+   concurs with the cleaner reason): the revive fired off an UNMANAGED
+   meter — a coin flip on the death frame — and the gate order (50+ before
+   20+) let it silently preempt Remembered most of the time. Remembered,
+   earned at a gate 3× a run, is the only second chance. Deck 37 → 38
+   (−1 + 2).
+
 ### The deep (b59.31 player: recurring; b59.116: the descent gates; b59.32: grown to TEN)
 
 **The mechanic changed with it.** R37's deep was once per run at the 5th
@@ -127,7 +167,10 @@ the index past the end.
   worms, two wadded rounds).
 - **Remembered ∞** (`remembered`) — at 0 HP with drive ≥ 20 (3×/run): shatter
   instead of die — burn all drive, 4 s absence, re-form at half HP + 3 s
-  invuln. Gate: Last Light (50+) → Remembered (20+) → death.
+  invuln. b59.134: the gate is simply Remembered (20+) → death — Last
+  Light / Second Wind is retired (a revive off an unmanaged meter is a
+  coin flip on the death frame, and the old order let it silently preempt
+  Remembered).
 - **Undying Drive ◈** (`hardlight`) — drive never decays; kills feed +2
   (instead of +8). The meter becomes a ledger.
 - **Nova Step ➤** (`novastep`) — your dash DETONATES, once per dash: 6× shot
@@ -185,7 +228,7 @@ the index past the end.
   beat, marked by the deep's voice); the fallen one shatters — a big mint
   shatter + deep's voice (FE P1-2: a permanent −50% to the run's texture
   can't be the smallest beat on screen); both fall → the normal
-  Last Light → Remembered → die gates (they fire only for the LAST body —
+  Remembered → die gates (b59.134: Last Light retired; they fire only for the LAST body —
   a main-fall with a living echo is a promotion, not a revival). The
   **shared beacon is deliberate** (FE P2-2): a hit on EITHER body breaks
   the run's streak — one build, one run; the echo stays on your pressure

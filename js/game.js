@@ -211,13 +211,14 @@ export class Game {
       invuln: 0,
       hurtChain: 0, hurtChainT: 0, // chained-hurt pain (R32)
       hurtT: 0, // b59.33: the split HP bar — the main's half flashes white when ITS pool pays
-      lastLightSpent: false,
       absentT: 0, absentX: 0, absentY: 0, // Remembered: seconds of absence + re-form spot
       wardUp: false, wardT: 0,            // Ward (b57): shield up? + seconds to the next charge
       shattersLeft: 0,                    // Remembered: shatters left this run
       dashT: 0, dashCd: 0, dashActive: false, dashBig: false, dashDir: { x: 1, y: 0 }, trailT: 0,
       dashChainT: 0, dashChainPending: false, // b59.33 Afterstep: the follow-up window (+ armed, opens at dash end)
       echo: null, // b59.32 Simulacrum: the second body (null until the card is held)
+      kin: null,   // b59.134 Friend: the trailing friend (null = not summoned / dead)
+      moonPhase: 0, // b59.134 Moons: the ring's spin (shared by sim + render)
       slipT: 0, // b59.28 Slipstream: time left on the dash's wake (replaces parrySnd)
       facing: 0,
       trail: [],
@@ -258,7 +259,6 @@ export class Game {
         deathThroes: 0, // Death Throes (deep): 1 = below 10% HP, +100% dmg / +30% fire rate
         bargain: 0,    // Trickster's Bargain (deep): 1 = the world runs on half a soul
         simulacrum: 0, // Simulacrum (deep, b59.32): 1 = you are two (see player.echo)
-        lastLight: 0,  // Last Light: 1 = once, dying at 50+ glow burns it all and revives you
         overdrivePulse: 0, // Fever: stacks — while OVERDRIVE, fire rate +15% per level
         dashBomb: 0,       // Delayed Fuse (b57): stacks — dashing leaves a 3s bomb (dmg + radius per level)
         arc: 0,            // Chain Arc (b57): stacks (max 2) — a landed shot arcs to the nearest other
@@ -277,6 +277,8 @@ export class Game {
 
         seismic: 0,        // Seismic Dash (b59.31): stacks — the dash sends a ground shockwave
         furnace: 0,        // Bloodfurnace (b59.31): stacks — below half HP, damage scales with missing HP
+        kin: 0,            // b59.134 Friend: level — the friend's HP + damage multiplier
+        moons: 0,          // b59.134 Moons: level = moons on the ring
       },
       // b59.31 transient combat state (kill-rhythm cards):
       momentumN: 0, momentumT: 0, // Kill Momentum: live stacks + time to next expiry
@@ -462,6 +464,7 @@ export class Game {
     }
 
     this.updatePlayer(dt);
+    this.updateCompanions(dt); // b59.134: Friend (the rear-arc trailer) + Moons (the ring)
     this.dashHit();
 
     // Portal acts (R39; R57 forked): the waiting room. The world still
@@ -667,6 +670,14 @@ export class Game {
         // damage that matters); DASHING through is the break (the counter
         // costs the dash you already pay).
         if (p.gaze && !pl.dashActive) pl.rootT = CFG.warden.acts.gaze.root;
+        p.dead = true;
+      }
+      // b59.134 (player: "everything that could damage the player damages
+      // him" — at the friend's 0.5× dial): a bolt that finds the friend is
+      // spent on the friend.
+      const kk = this.player.kin;
+      if (kk && kk.alive && !p.dead && p.life > 0 && dist(p.x, p.y, kk.x, kk.y) < p.radius + kk.radius) {
+        this.damageKin(p.dmg, null);
         p.dead = true;
       }
       // b59.28 (FE act): THE GLACIER RINGS — a shard that dies drops a
@@ -1046,8 +1057,7 @@ export class Game {
   flare() {
     const F = CFG.glow.flare;
     const p = this.player;
-    // b59.31 Second Wind/Phoenix Flare apex: the re-light nuke reaches ×2.
-    const R = F.radius * (this.apex('lastlight') === 'phoenix' ? 2 : 1);
+    const R = F.radius;
     this.flash(0.22, '#fff3c4');
     this.addShake(6);
     this.hitstop = Math.max(this.hitstop, 0.09); // the burst holds a beat
@@ -1344,6 +1354,147 @@ export class Game {
     const p = this.player;
     const ec = p.echo;
     if (ec && ec.alive) { ec.x = p.x + CFG.deep.simulacrum.offset; ec.y = p.y; }
+  }
+
+  // -------------------------------------------------------------------------
+  // b59.134 companions: the Friend (a rear-arc trailer that rides your dash)
+  // and the Moons (a solid ring that bites the swarm).
+  // -------------------------------------------------------------------------
+  kinMaxHp() {
+    const K = CFG.kin, s = this.player.stats;
+    return (K.hpBase + (s.kin - 1) * K.hpStep) * (this.apex('friend') === 'sturdy' ? 1.5 : 1);
+  }
+  kinDmgMul() {
+    const K = CFG.kin, s = this.player.stats;
+    return (K.dmgBase + (s.kin - 1) * K.dmgStep) * (this.apex('friend') === 'bigmouth' ? 1.5 : 1);
+  }
+  kinCost() {
+    return CFG.kin.cost - (this.apex('friend') === 'quickheart' ? 20 : 0);
+  }
+  trySummonKin() {
+    const p = this.player;
+    if (this.glow < this.kinCost()) return;
+    this.glow -= this.kinCost();
+    const K = CFG.kin;
+    p.kin = {
+      x: p.x - Math.cos(p.facing) * K.gap,
+      y: p.y - Math.sin(p.facing) * K.gap,
+      radius: K.radius,
+      hp: this.kinMaxHp(), maxHp: this.kinMaxHp(),
+      alive: true, deadT: 0, fireT: 0, invuln: K.spawnInvuln, hurtT: 0,
+    };
+    burst(this, p.kin.x, p.kin.y, '#fbb6f2', 14, 180, 0.5); // the friend arrives with a beat
+    this.audio.play('deep');
+  }
+  // The friend's one damage path. He is a friend, not you: his own pool,
+  // his own i-frames, no Ward / plating / thorns (the 0.5× dial is his
+  // toughness). Dashing carries him through (the dash IS his rescue).
+  damageKin(amount, src) {
+    const p = this.player, k = p.kin;
+    if (!k || !k.alive || k.invuln > 0 || p.dashActive || p.absentT > 0) return;
+    k.hp -= amount * CFG.kin.dmgTaken;
+    k.hurtT = 0.3;
+    k.invuln = CFG.player.invuln;
+    burst(this, k.x, k.y, '#fbb6f2', 6, 120, 0.3);
+    if (k.hp <= 0) {
+      k.alive = false; k.hp = 0; k.deadT = 0;
+      burst(this, k.x, k.y, '#fbb6f2', 22, 220, 0.7); // the shatter is a beat you can hear
+      this.audio.play('shatter');
+    }
+  }
+  updateCompanions(dt) {
+    const p = this.player;
+    // --- Moons: the solid ring (b59.134, FE fold: a bite SHOVES) ---------
+    const n = p.stats.moons;
+    if (n && p.absentT <= 0) {
+      const M = CFG.moons;
+      p.moonPhase += M.speed * (this.apex('moons') === 'gyro' ? 1.5 : 1) * dt;
+      const biteMul = this.apex('moons') === 'fangs' ? 1.5 : 1;
+      const push = M.push * (this.apex('moons') === 'spike' ? 2 : 1);
+      for (let i = 0; i < n; i++) {
+        const a = p.moonPhase + (i / n) * TAU;
+        const mx = p.x + Math.cos(a) * M.radius, my = p.y + Math.sin(a) * M.radius;
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          if (e.kind === 'warden' && e.state === 'cloak') continue; // the ghost is a ghost
+          const rr = M.size + e.radius;
+          const dx = e.x - mx, dy = e.y - my;
+          const inR = dx * dx + dy * dy <= rr * rr;
+          const touch = e.moonTouch || (e.moonTouch = new Set());
+          if (inR) {
+            if (!touch.has(i)) {
+              touch.add(i); // edge-triggered: re-arms only after the overlap breaks
+              this.damageEnemy(e, p.stats.damage * biteMul);
+              if (!e.boss) { // the Warden is chipped, never shoved (it's a mountain)
+                const d = Math.hypot(dx, dy) || 1;
+                e.x += (dx / d) * push;
+                e.y += (dy / d) * push;
+              }
+            }
+          } else touch.delete(i);
+        }
+      }
+    }
+    // --- Friend: the rear-arc trailer ------------------------------------
+    const k = p.kin;
+    if (p.stats.kin > 0 && !k) this.trySummonKin(); // first summon / the 2s re-summon
+    if (!k) return;
+    if (!k.alive) {
+      const K = CFG.kin;
+      const delay = K.respawnDelay * (this.apex('friend') === 'quickheart' ? 0.5 : 1);
+      k.deadT += dt;
+      if (p.stats.kin > 0 && p.absentT <= 0 && k.deadT >= delay) {
+        k.deadT = 0;
+        this.trySummonKin(); // fails quietly while the meter can't pay
+      }
+      return;
+    }
+    if (p.absentT > 0) return; // Remembered: no worm, no friend — he holds his ground
+    k.invuln = Math.max(0, k.invuln - dt);
+    k.hurtT = Math.max(0, k.hurtT - dt);
+    const K = CFG.kin;
+    // His spot: a rear arc behind your heading (you are the bait, he's the
+    // rear gunner). The spring IS the dash-carriage: a dash jumps the spot,
+    // and the zip rate makes him scramble after — carried, always trailing.
+    const hx = Math.cos(p.facing), hy = Math.sin(p.facing);
+    const tx = p.x - hx * K.gap, ty = p.y - hy * K.gap;
+    let vx = 0, vy = 0;
+    const dTx = tx - k.x, dTy = ty - k.y;
+    const dT = Math.hypot(dTx, dTy);
+    // Flee outranks the arc: a body on him, he runs.
+    const t = this.nearestTarget(k.x, k.y);
+    if (t) {
+      const d = Math.hypot(t.x - k.x, t.y - k.y);
+      if (d < K.fleeR) {
+        vx = (k.x - t.x) / (d || 1); vy = (k.y - t.y) / (d || 1);
+      } else if (dT > 10) {
+        vx = dTx / dT; vy = dTy / dT;
+      }
+      // Fire: his own trigger at your base rate, his own aim, your shot power.
+      k.fireT += dt;
+      const interval = 1 / p.stats.fireRate;
+      if (k.fireT >= interval) {
+        k.fireT -= interval;
+        const a = angleTo(k.x, k.y, t.x, t.y);
+        const pr = makeProjectile(k.x, k.y, a, p.stats, false);
+        pr.dmg = p.stats.damage * this.kinDmgMul();
+        pr.homing = false; pr.seeker = false; pr.boomerang = 0; // the friend flies straight
+        this.projectiles.push(pr);
+        if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
+      }
+    } else k.fireT = 0;
+    if (vx || vy) {
+      const sp = Math.min(K.maxCatch, p.stats.speed + dT * K.zip);
+      k.x += vx * sp * dt;
+      k.y += vy * sp * dt;
+      // the arena rim is a wall for him too
+      if (this.arena) {
+        const dx = k.x - this.arena.x, dy = k.y - this.arena.y;
+        const d = Math.hypot(dx, dy);
+        const max = this.arena.r - k.radius;
+        if (d > max) { k.x = this.arena.x + (dx / d) * max; k.y = this.arena.y + (dy / d) * max; }
+      }
+    }
   }
 
   nearestTarget(ox, oy) {
@@ -1927,6 +2078,18 @@ export class Game {
           break;
         }
       }
+      // b59.134: the friend's own contact (incidental — nothing targets
+      // him; a body on him is a body that pays at his 0.5× dial).
+      const kk = pl.kin;
+      if (kk && kk.alive && kk.invuln <= 0 && !pl.dashActive) {
+        const rrk = e.radius + kk.radius;
+        const dx = e.x - kk.x, dy = e.y - kk.y;
+        if (dx * dx + dy * dy <= rrk * rrk) {
+          e.contactCd = 0.6;
+          this.damageKin(e.dmg, e);
+          break;
+        }
+      }
     }
   }
 
@@ -2381,9 +2544,17 @@ export class Game {
     const ec = p.echo;
     if (ec && ec.alive && dist2(x, y, ec.x, ec.y) < dist2(x, y, p.x, p.y)) {
       this.damageBody(ec, amount, src, bossHit, cause);
-      return;
+    } else {
+      this.damagePlayer(amount, src, bossHit, cause);
     }
-    this.damagePlayer(amount, src, bossHit, cause);
+    // b59.134: the friend is a SEPARATE body — a hazard that reaches your
+    // skin can reach his too (his own radius, his own 0.5× dial). He
+    // doesn't steal the hit from you; he just can't hide from it either.
+    const k = p.kin;
+    if (k && k.alive && !p.dashActive) {
+      const kr = k.radius + 10;
+      if (dist2(x, y, k.x, k.y) <= kr * kr) this.damageKin(amount, src);
+    }
   }
 
   // The one damage path, body-aware (b59.32 Simulacrum). `b` is the body
@@ -2522,22 +2693,14 @@ export class Game {
         p.echo = null;
         return; // the run continues — "you" are still standing
       }
-      // Last Light: once per run, dying at 50+ glow burns it all and re-lights you.
-      // Gate order (FE R37): Last Light (50+) first, then Remembered (20+).
-      // b59.31 Second Wind is max 10: each level revives you fuller
-      // (50% + 5%/level); the Second Chance apex grants a second revival.
-      const llUses = this.apex('lastlight') === 'secondchance' ? 2 : 1;
-      if (p.stats.lastLight && (p.lastLightUses || 0) < llUses && this.glow >= 50) {
-        p.lastLightUses = (p.lastLightUses || 0) + 1;
-        p.lastLightSpent = p.lastLightUses >= llUses;
-        this.glow = 0;
-        // The nuke below reads `overdrive` for one frame (updateGlow can't
-        // reset it yet) — by design: the burn IS the light, spent at full
-        // power (QA b48 NOTE 1, ruled: keep). Same for Remembered below.
-        p.hp = Math.ceil(p.maxHp * Math.min(1, 0.5 + 0.05 * (p.stats.lastLight - 1) + (this.apex('lastlight') === 'rekindle' ? 0.25 : 0)));
-        p.invuln = 3;
-        this.flare(); // the re-light nuke: flash, ring, knockback, burst
-      } else if (p.stats.remembered && p.shattersLeft > 0 && this.glow >= CFG.deep.shatterGlow) {
+      // b59.134 (player: "Once per run revive mutation seems weird and
+      // conflicts with revive depth card, remove" — FE concurs): Last
+      // Light / Second Wind is RETIRED. The only second chance is
+      // Remembered — earned at a gate, not rolled from the deck; a
+      // revive that fires off an unmanaged meter is a coin flip on the
+      // death frame, and the old gate order let it silently preempt
+      // Remembered most of the time.
+      if (p.stats.remembered && p.shattersLeft > 0 && this.glow >= CFG.deep.shatterGlow) {
         // Remembered (deep card): you shatter, not die. Burn ALL your glow,
         // be absent 4s (R48: the old "Warden goes blind" note is gone with the dim),
         // re-form at half hp + 3s invuln. Not a re-light: no Fever.
@@ -2660,10 +2823,10 @@ export class Game {
     }
     let floor = null;
     // R37: the deep's cards are rule-inversions — a held deep card always
-    // telegraphs (band 316-344°). (b59.31: the pool's old max-1s —
-    // flaredash, lastlight — are max-8 now, so a held 1 is an
-    // early pick, not an identity; only the deep's ten floor. b59.100:
-    // blackfeast is retired.)
+    // telegraphs (band 316-344°). (b59.31: the pool's old max-1s are
+    // max-8 now, so a held 1 is an early pick, not an identity; only the
+    // deep's ten floor. b59.100: blackfeast retired; b59.134: lastlight
+    // retired.)
     for (const c of DEEP_CARDS) {
       if ((this.mutCount[c.id] || 0) > 0 && (!floor || c.hue > floor.hue)) floor = c;
     }
@@ -2803,6 +2966,13 @@ export class Game {
       applyMutation(this, m);
       this.picks.push({ t: 'm', id: m.id });
       dealt++;
+    }
+    // b59.134 (QA catch): the friend is a LIVE BODY, not a stat — the stats
+    // reset above can't unwind him. A hand that doesn't re-deal Friend
+    // shatters him (the deal is the build; the build is the party).
+    if (p.stats.kin === 0 && p.kin) {
+      if (p.kin.alive) burst(this, p.kin.x, p.kin.y, '#fbb6f2', 18, 200, 0.5);
+      p.kin = null;
     }
     // 3) the run is yours: only the build changed
     p.hp = Math.min(p.hp, p.maxHp);

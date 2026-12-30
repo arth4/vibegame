@@ -599,13 +599,16 @@ skill still matters (kiting, saving the dash, baiting packs).
   damage", "Dash cooldown −15%", "Shots apply a burn: 4 damage/s per level" — never assuming the
   player knows the card from its title. The old per-world `desc` fields
   are retired.
-- **Mutations** (37 — b59.97: 2 lanes went passive; b59.100: Gilded Feast retired): the core stat lanes (damage, fire rate,
+- **Mutations** (38 — b59.97: 2 lanes went passive; b59.100: Gilded Feast
+  retired; b59.134: +Friend +Moons, −Second Wind): the core stat lanes (damage, fire rate,
   +projectile, pierce, projectile size, max HP, Sap (b59.41: +1 HP per
    MOTE collected, per level; b59.93: flat per mote, value-independent; b59.97: passive, max 5, no branch; the rework of the old lifesteal, which the
    device called "way too powerful"); crit, homing
   bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow
-  Time, Scorch, Second Wind, Ward, Fever, Delayed Fuse,
-  Chain Arc, Boomerang, Gravity Well, Slipstream, Long Shot, Finisher) —
+  Time, Scorch, Ward, Fever, Delayed Fuse,
+  Chain Arc, Boomerang, Gravity Well, Slipstream, Long Shot, Finisher,
+  Friend (b59.134 — the trailing friend you can lose), Moons (b59.134 —
+  the solid biting ring); Second Wind retired b59.134) —
   and the b59.31 expansion: Executioner (crit power: crit damage),
   Ablative Plating (damage reduction), Knowledge Hoard (meta: XP), Glow
   Capacitor (meter fuel: glow per kill), Repulsor Rounds (control: shot
@@ -648,13 +651,19 @@ skill still matters (kiting, saving the dash, baiting packs).
     weapon — the 9th shot still beamed.
   - **Remembered ∞** — at 0 hp with drive ≥ 20 (3×/run): you shatter instead
     of dying — burn all your drive, be absent 4 s (the world runs around the
-    absence), re-form where you shattered at half HP + 3 s invuln. Gate
-    order: Last Light (50+) → Remembered (20+) → death. Motes still collect
+    absence), re-form where you shattered at half HP + 3 s invuln. b59.134
+    (player: "the once-per-run revive seems weird and conflicts with the
+    revive depth card, remove" — FE concurs): Last Light / Second Wind is
+    RETIRED — the gate is now simply Remembered (20+) → death. A revive
+    that fires off an UNMANAGED meter is a coin flip on the death frame,
+    and the old gate order (50+ before 20+) let it silently preempt
+    Remembered most of the time; the only second chance is the one the
+    run EARNED at a gate. Motes still collect
     while absent (the corpse's magnet keeps working — same pattern as
     level-up/deep pauses).
   - **Undying Drive ◈** (Hard Light) — the drive never fades; kills feed it
     +2 (instead of +8). The meter stops being a clock and becomes a ledger:
-    bank it, spend it (Flare Dash, Last Light, the shatter).
+    bank it, spend it (Flare Dash, Friend, the shatter).
   - **Nova Step ➤** (b59.31, player) — your dash *detonates*: everything
     within 200 px is struck for 6× your shot damage, knocked back hard,
     once per dash. The dash cooldown is the rate limit, skill is the aim —
@@ -692,8 +701,8 @@ skill still matters (kiting, saving the dash, baiting packs).
     nearest threat while you aim yours (roughly double fire rate) — and its
     own wounds (a hit lands on the body it threatens; i-frames are
     per-body). When a body falls, the survivor carries on as *you*, keeping its own pool
-    (a body lost is toughness lost, player call: keep the half). Both fall → the run ends (Last Light / Remembered still gate the
-    last body). The shared Ward shield answers for both (the pop i-frames
+    (a body lost is toughness lost, player call: keep the half). Both fall → the run ends (Remembered still gates the
+    last body; b59.134: Last Light retired). The shared Ward shield answers for both (the pop i-frames
     both); the dash phases both; the beacon is shared by design (a hit on
     either body breaks the streak — one build, one run). The Bargain
     reaches the second body too. b59.33 (player reframe, "both equally real"): the pair is the SAME warm

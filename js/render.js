@@ -3498,6 +3498,45 @@ export class Renderer {
     // apex grows it), and the OVERDRIVE flag is the sim's own verdict.
     this.drawSwampPools(g, sx, sy); // b59.112: every lit pool, under every body
     this.drawPlayer(g.player, sx, sy, g.streakMult, g.glow / g.glowCap(), g.overdrive);
+    // b59.134 Moons: the ring — small satellites on a fixed orbit around
+    // you, wearing your own skin (they are YOUR moons, not the world's).
+    const nm = g.player.stats.moons;
+    if (nm) {
+      const M = CFG.moons;
+      const skp2 = this.skin.player || {};
+      const headC = skp2.head || '#ffffff';
+      for (let i = 0; i < nm; i++) {
+        const a = g.player.moonPhase + (i / nm) * TAU;
+        const mx = sx(g.player.x + Math.cos(a) * M.radius), my = sy(g.player.y + Math.sin(a) * M.radius);
+        if (!vis(mx, my)) continue;
+        this.glow(mx, my, M.size * 2.4 * S, headC, 0.35);
+        ctx.fillStyle = headC;
+        ctx.beginPath(); ctx.arc(mx, my, Math.max(1, M.size * S), 0, TAU); ctx.fill();
+      }
+    }
+    // b59.134 Friend: a simple smiley face, tinted with the player's
+    // current world-skin — "one of you", not a foreign object in the world.
+    // White flash while his hurtT runs (the same hurt language as you).
+    const kf = g.player.kin;
+    if (kf && kf.alive) {
+      const fx = sx(kf.x), fy = sy(kf.y);
+      if (vis(fx, fy)) {
+        const fr = Math.max(2, kf.radius * (CFG.player.drawScale || 1) * S);
+        const skp3 = this.skin.player || {};
+        const fc = skp3.body || CFG.palette.player;
+        const hurt = kf.hurtT > 0;
+        this.glow(fx, fy, fr * 2.2, fc, hurt ? 0.5 : 0.28);
+        ctx.fillStyle = hurt ? '#ffffff' : fc;
+        ctx.beginPath(); ctx.arc(fx, fy, fr, 0, TAU); ctx.fill();
+        const ink = '#14141c'; // the face — a dark ink that holds against any skin
+        ctx.fillStyle = ink;
+        ctx.beginPath(); ctx.arc(fx - fr * 0.32, fy - fr * 0.18, Math.max(0.8, fr * 0.13), 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx + fr * 0.32, fy - fr * 0.18, Math.max(0.8, fr * 0.13), 0, TAU); ctx.fill();
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = Math.max(1, fr * 0.12);
+        ctx.beginPath(); ctx.arc(fx, fy + fr * 0.08, fr * 0.42, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+      }
+    }
     // b59.32 Simulacrum (deep): the second you — the same worm beside you at
     // the widened offset, its own pool. b59.33 (PLAYER CALL): the echo wears
     // NO tint — it is the same warm-gold "you" as the main body. The mint was

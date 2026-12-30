@@ -786,15 +786,10 @@ function checkState(g) {
   assert(sB > sb && Math.abs(sB / sb - 1.3) < 0.15,
     `F: fever — while OVERDRIVE the pulse runs 1.3x faster (${sB} vs ${sb} shots in 10s)`);
 
-  // Last Light: dying at 50+ glow revives once; the second death is real.
-  p.stats.lastLight = 1;
-  g.glow = 60; p.hp = 1;
-  g.damagePlayer(5, null);
-  assert(p.hp === Math.ceil(p.maxHp * 0.5) && g.glow === 0 && p.lastLightSpent,
-    'F: last light — dying at 50+ glow burns the glow and re-lights you');
-  g.glow = 60; p.hp = 1;
-  g.damagePlayer(5, null);
-  assert(g.mode === 'gameover', 'F: last light — the second death is a real death');
+  // b59.134 (player: "Once per run revive mutation seems weird and
+  // conflicts with revive depth card, remove"): Second Wind is RETIRED —
+  // dying at 50+ glow is now just a death (Remembered is the only
+  // second chance, and it's a deep card, not a deck roll).
   // b59.133 (player: "the +35% per upgrade should be of the ORIGINAL
   // base size, not a compounding factor"): Heavy Shot's size is
   // derived from the base at the current level.
@@ -809,7 +804,7 @@ function checkState(g) {
       `F: b59.133 — Heavy Shot size is LINEAR off the base (lv3: ×${(pF.stats.projRadius / base).toFixed(2)}, not the compounding ×${Math.pow(1.35, 3).toFixed(2)})`);
   }
   checkState(g);
-  console.log('F novel cards| finisher, flare dash, overload, presence, ward, scorch, feast, fever, last light — all asserted');
+  console.log('F novel cards| finisher, flare dash, overload, presence, ward, scorch, feast, fever — all asserted (b59.134: last light retired)');
 }
 
 // --- G: death means something (R32) — chained-hurt pain + cause of death ----
@@ -897,19 +892,21 @@ function checkState(g) {
   console.log('H fold-ins   | beacon tint (dominant + inversion floor) — all asserted');
 }
 
-// --- I: the deck (b59.31, cut b59.97/b59.100) — 37 cards (30 active
+// --- I: the deck (b59.31, cut b59.97/b59.100/b59.134) — 38 cards (31 active
 //     max-8 + 7 passive max-5), universal mechanical text, a 3-way
 //     APEX branch at the 8th pick, weighted toward owned ---
 {
   const { g } = makeGame();
   g.start();
-  // The deck: 37 cards (b59.31 player: 38 — b59.100 retired Gilded Feast) — the original 26 + the 10-lane
-  // expansion, minus Hyper Rounds (FE cut: shot speed is unfeelable in an
-  // auto-aim game), plus Seismic Dash, Bloodfurnace, and the Coolant
-  // passive (the dash-cooldown lane — the base cooldown doubled, so the
-  // old Swift Phase active retired into the dash-POWER lane: Blade Dash).
-  // No cost fields (the Lumen gate is gone), no unlock gate.
-  assert(MUTATIONS.length === 37, `I: the deck is 37 cards (b59.100: Gilded Feast retired; was 38) (${MUTATIONS.length})`);
+  // The deck: 38 cards — 37 (b59.31 player: 38 — b59.100 retired Gilded
+  // Feast) + Friend and Moons (b59.134) − Second Wind (b59.134 retired).
+  // The original 26 + the 10-lane expansion, minus Hyper Rounds (FE cut:
+  // shot speed is unfeelable in an auto-aim game), plus Seismic Dash,
+  // Bloodfurnace, and the Coolant passive (the dash-cooldown lane — the
+  // base cooldown doubled, so the old Swift Phase active retired into the
+  // dash-POWER lane: Blade Dash). No cost fields (the Lumen gate is
+  // gone), no unlock gate.
+  assert(MUTATIONS.length === 38, `I: the deck is 38 cards (b59.134: +Friend +Moons −Second Wind; was 37) (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
   for (const id of ['seismic', 'furnace', 'coolant', 'motecall', 'overload', 'presence', 'stride', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
@@ -919,6 +916,7 @@ function checkState(g) {
   assert(!MUTATIONS.some((m) => m.id === 'tag'), 'I: Hunt Mark retired (it was a damage buff)');
   assert(!MUTATIONS.some((m) => m.id === 'darkdrink'), 'I: Dark Drink retired (it paid for being dim)');
   assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
+  assert(!MUTATIONS.some((m) => m.id === 'lastlight'), 'I: Second Wind (lastlight) retired (b59.134: the revive was a deck roll of Remembered, the earned deep)');
   // b59.31 (player): the PASSIVE TIER — the pure-stat lanes (fire rate,
   // move speed, HP, mote reach). Max 5, no branch (the cap IS the cut).
   // b59.97 (player): the XP lane (hoard) and the mote-heal lane (leech)
@@ -953,7 +951,7 @@ function checkState(g) {
       assert(typeof a.name === 'string' && typeof a.desc === 'string' && typeof a.apply === 'function', `I: ${m.id}/${a.id} is a full apex entry`);
   }
   // R41: the per-world flavor table (theme engine) — every set covers the
-  // full 37-card deck + the Radiance fallback, references no ghost ids, and
+  // full 38-card deck + the Radiance fallback, references no ghost ids, and
   // actually renames (a set matching the base names is a no-op skin, not a
   // world's vocabulary). b59.31: only the NAME is themed — the body text is
   // universal in mutations.js (the old per-world desc is retired).
@@ -993,8 +991,8 @@ function checkState(g) {
   let beamRolls = 0;
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
   Math.random = realRandom;
-  assert(beamRolls === 247,
-    `I: 1.5x weight — beam in ${beamRolls}/2000 seeded rolls (golden 247; a uniform shuffle would be ~158 — re-pin the golden if the draw implementation changed on purpose)`);
+  assert(beamRolls === 208,
+    `I: 1.5x weight — beam in ${beamRolls}/2000 seeded rolls (golden 208 — b59.134 re-pin, 38-card pool, was 247 at 37; a uniform shuffle would be ~158 — re-pin the golden if the draw implementation changed on purpose)`);
   // The APEX FLOW, headless: at count 7 the pick does NOT apply an 8th
   // increment — it opens the branch (b59.96: was count 9 / level 10). The
   // apex pick IS level 8: the card maxes, leaves the pool, and the
@@ -1096,7 +1094,7 @@ function checkState(g) {
       p.stats.dashExtend = 0;
     }
   }
-  console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
+  console.log(`I deck        | 38 cards (7 passive max-5 + 31 active max-8, 3-way apexes; b59.134: +Friend +Moons −Second Wind), weighted (${beamRolls}/2000) — all asserted`);
 }
 
 // --- J: THE DEEP OFFERS (R37; b59.122: the WARDEN KILLS at 5/10/15) ---
@@ -2722,6 +2720,110 @@ function checkState(g) {
   }
 
   console.log('R new mechanics| fuse, arc, boomerang, well, slipstream, long shot — all asserted');
+}
+
+// --- O: b59.134 — the companions: the Friend (rear-arc trailer, rides the
+//     dash, takes half, shatters, re-summons) + the Moons (the solid ring) ---
+{
+  // --- Friend: the summon --------------------------------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const fr = MUTATIONS.find((c) => c.id === 'friend');
+    assert(fr && fr.max === 8 && fr.apex.length === 3, 'O: Friend — the card is a max-8 active with a 3-way apex');
+    p.stats.glowMult = 0; // kill-glow out: the bill math must be exact
+    fr.apply(g);
+    g.glow = 100;
+    p.facing = 0; // heading +x: his spot is 200px BEHIND (−x)
+    g.update(1 / 60);
+    const k = p.kin;
+    assert(k && k.alive, 'O: Friend — 80+ drive summons him (the bill is paid)');
+    assert(g.glow < 20 && g.glow > 15, `O: Friend — the summon costs 80 drive (left ${g.glow.toFixed(1)})`);
+    assert(k.x < p.x - 150 && Math.abs(k.y - p.y) < 5, 'O: Friend — he starts on the rear arc (behind the heading)');
+    assert(k.maxHp === 60, 'O: Friend — lv1 pool is 60');
+    // He fires his own shots with his own power (your shot damage × the dial).
+    const foe = makeEnemy('mote', p.x + 300, p.y + 100, 1);
+    foe.hp = 1e9; foe.maxHp = 1e9;
+    g.enemies.push(foe);
+    const n0 = g.projectiles.length;
+    for (let i = 0; i < 90; i++) g.update(1 / 60);
+    assert(g.projectiles.length > n0, 'O: Friend — he fires at the nearest enemy');
+    const kshot = g.projectiles[g.projectiles.length - 1];
+    assert(Math.abs(kshot.dmg - p.stats.damage) < 1e-9, 'O: Friend — his shot is your shot power × 1.0 (lv1)');
+    // Upgrade: the dial grows (HP + damage multiplier per level).
+    fr.apply(g); fr.apply(g);
+    g.update(1 / 60); // he re-summons? no — he's alive; the dials read fresh
+    assert(g.kinMaxHp() === 120 && Math.abs(g.kinDmgMul() - 1.5) < 1e-9,
+      `O: Friend — lv3 = 120 HP / ×1.5 damage (got ${g.kinMaxHp()}/${g.kinDmgMul()})`);
+    // He takes HALF of everything (the FE fold).
+    k.hp = k.maxHp;
+    g.damageKin(40, null);
+    assert(Math.abs(k.hp - (k.maxHp - 20)) < 1e-9, 'O: Friend — incoming damage runs at the 0.5× dial');
+    for (let i = 0; i < 40; i++) g.update(1 / 60); // out of the hit's i-frames
+    // Shatter + the 2s re-summon (and the bill again).
+    g.damageKin(1e6, null);
+    assert(!k.alive && k.deadT === 0, 'O: Friend — overkill shatters him');
+    g.glow = 200;
+    for (let i = 0; i < 60; i++) g.update(1 / 60); // 1s
+    assert(!p.kin.alive, 'O: Friend — he stays dead through the first second');
+    const gPre = g.glow;
+    for (let i = 0; i < 70; i++) g.update(1 / 60); // 2s (+1 frame float margin)
+    assert(p.kin.alive && p.kin.hp === g.kinMaxHp(), 'O: Friend — at 2s the game pays the bill and he\'s back, fresh');
+    assert(g.glow <= gPre - 70, `O: Friend — the re-summon pays the bill again (${gPre.toFixed(1)} → ${g.glow.toFixed(1)})`);
+    // A broke meter: he stays dead until you can pay.
+    for (let i = 0; i < 70; i++) g.update(1 / 60); // out of the spawn invuln first
+    g.damageKin(1e6, null);
+    assert(!p.kin.alive, 'O: Friend — overkill shatters him (second time)');
+    g.glow = 10;
+    for (let i = 0; i < 150; i++) g.update(1 / 60);
+    assert(!p.kin.alive, 'O: Friend — no bill, no friend (the cost is real)');
+    // The re-roll (b59.131): the friend is a LIVE BODY, not a stat — a
+    // hand that doesn't re-deal him unwinds him (no ghost firing without
+    // the card); a hand that does keeps him.
+    g.glow = 200;
+    for (let i = 0; i < 130; i++) g.update(1 / 60); // out of the 2s: him back, alive
+    assert(p.kin && p.kin.alive, 'O: Friend — alive again before the re-roll');
+    g.rerollBuild();
+    if (p.stats.kin === 0) assert(p.kin === null, 'O: Friend — the re-roll without the card unwinds the friend (no ghost)');
+    else assert(p.kin && p.kin.alive, 'O: Friend — a re-dealt hand keeps the friend');
+  }
+  // --- Moons: the solid ring ------------------------------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const mo = MUTATIONS.find((c) => c.id === 'moons');
+    assert(mo && mo.max === 8 && mo.apex.length === 3, 'O: Moons — the card is a max-8 active with a 3-way apex');
+    mo.apply(g); mo.apply(g);
+    assert(p.stats.moons === 2, 'O: Moons — level = moons on the ring');
+    // Moon 0 sits at angle 0 → (p.x + 70, p.y). Put an enemy 2px out on
+    // that ray: the first overlap bites, and the shove direction is the
+    // clean ring normal (outward, +x — the enemy's own crawl is ≤2px back).
+    const M = CFG.moons;
+    const foe = makeEnemy('mote', p.x + M.radius + 2, p.y, 1);
+    foe.hp = 1e9; foe.maxHp = 1e9;
+    g.enemies.push(foe);
+    const x0 = foe.x;
+    g.update(1 / 60);
+    assert(foe.hp < 1e9, 'O: Moons — a touch bites (one shot of damage)');
+    assert(foe.x > x0 + 10, `O: Moons — the bite SHOVS the enemy out along the ring normal (FE fold; +${(foe.x - x0).toFixed(1)}px)`);
+    // Edge-triggered: a lingering overlap does NOT re-bite.
+    const hp1 = foe.hp;
+    g.update(1 / 60);
+    assert(foe.hp === hp1, 'O: Moons — a held overlap is one bite (re-arms only after leaving)');
+    // The Warden is chipped, never shoved (he may walk his own chase —
+    // toward the player, −x — but a shove would put him +35 out).
+    const w = makeEnemy('warden', p.x + M.radius, p.y, 1);
+    w.hp = 1e9; w.maxHp = 1e9;
+    g.enemies.push(w);
+    const wx = w.x;
+    g.update(1 / 60);
+    assert(w.hp < 1e9 && w.x < wx + 10, 'O: Moons — the Warden takes the bite but keeps his ground (no shove)');
+  }
+  console.log('O companions | friend (rear arc, 0.5×, shatter+re-summon, own shots) + moons (edge-bite ring, the shove, the Warden chips) — all asserted');
 }
 
 // --- S: theme acts (R59.20) — the EIGHT surviving named verbs ---------

@@ -62,6 +62,39 @@ export const CFG = {
     aimRange: 900,
   },
 
+  // b59.134 (player: "Spend 80 drive summon a friend..." + FE fold): the
+  // friend is CARRIED by your dash and TRAILS you — a lagging pet, not a
+  // bodyguard in a symmetric leash. His spot is a rear arc behind your
+  // heading; you are the bait, he's the rear gunner. He takes half damage
+  // (a friend who shatters every 10s through a siege is a funeral, not a
+  // friend); the Warden never aims at him.
+  kin: {
+    cost: 80,           // drive, every summon (the meter cost the FE kept: a real bill)
+    respawnDelay: 2,    // s he stays dead before the game tries to pay again
+    radius: 10,         // 0.7× the player's 14
+    gap: 200,           // rear arc: px behind your heading
+    fleeR: 90,          // nearest enemy closer than this: run away
+    dmgTaken: 0.5,      // FE fold: everything that could hit you hits him at half
+    hpBase: 60,         // + hpStep per card level (lv8 = 270)
+    hpStep: 30,
+    dmgBase: 1.0,       // × your shot damage (lv8 = 2.75× — under any real Split stack,
+    dmgStep: 0.25,      //   per the FE flag: his value is the decision, not the total)
+    zip: 6,             // catch-up spring: far from his spot (a dash) he zips
+    maxCatch: 900,      // ...capped — the trail reads as "carried", never "teleported"
+    spawnInvuln: 1.0,   // a breath of grace at the summon
+  },
+
+  // b59.134 (player: "Satellite balls that circle you..." + FE fold): the
+  // ring is SOLID — a bite shoves the enemy out along the ring normal
+  // (35px), so the swarm bumps, bounces, re-approaches: a spiked ring, a
+  // moat. Edge-triggered: one bite per contact-enter.
+  moons: {
+    radius: 70,         // orbit radius
+    size: 6,            // moon radius
+    speed: 2.2,         // rad/s
+    push: 35,           // px shove along the ring normal (non-bosses only)
+  },
+
   xp: {
     basePerLevel: 6,
     minStep: 2,          // b59.116 (player: "the xp required per level increases as
