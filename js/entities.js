@@ -306,10 +306,13 @@ export function wardenVerbPool(game, e, applyCds = true) {
 
 // b59.38 (player): the Warden's SIGNATURE for the current phase - the
 // highest-cooldown verb it's allowed to use (cooldowns aside: a cooling
-// signature is still the signature, just not ready). This is the move
-// that leads the fight: the roll takes it the moment it's back, and runs
-// the weighted pool until then. Exported pure so the smoke pins the
-// heartbeat per world and per phase.
+// signature is still the signature, just not ready). b59.131 (player:
+// "wardens always pick the attack with the cooldown — select a random
+// one but weight proportionally to cooldown"): the chase roll no longer
+// takes it as a guarantee — it weights EVERY off-cooldown verb by its
+// own cooldown, so the signature is simply the HEAVIEST weight (the
+// fight's heartbeat by probability, not by rule). Exported pure so the
+// smoke pins the heartbeat per world and per phase.
 export function wardenSignature(game, e) {
   const full = wardenVerbPool(game, e, false);
   let sig = null, sigCd = 0;
@@ -512,24 +515,22 @@ function updateWarden(e, game, dt, ang) {
       const tw = CFG.themes.worlds[game.theme] || CFG.themes.neonEnv;
       const acc = (tw && tw.tune && tw.tune.verbs) || {};
       const W = wardenVerbPool(game, e);
-      // b59.38 (player): the Warden LEADS with its signature - the
-      // highest-cooldown move it's allowed in this phase. When it's back
-      // from cooldown the Warden takes it (strong moves are balanced by
-      // long cooldowns, not rarity); while it's cooling the fight runs
-      // the weighted random pool (which already excludes cooling verbs)
-      // until it's back. Every fight has a heartbeat: the big move, a few
-      // smaller moves, the big move again.
-      const sig = wardenSignature(game, e);
-      const sigReady = !!(sig && !(e.cds && e.cds[sig] > 0) && W[sig] !== undefined);
+      // b59.131 (player: "currently wardens always pick the attack with
+      // the cooldown. Suggest we add randomness: warden looks at all
+      // attacks off cooldown, select a random one but weight
+      // proportionally to cooldown"): ONE weighted roll over the WHOLE
+      // off-cooldown pool, weight = the verb's OWN cooldown (× the world
+      // accent). The signature is no longer a guaranteed lead — it is
+      // simply the heaviest weight (longest cooldown): the heartbeat
+      // still dominates the cadence by probability, and the fillers are
+      // no longer filler by default.
+      const wOf = (k) => (CFG.warden.cooldowns[k] || 3.5) * (acc[k] || 1);
       let sum = 0;
-      for (const k in W) sum += W[k] * (acc[k] || 1);
+      for (const k in W) sum += wOf(k);
       let r = Math.random() * sum;
       for (const k in W) {
-        if (sigReady) { if (k !== sig) continue; } // the big move is back: it leads (pick it, then fall through to the dispatch below)
-        else {
-          r -= W[k] * (acc[k] || 1);
-          if (r > 0) continue;
-        }
+        r -= wOf(k);
+        if (r > 0) continue;
         // b59.37: the verb sits out the pool for its cooldown — the
         // Warden cannot repeat itself (the rhythm dial, per attack type).
         e.cds = e.cds || {};
@@ -684,6 +685,12 @@ function updateWarden(e, game, dt, ang) {
           for (let i = 0; i < n; i++) {
             e.drops.push({ x: p.x, y: p.y, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul });
           }
+          // b59.131: the standing-still fallback line of the chain —
+          // Warden→player, locked at the cast (the chain walks PAST the
+          // player, away from the Warden).
+          const dl0 = Math.hypot(p.x - e.x, p.y - e.y) || 1;
+          e.dropDirX = (p.x - e.x) / dl0;
+          e.dropDirY = (p.y - e.y) / dl0;
           e.dropsSpawned = 0;
           e.dropT = 0; // the first lands immediately, under the feet
           e.state = 'sweepDrop';
@@ -896,6 +903,18 @@ function updateWarden(e, game, dt, ang) {
           e.stateT = ch.mark;
           e.chalkX = p.x; e.chalkY = p.y;
           e.chalkR = ch.r0;
+          // b59.131 (player, device: "unremarkable, just looks like
+          // another AoE"): the circle is SCRIBBLED, not drawn — two
+          // hand-drawn passes around the lock, each with its own wobble,
+          // precomputed ONCE here (the scrawl is stable across frames;
+          // a smooth ring reads as "another AoE", a chalk scrawl reads
+          // as chalk).
+          e.chalkA0 = rand(0, TAU);
+          e.chalkWob = []; e.chalkWob2 = [];
+          for (let i = 0; i < 26; i++) {
+            e.chalkWob.push(1 + rand(-1, 1) * 0.055);
+            e.chalkWob2.push(1 + rand(-1, 1) * 0.055);
+          }
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'whip') {
@@ -1533,7 +1552,32 @@ function updateWarden(e, game, dt, ang) {
       e.dropT -= dt;
       while (e.dropT <= 0 && e.dropsSpawned < e.drops.length) {
         const d = e.drops[e.dropsSpawned++];
-        d.x = p.x; d.y = p.y; d.live = true; // lands where you are NOW
+        if (e.dropsSpawned === 1) {
+          d.x = p.x; d.y = p.y; // the first still lands under the feet (b59.41)
+        } else {
+          // b59.131 (player, device: "all the sweeps end up on top of
+          // each other — spread them out more, each one should only just
+          // touch the last and walk towards the player"): the disc lands
+          // one DIAMETER from the last (radius + radius = size: just
+          // touching), walking toward where the player IS; standing on
+          // the last (the 60px degenerate) falls back to the
+          // Warden→player line locked at the cast — the chain walks
+          // past the player, away from the Warden. The chain stays in
+          // the room (the arena rim clamps it).
+          const prev = e.drops[e.dropsSpawned - 2]; // the disc before this one
+          let dx = p.x - prev.x, dy = p.y - prev.y;
+          const dl = Math.hypot(dx, dy);
+          if (dl < 60) { dx = e.dropDirX; dy = e.dropDirY; }
+          else { dx /= dl; dy /= dl; }
+          d.x = prev.x + dx * prev.size; d.y = prev.y + dy * prev.size;
+          const ac2 = game.arena;
+          if (ac2) {
+            const dc = Math.hypot(d.x - ac2.x, d.y - ac2.y);
+            const maxD = ac2.r - d.size / 2;
+            if (dc > maxD) { d.x = ac2.x + (d.x - ac2.x) / dc * maxD; d.y = ac2.y + (d.y - ac2.y) / dc * maxD; }
+          }
+        }
+        d.live = true;
         e.dropT += sw.stagger;
       }
     }

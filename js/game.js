@@ -204,6 +204,7 @@ export class Game {
       radius: CFG.player.radius,
       hp: CFG.player.maxHp,
       maxHp: CFG.player.maxHp,
+      hpGain: 0, // b59.131: the pool's collected max-HP gains (Chitin) — Trickster's Bargain folds them to half efficacy; rebuilt by the pick replay on restore
       level: 1,
       xp: 0,
       xpNext: CFG.xp.basePerLevel,
@@ -358,6 +359,11 @@ export class Game {
 
   // Restore into a FRESHLY STARTED game (main.js: start(), then this).
   restoreRun(s) {
+    // b59.131 QA (the re-roll's round-trip pin caught it): the replay
+    // rebuilds the build, but the LOG must be carried too — the next
+    // portal's auto-save re-serializes this.picks, and an empty log would
+    // write a save that restores with NO build.
+    this.picks = s.picks.slice();
     for (const pk of s.picks) {
       if (pk.t === 'm') {
         const m = MUTATIONS.find((c) => c.id === pk.id);
@@ -368,7 +374,13 @@ export class Game {
         if (m && a) { this.apexChosen[m.id] = a.id; a.apply(this); this.mutCount[m.id] = m.max; }
       } else if (pk.t === 'd') {
         const c = DEEP_CARDS.find((x) => x.id === pk.id);
-        if (c) { c.apply(this); this.mutCount[c.id] = 1; }
+        if (c) {
+          // b59.131: the re-roll's DEAL is the 'm'/'a' picks that follow
+          // it in the log — replaying the card would re-deal a different
+          // random hand. Replay the ownership only.
+          if (c.id !== 'reroll') c.apply(this);
+          this.mutCount[c.id] = 1;
+        }
       }
     }
     if (s.lastMut) this.lastMut = s.lastMut;
@@ -2733,5 +2745,61 @@ export class Game {
     this.flash(0.22, '#fff3c4'); // the light comes back
     this.audio.setDim(false); // the theatrical dim bed ends (R48: the deep choice is its only owner — the dim state is gone)
     this.audio.setIntensity(Math.min(1, this.depth / 8));
+  }
+
+  // b59.131 (player): THE RE-ROLL (deep) — the build is unwritten: every
+  // mutation selected so far (level-up picks AND the apexes they branched
+  // into) is undone, and the deck deals out 1.5× the count at random —
+  // automatically (the re-roll doesn't ask). Deep cards are a separate
+  // commitment: they stay (their stat flags survive the unwind, and their
+  // pool ownership does too). Position/level/XP/echo survive — only the
+  // build is rewritten. The deal runs the live deck's own machine
+  // (rollOptions: weighted, coherence-nudged); card maxes hold, and a
+  // re-dealt card that climbs to 8 auto-resolves a random apex (the
+  // branch is part of the deal, not a question).
+  rerollBuild() {
+    const p = this.player;
+    const made = this.picks.filter((pk) => pk.t === 'm' || pk.t === 'a').length;
+    const target = Math.max(1, Math.round(made * 1.5));
+    // 1) the unwind: the mutation state resets to a fresh pool (the
+    //    deep-card stat flags are carried over — commitments, not
+    //    mutations).
+    const fresh = this.freshPlayer();
+    const deepFlags = {};
+    for (const k of ['wadded', 'remembered', 'hardlight', 'novaStep', 'bargain', 'deadfall', 'relentless', 'warDrum', 'deathThroes', 'simulacrum', 'afterstep', 'deepSlam']) deepFlags[k] = p.stats[k];
+    p.stats = fresh.stats;
+    for (const k in deepFlags) p.stats[k] = deepFlags[k];
+    p.maxHp = fresh.maxHp;
+    p.hpGain = 0;
+    const mut = {};
+    for (const c of DEEP_CARDS) if (this.mutCount[c.id]) mut[c.id] = 1; // deep ownership leaves the pool
+    this.mutCount = mut;
+    this.apexChosen = {};
+    this.lastMut = null;
+    this.picks = this.picks.filter((pk) => pk.t === 'd'); // the new deal is re-logged below
+    // 2) the re-deal: 1.5× the selections on the live deck's own
+    //    weighted machine (a random hand, but a coherent one).
+    let dealt = 0, guard = 0;
+    while (dealt < target && guard++ < target + 8) {
+      const opts = rollOptions(this);
+      const m = opts[(Math.random() * opts.length) | 0];
+      if (m.max === Infinity) continue; // the Vigor pad (shape guard — the fresh pool never needs it)
+      if (m.max === 8 && (this.mutCount[m.id] || 0) === 7) {
+        // the branch: the 8th pick IS the apex — resolved at random
+        const a = m.apex[(Math.random() * m.apex.length) | 0];
+        this.mutCount[m.id] = m.max;
+        this.apexChosen[m.id] = a.id;
+        this.lastMut = m.id;
+        a.apply(this);
+        this.picks.push({ t: 'a', id: m.id, apex: a.id });
+        dealt++;
+        continue;
+      }
+      applyMutation(this, m);
+      this.picks.push({ t: 'm', id: m.id });
+      dealt++;
+    }
+    // 3) the run is yours: only the build changed
+    p.hp = Math.min(p.hp, p.maxHp);
   }
 }

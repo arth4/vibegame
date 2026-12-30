@@ -229,6 +229,10 @@ skill still matters (kiting, saving the dash, baiting packs).
    (d6–d8) outpaced DPS growth (~×1.2/depth), so fight TIME climbed ~×1.25
    per depth; d6–d8 are now ×1.2 steps (150k / 180k / 216k) — fight time
    goes flat, and "each Warden is meatier" rides speed/damage/phases/verbs.
+   b59.131 (device: "wardens at depth 5 and after still maybe 25% too
+   much health"): d5+ drops a clean ×0.75 (93.75k / 112.5k / 135k /
+   162k) — d1-4 untouched — and the ×1.1 continuation re-anchors off the
+   new d8.
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some
@@ -241,8 +245,15 @@ skill still matters (kiting, saving the dash, baiting packs).
     materializes UNDER YOUR FEET with a pie-clock fuse (2.0s — the answer
     is to walk out of it), flares white-hot 0.5s, and DETONATES (1.8× the
     tier dmg, one hit). From phase 3 (the "desperate" tier) it drops 3 in
-    QUICK SUCCESSION, each landing where you ARE at the moment — the cave
-    remembers, and you can only leave one at a time. The **Field**: five zones scattered across the arena, each
+    QUICK SUCCESSION. b59.131 (device: "all the sweeps end up on top of
+    each other — spread them out more, each one should only just touch
+    the last and walk towards the player"): the discs no longer stack —
+    the first still lands under the feet, and each next lands ONE
+    DIAMETER from the last (just touching), walking toward where the
+    player IS when it falls; standing on the last falls back to the
+    Warden→player line locked at the cast (the chain walks past you),
+    and the arena rim clamps the chain. The cave remembers, and you can
+    only leave one at a time. The **Field**: five zones scattered across the arena, each
    with its own pie-clock countdown; the one nearest you ticks out first -
    triage, not escape. The **Echo**: a normal charge (0.7s tell) that PLANTS
    its path - four zones stay on the lunge line and pop staggered after it
@@ -325,17 +336,21 @@ skill still matters (kiting, saving the dash, baiting packs).
   and opening with a known tell plus one new rule is learnable AND
   world-true — the b59.15 contract (a new move is never part of the
   phase-0 read) is overridden by the player's "peppered in" directive
-  for these three (FE ruling, b59.38). **The signature-lead system**
+  for these three (FE ruling, b59.38). **The weighted chase roll**
   (b59.38, player: "the warden always uses the move available with the
-  highest cooldown"): every act has a cooldown (CFG.warden.cooldowns);
-  when the Warden is back from cooldown on the highest-cooldown verb its
-  phase allows, the chase roll takes IT (wardenSignature — a pure
-  function of the phase-allowed pool); otherwise the weighted pool
-  (cooldown-filtered) runs. Signatures cost 8-10s, the base zone verbs
-  5-7s — so the world's move is the fight's HEARTBEAT: a predictable big
-  beat every ~8-10s with filler between, and while it cools the Warden
-  uses its other moves (the player's own words: "the warden will use
-  other moves until it's move is back off cooldown"). The twenty
+  highest cooldown" — b59.131 refined, player: "add randomness: warden
+  looks at all attacks off cooldown, select a random one but weight
+  proportionally to cooldown"): every act has a cooldown
+  (CFG.warden.cooldowns), and the chase roll is ONE weighted draw over
+  the WHOLE off-cooldown pool, weight ∝ the verb's OWN cooldown (× the
+  world accent). wardenSignature (a pure function of the phase-allowed
+  pool) is still the highest-cooldown verb the phase allows — it is no
+  longer a guaranteed lead, simply the HEAVIEST weight: the world's
+  move is the fight's HEARTBEAT by probability, not by rule. Signatures
+  cost 8-10s, the base zone verbs 5-7s — so the big beat still dominates
+  the cadence (a ~8-10s heartbeat, smaller moves between), but the
+  fillers are no longer filler by default: the metronome is broken, the
+  rhythm keeps. The twenty
   (world — verb — phase):
    - neon UNRAVEL (p0) — three phantom segments hold three locked lines,
      three staggered darts (answer: leave the lines).
@@ -369,8 +384,14 @@ skill still matters (kiting, saving the dash, baiting packs).
      (answer: shoot the nest).
    - myth GAZE (p2) — a 0.7s locked line, a bolt down it that ROOTS the
      player 0.8s on hit (answer: step off the line; dash breaks it).
-   - numbers CHALK (p2) — one precise circle (150-25px over 1.4s) locks
-     on you and detonates at 1.6× (answer: walk out of it).
+   - numbers CHALK (p2) — a chalk circle (150-25px over 1.4s) locks on
+     you and detonates at 1.6× (answer: walk out of it). b59.131
+     (device: "unremarkable, just looks like another AoE"): the circle
+     is now SCRIBBLED, not drawn — two hand-drawn wobbly passes (a
+     student circling a term twice), a faint dust fill, chalk specks,
+     and the × where the math detonates. The form is the fix (R44): a
+     smooth ring reads as "another AoE", a scrawl reads as chalk on a
+     board.
    - microbe CARRIER (p2) — marks the nearest swarm cell (it visibly
      SWELLS 1.0s); shoot it and the move fizzles, left alone it bursts
      into a puff + 6 darts (answer: shoot the swollen cell).
@@ -642,7 +663,12 @@ skill still matters (kiting, saving the dash, baiting packs).
   - **Trickster's Bargain ☯** (b59.31, player idea) — the world runs on half
     a soul: every creature's HP halves (future Wardens included), and so
     does yours. Ratio-based cards read the wounded world harder; the price
-    is a shorter fuse.
+    is a shorter fuse. b59.131 (player: "also half the efficacy of all
+    health increases (already taken and future)"): the bargain now also
+    halves the EFFICACY of max-HP growth — the pool's collected gains
+    (Chitin tracks them in `hpGain`) fold to half on the pick, and every
+    future Chitin pick runs at half rate. The wounded world runs on half
+    a soul, including your growth.
   - **Simulacrum ⧉** (b59.32, player) — *you are two.* A second body stands
     beside you at a fixed offset: the max-HP pool splits on the pick (total
     preserved), each body has its own trigger — the second body aims at its OWN
@@ -687,6 +713,16 @@ skill still matters (kiting, saving the dash, baiting packs).
     is split). The Warden dive is the set piece: its body number (12 base,
     +0.2/depth, ×2.5 breakdown ramp) makes the dive a quarter-pool bid for
     a full shot — and the knife sharpens as the fight goes on.
+  - **The Re-Roll ⤨** (b59.131, player) — *the build is unwritten.* The
+    pick undoes every mutation selected so far — the level-up picks AND
+    the apexes they branched into — and the deck re-deals 1.5× the count
+    at random, automatically (the re-roll doesn't ask; card maxes hold;
+    a re-dealt card that climbs to 8 auto-resolves a random apex). Deep
+    cards are a separate commitment: they survive the unwind, and so do
+    position/level/XP/echo. The deal runs the live deck's own weighted
+    machine (a random hand, but a coherent one), and it is LOGGED PICKS —
+    the auto-save replays the same hand (replaying the card would re-deal
+    a different one). The run is yours; the build is the trickster's.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; the pad's arc ring shows the cooldown ticking down), pause
   button; the game targets any screen size and zooms out on small ones.

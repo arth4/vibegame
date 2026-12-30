@@ -6194,22 +6194,64 @@ export class Renderer {
         ctx.lineCap = 'butt';
       }
       if (e.chalkR > 0 && (e.state === 'chalkMark' || e.state === 'chalkShrink')) {
-        // THE CHALK CIRCLE — one precise chalk circle on your position,
-        // shrinking onto its final radius. Chalk white (the numbers'
-        // own language), the starting ring left faintly ghosted.
+        // THE CHALK CIRCLE — b59.131 (player, device: "unremarkable,
+        // just looks like another AoE"): the circle is SCRIBBLED, not
+        // drawn — two hand-drawn passes around the lock (a student
+        // circling a term twice), each with its own wobble precomputed
+        // at the mark (e.chalkWob / e.chalkWob2 — stable across frames),
+        // a faint dust fill, chalk specks on the stroke, and the ×
+        // where the math detonates. Chalk is the FORM: a smooth ring
+        // reads as "another AoE", a scrawl reads as chalk on a board.
         const ch = CFG.warden.acts.chalk;
         const cx = sx(e.chalkX), cy = sy(e.chalkY);
-        if (e.state === 'chalkShrink') {
-          ctx.strokeStyle = withAlpha('#f4f6ff', 0.18 * ph);
-          ctx.lineWidth = Math.max(1, 1.5 * S);
-          ctx.beginPath(); ctx.arc(cx, cy, ch.r0 * S, 0, TAU); ctx.stroke();
-        }
         const u = 1 - (e.chalkR - ch.r1) / (ch.r0 - ch.r1); // 0→1 as it shrinks
-        ctx.strokeStyle = withAlpha(u > 0.8 ? '#ffffff' : '#f4f6ff', (0.55 + 0.4 * u) * ph);
-        ctx.lineWidth = Math.max(1, (2.5 + 1.5 * u) * S);
-        ctx.beginPath(); ctx.arc(cx, cy, e.chalkR * S, 0, TAU); ctx.stroke();
+        const a0 = e.chalkA0 || 0;
+        const n = e.chalkWob ? e.chalkWob.length : 26;
+        // one hand-drawn pass: a closed wobbly polyline (falls back to a
+        // plain ring when a fixture pin set no scrawl)
+        const pass = (w, r, col, a, lw) => {
+          ctx.strokeStyle = withAlpha(col, a);
+          ctx.lineWidth = Math.max(1, lw);
+          ctx.beginPath();
+          for (let i = 0; i <= n; i++) {
+            const ang = a0 + (i / n) * TAU;
+            const rr = r * (w ? w[i % n] : 1);
+            const X = cx + Math.cos(ang) * rr, Y = cy + Math.sin(ang) * rr;
+            if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+          }
+          ctx.closePath(); ctx.stroke();
+        };
+        if (e.state === 'chalkShrink') pass(e.chalkWob, ch.r0 * S, '#f4f6ff', 0.18 * ph, 1.5 * S); // the starting ring, ghosted
+        // the scrawl: two passes at the live radius (the second one
+        // thinner and fainter — the hand going round a second time)
+        pass(e.chalkWob, e.chalkR * S, u > 0.8 ? '#ffffff' : '#f4f6ff', (0.55 + 0.4 * u) * ph, (2.5 + 1.5 * u) * S);
+        if (e.chalkWob2) pass(e.chalkWob2, e.chalkR * 0.985 * S, '#f4f6ff', (0.3 + 0.3 * u) * ph, (1.5 + u) * S);
+        // the dust fill (the wobbly interior, faint)
         ctx.fillStyle = withAlpha('#f4f6ff', (0.03 + 0.08 * u) * ph);
-        ctx.beginPath(); ctx.arc(cx, cy, e.chalkR * S, 0, TAU); ctx.fill();
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const ang = a0 + (i / n) * TAU;
+          const rr = e.chalkR * S * (e.chalkWob ? e.chalkWob[i % n] : 1);
+          const X = cx + Math.cos(ang) * rr, Y = cy + Math.sin(ang) * rr;
+          if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+        ctx.closePath(); ctx.fill();
+        // chalk specks riding the stroke (derived from the wobble — no
+        // per-frame randomness)
+        ctx.fillStyle = withAlpha('#f4f6ff', (0.35 + 0.3 * u) * ph);
+        for (let i = 0; i < 8; i++) {
+          const ang = a0 + ((i * 3 + 1) % n) / n * TAU;
+          const rr = e.chalkR * S * (1.08 + 0.35 * ((e.chalkWob ? e.chalkWob[(i * 3 + 1) % n] : 1) - 1) / 0.055 * 0.055);
+          ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, Math.max(0.8, 1.1 * S), 0, TAU); ctx.fill();
+        }
+        // the × where the math detonates — the centre of the equation
+        const xm = 7 * S;
+        ctx.strokeStyle = withAlpha('#f4f6ff', (0.45 + 0.45 * u) * ph);
+        ctx.lineWidth = Math.max(1, 1.8 * S);
+        ctx.beginPath();
+        ctx.moveTo(cx - xm, cy - xm); ctx.lineTo(cx + xm, cy + xm);
+        ctx.moveTo(cx + xm, cy - xm); ctx.lineTo(cx - xm, cy + xm);
+        ctx.stroke();
       }
       if ((e.state === 'whipWind' || e.state === 'whipSwing')) {
         // THE TAIL WHIP — a crescent around the boss's own body. The

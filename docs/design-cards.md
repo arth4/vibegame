@@ -150,6 +150,12 @@ the index past the end.
   hook in updateEnemy, `e.bargained` tag). Ratio-based cards (Finisher,
   Furnace, Death Throes) read the wounded world harder; the price is a
   shorter fuse. Reaches the Simulacrum's echo too (both pools halve).
+  b59.131 (player): it also halves the EFFICACY of max-HP growth — the
+  pool's collected gains (Chitin tracks them in `p.hpGain`) fold to half
+  on the pick (`maxHp -= floor(hpGain/2)` before the soul-half), and
+  future Chitin picks grant `ceil(delta/2)`; Simulacrum's split halves
+  `hpGain` with the pool. The run save needs no new field: the pick
+  replay rebuilds `hpGain` (Chitin picks replay before the bargain).
 - **Simulacrum ⧉** (`simulacrum`, b59.32, player) — *you are two.* The pick
   splits the max-HP pool (ceil/floor, total preserved; current HP splits as
   the remainder) and spawns `player.echo` at a fixed 112px offset (b59.33;
@@ -220,6 +226,20 @@ the index past the end.
   pulse (`.ready-pulse`, b59.35 FE), so "ready" is a signal, not an
   absence. The pad's offsets carry the ring's 9 px reach so the full circle
   stays on screen at phone scale (b59.35 FE P1).
+  - **The Re-Roll ⤨** (`reroll`, b59.131, player) — the build is
+  unwritten. `rerollBuild()` (game.js): the unwind replaces the player's
+  stat block + maxHp + hpGain with a fresh pool, carrying over ONLY the
+  deep-card stat flags (commitments, not mutations) and the deep-owned
+  `mutCount`; `apexChosen` and `lastMut` reset; the pick log keeps its
+  'd' entries and drops every 'm'/'a'. The re-deal runs
+  `rollOptions`' own weighted machine `round(oldCount × 1.5)` times
+  (random card of the offered three each time; the Vigor pad is
+  skipped; a card that climbs to 8 auto-resolves a RANDOM apex —
+  `apexChosen[id]`, `mutCount[id] = max`, the apex's `apply`). The deal
+  is logged picks, so `restoreRun` replays the SAME hand — the 'd'
+  reroll entry replays OWNERSHIP ONLY (applying it would re-deal a
+  different random hand). Position/level/XP/echo survive — only the
+  build is rewritten.
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives
@@ -243,7 +263,8 @@ the index past the end.
   old max-1s are max-10 now). b59.31 (player): the offer recurred at every
   4th Warden kill; b59.116 (player): it speaks at the descent gates —
   depths 5 / 10 / 15 — three of the not-yet-held cards + decline; b59.32
-  added the tenth (Simulacrum); b59.33 the eleventh (Afterstep).
+  added the tenth (Simulacrum); b59.33 the eleventh (Afterstep); b59.127
+  the twelfth (Deep Slam); b59.131 the thirteenth (The Re-Roll).
 
 ## Part 3 — FE/QA convergence (b59.31)
 

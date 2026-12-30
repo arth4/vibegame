@@ -1109,7 +1109,7 @@ function checkState(g) {
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
   // Decline is a real branch (index 3: 3 offered cards + decline).
-  assert(DEEP_CARDS.length === 12, `J: the deep holds twelve cards (${DEEP_CARDS.length})`);
+  assert(DEEP_CARDS.length === 13, `J: the deep holds thirteen cards (${DEEP_CARDS.length})`);
   assert(g.deepOffer.length === 3, `J: the offer draws three (${g.deepOffer.map((c) => c.id).join('/')})`);
   // QA BUG 1 guard: every offered slot is a real card (the NaN-shuffle left
   // undefined slots behind once 6+ deep cards were held).
@@ -1367,6 +1367,71 @@ function checkState(g) {
     assert(b2.maxHp === Math.ceil(b1base * 0.5), 'J: bargain — new creatures arrive halved');
   }
 
+  // b59.131 (player: "also half the efficacy of all health increases
+  // (already taken and future)"): the bargain FOLDS the gains the pool
+  // already collected (Chitin tracks them in hpGain) — and future Chitin
+  // picks run at half rate.
+  {
+    const { g: gJ } = makeGame();
+    gJ.start();
+    const pJ = gJ.player;
+    pJ.maxHp = 1e6; pJ.hp = 1e6; pJ.xpNext = 1e9;
+    const chit = MUTATIONS.find((c) => c.id === 'bulwark');
+    chit.apply(gJ); chit.apply(gJ);
+    const gain0 = pJ.hpGain, max0 = pJ.maxHp;
+    assert(gain0 > 0, `J: bargain — Chitin tracks the collected gains (hpGain ${gain0})`);
+    DEEP_CARDS.find((c) => c.id === 'bargain').apply(gJ);
+    assert(pJ.maxHp === Math.ceil((max0 - Math.floor(gain0 * 0.5)) * 0.5),
+      `J: bargain — the collected gains fold to half efficacy, THEN the soul-half (${max0} → ${pJ.maxHp})`);
+    assert(pJ.hpGain === Math.ceil(gain0 * 0.5), `J: bargain — hpGain tracks the surviving gains (${pJ.hpGain})`);
+    const max1 = pJ.maxHp;
+    const full = Math.round(max1 * 1.25 + 10) - max1;
+    chit.apply(gJ);
+    assert(pJ.maxHp === max1 + Math.ceil(full * 0.5),
+      `J: bargain — future Chitin growth runs at half rate (${(pJ.maxHp - max1).toFixed(1)} vs ${full.toFixed(1)} full)`);
+  }
+
+  // b59.131 (player): THE RE-ROLL — the build is unwritten: every
+  // mutation selected so far (picks AND apexes) is undone, and the deck
+  // re-deals 1.5× the count at random (automatic). Deep cards are a
+  // separate commitment — they survive, and so do position/level/XP.
+  {
+    const { g: g10 } = makeGame();
+    g10.start();
+    const p10 = g10.player;
+    p10.xpNext = 1e9;
+    const chit = MUTATIONS.find((c) => c.id === 'bulwark');
+    chit.apply(g10); chit.apply(g10);
+    g10.picks.push({ t: 'm', id: 'bulwark' }, { t: 'm', id: 'bulwark' });
+    DEEP_CARDS.find((c) => c.id === 'deadfall').apply(g10); g10.mutCount.deadfall = 1;
+    g10.picks.push({ t: 'd', id: 'deadfall' });
+    const lvl0 = p10.level, xp0 = p10.xp, x0 = p10.x, y0 = p10.y;
+    DEEP_CARDS.find((c) => c.id === 'reroll').apply(g10);
+    g10.mutCount.reroll = 1; // chooseDeep stamps the ownership
+    g10.picks.push({ t: 'd', id: 'reroll' }); // and logs the pick
+    const dealt = g10.picks.filter((pk) => pk.t === 'm' || pk.t === 'a');
+    assert(dealt.length === Math.round(2 * 1.5), `J: re-roll — the deck re-deals 1.5× the old count (${dealt.length} for 2 old picks)`);
+    const dPicks = g10.picks.filter((pk) => pk.t === 'd');
+    assert(dPicks.length === 2 && dPicks.some((pk) => pk.id === 'deadfall') && dPicks.some((pk) => pk.id === 'reroll'),
+      'J: re-roll — the deep commitments (incl. the re-roll) survive the unwind, the old picks are gone');
+    assert(g10.player.stats.deadfall === 1, 'J: re-roll — the deep commitment stat flag survives the unwind');
+    assert(p10.level === lvl0 && p10.xp === xp0 && p10.x === x0 && p10.y === y0, 'J: re-roll — the run is yours (level/XP/position survive)');
+    const mutTotal = Object.entries(g10.mutCount).filter(([k]) => !DEEP_CARDS.some((c) => c.id === k)).reduce((a, [, v]) => a + v, 0);
+    assert(mutTotal === dealt.length, `J: re-roll — the old build is unwound (the new build holds exactly ${dealt.length} picks)`);
+    // the round-trip: the deal is logged picks — a restored run replays the
+    // SAME hand (the card itself would re-deal a different one).
+    const snap = g10.serializeRun();
+    const { g: g11 } = makeGame();
+    g11.start();
+    g11.restoreRun(snap);
+    assert(g11.picks.filter((pk) => pk.t === 'm' || pk.t === 'a').length === dealt.length,
+      'J: re-roll — the restored run replays the same deal');
+    assert(g11.mutCount.reroll === 1 && g11.player.stats.deadfall === 1,
+      'J: re-roll — the restored run holds the re-roll and the deep commitment');
+    assert(g11.player.maxHp === p10.maxHp && g11.player.hpGain === p10.hpGain,
+      `J: re-roll — the restored build equals the live one (maxHp ${g11.player.maxHp}, hpGain ${g11.player.hpGain})`);
+  }
+
   // b59.32: Simulacrum — the tenth deep card. You are two.
   {
     const { g: g8 } = makeGame();
@@ -1519,7 +1584,7 @@ function checkState(g) {
       `J: afterstep — chaining restarts the cooldown (${p9.dashCd.toFixed(3)})`);
     assert(p9.dashChainT === 0, 'J: afterstep — the chain consumes the window (no re-open)');
   }
-  console.log('J deep offers | the Warden kills (5/10/15) — not the descent, not a non-gate kill, 12 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
+  console.log('J deep offers | the Warden kills (5/10/15) — not the descent, not a non-gate kill, 13 cards (incl. the re-roll), 3+decline, owned leaves pool, simulacrum, afterstep, bargain gain-fold — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------
@@ -3198,8 +3263,10 @@ function checkState(g) {
   // d3 ×2, d4 ×3, d5 ×5 (vs the b59.41 table), d1-2 untouched (the
   // learnable gate, b59.15); b59.123 (device: "7 and 8 2× too long"): the
   // ×1.5 top is flattened to ×1.2/depth so fight time goes flat, then the
-  // ×1.1 continuation re-anchored off the new d8.
-  const HP123 = [5000, 10000, 32000, 68000, 125000, 150000, 180000, 216000];
+  // ×1.1 continuation re-anchored off the new d8; b59.131 (device:
+  // "wardens at depth 5 and after still maybe 25% too much health"): d5+
+  // drops a clean ×0.75 and the continuation re-anchors off the new d8.
+  const HP123 = [5000, 10000, 32000, 68000, 93750, 112500, 135000, 162000];
   for (let d = 1; d <= 8; d++)
     assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
   assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');
@@ -3447,17 +3514,21 @@ function checkState(g) {
     assert(p.hp === hp0, 'W: the answer works — walk out before the fuse and the burn passes');
   }
 
-  // --- phase 3: the QUICK SUCCESSION (the cave remembers) ----------------
+  // --- phase 3: the CHAIN (b59.131: the cave remembers — and walks) ------
+  // (player, device: "all the sweeps end up on top of each other — spread
+  // them out more, each one should only just touch the last and walk
+  // towards the player")
   {
     for (const e of g.enemies) e.dead = true;
-    p.x = ax; p.y = ay;
-    const w = makeEnemy('warden', ax, ay - 720, 1);
+    p.x = ax - 400; p.y = ay; p.vx = 0; p.vy = 0;
+    const w = makeEnemy('warden', ax - 800, ay, 1);
     w.maxHp = 1e9; w.hp = 1e9; w.phase = 3;
     g.enemies.push(w);
-    const n = swc.n;
+    const n = swc.n, SZ = 900 * swc.sizeMul;
     w.drops = [];
-    for (let i = 0; i < n; i++) w.drops.push({ x: 0, y: 0, t: 0, live: false, done: false, popT: 0, hit: false, size: 900 * swc.sizeMul });
+    for (let i = 0; i < n; i++) w.drops.push({ x: 0, y: 0, t: 0, live: false, done: false, popT: 0, hit: false, size: SZ });
     w.dropsSpawned = 0; w.dropT = 0;
+    w.dropDirX = 1; w.dropDirY = 0; // the cast-locked fallback line (the real dispatch computes it)
     w.state = 'sweepDrop'; w.stateT = (n - 1) * swc.stagger + swc.fuse + swc.flash + 0.05;
     let last = 0;
     let guard = 0;
@@ -3465,14 +3536,21 @@ function checkState(g) {
     while (w.state === 'sweepDrop' && guard++ < 400) {
       ster(); g.update(1 / 60);
       if (w.dropsSpawned > last) {
-        if (last > 0) { p.x += 260; p.y += 180; } // walk — the NEXT disc lands where you ARE
         const d = w.drops[last]; // the disc that just spawned
         lands.push({ x: d.x, y: d.y });
+        if (last === 0) { p.x = ax + 100; p.y = ay; } // walk — the chain aims where you ARE
       }
       last = w.dropsSpawned;
     }
     assert(lands.length === n, `W: phase 3 drops ${n} discs in quick succession (got ${lands.length})`);
-    assert(Math.hypot(lands[n - 1].x - lands[0].x, lands[n - 1].y - lands[0].y) > 200, 'W: each disc lands where the player IS at the moment (the cave remembers)');
+    assert(Math.hypot(lands[0].x - (ax - 400), lands[0].y - ay) < 1, 'W: the first disc still lands under the feet (b59.41)');
+    assert(Math.abs(Math.hypot(lands[1].x - lands[0].x, lands[1].y - lands[0].y) - SZ) < 1.5,
+      `W: disc 2 lands one diameter from disc 1 — just touching (${Math.hypot(lands[1].x - lands[0].x, lands[1].y - lands[0].y).toFixed(1)} vs ${SZ})`);
+    assert(Math.abs(Math.hypot(lands[2].x - lands[1].x, lands[2].y - lands[1].y) - SZ) < 1.5,
+      'W: disc 3 lands one diameter from disc 2 (standing on the last, the fallback line walks past)');
+    assert(Math.hypot(lands[1].x - (ax + 100), lands[1].y - ay) < 10,
+      `W: the chain WALKED toward where the player is (disc 2 at ${(lands[1].x - ax).toFixed(0)} vs the player's +100)`);
+    assert(Math.hypot(lands[n - 1].x - ax, lands[n - 1].y - ay) < 900 - SZ / 2, 'W: the chain stays in the room (the rim clamps it)');
     assert(w.state === 'chase' && w.drops === null, `W: the succession ends and the fight resumes — ${w.state}`);
   }
 
@@ -3557,13 +3635,15 @@ function checkState(g) {
 }
 
 // --- X: b59.38 — the twelve world-unique Warden signatures + the
-//       signature-lead system (the Warden leads with the highest-
-//       cooldown move it's allowed in that phase) ---------------------
+//       weighted chase roll (b59.131: every off-cooldown verb is
+//       weighted by its own cooldown — the signature is the HEAVIEST
+//       weight, the fight's heartbeat by probability, not by rule) ----
 {
   // 1) The table: every world owns exactly one NAMED signature (a real
   //    verb, not a twist), its cooldown (8-10s) outranks the base zones
-  //    (5-7s) so the world's big move is the fight's heartbeat, and the
-  //    signature-lead picks it at its claim phase.
+  //    (5-7s) so the world's big move is the fight's heartbeat — and,
+  //    b59.131, the heaviest weight in the weighted chase roll at its
+  //    claim phase.
   const SIG = {
     neon: ['unravel', 0], ember: ['sunsets', 0], frost: ['stillness', 0],
     abyss: ['cloak', 1], inkwell: ['bleed', 1], candy: ['pinball', 1],
@@ -3576,13 +3656,13 @@ function checkState(g) {
     assert(CFG.warden.acts[verb] && CFG.warden.cooldowns[verb] >= 8,
       `X: ${verb} has mechanics + a heartbeat cooldown (${CFG.warden.cooldowns[verb]}s ≥ 8)`);
     assert(wardenSignature({ theme: world }, { arch: 3, phase: ph }) === verb,
-      `X: at phase ${ph} the ${world} Warden LEADS with ${verb} (the highest-cooldown move it's allowed)`);
+      `X: at phase ${ph} the ${world} Warden's signature is ${verb} (the heaviest roll weight it's allowed)`);
   }
   // The claim fits the WARDEN'S phase budget at that world's depth (d1-3
   // are 1-phase, d4-6 are 2-phase): a signature must be playable in the
   // world it belongs to.
   assert(wardenActs({ theme: 'neon' })[0].verb === 'unravel', 'X: neon (d1, 1-phase) earns the unravel from the start');
-  assert(wardenSignature({ theme: 'neon' }, { arch: 1, phase: 0 }) === 'unravel', 'X: the neon Warden leads with the unravel even at phase 0');
+  assert(wardenSignature({ theme: 'neon' }, { arch: 1, phase: 0 }) === 'unravel', 'X: the neon Warden owns the unravel as its signature even at phase 0');
 
   const { g } = makeGame();
   g.start();
@@ -3612,23 +3692,43 @@ function checkState(g) {
     g.update(1 / 60);
   };
   const run = (w, state, frames) => { let guard = 0; while (w.state === state && guard++ < frames) step(); };
+  // b59.131: the chase roll is weighted-RANDOM over the whole off-cooldown
+  // pool (weight = the verb's own cooldown × the world accent) — a
+  // dispatch pin FORCES the roll to its verb: Math.random is stubbed to
+  // land in the verb's slice midpoint for one step, then restored.
+  const forceVerb = (w, verb) => {
+    const tw = CFG.themes.worlds[g.theme] || CFG.themes.neonEnv;
+    const acc = (tw && tw.tune && tw.tune.verbs) || {};
+    const W = wardenVerbPool(g, w);
+    assert(W[verb] !== undefined, `X: forceVerb — ${verb} is in the ${g.theme} pool (${Object.keys(W).join(',')})`);
+    const wOf = (k) => (CFG.warden.cooldowns[k] || 3.5) * (acc[k] || 1);
+    let sum = 0, lo = 0;
+    for (const k in W) {
+      if (k === verb) lo = sum;
+      sum += wOf(k);
+    }
+    const real = Math.random;
+    Math.random = () => (lo + wOf(verb) / 2) / sum;
+    try { step(); } finally { Math.random = real; }
+  };
 
-  // 2) The signature-lead roll: a ready signature is taken over the
-  //    weighted pool (deterministic — no random to drive); a cooling
-  //    signature waits while the fillers run.
+  // 2) The weighted chase roll (b59.131): one roll over the whole
+  //    off-cooldown pool, weight ∝ the verb's own cooldown — the
+  //    signature is the heaviest weight, not a guaranteed lead. A
+  //    cooling signature simply sits out the pool.
   g.theme = 'neon';
   {
     gx();
     const w = boss(px, py - 400, 0);
     w.state = 'chase'; w.stateT = 0; w.cds = {};
-    step();
-    assert(w.state === 'unravel', `X: the roll takes the ready signature over the random pool (${w.state})`);
+    forceVerb(w, 'unravel');
+    assert(w.state === 'unravel', `X: the roll can take the ready signature (forced to unravel: ${w.state})`);
     assert(w.cds.unravel > 0, `X: the signature sits out its cooldown (${w.cds.unravel.toFixed(1)}s)`);
     gx();
     const w2 = boss(px, py - 400, 0);
     w2.state = 'chase'; w2.stateT = 0; w2.cds = { unravel: 8 };
     step();
-    assert(w2.state !== 'unravel', `X: a cooling signature waits — the fillers run (${w2.state})`);
+    assert(w2.state !== 'unravel', `X: a cooling signature waits — it sits out the pool, the fillers run (${w2.state})`);
   }
 
   // 3) The twelve, one by one (forced state, exact numbers).
@@ -3755,8 +3855,8 @@ function checkState(g) {
     p.invuln = 1; // the sting may find the standing player; the read is position, not pain
     const w3 = boss(px - 400, py, 1);
     w3.state = 'chase'; w3.stateT = 0; w3.cds = {};
-    step();
-    assert(w3.state === 'cloak', `X: b59.64 — the abyss signature leads the fight (${w3.state})`);
+    forceVerb(w3, 'cloak');
+    assert(w3.state === 'cloak', `X: b59.64 — the abyss signature can lead the fight (forced to cloak: ${w3.state})`);
     assert(Math.abs(w3.cloakX - (px - 400)) < 30 && Math.abs(w3.cloakY - py) < 30,
       `X: b59.64 — the mark starts where it vanished (${w3.cloakX?.toFixed(0)},${w3.cloakY?.toFixed(0)} vs the vanish at ${px - 400})`);
     run(w3, 'cloak', Math.ceil(cl.vanish * 60) + 4); // the reader stands still
@@ -3766,7 +3866,7 @@ function checkState(g) {
     p.invuln = 1;
     const w4 = boss(px - 400, py, 1);
     w4.state = 'chase'; w4.stateT = 0; w4.cds = {};
-    step();
+    forceVerb(w4, 'cloak');
     p.x = px + 300; // the reader RUNS during the vanish
     run(w4, 'cloak', Math.ceil(cl.vanish * 60) + 4);
     assert(w4.x > px + cl.gap + 50 && w4.x < px + 300 + cl.gap,
@@ -3869,10 +3969,10 @@ function checkState(g) {
     assert(fk.cast === 0.5 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 136 && fk.half === 34,
       'X: fork — the dials (0.5s stop, 220px/s crossing, 3-shot stop, 1.3× tine, tine comb 136±34 = the drawn red span)');
     assert(Math.abs(CFG.warden.cooldowns.fork - 8.0) < 1e-9, 'X: fork — the 8.0s heartbeat (the phase-1 signature)');
-    // the real dispatch: the signature-lead takes the ready fork at phase 1
+    // the real dispatch: the roll can take the ready fork at phase 1
     const w = boss(px + 300, py, 1);
     w.state = 'chase'; w.stateT = 0; w.cds = {};
-    step();
+    forceVerb(w, 'fork');
     assert(w.state === 'forkCast' && !w.forkA, `X: fork — the pantry Warden LEADS with the fork and STOPS to call it (state ${w.state})`);
     const wx0 = w.x, wy0 = w.y;
     for (let i = 0; i < 10; i++) step(); // mid-cast
@@ -3921,7 +4021,7 @@ function checkState(g) {
     gx();
     const w2 = boss(px + 300, py, 1);
     w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
-    step(); // the real dispatch: the cast
+    forceVerb(w2, 'fork'); // the real dispatch: the cast
     w2.stateT = 0.01;
     step(); // the surface
     assert(w2.forkA, `X: fork — the crossing runs (state ${w2.state})`);
@@ -3976,11 +4076,12 @@ function checkState(g) {
     const oldAudio = g.audio;
     g.audio = { play: (n) => { played.push(n); }, startCrackHiss() { return () => {}; }, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
     // b59.114: dispatch-driven — a manual `whipWind` entry would bypass the
-    // windup voice this pin is about. The desert Warden leads with the whip
-    // (the highest-cooldown ready verb): silent windup, then the crack.
+    // windup voice this pin is about. The desert Warden's whip is the
+    // heaviest ready weight: forced to the whip, silent windup, then the
+    // crack.
     const w = boss(px - 150, py, 1); // the player stands 150px out, on the aim
     w.state = 'chase'; w.stateT = 0; w.cds = {};
-    step();
+    forceVerb(w, 'whip');
     assert(w.state === 'whipWind', `X: whip — the desert Warden LEADS with the tail whip (state ${w.state})`);
     w.whipHit = false; // the dispatch locked whipAng0 at 0 (the player is straight ahead)
     p.invuln = 0; p.hurtChain = 0;
@@ -3992,8 +4093,8 @@ function checkState(g) {
     gx();
     const w2 = boss(px - 500, py, 1); // the player is now 500px out: beyond the doubled crescent
     w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
-    step();
-    assert(w2.state === 'whipWind', `X: whip — the signature-lead holds on the second read (state ${w2.state})`);
+    forceVerb(w2, 'whip');
+    assert(w2.state === 'whipWind', `X: whip — the roll holds on the second read (state ${w2.state})`);
     w2.whipHit = false;
     const hp1 = p.hp;
     guard = 0;
@@ -4039,7 +4140,7 @@ function checkState(g) {
   }
 
   checkState(g);
-  console.log('X world signatures | every Warden owns a NAMED move (12 worlds, 12 shapes) that LEADS the fight by cooldown — all told, all dodgeable, three of them shootable (the nest, the fork, the marked cell)');
+  console.log('X world signatures | every Warden owns a NAMED move (12 worlds, 12 shapes) that WEIGHTS the fight by cooldown — the heaviest roll weight, the heartbeat by probability (b59.131) — all told, all dodgeable, three of them shootable (the nest, the fork, the marked cell)');
 }
 
 // --- Y: b59.41 — the device build: the Warden HP table + the tighter
@@ -4363,7 +4464,7 @@ function checkState(g) {
   }
 
   checkState(g);
-  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 ×3), seam/pursuit land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (the b59.116 staircase: 5k / 10k / 32k / 68k / 125k / …) — the heart is CUT (b59.82) + sap mends off the light');
+  console.log('Y room verbs | the kiting-range answer: the drop lands under your feet (phase 3 walks a touching chain, b59.131), seam/pursuit land from anywhere (all told, all dodgeable), the Warden presses harder (rest 1.1–1.9s) and the early gates are events (the b59.131 staircase: 5k / 10k / 32k / 68k / 94k / …) — the heart is CUT (b59.82) + sap mends off the light');
 }
 
 // --- Z: run records (b59.47) — names, titles, the top-5 list --------------

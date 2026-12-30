@@ -128,7 +128,19 @@ export const MUTATIONS = [
     id: 'bulwark', name: 'Chitin', icon: '⛨', max: 5, tint: '#bdfbb6', hue: 268,
     desc: '+25% max HP, and heal 25.',
     up: '+25% max HP, and heal 25.',
-    apply: (g) => { const p = g.player; p.maxHp = Math.round(p.maxHp * 1.25 + 10); p.hp = Math.min(p.maxHp, p.hp + 25); },
+    apply: (g) => {
+      const p = g.player;
+      const delta = Math.round(p.maxHp * 1.25 + 10) - p.maxHp;
+      // b59.131 (player: the bargain halves the efficacy of ALL health
+      // increases, already taken and future): while the bargain is held
+      // the pool growth runs at half rate. The grant is tracked in
+      // p.hpGain (the pool's collected gains) so the bargain can fold
+      // the already-taken gains retroactively.
+      const give = p.stats.bargain ? Math.ceil(delta * 0.5) : delta;
+      p.maxHp += give;
+      p.hpGain = (p.hpGain || 0) + give;
+      p.hp = Math.min(p.maxHp, p.hp + 25);
+    },
     passive: true,
   },
   {
@@ -592,12 +604,22 @@ export const DEEP_CARDS = [
     // does yours. Ratio-based cards (Finisher, Furnace, Death Throes)
     // read the wounded world harder; the price is a shorter fuse.
     id: 'bargain', name: "Trickster's Bargain", icon: '☯', hue: 328, tint: '#bffbc4',
-    desc: 'The world runs on half a soul: every creature — including you — has half the HP. Forever.',
+    desc: 'The world runs on half a soul: every creature — including you — has half the HP, and your max-HP growth runs at half rate. Forever.',
     apply: (g) => {
       const p = g.player;
       p.stats.bargain = 1;
+      // b59.131 (player: "also half the efficacy of all health increases
+      // (already taken and future)"): the gains the pool has collected
+      // run at half efficacy — the pool loses HALF its collected gains
+      // (p.hpGain, tracked by Chitin), and the soul-half below then
+      // takes its half of what's left. Future Chitin picks check
+      // p.stats.bargain. The bargain is one-shot, so the retroactive
+      // fold runs once.
+      p.maxHp -= Math.floor((p.hpGain || 0) * 0.5);
+      p.hpGain = (p.hpGain || 0) - Math.floor((p.hpGain || 0) * 0.5);
       p.maxHp = Math.ceil(p.maxHp * 0.5);
       p.hp = Math.min(p.hp, Math.ceil(p.hp * 0.5));
+      p.hp = Math.min(p.hp, p.maxHp); // the gain-fold can leave a full pool over the shrunken max
       // b59.32: the bargain reaches the second body too — the world is
       // wounded, and so are both of you.
       const ec = p.echo;
@@ -629,6 +651,9 @@ export const DEEP_CARDS = [
       const oMax = p.maxHp, oHp = p.hp;
       p.maxHp = Math.ceil(oMax / 2);
       p.hp = Math.min(oHp, Math.ceil(oHp / 2));
+      // b59.131: the split halves the main's pool, so its COLLECTED
+      // GAINS halve with it (the bargain's retroactive fold reads this).
+      p.hpGain = Math.ceil((p.hpGain || 0) * 0.5);
       // b59.32 QA B4: picking at exactly 1 HP leaves the remainder at 0 —
       // a body can't stand on 0, so it simply isn't born (the pool still
       // splits; the card's promise is durability, and you had 1).
@@ -671,6 +696,21 @@ export const DEEP_CARDS = [
     id: 'deepslam', name: 'Deep Slam', icon: '⚔', hue: 322, tint: '#b4fbc7',
     desc: 'Your dash is no longer invincible: while dashing you take 50% of body contact, and the creature you touch takes the other 50%.',
     apply: (g) => { g.player.stats.deepSlam = 1; },
+  },
+  {
+    // b59.131 (player): the THIRTEENTH deep card. The build is unwritten:
+    // every mutation selected so far — the level-up picks AND the apexes
+    // they branched into — is undone, and the deck deals out 1.5× the
+    // count at random (automatic: the re-roll doesn't ask; card maxes
+    // hold; a card that climbs to 8 in the deal auto-resolves a random
+    // apex). Deep cards are a separate commitment — they survive the
+    // unwind, as do position/level/XP/echo. The run is yours; the build
+    // is the trickster's. The deal runs the live deck's own machine
+    // (rollOptions: weighted + the coherence nudge), so the random hand
+    // leans coherent like a normal run.
+    id: 'reroll', name: 'The Re-Roll', icon: '⤨', hue: 276, tint: '#e3c4fb',
+    desc: 'Your build is unwritten: every mutation you took, apexes too, is undone — the deck re-deals 1.5× as many at random.',
+    apply: (g) => g.rerollBuild(),
   },
 ];
 
