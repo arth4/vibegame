@@ -459,7 +459,20 @@ skill still matters (kiting, saving the dash, baiting packs).
      be audio-only (the rumble, while the visual lead ramped in from
      zero) — the star's visual lead (swell + red-shift + corona quiet +
      ripples) now holds the frame-1 floor from windup frame one
-     (render-side; the pull itself still ramps in).
+     (render-side; the pull itself still ramps in). b59.139 (device:
+     "I stood still and it did nothing ... it should cover full arena,
+     and it should keep attacking while it's doing it (just not start
+     the moves cooldown till it stops)"): the fixed 460px circle was a
+     hole in the room — the arena runs ~493 wide and the star sits
+     wherever the fight left it, so the far side was often outside the
+     well entirely. The reach is now the WHOLE ROOM: 2× the arena
+     radius (rim-to-rim from any star position), with the falloff
+     flattened to 40% at the far rim (standing still is never safe
+     anywhere; holding the stick straight away still always wins,
+     200 < 290, in all three pull sites — player, stray shots, motes).
+     The 9s cooldown now arms when the collapse ENDS, not at the cast
+     (the fork's despawn-arming grammar): the verb's 4.3s no longer
+     pre-burns it, so the star sits up longer per cycle.
    - crystal AEGIS (p2) — the geode RAISES THE FACET WARD: a shootable
      ring; the burst is the payoff on the drop (b59.28).
 - **The brightness doctrine** (R41 dim-deficit, superseded by the R48

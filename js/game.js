@@ -960,9 +960,18 @@ export class Game {
       const w = this.wellSource;
       const dx = w.x - p.x, dy = w.y - p.y;
       const d = Math.hypot(dx, dy);
-      const R = CFG.warden.acts.well.radius;
+      // b59.139 (device: "I stood still and it did nothing ... it should
+      // cover full arena"): the fixed 460 circle was a HOLE in the room —
+      // the arena runs ~493 wide and the star sits wherever the fight
+      // left it, so the far side was often outside the well entirely, and
+      // the linear falloff bled to ~0 at the edge. The well now spans the
+      // WHOLE ROOM (2× arena radius = rim-to-rim from any star position)
+      // and the falloff flattens (40% at the far rim): standing still is
+      // never safe anywhere, and holding the stick straight away still
+      // always wins (200 < 290, everywhere).
+      const R = this.arena ? this.arena.r * 2 : CFG.warden.acts.well.radius;
       if (d > 1 && d < R && (w.wellAmt || 0) > 0) {
-        const f = CFG.warden.acts.well.force * (1 - d / R) * w.wellAmt;
+        const f = CFG.warden.acts.well.force * (1 - 0.6 * (d / R)) * w.wellAmt;
         p.x += (dx / d) * f * dt;
         p.y += (dy / d) * f * dt;
       }
@@ -1257,6 +1266,15 @@ export class Game {
     if (this.cracks) for (const c of this.cracks) if (c.hissStop) c.hissStop();
     this.cracks = [];
     this.chillZones = []; // b59.28: the frost is this room's floor too — it never drags the next world's feet
+    // b59.139 (device: "No projectile / bomb / enemy should continue
+    // through portal load"): the door ends the WORLD — the old depth's
+    // bodies, shots, and fuses die with it, so the next world opens on a
+    // clean field (its first seconds are its own). The kin (the friend)
+    // rides on the player and is untouched.
+    this.enemies = [];
+    this.projectiles = [];
+    this.bombs = [];
+    this.dashFaults = []; // b59.136's fault lines are this world's floor too
     // b59.112 (device: "the copy … can't enter the portal"): the descent is
     // a PAIR event — the gate swallows both bodies. The pair straddles the
     // gate centre (the 0.3s flash is the beat that covers the reposition);

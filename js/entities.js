@@ -534,6 +534,12 @@ function updateWarden(e, game, dt, ang) {
         // out the pool by its own presence (the e.forkA guard in
         // wardenVerbPool); the 8s is armed on the despawn (flight block).
         if (k === 'fork') delete e.cds[k];
+        // b59.139 (device: "just not start the moves cooldown till it
+        // stops"): the well's 9s arms when the pull STOPS (the collapse
+        // end, below) — the verb's 4.3s shouldn't burn the cooldown
+        // while the star is up. Same grammar as the fork: the verb's
+        // in-flight state is the lock, the timer starts after.
+        if (k === 'well') delete e.cds[k];
         if (k === 'charge') {
           // R59.20: the Spoon's ladle — set at the READ so the windup can
           // wear it (longer telegraph; the body widens when the charge starts).
@@ -1444,6 +1450,10 @@ function updateWarden(e, game, dt, ang) {
     e.wellAmt = clamp(e.stateT / w.collapse, 0, 1);
     if (e.stateT <= 0) {
       e.wellAmt = 0;
+      // b59.139 (device: "just not start the moves cooldown till it
+      // stops"): the 9s arms NOW — the pull is over, the fight exhales.
+      e.cds = e.cds || {};
+      e.cds.well = CFG.warden.cooldowns.well || 9.0;
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
@@ -2268,11 +2278,11 @@ export function updateEProj(p, game, dt) {
   // too, so the pull is WITNESSED by everything in the frame.
   const w = game.wellSource;
   if (w) {
-    const R = CFG.warden.acts.well.radius;
+    const R = game.arena ? game.arena.r * 2 : CFG.warden.acts.well.radius; // b59.139: the well spans the room
     const dx = w.x - p.x, dy = w.y - p.y;
     const d = Math.hypot(dx, dy);
     if (d > 1 && d < R) {
-      const f = CFG.warden.acts.well.projForce * (1 - d / R) * (w.wellAmt || 0);
+      const f = CFG.warden.acts.well.projForce * (1 - 0.6 * (d / R)) * (w.wellAmt || 0); // b59.139: flattened falloff
       p.vx += (dx / d) * f * dt;
       p.vy += (dy / d) * f * dt;
     }
@@ -2334,11 +2344,11 @@ export function updateMote(m, game, dt) {
   // rocket).
   const ws = game.wellSource;
   if (!m.locked && ws) {
-    const R = CFG.warden.acts.well.radius;
+    const R = game.arena ? game.arena.r * 2 : CFG.warden.acts.well.radius; // b59.139: the well spans the room
     const dx = ws.x - m.x, dy = ws.y - m.y;
     const d = Math.hypot(dx, dy);
     if (d > 1 && d < R) {
-      const f = CFG.warden.acts.well.moteForce * (1 - d / R) * (ws.wellAmt || 0);
+      const f = CFG.warden.acts.well.moteForce * (1 - 0.6 * (d / R)) * (ws.wellAmt || 0); // b59.139: flattened falloff
       m.vx += (dx / d) * f * dt;
       m.vy += (dy / d) * f * dt;
     }

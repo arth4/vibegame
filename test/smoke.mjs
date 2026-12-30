@@ -1139,6 +1139,21 @@ function checkState(g) {
   g.depth = 4;
   g.descendPortal({ theme: 'candy', x: p.x, y: p.y });
   assert(g.depth === 5 && g.deepQueued === false, 'J: descending into depth 5 no longer queues the offer');
+  // b59.139 (device: "No projectile / bomb / enemy should continue
+  // through portal load"): the door ends the world — seed the old
+  // depth's field (a body, a shot, a fuse, a fault line) and the
+  // descent swallows it all.
+  {
+    const { g: gP } = makeGame(); gP.start();
+    const pP = gP.player;
+    gP.enemies.push(makeEnemy('mote', pP.x + 100, pP.y, 1));
+    gP.projectiles.push({ x: pP.x, y: pP.y, vx: 0, vy: 0, life: 5, dmg: 1, radius: 4 });
+    gP.bombs.push({ x: pP.x, y: pP.y, fuse: 1 });
+    gP.dashFaults.push({ x: pP.x, y: pP.y, ang: 0, t: 1, hit: new Set() });
+    gP.descendPortal({ theme: 'frost', x: pP.x, y: pP.y });
+    assert(gP.enemies.length === 0 && gP.projectiles.length === 0 && gP.bombs.length === 0 && gP.dashFaults.length === 0,
+      'J: the portal load ends the world — no body, shot, fuse, or fault line carries through');
+  }
 
   // b59.116: the 10th and 15th gates speak again; a taken card leaves the
   // pool. (Separate game: the main 'g' stays clean for the deterministic
@@ -1545,6 +1560,37 @@ function checkState(g) {
     g8.update(dt);
     assert(p8.echo.hp < eHp && p8.hp === mHp,
       `J: simulacrum — the hit lands on the body it touches (echo ${eHp}→${p8.echo.hp.toFixed(1)}, main ${mHp})`);
+    // b59.139 (device: "the copy didn't seem to take contact damage from
+    // the warden — it had the ward up the whole time"): the WARDEN's body
+    // contact reaches the echo too (the pin above only ever used a mob),
+    // and the SHARED Ward pops on an ECHO hit — the shield answers for
+    // both bodies, it doesn't only break for the main. (Why the echo can
+    // read "untouched" in a live fight: the Warden chases the MAIN, and
+    // its two-body reach (54+54=108) is under the 112px offset — its
+    // body can't touch both, so it usually lands on the main, whose hits
+    // the shared ring — drawn around BOTH bodies — absorbs.)
+    {
+      const { g: gW } = makeGame(); gW.start();
+      const pW = gW.player;
+      pW.maxHp = 100; pW.hp = 100; pW.xpNext = 1e9;
+      pW.stats.ward = 1; pW.wardT = 60; // the shield stays DOWN for the raw-contact half
+      DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(gW);
+      gW.update(dt); // the echo glues in
+      const wd = makeEnemy('warden', pW.echo.x, pW.echo.y, 1);
+      wd.maxHp = 1e9; wd.hp = 1e9; wd.speed = 0;
+      wd.state = 'chase'; wd.stateT = 1e9; // pinned: no verb rolls
+      gW.enemies.push(wd);
+      gW.update(dt);
+      assert(pW.echo.hp < pW.echo.maxHp && pW.hp === pW.maxHp,
+        `J: simulacrum/warden — the Warden's body contact wounds the ECHO it touches (${pW.echo.hp.toFixed(1)} vs ${pW.echo.maxHp}), the main stands`);
+      // the same touch WITH the shield up: it pops for the echo's hit.
+      wd.contactCd = 0;
+      pW.echo.hp = pW.echo.maxHp; pW.echo.invuln = 0; pW.invuln = 0;
+      pW.wardUp = true; pW.wardHitsLeft = 1;
+      gW.update(dt);
+      assert(pW.wardUp === false && pW.echo.hp === pW.echo.maxHp,
+        'J: simulacrum/warden — the shared Ward POPS on an echo hit (it answers for both bodies, not just the main)');
+    }
     // the main falls and the echo is promoted — it keeps its OWN pool.
     for (const e of g8.enemies) e.dead = true;
     p8.hp = 1; p8.invuln = 0;
@@ -2985,6 +3031,21 @@ function checkState(g) {
     g.update(1 / 60);
     assert(p.x < px1 - 4, `S: dash breaks the pull — moving away at dash speed unopposed (${(p.x - px1).toFixed(1)}px)`);
     p.dashActive = false; p.dashT = 0;
+    // b59.139 (device: "it should cover full arena" — "I stood still and
+    // it did nothing"): the old fixed 460 circle left the far side of the
+    // ~493-wide arena OUTSIDE the well entirely. The reach is now the
+    // room — 2× the arena radius, rim-to-rim from wherever the star is.
+    // A stand near the far rim must still drag (with the old circle the
+    // same stand took zero pull).
+    {
+      const arenaSave = g.arena;
+      g.arena = { x: w.x, y: w.y, r: 493, t: 0 }; // the phone's arena, centred on the star
+      p.x = w.x + 470; p.y = w.y; // just inside the far rim (rim is 493-14)
+      const px2 = p.x;
+      for (let i = 0; i < 3; i++) g.update(1 / 60);
+      assert(p.x < px2 - 0.5, `S: the well covers the FULL ARENA — a far-rim stand still drags toward the star (${(p.x - px2).toFixed(2)}px)`);
+      g.arena = arenaSave;
+    }
     // the WITNESS: the room leans too — a mote past the star and a stray
     // Warden shot flying away from it both bend toward the well
     // (magnet parked for the block: the test is about the well, not XP)
@@ -3002,6 +3063,10 @@ function checkState(g) {
     guard = 0;
     while (w.state !== 'chase' && guard++ < 250) g.update(1 / 60);
     assert(w.state === 'chase' && w.wellAmt === 0, `S: the collapse snaps the star back and returns to the hunt (${w.state}, wellAmt ${w.wellAmt})`);
+    // b59.139 (device: "just not start the moves cooldown till it stops"):
+    // the 9s arms when the pull STOPS — the fight has just exhaled, so the
+    // full cooldown is on the clock now (the cast no longer pre-burns it).
+    assert(w.cds && w.cds.well > 8, `S: the well's cooldown arms on the STOP (cds.well ${w.cds && w.cds.well.toFixed(1)}s, fresh)`);
   }
   // b59.67 (device redesign): the Great White's THE SHARK CIRCLES —
   // the verb `ball` (phase 1+). THE BALL CLOSES is gone (the sardine
@@ -3194,6 +3259,12 @@ function checkState(g) {
     w3.stompX = sx0; w3.stompY = sy0; w3.stompAng = 0; w3.stompJag = g.crackJag();
     g.enemies.push(w3);
     const sawBudget = CFG.warden.acts.stomp.saws.dmgMul * w3.dmg; // 0.8× the boss's contact, at placement
+    // b59.139 (device: "the buzz saws are still way too small, make them
+    // close to the size of the warden"): the saw body is ≥ 75% of the
+    // Warden's own radius (r 28 → 34 vs the Warden's 40) — one number
+    // feeds the draw AND the hit, so the teeth and the bite match.
+    assert(CFG.warden.acts.stomp.saws.r >= CFG.creatures.warden.radius * 0.75,
+      `S: the buzzsaw is close to the Warden's own size (r ${CFG.warden.acts.stomp.saws.r} vs ${CFG.creatures.warden.radius})`);
     const hpSaw = p.hp;
     guard = 0;
     while (p.hp >= hpSaw && guard++ < 900) g.update(1 / 60);
