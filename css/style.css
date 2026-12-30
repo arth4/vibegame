@@ -704,19 +704,28 @@ body.touch .touch-only { display: block; }
   font-size: max(9px, calc(12px * var(--us, 1))); letter-spacing: 0.3em; text-indent: 0.3em;
   color: var(--muted); opacity: 0.8; margin-bottom: calc(6px * var(--us, 1));
 }
-.scorelist-rows { list-style: none; margin: 0; padding: 0; }
-/* b59.111 (device: "make the text right aligned"): the rows hug the RIGHT
-   edge — name + meta as one right-anchored line, the ragged side is the
-   left (which is what right-aligned text looks like). */
+/* b59.126 (player: "I want the table centered but I want each column
+   aligned by the rightmost character"): b59.111's one lump — name + meta
+   as a single right-anchored line — left the NAME's right edge ragged
+   (it moved with every name's length). Now the rows are a shrink-wrapped
+   CSS TABLE, centered: the name column and the meta column each size to
+   their WIDEST cell, and each cell's text hugs its column's RIGHT edge —
+   two aligned columns, the table itself sitting in the middle. */
+.scorelist-rows { list-style: none; margin: 0 auto; padding: 0; display: table; }
 .scorelist-rows li {
-  display: flex; justify-content: flex-end; gap: calc(12px * var(--us, 1));
+  display: table-row;
   font-size: max(10px, calc(14px * var(--us, 1))); letter-spacing: 0.05em;
-  color: var(--amber-soft); padding: calc(2.5px * var(--us, 1)) 0;
-  text-align: right;
+  color: var(--amber-soft);
 }
-.scorelist-rows .sc-name { color: var(--ink); font-weight: 700; }
+.scorelist-rows .sc-name {
+  display: table-cell; text-align: right; color: var(--ink); font-weight: 700;
+  padding: calc(2.5px * var(--us, 1)) calc(12px * var(--us, 1)) calc(2.5px * var(--us, 1)) 0;
+}
 .scorelist-rows .sc-name .sc-title { color: var(--amber); }
-.scorelist-rows .sc-meta { color: var(--muted); white-space: nowrap; }
+.scorelist-rows .sc-meta {
+  display: table-cell; text-align: right; white-space: nowrap;
+  color: var(--muted); padding: calc(2.5px * var(--us, 1)) 0;
+}
 
 /* The title ceremony — the screen goes DARKER than any overlay (the room
    closes in), the recognition lands in two whisper lines, the title
