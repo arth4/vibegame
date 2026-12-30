@@ -1950,7 +1950,9 @@ export class Game {
     // the fight that drags is the fight that ENDS. Without it the enrage
     // was a death sentence for a slow build (meaner Warden, no
     // convergence); with it, the white-hot body reads as breaking down,
-    // not just holding back no more.
+    // not just holding back no more. b59.123: the mirror — the SAME number
+    // scales the damage the Warden deals (entities.js updateWarden), so
+    // this is the player's half of a mutual deathmatch, not a one-way melt.
     if (e.boss && e.enraged) {
       const over = (e.fightT || 0) - CFG.warden.enrage.at;
       if (over > 0) dmg *= Math.min(CFG.warden.enrage.breakCap, 1 + CFG.warden.enrage.breakPer10 * (over / 10));
@@ -2008,7 +2010,9 @@ export class Game {
           const tier = tiers[Math.min(want, tiers.length - 1)];
           // b59.116: the tier rescale steps off the BASE — and carries the
           // enrage multiplier (e.enrageMul) through, so a phase shift after
-          // the 80s mark can't wash the Warden's stepped-up damage.
+          // the mark can't wash the Warden's damage. b59.123: enrageMul is
+          // now the MOVING mirror value (the breakdown curve), so the
+          // rescale carries whatever the ramp has climbed to.
           e.dmg = e.baseDmg * tier.dmg * (e.enrageMul || 1);
           e.speed = e.baseSpeed * tier.speed;
           e.restT = tier.rest; // FE b59.19: tapered per tier (0.9 / 0.75 / 0.6)

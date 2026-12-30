@@ -213,10 +213,10 @@ function checkState(g) {
   // player has more headroom than a smoke bot: 900 made the gate robust
   // without changing what the case measures (horde shape, level-ups, fights).
   // b59.116 QA (SHIP-WITH-MINORS P1): the enrage added a new flake path —
-  // a weak random draw can stretch a fight past the 80s mark, and the
-  // enraged Warden (×1.5 dmg, ×0.7 rest) can kill the no-agency bot inside
-  // the gate. 1200 closes it with the case's own story (the bot carries
-  // durability, not positioning).
+  // a weak random draw can stretch a fight past the 70s mark, and the
+  // enraged Warden (dmg mirror-ramping to ×2.5, ×0.7 rest — b59.123) can
+  // kill the no-agency bot inside the gate. 1200 closes it with the case's
+  // own story (the bot carries durability, not positioning).
   p.maxHp = 1200; p.hp = 1200; p.stats.moteHeal = 2; // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
 
   let bossSpawnAt = -1;
@@ -3180,14 +3180,16 @@ function checkState(g) {
     }
   }
   // b59.116 (player: "the wardens feel a bit too easy"): the HP staircase —
-  // d3 ×2, d4 ×3, d5 ×5 (vs the b59.41 table), ×1.5/depth to d8, then the
-  // ×1.1 continuation. d1-2 untouched (the learnable gate, b59.15).
-  const HP116 = [5000, 10000, 32000, 68000, 125000, 187500, 281250, 421875];
+  // d3 ×2, d4 ×3, d5 ×5 (vs the b59.41 table), d1-2 untouched (the
+  // learnable gate, b59.15); b59.123 (device: "7 and 8 2× too long"): the
+  // ×1.5 top is flattened to ×1.2/depth so fight time goes flat, then the
+  // ×1.1 continuation re-anchored off the new d8.
+  const HP123 = [5000, 10000, 32000, 68000, 125000, 150000, 180000, 216000];
   for (let d = 1; d <= 8; d++)
-    assert(wardenHp(d) === HP116[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP116[d - 1]})`);
-  assert(Math.abs(wardenHp(9) - HP116[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');
-  assert(CFG.warden.enrage.at === 80 && CFG.warden.enrage.dmgMul === 1.5 && CFG.warden.enrage.restMul === 0.7,
-    `V: the enrage dials (80s mark / ×1.5 damage / ×0.7 rest)`);
+    assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
+  assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');
+  assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.7 && CFG.warden.enrage.dmgMul === undefined,
+    `V: the enrage dials (70s mark / ×0.7 rest / the flat dmgMul step is retired — damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
   // the deep's moment moves off the b59.31 every-4th-kill beat to the
   // descent gates.
@@ -3207,9 +3209,11 @@ function checkState(g) {
     for (let i = 1; i < L; i++) xseq = Math.floor(xseq + Math.max(CFG.xp.minStep, xseq * (CFG.xp.growth - 1)));
     assert(xseq === want, `V: xp curve — level ${L} needs ${xseq} (want ${want})`);
   }
-  // b59.116: THE ENRAGE, in sim — the fight clock flips the dials at the
-  // mark: the flag, the damage step, its carry through the tier rescale,
-  // and the shockwave ring's multiplier.
+  // b59.116 + b59.123: THE ENRAGE, in sim — the fight clock flips the
+  // dials at the mark: the flag (rest tightens), NO damage step (the flat
+  // ×1.5 is retired), then the MUTUAL RAMP — the Warden's damage climbs on
+  // the breakdown's own curve (1 + breakPer10 per 10s over, cap breakCap):
+  // its carry through the tier rescale and the shockwave ring's multiplier.
   {
     const { g: ge } = makeGame();
     ge.start();
@@ -3221,21 +3225,32 @@ function checkState(g) {
     we.phase = 0; // spawnWarden's phase spine (the raw fixture lacks it) — the shift needs a floor to step up from
     ge.enemies.push(we);
     const d0 = we.dmg;
+    const ramp = (t) => Math.min(CFG.warden.enrage.breakCap, 1 + CFG.warden.enrage.breakPer10 * Math.max(0, t - CFG.warden.enrage.at) / 10);
     we.fightT = CFG.warden.enrage.at - 0.02;
     ge.update(1 / 60); ge.update(1 / 60);
-    assert(we.enraged === true, `V: enrage — the 80s mark flips the flag (fightT ${we.fightT.toFixed(3)})`);
-    assert(Math.abs(we.dmg - d0 * CFG.warden.enrage.dmgMul) < 0.001, `V: enrage — damage steps up (${d0} → ${we.dmg})`);
-    // a phase shift AFTER the mark rescales off the base AND carries the enrage
+    assert(we.enraged === true, `V: enrage — the 70s mark flips the flag (fightT ${we.fightT.toFixed(3)})`);
+    assert(Math.abs(we.dmg - d0 * ramp(we.fightT)) < 0.001, `V: the mirror — NO damage step at the mark (dmg ${we.dmg.toFixed(3)} ≈ ${d0})`);
+    // a phase shift AFTER the mark rescales off the base AND carries the
+    // current mirror value (still ≈×1.0 here — the ramp has barely started)
     we.phaseThs = [0.5];
     ge.damageEnemy(we, 0.51 * we.maxHp);
-    assert(we.phase === 1 && Math.abs(we.dmg - we.baseDmg * 1.0 * CFG.warden.enrage.dmgMul) < 0.001,
-      `V: enrage — the tier rescale carries the multiplier (dmg ${we.dmg})`);
+    assert(we.phase === 1 && Math.abs(we.dmg - we.baseDmg * 1.0 * ramp(we.fightT)) < 0.001,
+      `V: the mirror — the tier rescale carries the multiplier (dmg ${we.dmg})`);
+    // the climb: 20s over the mark the Warden hits +30% — the same curve it takes
+    we.fightT = CFG.warden.enrage.at + 20;
+    ge.hitstop = 0; // the phase shift's 0.1s beat would eat the next 6 frames
+    ge.update(1 / 60);
+    assert(Math.abs(we.dmg - d0 * ramp(we.fightT)) < 0.001, `V: the mirror — 20s over the mark the Warden hits +${CFG.warden.enrage.breakPer10 * 200}% (${we.dmg.toFixed(2)})`);
+    we.fightT = CFG.warden.enrage.at + 200;
+    ge.hitstop = 0; // same beat-eating guard
+    ge.update(1 / 60);
+    assert(Math.abs(we.dmg - d0 * CFG.warden.enrage.breakCap) < 0.001, `V: the mirror caps at ×${CFG.warden.enrage.breakCap} (dmg ${we.dmg.toFixed(2)})`);
     // the shockwave ring carries the multiplier to the hit (game.js reads sw.dmgMul)
     we.state = 'shockwave'; we.stateT = CFG.warden.shockwave.telegraph;
     let guardV = 0;
     while (!ge.shockwave && guardV++ < 90) ge.update(1 / 60);
-    assert(ge.shockwave && Math.abs(ge.shockwave.dmgMul - CFG.warden.enrage.dmgMul) < 0.001,
-      `V: enrage — the ring bites with the multiplier (dmgMul ${ge.shockwave ? ge.shockwave.dmgMul : 'n/a'})`);
+    assert(ge.shockwave && Math.abs(ge.shockwave.dmgMul - we.enrageMul) < 0.001,
+      `V: the mirror — the ring bites with the multiplier (dmgMul ${ge.shockwave ? ge.shockwave.dmgMul : 'n/a'})`);
   }
   // the WHOLE difficulty curve is a pure depth ladder (b59.36 player:
   // "remove the minutes term, just go off depth" — applied to HP only at
@@ -4553,7 +4568,7 @@ function checkState(g) {
     wb.maxHp = 1e9; wb.hp = 1e9; wb.state = 'chase'; wb.stateT = 5;
     wb.baseDmg = wb.dmg; wb.baseSpeed = wb.speed; wb.phase = 0;
     gb.enemies.push(wb);
-    wb.enraged = true; wb.enrageMul = CFG.warden.enrage.dmgMul;
+    wb.enraged = true; wb.enrageMul = 1; // b59.123: dmgMul retired — the taken-side pin only needs the flag (the dealt-side mirror is Case V's)
     wb.fightT = CFG.warden.enrage.at + 20;
     const hp0 = wb.hp;
     gb.damageEnemy(wb, 100);
@@ -4565,7 +4580,7 @@ function checkState(g) {
     const want2 = 100 * CFG.warden.enrage.breakCap; // the cap
     assert(Math.abs((hp1 - wb.hp) - want2) < 0.01, `CC: the breakdown caps at ×${CFG.warden.enrage.breakCap} (${(hp1 - wb.hp).toFixed(1)} vs ${want2})`);
   }
-  console.log('CC b59.117 folds | homing bolt half (Hunter full), the phase read off-screen (no screen flash, body pulse), the enrage breakdown converges — all asserted');
+  console.log('CC b59.117 folds | homing bolt half (Hunter full), the phase read off-screen (no screen flash, body pulse), the enrage breakdown converges (the mutual mirror is pinned in Case V) — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

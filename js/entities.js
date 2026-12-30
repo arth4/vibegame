@@ -325,16 +325,28 @@ function updateWarden(e, game, dt, ang) {
   if (e.cds) for (const k in e.cds) { e.cds[k] -= dt; if (e.cds[k] <= 0) delete e.cds[k]; }
   // b59.116 (player: "wardens feel a bit too easy"): THE ENRAGE — the
   // fight clock runs while the Warden lives; past CFG.warden.enrage.at
-  // seconds it stops holding back: damage steps up (dmgMul, carried
-  // through the tier rescale in game.js) and the inter-verb rest tightens
-  // (restMul, folded into `tempo` below). The white-hot body shift
-  // (render) + the voice are the cue; the sim just steps the dials.
+  // seconds it stops holding back: the inter-verb rest tightens (restMul,
+  // folded into `tempo` below) and — b59.123 (player: "the wardens attack
+  // should increase by the same amount to mirror the players attack being
+  // increased") — THE MUTUAL BREAKDOWN: the flat ×1.5 damage step (dmgMul,
+  // retired) is gone. Past the mark the Warden's damage CLIMBS on the same
+  // curve as the damage it takes (1 + breakPer10 per 10s over, capped at
+  // breakCap): a dragging fight is a deathmatch — both sides escalate
+  // together, so the fight converges from both ends. The white-hot body
+  // shift (render) + the voice are the cue; the sim just steps the dials.
   e.fightT = (e.fightT || 0) + dt;
   if (!e.enraged && e.fightT >= CFG.warden.enrage.at) {
     e.enraged = true;
-    e.enrageMul = CFG.warden.enrage.dmgMul;
-    e.dmg *= e.enrageMul;
+    e.enrageMul = 1; // the mirror starts at ×1.0 on the mark (no step)
     game.audio.play('enrage');
+  }
+  if (e.enraged) {
+    const over = Math.max(0, e.fightT - CFG.warden.enrage.at);
+    const mul = Math.min(CFG.warden.enrage.breakCap, 1 + CFG.warden.enrage.breakPer10 * (over / 10));
+    // ratio step: keeps e.dmg = baseDmg × tier.dmg × enrageMul exact
+    // (telescopes across frames, phase rescales recompute off the same base)
+    if (mul !== (e.enrageMul || 1)) e.dmg *= mul / (e.enrageMul || 1);
+    e.enrageMul = mul;
   }
   // b59.117: the phase pulse — the shift's body-local white-hot beat
   // (0.6s). Replaces the retired screen flash + glitch voice (the device

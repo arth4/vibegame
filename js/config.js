@@ -904,16 +904,22 @@ export const CFG = {
     // 22667, off an exact third by 1/3 of an HP point). d5+ keeps the ×1.1
     // continuation from the new d4 value, so every depth lands at 2/3 of
     // its b59.67 value (d20: 156k → ~104k).
-    hpEarly: [5000, 10000, 32000, 68000, 125000, 187500, 281250, 421875], // b59.116 (player: "the wardens feel a bit too easy — 3rd: double, 4th: 4x, 5th: 8x?") — the committee's call after the discussion: the staircase steepens where the melt was visible (d3 ×2, d4 ×3, d5 ×5 vs the b59.41 table — the player's 4×/8× softened at the top), then ×1.5/depth to d8, then the ×1.1 continuation. d1-2 untouched (the learnable gate, the b59.15 contract). Steps: 2×, 3.2×, 2.1×, 1.8×, 1.5×, 1.5×, 1.5×, 1.1× — a clear, legible "each Warden is meatier".
+    hpEarly: [5000, 10000, 32000, 68000, 125000, 150000, 180000, 216000], // b59.116 (player: "the wardens feel a bit too easy — 3rd: double, 4th: 4x, 5th: 8x?") — the committee's call after the discussion: the staircase steepens where the melt was visible (d3 ×2, d4 ×3, d5 ×5 vs the b59.41 table — the player's 4×/8× softened at the top), d1-2 untouched (the learnable gate, the b59.15 contract); b59.123 (player, device: "4 and 5 a bit too long, 6 even more, 7 and 8 2× too long"): the b59.116 ×1.5 top (d6 187.5k / d7 281k / d8 422k) outpaced the player's DPS growth (~×1.2/depth), so FIGHT TIME grew ~×1.25/depth and the d8 fight ran ~2× the d5 — exactly the device read. The top is flattened to ×1.2/depth (d6 150k / d7 180k / d8 216k): fight time goes flat instead of climbing, and "each Warden is meatier" now rides speed/damage/phases/verbs instead of a longer HP slog. Steps: 2×, 3.2×, 2.1×, 1.8×, 1.2×, 1.2×, 1.2×, then the ×1.1 continuation (re-anchored off the new d8).
     // b59.116 (player: "wardens feel a bit too easy"): THE ENRAGE — a fight
     // that drags past `at` seconds means the player is winning ON TIME; the
-    // Warden stops holding back: its damage steps up (dmgMul, carried
-    // through the phase-tier rescale so a later shift can't wash it) and the
-    // inter-verb rest tightens (restMul × the phase tempo). The ticking
-    // clock that keeps a tanky bar from being an unkillable wall — the
-    // pressure/release beat the FE wants instead of "a new HP bar". A d1
-    // fight (5k hp) never reaches it; the trigger is self-limiting.
-    enrage: { at: 80, dmgMul: 1.5, restMul: 0.7, breakPer10: 0.15, breakCap: 2.5 },
+    // Warden stops holding back: the inter-verb rest tightens (restMul ×
+    // the phase tempo) and — b59.123 (player: "the wardens attack should
+    // increase by the same amount to mirror the players attack being
+    // increased") — its damage CLIMBS on the breakdown's own curve (the
+    // flat dmgMul step is RETIRED): a dragging fight is a mutual deathmatch,
+    // both sides escalating on the same number. e.enrageMul carries the
+    // current multiplier through the phase-tier rescale and to the
+    // shockwave ring, exactly as the old flat step did. `at` 80 → 70
+    // (b59.123, player). The ticking clock that keeps a tanky bar from
+    // being an unkillable wall — the pressure/release beat the FE wants
+    // instead of "a new HP bar". A d1 fight (5k hp) never reaches it; the
+    // trigger is self-limiting.
+    enrage: { at: 70, restMul: 0.7, breakPer10: 0.15, breakCap: 2.5 },
     // b59.117 (FE act on b59.116): THE BREAKDOWN — the enrage's "ticking
     // clock" claim was mechanically unsupported: it made the Warden MEANER
     // but never more KILLABLE, so a dragging fight was a longer, meaner
@@ -921,8 +927,11 @@ export const CFG = {
     // the mark the Warden now takes growing damage — breakPer10 per 10s
     // over the mark, capped at breakCap — "it's breaking down, not just
     // getting angrier." Every dragging fight converges; a pure kiter still
-    // faces the meaner Warden (the 80s clock keeps its anti-kite job), and
-    // the white-hot body reads as angry AND cracking.
+    // faces the meaner Warden (the 70s clock keeps its anti-kite job), and
+    // the white-hot body reads as angry AND cracking. b59.123: the mirror
+    // makes it MUTUAL — the same curve scales the damage the Warden DEALS
+    // (entities.js updateWarden), so the breakdown is the fight going all-
+    // in on both sides, not just the player's side melting.
     // b59.36 (player, device: "wardens don't feel like a threat — very easy
     // to dodge"): the read window tightens and the arrival is faster. The
     // fairness contract holds — the tell is still visible from frame one and

@@ -195,19 +195,30 @@ skill still matters (kiting, saving the dash, baiting packs).
    bleed-landing / sunsets-pool get their impact voices; the meteor mark
    converges to the true AoE edge; the 11 unclaimed twists stay
    inventory (no twist claim exists today — the signature owns the slot).
-   **b59.116 — the enrage**: a fight clock runs on every Warden; past 80s
-   (`CFG.warden.enrage { at: 80, dmgMul: 1.5, restMul: 0.7 }`) it stops
-   holding back — damage ×1.5 (carried through the phase-tier rescale,
-   stamped on its shockwave) and the inter-verb rest ×0.7. The cue is the
-   body going WHITE-HOT (pixel-first, per the b59.115 rule); the rising
-   growl embellishes. The ticking clock that keeps a tanky bar from being
-   an unkillable wall — the pressure beat of a long fight. **b59.117 (FE
-   act): the breakdown** — past the mark the Warden also takes growing
-   damage (+15% per 10s over, capped at ×2.5): the enrage's "ticking
-   clock" was mechanically unsupported (meaner, never more killable — a
-   dragging fight had no convergence, a death sentence for a slow build),
-   and the white-hot body now reads as angry AND cracking. Every dragging
-   fight converges; a pure kiter still faces the meaner Warden.
+   **b59.116 — the enrage**: a fight clock runs on every Warden; past the
+   mark (`CFG.warden.enrage { at: 70, restMul: 0.7, breakPer10, breakCap }`
+   — b59.123: 80 → 70) it stops holding back: the inter-verb rest ×0.7 and
+   — **b59.123 (player: "the wardens attack should increase by the same
+   amount to mirror the players attack being increased")** — its damage
+   CLIMBS on the breakdown's own curve (the flat ×1.5 `dmgMul` step is
+   retired): a dragging fight is a **mutual deathmatch**, both sides
+   escalating on the same number, the multiplier carried through the
+   phase-tier rescale and stamped on its shockwave. The cue is the body
+   going WHITE-HOT (pixel-first, per the b59.115 rule); the rising growl
+   embellishes. The ticking clock that keeps a tanky bar from being an
+   unkillable wall — the pressure beat of a long fight. **b59.117 (FE act):
+   the breakdown** — past the mark the Warden also takes growing damage
+   (+15% per 10s over, capped at ×2.5): the enrage's "ticking clock" was
+   mechanically unsupported (meaner, never more killable — a dragging fight
+   had no convergence, a death sentence for a slow build), and the
+   white-hot body now reads as angry AND cracking. Every dragging fight
+   converges; a pure kiter still faces the meaner Warden. b59.123 made it
+   mutual (above) — the breakdown is now the fight going all-in on both
+   sides. **b59.123 — the flattened top** (device: "4 and 5 a bit too
+   long, 6 even more, 7 and 8 2× too long"): the HP staircase's ×1.5 top
+   (d6–d8) outpaced DPS growth (~×1.2/depth), so fight TIME climbed ~×1.25
+   per depth; d6–d8 are now ×1.2 steps (150k / 180k / 216k) — fight time
+   goes flat, and "each Warden is meatier" rides speed/damage/phases/verbs.
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some
