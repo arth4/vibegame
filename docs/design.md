@@ -367,8 +367,14 @@ skill still matters (kiting, saving the dash, baiting packs).
      doesn't come back up while the Warden works the room), 1.6× the
      tier burn (was 1.2×). The lunge is still the tell; the pool is
      the tax — standing on it is a choice with a price.
-   - frost STILLNESS (p0) — the whole swarm FREEZES 2.0s, then a fast
-     1.6× lunge (answer: use the calm, dodge the fast lunge).
+   - frost STILLNESS (p0) — the whole swarm FREEZES 2.0s, the floor
+     turns to ICE (grip goes: you glide, you overshoot), then a fast
+     1.6× lunge onto the rink (answer: use the calm, dodge the fast
+     lunge). b59.135 (device: "the ice floor should also double the
+     player's normal movement speed to really make it felt"): on the
+     ice your NORMAL top speed is 2× (new `iceSpeed`) — the rink is
+     fast as well as slippery; the dash keeps its own committed
+     speed (same grammar as the grip).
    - abyss CLOAK (p1) — untargetable 0.8s fade (the Warden vanishes
       COMPLETELY); the angler's lure burrows as one soft white orb from
       the vanish point to the surfacing spot, leaving a dashed seam

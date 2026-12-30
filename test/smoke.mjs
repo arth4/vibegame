@@ -1934,7 +1934,7 @@ function checkState(g) {
   // b51 (the world's form on YOUR shot: shape.proj.form → a real draw case)
   const PROJ_FORM = new Set(['inkShot', 'gummyShot', 'starShot', 'packetShot', 'pearlShot', 'seedShot',
     'arrowShot', 'cubeShot', 'chalkShot', 'stoneShot', 'cellShot', 'shardShot',
-    'boltShot', 'sparkShot', 'sliverShot', 'rivetShot']);
+    'boltShot', 'sparkShot', 'sliverShot', 'rivetShot', 'splinterShot']);
   const checkShapeNames = (s, name) => {
     if (!s || !s.shape) return;
     for (const k of ['mote', 'dart', 'husk', 'spitter']) {
@@ -3316,24 +3316,33 @@ function checkState(g) {
   // swamp — the Heron Drops the Bog-Spore: a slow lob that puffs, bursts, and splits darts.
   assert(!gateB('swamp', 0, 'spore') && gateB('swamp', 1, 'spore'), 'S: the spore bomb from phase 1, never at 0');
   {
-    gb.theme = 'swamp';
-    gb.enemies.length = 0; gb.enemyProjectiles.length = 0;
-    const w = boss(pb.x + 200, pb.y - 200, 1);
+    // A FRESH game (the meteor precedent above): on the shared gb the
+    // director re-seeds mobs mid-flight, and one spawned near the sitting
+    // player muddles the "read the lock = safe" read (contact ≠ burst) —
+    // the one-run flake the b59.135 pass caught.
+    const { g: gsp } = makeGame();
+    gsp.start();
+    const ps = gsp.player;
+    ps.maxHp = 1e6; ps.hp = 1e6; ps.stats.damage = 0; ps.stats.presence = 0; ps.stats.overload = 0; ps.xpNext = 1e9;
+    gsp.theme = 'swamp';
+    const w = makeEnemy('warden', ps.x + 200, ps.y - 200, 1);
+    w.maxHp = 1e9; w.hp = 1e9; w.phase = 1;
+    gsp.enemies.push(w);
     w.state = 'sporeWind'; w.stateT = CFG.warden.acts.spore.windup;
-    w.sporeX = pb.x + 320; w.sporeY = pb.y; // the aim-lock: far from the player — safe to watch
+    w.sporeX = ps.x + 320; w.sporeY = ps.y; // the aim-lock: far from the player — safe to watch
     let guard = 0;
-    while (w.state === 'sporeWind' && guard++ < 70) gb.update(1 / 60);
-    assert(gb.enemyProjectiles.some((p) => p.spore), 'S: spore — the windup lobs the blob');
-    const hp0 = pb.hp;
+    while (w.state === 'sporeWind' && guard++ < 70) gsp.update(1 / 60);
+    assert(gsp.enemyProjectiles.some((p) => p.spore), 'S: spore — the windup lobs the blob');
+    const hp0 = ps.hp;
     guard = 0;
-    while (gb.enemyProjectiles.some((p) => p.spore) && guard++ < 150) gb.update(1 / 60);
+    while (gsp.enemyProjectiles.some((p) => p.spore) && guard++ < 150) gsp.update(1 / 60);
     // the darts come OUT OF THE MUD at the lock point — a position filter
     // keeps the count exact even if the director drops a dart on the far
     // side of the room mid-flight.
-    const burstX = pb.x + 320, burstY = pb.y;
-    const burstDarts = gb.enemies.filter((e) => !e.boss && e.kind === 'dart' && Math.hypot(e.x - burstX, e.y - burstY) < 120);
+    const burstX = ps.x + 320, burstY = ps.y;
+    const burstDarts = gsp.enemies.filter((e) => !e.boss && e.kind === 'dart' && Math.hypot(e.x - burstX, e.y - burstY) < 120);
     assert(burstDarts.length === CFG.warden.acts.spore.darts, `S: spore — the puff splits ${CFG.warden.acts.spore.darts} darts out of the mud (${burstDarts.length})`);
-    assert(pb.hp === hp0, 'S: spore — the burst is local: a player who read the lock is safe');
+    assert(ps.hp === hp0, 'S: spore — the burst is local: a player who read the lock is safe');
   }
 
   // crystal — the Geode Raises the Facet Ward: a dps-down window that breaks early, then releases.
@@ -3957,7 +3966,7 @@ function checkState(g) {
     assert(m1.x === mx && m1.y === my, 'X: stillness — the whole swarm FREEZES (the room holds its breath)');
     // b59.53 (player: "make the floor visually and physically slippery
     // for a short time"): the floor turns to ICE — the grip goes, so a
-    // released player GLIDES (damp 22 → iceDamp 4). Off the ice the grip
+    // released player GLIDES (damp 22 → iceDamp 2). Off the ice the grip
     // returns. (The dash keeps its own commitment — the rate branch.)
     // The Warden is PARKED in the stillness (stateT 1e9) while the
     // coasting steps run, so they can't carry the state machine past
@@ -3969,6 +3978,21 @@ function checkState(g) {
     for (let i = 0; i < 30; i++) step();
     assert(g.player.vx > 15,
       `X: stillness — the ice is SLIPPERY: a released player glides (${g.player.vx.toFixed(1)} px/s after 0.5s on ice)`);
+    // b59.135 (player, device: "the ice floor should also double the
+    // player's normal movement speed to really make it felt"): the rink
+    // is FAST — 2× normal top speed on ice (iceSpeed). Hold input 2s on
+    // ice (damp 2 → 98% of target) and compare with the dry reference
+    // (damp 22 → 100% of base); the ratio is the pin.
+    g.player.vx = 0; g.player.vy = 0;
+    g.input.ax = 1; g.input.ay = 0; g.input.left = false; g.input.right = true;
+    for (let i = 0; i < 120; i++) step();
+    const vIce = g.player.vx;
+    g.iceT = 0; g.player.vx = 0; g.player.vy = 0;
+    for (let i = 0; i < 30; i++) step();
+    const vDry = g.player.vx;
+    g.input.ax = 0; g.input.ay = 0; g.input.left = false; g.input.right = false;
+    assert(vIce > 1.8 * vDry,
+      `X: stillness — the rink is FAST too: on-ice top speed is 2× (on-ice ${vIce.toFixed(0)} vs off-ice ${vDry.toFixed(0)} px/s)`);
     g.iceT = 0;
     g.player.vx = 200;
     for (let i = 0; i < 30; i++) step();

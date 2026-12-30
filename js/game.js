@@ -909,6 +909,13 @@ export class Game {
       // `rootT` (the dash branch above is unaffected — dash is the break).
       if (p.rootT > 0) sp = 0;
       sp *= (p.slipT > 0 ? CFG.slipstream.speedBase + (p.stats.slipstream - 1) * CFG.slipstream.speedStep : 1) * this.chillFactor(p) * (this.warDrum ? 1.25 : 1);
+      // b59.135 (player, device: "the ice floor should also DOUBLE the
+      // player's normal movement speed to really make it felt"): the rink
+      // is FAST as well as slippery — a 2× top speed you can barely brake.
+      // The DASH keeps its own committed speed (the same grammar as the
+      // grip branch below: the counter costs the dash you already pay).
+      // (undefined-safe: `undefined > 0` is false — off-campaign ice is 1×)
+      if (this.iceT > 0 && !p.dashActive) sp *= CFG.warden.acts.stillness.iceSpeed;
       tvx = mx * sp;
       tvy = my * sp;
     }

@@ -339,7 +339,14 @@ const SKINS = {
       // enemies keep the world's glow language).
       warden: { object: 'glacier' },
       player: { segShape: 'splinter', tailStretch: 1.1 }, // R59.16 (AC fold): the diamond borrowed the star world's silhouette — frost gets its own broken-ice form
-      proj: { stretchMul: 1.3 },
+      // b59.135 (device: "the projectiles are still far too glowy in the
+      // frost level"): frost is the BRIGHT glow world — the additive
+      // pale-gold bloom (3.4r @ 0.95 + a white core) summed into glare on
+      // the snow. The shot takes the world's FORM instead: a solid broken
+      // splinter, source-over, warm gold + a dark edge (warm = you holds).
+      // The other glow-shot worlds (neon/ember/abyss) are DARK — their
+      // glow reads as light in the dark, and they stay.
+      proj: { stretchMul: 1.15, wideMul: 0.9, form: 'splinterShot' },
       pickup: { haloMul: 1.2 },
     },
   },
@@ -7468,6 +7475,19 @@ export class Renderer {
         strokePoly(ctx, pts, Math.max(0.75, f * 0.12), edge, 0.9);
         line(ctx, f * 0.45, -f * 0.32, f * 0.45, f * 0.32, Math.max(0.6, f * 0.09), edge, 0.8); // the cut
         corePx(ctx, f * 0.85, -f * 0.08, f * 0.12, '#ffffff', 0.9);
+        break; }
+      // ---- frost: the broken splinter ----
+      case 'splinterShot': { // b59.135 (device: "the projectiles are still far
+        // too glowy in the frost level"): a broken-ice splinter — sharp
+        // leading tip, a jagged broken rear, the same family as the
+        // player's own splinter segments. Solid + source-over: in a BRIGHT
+        // world your light is an object, not a glare.
+        const pts = [[f * 1.45, 0], [f * 0.55, -f * 0.5], [-f * 0.15, -f * 0.3],
+          [-f * 0.45, -f * 0.58], [-f * 1.05, -f * 0.12], [-f * 0.7, f * 0.3],
+          [-f * 1.1, f * 0.5], [-f * 0.2, f * 0.4], [f * 0.5, f * 0.58]];
+        fillPoly(ctx, pts, color); strokePoly(ctx, pts, Math.max(0.75, f * 0.13), edge, 0.9);
+        line(ctx, f * 0.55, -f * 0.5, f * 0.3, 0, Math.max(0.6, f * 0.1), light, 0.85); // a facet catches the light
+        corePx(ctx, f * 0.85, -f * 0.08, f * 0.13, '#ffffff', 0.85); // the glint (small — b59.30: a page-white dot is its own object on a bright world)
         break; }
       // ---- mecha: the rivet ----
       case 'rivetShot': { // a fired rivet: cylinder body + a wider head at the lead
