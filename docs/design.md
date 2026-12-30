@@ -355,7 +355,13 @@ skill still matters (kiting, saving the dash, baiting packs).
    - neon UNRAVEL (p0) — three phantom segments hold three locked lines,
      three staggered darts (answer: leave the lines).
    - ember SUNSETS (p0) — the lunge's impact point becomes a lingering
-     molten pool (answer: don't stand on the impact point).
+     molten pool (answer: don't stand on the impact point). b59.132
+     (device: "it places a tiny damage that disappeared very quickly,
+     no difficulty"): the pool is the world's big move — 260px wide
+     (was 140px), 5.5s (was 3.2 — it lingers ~1.7 verb cycles, the sun
+     doesn't come back up while the Warden works the room), 1.6× the
+     tier burn (was 1.2×). The lunge is still the tell; the pool is
+     the tax — standing on it is a choice with a price.
    - frost STILLNESS (p0) — the whole swarm FREEZES 2.0s, then a fast
      1.6× lunge (answer: use the calm, dodge the fast lunge).
    - abyss CLOAK (p1) — untargetable 0.8s fade (the Warden vanishes
@@ -668,7 +674,13 @@ skill still matters (kiting, saving the dash, baiting packs).
     halves the EFFICACY of max-HP growth — the pool's collected gains
     (Chitin tracks them in `hpGain`) fold to half on the pick, and every
     future Chitin pick runs at half rate. The wounded world runs on half
-    a soul, including your growth.
+    a soul, including your growth. b59.132 (device: "the half-life deep
+    card + simulacrum doesn't give each simulacrum half health as it
+    should"): the fold and the soul-half act on the WHOLE pool — main +
+    echo together — and re-split evenly (the echo tracks its own share
+    of the collected gains, set at the split); the b59.131 main-only
+    fold left the echo carrying the folded-away growth (35/45, not
+    35/35). The two picks are order-independent.
   - **Simulacrum ⧉** (b59.32, player) — *you are two.* A second body stands
     beside you at a fixed offset: the max-HP pool splits on the pick (total
     preserved), each body has its own trigger — the second body aims at its OWN

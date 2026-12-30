@@ -150,12 +150,18 @@ the index past the end.
   hook in updateEnemy, `e.bargained` tag). Ratio-based cards (Finisher,
   Furnace, Death Throes) read the wounded world harder; the price is a
   shorter fuse. Reaches the Simulacrum's echo too (both pools halve).
-  b59.131 (player): it also halves the EFFICACY of max-HP growth — the
-  pool's collected gains (Chitin tracks them in `p.hpGain`) fold to half
-  on the pick (`maxHp -= floor(hpGain/2)` before the soul-half), and
-  future Chitin picks grant `ceil(delta/2)`; Simulacrum's split halves
-  `hpGain` with the pool. The run save needs no new field: the pick
-  replay rebuilds `hpGain` (Chitin picks replay before the bargain).
+  b59.131 (player): it also halves the EFFICACY of max-HP growth —
+  future Chitin picks grant `ceil(delta/2)`. b59.132 (device: "the
+  half-life deep card + simulacrum doesn't give each simulacrum half
+  health as it should"): the fold + soul-half act on the WHOLE pool —
+  `gain = p.hpGain + echo.hpGain`, `fold = floor(gain/2)`,
+  `half = ceil((total - fold) * 0.5)`, then re-split main `ceil(half/2)`
+  / echo the floor (gains split the same way). The b59.131 fold hit
+  only the main, so Simulacrum-before-bargain left the echo carrying
+  the folded-away growth (35/45, not 35/35). Simulacrum's split sets
+  `echo.hpGain` (the floor half of the collected gains); the picks are
+  order-independent and the run save needs no new field (the pick
+  replay rebuilds `hpGain`/`echo.hpGain` in pick order).
 - **Simulacrum ⧉** (`simulacrum`, b59.32, player) — *you are two.* The pick
   splits the max-HP pool (ceil/floor, total preserved; current HP splits as
   the remainder) and spawns `player.echo` at a fixed 112px offset (b59.33;

@@ -608,6 +608,7 @@ export const DEEP_CARDS = [
     apply: (g) => {
       const p = g.player;
       p.stats.bargain = 1;
+      const ec = p.echo && p.echo.alive ? p.echo : null;
       // b59.131 (player: "also half the efficacy of all health increases
       // (already taken and future)"): the gains the pool has collected
       // run at half efficacy — the pool loses HALF its collected gains
@@ -615,17 +616,28 @@ export const DEEP_CARDS = [
       // takes its half of what's left. Future Chitin picks check
       // p.stats.bargain. The bargain is one-shot, so the retroactive
       // fold runs once.
-      p.maxHp -= Math.floor((p.hpGain || 0) * 0.5);
-      p.hpGain = (p.hpGain || 0) - Math.floor((p.hpGain || 0) * 0.5);
-      p.maxHp = Math.ceil(p.maxHp * 0.5);
+      // b59.132 (device: "the half-life deep card + simulacrum doesn't
+      // give each simulacrum half health as it should"): the fold and
+      // the soul-half act on the WHOLE pool — main + echo together —
+      // then the pool re-splits. The b59.131 fold hit only the main, so
+      // a Simulacrum picked before the bargain left the echo carrying
+      // the folded-away growth (35/45, not 35/35).
+      const gain = (p.hpGain || 0) + (ec ? (ec.hpGain || 0) : 0);
+      const fold = Math.floor(gain * 0.5);
+      const surv = gain - fold; // = ceil(gain/2): the gains that survive
+      const half = Math.ceil((p.maxHp + (ec ? ec.maxHp : 0) - fold) * 0.5);
+      p.maxHp = ec ? Math.ceil(half / 2) : half;
+      p.hpGain = ec ? Math.ceil(surv / 2) : surv;
       p.hp = Math.min(p.hp, Math.ceil(p.hp * 0.5));
       p.hp = Math.min(p.hp, p.maxHp); // the gain-fold can leave a full pool over the shrunken max
       // b59.32: the bargain reaches the second body too — the world is
-      // wounded, and so are both of you.
-      const ec = p.echo;
-      if (ec && ec.alive) {
-        ec.maxHp = Math.ceil(ec.maxHp * 0.5);
+      // wounded, and so are both of you (its pool is the floor half of
+      // the re-folded total, its gains the floor half of the survivors).
+      if (ec) {
+        ec.maxHp = half - p.maxHp;
+        ec.hpGain = surv - p.hpGain;
         ec.hp = Math.min(ec.hp, Math.ceil(ec.hp * 0.5));
+        ec.hp = Math.min(ec.hp, ec.maxHp);
       }
       for (const e of g.enemies) {
         e.maxHp = Math.ceil(e.maxHp * 0.5);
@@ -653,7 +665,11 @@ export const DEEP_CARDS = [
       p.hp = Math.min(oHp, Math.ceil(oHp / 2));
       // b59.131: the split halves the main's pool, so its COLLECTED
       // GAINS halve with it (the bargain's retroactive fold reads this).
-      p.hpGain = Math.ceil((p.hpGain || 0) * 0.5);
+      // b59.132: the ECHO carries the floor half of the gains too — the
+      // bargain's whole-pool fold (main + echo) reads both, so the fold
+      // is even across the pair.
+      const gTotal = p.hpGain || 0;
+      p.hpGain = Math.ceil(gTotal * 0.5);
       // b59.32 QA B4: picking at exactly 1 HP leaves the remainder at 0 —
       // a body can't stand on 0, so it simply isn't born (the pool still
       // splits; the card's promise is durability, and you had 1).
@@ -662,6 +678,7 @@ export const DEEP_CARDS = [
         x: p.x + E.offset, y: p.y,
         maxHp: oMax - p.maxHp,       // the floor half — the total is preserved
         hp: eHp,                     // the remainder of current HP
+        hpGain: gTotal - p.hpGain,   // the floor half of the collected gains
         fireT: 0, hurtT: 0, invuln: p.invuln, alive: eHp > 0,
       };
       // b59.32 FE P0-2: the first appearance IS the moment. The deep's

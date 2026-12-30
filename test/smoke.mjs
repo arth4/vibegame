@@ -1391,6 +1391,38 @@ function checkState(g) {
       `J: bargain — future Chitin growth runs at half rate (${(pJ.maxHp - max1).toFixed(1)} vs ${full.toFixed(1)} full)`);
   }
 
+  // b59.132 (device: "the half-life deep card + simulacrum doesn't give
+  // each simulacrum half health as it should"): the fold + soul-half act
+  // on the WHOLE pool (main + echo) and re-split — each body carries
+  // exactly half, and the order (bargain→simulacrum vs simulacrum→
+  // bargain) can't change the result.
+  {
+    const chit = MUTATIONS.find((c) => c.id === 'bulwark');
+    const prep = (g) => {
+      const p = g.player;
+      p.maxHp = 200; p.hp = 200; p.xpNext = 1e9;
+      chit.apply(g); chit.apply(g);
+    };
+    const { g: gK } = makeGame(); gK.start(); prep(gK);
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(gK);
+    const pK = gK.player;
+    const preTotal = pK.maxHp + pK.echo.maxHp, preGain = pK.hpGain + pK.echo.hpGain;
+    DEEP_CARDS.find((c) => c.id === 'bargain').apply(gK);
+    assert(pK.maxHp === pK.echo.maxHp,
+      `J: bargain+simulacrum — the fold re-splits EVEN (${pK.maxHp}/${pK.echo.maxHp})`);
+    assert(pK.maxHp + pK.echo.maxHp === Math.ceil((preTotal - Math.floor(preGain * 0.5)) * 0.5),
+      `J: bargain+simulacrum — the WHOLE pool pays (fold + soul-half, got ${pK.maxHp + pK.echo.maxHp})`);
+    assert(pK.hpGain + pK.echo.hpGain === Math.ceil(preGain * 0.5),
+      `J: bargain+simulacrum — the surviving gains split across both bodies (${pK.hpGain + pK.echo.hpGain})`);
+    // the other order: bargain first, then the split — the same result.
+    const { g: gL } = makeGame(); gL.start(); prep(gL);
+    DEEP_CARDS.find((c) => c.id === 'bargain').apply(gL);
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(gL);
+    const pL = gL.player;
+    assert(pL.maxHp === pK.maxHp && pL.echo.maxHp === pK.echo.maxHp,
+      `J: bargain+simulacrum — order-independent (${pL.maxHp}/${pL.echo.maxHp} vs ${pK.maxHp}/${pK.echo.maxHp})`);
+  }
+
   // b59.131 (player): THE RE-ROLL — the build is unwritten: every
   // mutation selected so far (picks AND apexes) is undone, and the deck
   // re-deals 1.5× the count at random (automatic). Deep cards are a
@@ -3770,6 +3802,12 @@ function checkState(g) {
   // --- ember: THE SUN SETS — the lunge ends in a molten pool ----------
   g.theme = 'ember';
   {
+    // b59.132 (device: "it places a tiny damage that disappeared very
+    // quickly, no difficulty"): the pool is the world's big move — a
+    // real floor commitment, not an aftertaste.
+    const su0 = CFG.warden.acts.sunsets;
+    assert(su0.poolR >= 120 && su0.life >= 5 && su0.dmgMul >= 1.5,
+      `X: sunsets — the pool is a REAL commitment (r${su0.poolR} / ${su0.life}s / ${su0.dmgMul}×)`);
     gx();
     const w = boss(px + 300, py, 0);
     p.y += 300; // out from under the lunge (the charge runs along the home line)
