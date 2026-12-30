@@ -1,0 +1,149 @@
+<!doctype html>
+<!-- pursuit.html — dev-only capture harness (sibling of roster.html):
+     proves THE CAVE SENDS HUNTERS launches all THREE pursuit orbs.
+     Forces the real verb-pool cast (entities.js pursuitSpawn: the same
+     state the weighted roll writes), runs the REAL sim so the orbs fly
+     on their real speed/turn/life, and FREEZES the frame once all three
+     are mid-flight — the last drawn frame is the screenshot.
+
+     Usage:  msedge --headless --screenshot=<out>.png --window-size=390,844
+              --virtual-time-budget=6000
+              file:///.../test/pursuit.html?theme=neon&depth=10 -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>pursuit</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { depthScale, applyWorldTune } from '../js/director.js';
+import { CFG } from '../js/config.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'neon';
+const depth = parseInt(params.get('depth') || '10', 10);
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+game.depth = depth;
+game.depthScale = depthScale(depth);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+p.hp = 1e9; p.maxHp = 1e9; // the frame is a capture, not a fight
+
+// The Warden, staged far side of the room on the real spawn math.
+const pu = CFG.warden.acts.pursuit;
+const c = CFG.creatures.warden;
+const warden = makeEnemy('warden', px, py - 340, game.depthScale.hp);
+warden.stageX = warden.x; warden.stageY = warden.y; // the pinned launch spot
+warden.speed = c.speed * game.depthScale.speed;
+warden.dmg = c.dmg * game.depthScale.dmg;
+applyWorldTune(warden, game);
+warden.hp = warden.maxHp = 1e6; // survive the player's autofire
+warden.arch = Math.min(3, Math.ceil(depth / 3));
+game.enemies.push(warden);
+
+// THE REAL CAST — mirrors the verb-pool setup (entities.js, pursuit branch):
+warden.state = 'pursuitSpawn';
+warden.pursuitLeft = pu.n;      // 2 by design (b59.142)
+warden.pursuitT = 0.6;          // the cast before the first hunter leaves
+// b59.142 margin (one stagger past the last hunter's due) — KEEP IN SYNC
+// with the cast setup in entities.js (the zero-margin version let float
+// drift drop the final hunter one frame early).
+warden.stateT = 0.6 + pu.stagger * pu.n;
+warden.cds = {};
+warden.phase = 1;
+
+const keep = new Set([warden]);
+let frames = 0;
+
+// Pre-run the REAL sim SYNCHRONOUSLY until the freeze condition: all
+// hunters airborne (n 2 by design, b59.142), the newest 60px off the
+// Warden's body (the pair in flight, not at the muzzle). The new headless Edge screenshots at page
+// settle — the virtual-time budget no longer advances rAF — so the capture
+// frame must be staged BEFORE the first draw (roster.html's cloak-mode
+// pattern). Every frame runs the real update: real verb clock, real orb
+// speed/turn/life, real player autofire.
+function runTo(freezeTest, maxFrames) {
+  let simFrames = 0;
+  while (simFrames++ < maxFrames) {
+    for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+    // The Warden's body is pinned at the launch spot (its STATE MACHINE
+    // still runs the real cast clock — only its position is staged), so
+    // the hunters' separation from the body measures flight, not the
+    // Warden chasing them at 185px/s just under their 195.
+    warden.x = warden.stageX; warden.y = warden.stageY;
+    game.update(1 / 60);
+    if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+    if (freezeTest()) break;
+  }
+  return simFrames;
+}
+const orbsIn = () => game.enemyProjectiles.filter((q) => q.pursuit);
+const simFrames = runTo(() => {
+  const orbs = orbsIn();
+  const last = orbs[orbs.length - 1];
+  return orbs.length >= pu.n && last &&
+    Math.hypot(last.x - warden.x, last.y - warden.y) > 150;
+}, 300);
+// Pin the Warden in a clean chase so the frame is the cast, not the next
+// verb's windup (the orbs are independent projectiles and stay mid-flight).
+warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
+const tag = `pursuit: ${theme} d${depth} — FROZEN after ${simFrames} sim frames, ${orbsIn().length}/${pu.n} hunters in flight (n by design, b59.142)`;
+
+function loop() {
+  try {
+    // FROZEN: no sim advance — the last staged frame IS the screenshot.
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = tag;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

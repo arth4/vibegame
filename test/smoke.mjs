@@ -4621,9 +4621,9 @@ function checkState(g) {
   }
 
   // --- pursuit: THE CAVE SENDS HUNTERS -----------------------------------
-  // Three slow homing orbs leave the Warden on a cast and chase you.
-  // Outrun them in a straight line (195 vs 290) — but they turn (2.4
-  // rad/s), and the rim is a wall.
+  // The homing orbs (n 2, b59.142) leave the Warden on a cast and chase
+  // you. Outrun them in a straight line (195 vs 290) — but they turn
+  // (2.4 rad/s), and the rim is a wall.
   {
     gx();
     const pu = CFG.warden.acts.pursuit;
@@ -4654,6 +4654,36 @@ function checkState(g) {
       updateEProj(orb, g, 1 / 60);
       assert(Math.abs(Math.hypot(orb.vx, orb.vy) - pu.speed) < 1e-6, 'Y: pursuit — the hunters keep their speed');
     }
+  }
+
+  // b59.142 (player, on the test/pursuit.html capture: "In the many runs
+  // I've done I've only ever see it do 2. I think 2 is fine, but it should
+  // be on purpose"): the REAL cast path. n is 2 by design, and this pin
+  // runs the actual verb roll (every other phase-1 verb sat out on
+  // cooldown, so the weighted roll's only candidate is pursuit) into the
+  // actual cast setup in entities.js — real stateT window, real
+  // pursuitT=0.6. Why the pin exists: the window used to be zero-margin
+  // (0.6 + stagger×(n−1) — the last hunter due on the SAME frame the
+  // window ends), and float drift (inexact 1/60; stateT 1.3 vs pursuitT
+  // 0.6/0.35 — two subtraction histories) flipped the state to chase one
+  // frame early, silently dropping the final hunter (the capture's trail:
+  // stateT 0.02 / pursuitT 0.03 on the last pursuitSpawn frame, then
+  // chase with pursuitLeft still 1 — the "I've only ever seen 2"). The
+  // window now carries one stagger of margin; the count must be exact.
+  {
+    gx();
+    const puR = CFG.warden.acts.pursuit;
+    const wR = boss(px - 500, py - 400, 1);
+    wR.arch = 1;
+    wR.cds = { charge: 9, radial: 9, summon: 9, sweep: 9, seam: 9, unravel: 9 }; // every other phase-1 verb sits out
+    wR.state = 'chase';
+    wR.stateT = 0; // the roll happens now
+    let guard = 0;
+    while (wR.state !== 'pursuitSpawn' && guard++ < 30) step();
+    assert(wR.state === 'pursuitSpawn', `Y: b59.142 — the roll cast the hunters (state ${wR.state})`);
+    run(wR, 'pursuitSpawn', 200);
+    assert(wR.pursuitLeft === 0, `Y: b59.142 — the real cast leaves ALL ${puR.n} hunters (pursuitLeft=${wR.pursuitLeft})`);
+    assert(g.enemyProjectiles.filter((q) => q.pursuit).length === puR.n, `Y: b59.142 — all ${puR.n} hunters are in the air`);
   }
 
   // b59.133 (player: "kill the wardens homing attack projectiles on

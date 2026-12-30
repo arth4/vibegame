@@ -311,8 +311,19 @@ skill still matters (kiting, saving the dash, baiting packs).
    the **Seam** (phase 1, cd 6.5s) — a full-arena line locks THROUGH your
    position, perpendicular to the room-center→you axis; the answer is the
    radial cross (1.0s dashed tell, 0.35s white-hot burn, one hit); the
-   **Hunters** (phase 1, cd 5.5s) — three slow homing orbs (195 vs your
-   290; they TURN, 6s life, the arena rim is the wall). b59.133
+   **Hunters** (phase 1, cd 5.5s) — two slow homing orbs (195 vs your
+   290; they TURN, 6s life, the arena rim is the wall). b59.142
+   (player, on the test/pursuit.html capture: "I've only ever seen it
+   do 2. 2 is fine, but it should be on purpose"): n 3 → 2 BY DESIGN —
+   the capture caught why the player had only ever seen two: the cast
+   window (0.6 + stagger×(n−1)) ended on the SAME frame the last hunter
+   was due, and float drift (inexact 1/60; stateT 1.3 vs pursuitT
+   0.6/0.35 — two subtraction histories) flipped the state to chase one
+   frame early, silently dropping the final hunter (deterministic smoke
+   Y pin at dt=1/60: pursuitLeft ended at 1). The verb the player
+   actually experienced was always two hunters; the number now matches
+   the experience. The cast window carries one stagger of margin
+   (0.6 + stagger×n) so the count is exact for any n. b59.133
    (player: "kill the wardens homing attack projectiles on warden
    death"): the hunters die with their Warden — the boss-death block
    kills every live orb on the killing blow (a projectile that

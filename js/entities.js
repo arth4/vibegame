@@ -757,14 +757,23 @@ function updateWarden(e, game, dt, ang) {
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'pursuit') {
-          // THE CAVE SENDS HUNTERS — three slow homing orbs leave the
-          // Warden on a short cast and chase you. Outrun them in a
-          // straight line — but they turn, and the rim is a wall.
+          // THE CAVE SENDS HUNTERS — the homing orbs leave the Warden
+          // on a short cast and chase you. Outrun them in a straight
+          // line — but they turn, and the rim is a wall.
           const pu = CFG.warden.acts.pursuit;
           e.pursuitLeft = pu.n;
           e.pursuitT = 0.6; // the cast before the first hunter leaves
           e.state = 'pursuitSpawn';
-          e.stateT = 0.6 + pu.stagger * (pu.n - 1);
+          // b59.142: ONE STAGGER OF MARGIN past the last hunter's due
+          // (pu.n, not pu.n−1). The zero-margin window let float drift
+          // (inexact 1/60; stateT 1.3 vs pursuitT 0.6/0.35 — two
+          // different subtraction histories) flip the state to chase one
+          // frame early and silently drop the final hunter (the
+          // test/pursuit.html capture; the deterministic smoke Y pin).
+          // The Warden resumes the hunt a beat after the last orb leaves
+          // — the hunters fly 6s, the next verb rests 1.1–1.9s: the beat
+          // is invisible.
+          e.stateT = 0.6 + pu.stagger * pu.n;
           game.audio.play('phase');
         }
         // b59.38: the twelve WORLD SIGNATURES — the world's named move
