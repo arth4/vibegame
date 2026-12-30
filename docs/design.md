@@ -679,8 +679,11 @@ skill still matters (kiting, saving the dash, baiting packs).
   bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow
   Time, Scorch, Ward, Fever, Delayed Fuse,
   Chain Arc, Boomerang, Slipstream, Long Shot, Finisher,
-  Friend (b59.134 — the trailing friend you can lose), Moons (b59.134 —
-  the solid biting ring); Second Wind retired b59.134, Gravity Well
+  Friend (b59.134 — the roaming friend you can lose; b59.144: free roam
+  with the leash, the flee, the dash-carriage, the 600 snap-back), Moons
+  (b59.134 — the biting ring; b59.144: 4× at a 300 orbit, the FE fold's
+  shove gone, Spike Ring re-homed to 2× bite); Second Wind retired
+  b59.134, Gravity Well
   retired b59.136 (device: "Don't like gravity well mutation, remove" —
   the corpse-well was terrain made without deciding to make it; its
   placed-hazard job lives on in Seismic's Faultline apex) —

@@ -320,16 +320,16 @@ export const MUTATIONS = [
   },
   {
     // b59.134 (player: "Satellite balls that circle you at fixed distance
-    // and deal contact damage..." + FE fold): the ring is SOLID — a bite
-    // shoves the enemy out along the ring normal, so the swarm bumps and
-    // re-approaches (a spiked ring, a moat). Edge-triggered: one bite per
-    // contact-enter, a lingering overlap doesn't re-bite.
+    // and deal contact damage..."), b59.144 (player: "the moon has a push? I
+    // didn't want that"): the FE fold's shove is GONE — the bite IS the tooth
+    // (one shot of damage per contact-enter, a lingering overlap doesn't
+    // re-bite); Spike Ring re-homed from shove-power to bite damage.
     id: 'moons', name: 'Moons', icon: '☾', max: 8, tint: '#b6d9ff', hue: 210,
-    desc: 'Each: a moon circles you and bites enemies it touches (one shot of damage, and a shove).',
+    desc: 'Each: a moon circles you and bites enemies it touches (one shot of damage).',
     up: '+1 moon.',
     apply: (g) => { g.player.stats.moons += 1; },
     apex: [
-      { id: 'spike', name: 'Spike Ring', desc: 'Moon bites shove enemies twice as hard.', apply: () => {} },
+      { id: 'spike', name: 'Spike Ring', desc: 'Moon bites deal double damage.', apply: () => {} },
       { id: 'fangs', name: 'Fanged', desc: 'Moon bites deal +50% damage.', apply: () => {} },
       { id: 'gyro', name: 'Gyroscope', desc: 'Your moons orbit 50% faster.', apply: () => {} },
     ],

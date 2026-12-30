@@ -3245,7 +3245,7 @@ export class Renderer {
     if (g.dashFaults) for (const f of g.dashFaults) {
       const fx0 = sx(f.x - Math.cos(f.ang) * CFG.seismic.fault.len / 2), fy0 = sy(f.y - Math.sin(f.ang) * CFG.seismic.fault.len / 2);
       const fx1 = sx(f.x + Math.cos(f.ang) * CFG.seismic.fault.len / 2), fy1 = sy(f.y + Math.sin(f.ang) * CFG.seismic.fault.len / 2);
-      if (!vis((fx0 + fx1) / 2, (fy0 + fy1) / 2)) continue;
+      if (!vis(f.x, f.y)) continue; // b59.144: cull in world space (fault centre)
       const a = Math.min(1, f.t / 0.5); // heal out over the last half second
       ctx.save();
       ctx.translate((fx0 + fx1) / 2, (fy0 + fy1) / 2);
@@ -3521,8 +3521,13 @@ export class Renderer {
       const headC = skp2.head || '#ffffff';
       for (let i = 0; i < nm; i++) {
         const a = g.player.moonPhase + (i / nm) * TAU;
-        const mx = sx(g.player.x + Math.cos(a) * M.radius), my = sy(g.player.y + Math.sin(a) * M.radius);
-        if (!vis(mx, my)) continue;
+        // b59.144 (device: companions vanished past a certain world X): vis()
+        // tests WORLD coords against camX/camY — cull in world space, then
+        // transform to screen (the old screen-coord test silently dropped the
+        // ring once the player's world coords drifted from the origin).
+        const mwx = g.player.x + Math.cos(a) * M.radius, mwy = g.player.y + Math.sin(a) * M.radius;
+        if (!vis(mwx, mwy)) continue;
+        const mx = sx(mwx), my = sy(mwy);
         this.glow(mx, my, M.size * 2.4 * S, headC, 0.35);
         ctx.fillStyle = headC;
         ctx.beginPath(); ctx.arc(mx, my, Math.max(1, M.size * S), 0, TAU); ctx.fill();
@@ -3533,8 +3538,12 @@ export class Renderer {
     // White flash while his hurtT runs (the same hurt language as you).
     const kf = g.player.kin;
     if (kf && kf.alive) {
-      const fx = sx(kf.x), fy = sy(kf.y);
-      if (vis(fx, fy)) {
+      // b59.144 (device): cull in WORLD space (vis tests world coords vs
+      // camX/camY). The old screen-coord test dropped the friend past a
+      // certain world X while his bolts (culled in world space) kept flying —
+      // "I can see his projectiles but not him."
+      if (vis(kf.x, kf.y)) {
+        const fx = sx(kf.x), fy = sy(kf.y);
         const fr = Math.max(2, kf.radius * (CFG.player.drawScale || 1) * S);
         const skp3 = this.skin.player || {};
         const fc = skp3.body || CFG.palette.player;

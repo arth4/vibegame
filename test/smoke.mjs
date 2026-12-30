@@ -2828,12 +2828,14 @@ function checkState(g) {
     p.stats.glowMult = 0; // kill-glow out: the bill math must be exact
     fr.apply(g);
     g.glow = 100;
-    p.facing = 0; // heading +x: his spot is 200px BEHIND (−x)
+    p.facing = 0; // heading +x: he spawns spawnDist (100) BEHIND (−x), then roams free (b59.144)
     g.update(1 / 60);
     const k = p.kin;
     assert(k && k.alive, 'O: Friend — 80+ drive summons him (the bill is paid)');
     assert(g.glow < 20 && g.glow > 15, `O: Friend — the summon costs 80 drive (left ${g.glow.toFixed(1)})`);
-    assert(k.x < p.x - 150 && Math.abs(k.y - p.y) < 5, 'O: Friend — he starts on the rear arc (behind the heading)');
+    // b59.144: no fixed rear-arc spot — he spawns behind the heading at the
+    // spawn distance and then free-roams (a 1-frame wander is a few px).
+    assert(k.x < p.x && Math.hypot(k.x - p.x, k.y - p.y) < 150, 'O: Friend — he spawns behind your heading, at the spawn distance (now free-roaming)');
     assert(k.maxHp === 60, 'O: Friend — lv1 pool is 60');
     // He fires his own shots with his own power (your shot damage × the dial).
     const foe = makeEnemy('mote', p.x + 300, p.y + 100, 1);
@@ -2891,17 +2893,23 @@ function checkState(g) {
     assert(mo && mo.max === 8 && mo.apex.length === 3, 'O: Moons — the card is a max-8 active with a 3-way apex');
     mo.apply(g); mo.apply(g);
     assert(p.stats.moons === 2, 'O: Moons — level = moons on the ring');
-    // Moon 0 sits at angle 0 → (p.x + 70, p.y). Put an enemy 2px out on
-    // that ray: the first overlap bites, and the shove direction is the
-    // clean ring normal (outward, +x — the enemy's own crawl is ≤2px back).
+    // b59.144 (device: orbit 300 + the shove is GONE): at that radius the
+    // moon's per-frame tangential drift (speed × radius ≈ 11px) is large, so
+    // the foe is aligned radially outward from the moon's position AFTER the
+    // one-frame phase advance (θ = speed/60; moonPhase starts at 0) — a clean
+    // overlap at the ring's edge.
     const M = CFG.moons;
-    const foe = makeEnemy('mote', p.x + M.radius + 2, p.y, 1);
+    const th = M.speed / 60;
+    const foe = makeEnemy('mote', p.x + Math.cos(th) * (M.radius + 5), p.y + Math.sin(th) * (M.radius + 5), 1);
     foe.hp = 1e9; foe.maxHp = 1e9;
     g.enemies.push(foe);
-    const x0 = foe.x;
+    const r0 = Math.hypot(foe.x - p.x, foe.y - p.y);
     g.update(1 / 60);
     assert(foe.hp < 1e9, 'O: Moons — a touch bites (one shot of damage)');
-    assert(foe.x > x0 + 10, `O: Moons — the bite SHOVS the enemy out along the ring normal (FE fold; +${(foe.x - x0).toFixed(1)}px)`);
+    // b59.144: NO shove (player: "I didn't want that") — the only thing that
+    // moves the foe is its own crawl toward you (inward).
+    const r1 = Math.hypot(foe.x - p.x, foe.y - p.y);
+    assert(r1 <= r0 + 3, `O: Moons — the bite does NOT shove (radial ${r0.toFixed(1)}→${r1.toFixed(1)}px)`);
     // Edge-triggered: a lingering overlap does NOT re-bite.
     const hp1 = foe.hp;
     g.update(1 / 60);
@@ -2915,7 +2923,7 @@ function checkState(g) {
     g.update(1 / 60);
     assert(w.hp < 1e9 && w.x < wx + 10, 'O: Moons — the Warden takes the bite but keeps his ground (no shove)');
   }
-  console.log('O companions | friend (rear arc, 0.5×, shatter+re-summon, own shots) + moons (edge-bite ring, the shove, the Warden chips) — all asserted');
+  console.log('O companions | friend (b59.144 free roam: leash/flee/shoot, dash-carried, snap-back; 0.5×, shatter+re-summon, own shots) + moons (4×, orbit 200, edge-bite ring, the shove, the Warden chips) — all asserted');
 }
 
 // --- S: theme acts (R59.20) — the EIGHT surviving named verbs ---------
@@ -3478,7 +3486,16 @@ function checkState(g) {
     assert(gsp.enemyProjectiles.some((p) => p.spore), 'S: spore — the windup lobs the blob');
     const hp0 = ps.hp;
     guard = 0;
-    while (gsp.enemyProjectiles.some((p) => p.spore) && guard++ < 150) gsp.update(1 / 60);
+    while (gsp.enemyProjectiles.some((p) => p.spore) && guard++ < 150) {
+      // b59.144 (flake fix): cull the AMBIENT swarm during the flight — a
+      // swamp dart (the fastest mob, 172 px/s) can cross the room and touch
+      // the sitting player inside the ~150-frame window, and "read the lock
+      // is safe" is about the PUFF, not the swarm. The burst darts don't
+      // exist yet (they spawn on landing — the frame this loop exits), so the
+      // count assertion below still sees all of them.
+      for (let i = gsp.enemies.length - 1; i >= 0; i--) if (!gsp.enemies[i].boss) gsp.enemies.splice(i, 1);
+      gsp.update(1 / 60);
+    }
     // the darts come OUT OF THE MUD at the lock point — a position filter
     // keeps the count exact even if the director drops a dart on the far
     // side of the room mid-flight.

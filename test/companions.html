@@ -1,0 +1,127 @@
+<!doctype html>
+<!-- companions.html — the b59.134 companions at phone scale (Friend +
+     Moons). Real sim + real Renderer, 390×844 pinned (vs=0.361): the
+     friend is summoned through the REAL path (card apply + the 80-drive
+     bill), the moons through the REAL stat. The sim is pre-run
+     SYNCHRONOUSLY (page-settle pattern: headless Edge screenshots at
+     settle, not at the virtual-time budget) so the frozen frame shows
+     the companions at their rest positions, not at the muzzle.
+
+     Usage: serve over http (file:// blocks ES modules), then
+     msedge --headless --screenshot=<out>.png --window-size=390,844
+             --virtual-time-budget=6000
+             "http://127.0.0.1:<port>/test/companions.html?theme=neon" -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>companions</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { depthScale } from '../js/director.js';
+import { CFG } from '../js/config.js';
+import { MUTATIONS } from '../js/mutations.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'neon';
+const depth = parseInt(params.get('depth') || '6', 10);
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+game.depth = depth;
+game.depthScale = depthScale(depth);
+game.openArena();
+
+const p = game.player;
+// b59.144 proof: ?ox=/?oy= places the player (and arena) at a far WORLD
+// coordinate — the user's "walked past a certain X and they both vanished".
+// camX/camY (world) go large while the screen stays centred; the old
+// screen-coord cull dropped the companions here, the world-coord cull must not.
+const ox = parseFloat(params.get('ox') || '0');
+const oy = parseFloat(params.get('oy') || '0');
+p.x += ox; p.y += oy;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+
+// THE REAL PICKS: the two cards the player took (b59.134 companions).
+const fr = MUTATIONS.find((c) => c.id === 'friend');
+const mo = MUTATIONS.find((c) => c.id === 'moons');
+fr.apply(game); mo.apply(game);
+game.glow = 100; // the friend's 80-drive bill is payable on frame one
+
+// Heading up: the friend spawns 100px BEHIND (+y on screen) and then
+// free-roams (b59.144) — the frame shows him wherever his wander left him
+// inside the leash, the moons at the 300 orbit.
+p.facing = -Math.PI / 2;
+
+// Pre-run the REAL sim SYNCHRONOUSLY (page-settle pattern: headless Edge
+// screenshots at settle, ~7 rAF frames — the shot CANNOT be staged by rAF
+// ticks, the frame must be laid down before the first draw).
+let frames = 0;
+try {
+  while (frames < 150) {
+    game.enemies.length = 0; // cull ambient spawns (mobs would flood the frame)
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0; p.facing = -Math.PI / 2;
+    game.update(1 / 60);
+    if (game.mode !== 'playing') game.mode = 'playing';
+    frames++;
+  }
+  const k = p.kin;
+  const scr = (x, y) => `${Math.round((x - p.x) * renderer.vs + VW / 2)},${Math.round((y - p.y) * renderer.vs + VH / 2)}`;
+  document.getElementById('tag').textContent =
+    `companions: ${theme} d${depth} vs=${renderer.vs.toFixed(3)} wx=${Math.round(p.x)} f${frames} | ` +
+    `kin=${k ? (k.alive ? `alive ${scr(k.x, k.y)} r=${Math.max(2, k.radius * (CFG.player.drawScale || 1) * renderer.ss).toFixed(1)}px` : 'dead') : 'null'} | ` +
+    `moons=${p.stats.moons} ph=${(p.moonPhase % 6.283).toFixed(2)} ` +
+    `moon@${scr(p.x + Math.cos(p.moonPhase) * CFG.moons.radius, p.y + Math.sin(p.moonPhase) * CFG.moons.radius)} dot=${Math.max(1, CFG.moons.size * renderer.ss).toFixed(1)}px`;
+} catch (err) {
+  document.getElementById('tag').textContent = 'ERR(prerun@' + frames + '): ' + err.message;
+}
+
+function loop() {
+  try {
+    // FROZEN: the sim is staged; rAF only draws the frozen state
+    // (every tick re-pins, so the last drawn frame is the screenshot).
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0; p.facing = -Math.PI / 2;
+    renderer.draw(1 / 60);
+    frames++;
+    if (frames < 300) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

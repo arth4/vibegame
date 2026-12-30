@@ -1408,8 +1408,8 @@ export class Game {
     this.glow -= this.kinCost();
     const K = CFG.kin;
     p.kin = {
-      x: p.x - Math.cos(p.facing) * K.gap,
-      y: p.y - Math.sin(p.facing) * K.gap,
+      x: p.x - Math.cos(p.facing) * K.spawnDist,
+      y: p.y - Math.sin(p.facing) * K.spawnDist,
       radius: K.radius,
       hp: this.kinMaxHp(), maxHp: this.kinMaxHp(),
       alive: true, deadT: 0, fireT: 0, invuln: K.spawnInvuln, hurtT: 0,
@@ -1435,13 +1435,13 @@ export class Game {
   }
   updateCompanions(dt) {
     const p = this.player;
-    // --- Moons: the solid ring (b59.134, FE fold: a bite SHOVES) ---------
+    // --- Moons: the biting ring (b59.134; b59.144: the FE fold's shove is
+    // GONE — player: "the moon has a push? I didn't want that") -----------
     const n = p.stats.moons;
     if (n && p.absentT <= 0) {
       const M = CFG.moons;
       p.moonPhase += M.speed * (this.apex('moons') === 'gyro' ? 1.5 : 1) * dt;
-      const biteMul = this.apex('moons') === 'fangs' ? 1.5 : 1;
-      const push = M.push * (this.apex('moons') === 'spike' ? 2 : 1);
+      const biteMul = this.apex('moons') === 'spike' ? 2 : this.apex('moons') === 'fangs' ? 1.5 : 1;
       for (let i = 0; i < n; i++) {
         const a = p.moonPhase + (i / n) * TAU;
         const mx = p.x + Math.cos(a) * M.radius, my = p.y + Math.sin(a) * M.radius;
@@ -1455,12 +1455,7 @@ export class Game {
           if (inR) {
             if (!touch.has(i)) {
               touch.add(i); // edge-triggered: re-arms only after the overlap breaks
-              this.damageEnemy(e, p.stats.damage * biteMul);
-              if (!e.boss) { // the Warden is chipped, never shoved (it's a mountain)
-                const d = Math.hypot(dx, dy) || 1;
-                e.x += (dx / d) * push;
-                e.y += (dy / d) * push;
-              }
+              this.damageEnemy(e, p.stats.damage * biteMul); // b59.144: bite only — no shove
             }
           } else touch.delete(i);
         }
@@ -1484,24 +1479,46 @@ export class Game {
     k.invuln = Math.max(0, k.invuln - dt);
     k.hurtT = Math.max(0, k.hurtT - dt);
     const K = CFG.kin;
-    // His spot: a rear arc behind your heading (you are the bait, he's the
-    // rear gunner). The spring IS the dash-carriage: a dash jumps the spot,
-    // and the zip rate makes him scramble after — carried, always trailing.
-    const hx = Math.cos(p.facing), hy = Math.sin(p.facing);
-    const tx = p.x - hx * K.gap, ty = p.y - hy * K.gap;
-    let vx = 0, vy = 0;
-    const dTx = tx - k.x, dTy = ty - k.y;
-    const dT = Math.hypot(dTx, dTy);
-    // Flee outranks the arc: a body on him, he runs.
+    // b59.144 (player: "he should NOT be just stuck to the player"): the
+    // friend is FREE — no fixed rear-arc spot. He roams on his own, bound by
+    // three rules: (1) the LEASH — try to stay within maxDist of you (a hard
+    // cap: flee can't break it); (2) shoot the closest enemy; (3) run from
+    // the closest enemy. A player dash carries him along (same direction,
+    // same surge); past teleportDist (3× maxDist) he snaps back to your side.
+    const dxP = k.x - p.x, dyP = k.y - p.y;
+    const distP = Math.hypot(dxP, dyP);
     const t = this.nearestTarget(k.x, k.y);
-    if (t) {
+    const sp = p.stats.speed; // he moves at your speed — enough to keep the leash
+    // A player dash carries him along (same direction as you).
+    if (p.dashActive) {
+      const ds = p.stats.speed * CFG.dash.speedMul;
+      k.x += p.dashDir.x * ds * dt;
+      k.y += p.dashDir.y * ds * dt;
+    }
+    let vx = 0, vy = 0, wsp = 0;
+    if (distP > K.maxDist) {
+      // Rule 1 (the leash): too far — come back, full speed.
+      vx = (p.x - k.x) / (distP || 1); vy = (p.y - k.y) / (distP || 1);
+      wsp = sp;
+    } else if (t && Math.hypot(t.x - k.x, t.y - k.y) < K.fleeR) {
+      // Rule 3: a body on him, he runs (but stays inside the leash).
       const d = Math.hypot(t.x - k.x, t.y - k.y);
-      if (d < K.fleeR) {
-        vx = (k.x - t.x) / (d || 1); vy = (k.y - t.y) / (d || 1);
-      } else if (dT > 10) {
-        vx = dTx / dT; vy = dTy / dT;
-      }
-      // Fire: his own trigger at your base rate, his own aim, your shot power.
+      vx = (k.x - t.x) / (d || 1); vy = (k.y - t.y) / (d || 1);
+      wsp = sp;
+    } else {
+      // Free roam: a slow, meandering drift (he's a live companion, not a pin).
+      if (k.wanderA === undefined) k.wanderA = rand(0, TAU);
+      k.wanderA += rand(-1, 1) * 2.5 * dt;
+      vx = Math.cos(k.wanderA); vy = Math.sin(k.wanderA);
+      wsp = sp * 0.4;
+    }
+    if (vx || vy) {
+      k.x += vx * wsp * dt;
+      k.y += vy * wsp * dt;
+    }
+    // Rule 2: shoot the closest enemy (his own trigger at your rate, his aim,
+    // your shot power).
+    if (t) {
       k.fireT += dt;
       const interval = 1 / p.stats.fireRate;
       if (k.fireT >= interval) {
@@ -1514,17 +1531,18 @@ export class Game {
         if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
       }
     } else k.fireT = 0;
-    if (vx || vy) {
-      const sp = Math.min(K.maxCatch, p.stats.speed + dT * K.zip);
-      k.x += vx * sp * dt;
-      k.y += vy * sp * dt;
-      // the arena rim is a wall for him too
-      if (this.arena) {
-        const dx = k.x - this.arena.x, dy = k.y - this.arena.y;
-        const d = Math.hypot(dx, dy);
-        const max = this.arena.r - k.radius;
-        if (d > max) { k.x = this.arena.x + (dx / d) * max; k.y = this.arena.y + (dy / d) * max; }
-      }
+    // the arena rim is a wall for him too
+    if (this.arena) {
+      const dx = k.x - this.arena.x, dy = k.y - this.arena.y;
+      const d = Math.hypot(dx, dy);
+      const max = this.arena.r - k.radius;
+      if (d > max) { k.x = this.arena.x + (dx / d) * max; k.y = this.arena.y + (dy / d) * max; }
+    }
+    // Too separated (past 3× the leash): snap back to your side, at the spawn
+    // distance behind your heading (the same spot as the summon).
+    if (Math.hypot(k.x - p.x, k.y - p.y) > K.teleportDist) {
+      k.x = p.x - Math.cos(p.facing) * K.spawnDist;
+      k.y = p.y - Math.sin(p.facing) * K.spawnDist;
     }
   }
 
