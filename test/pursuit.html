@@ -130,7 +130,7 @@ const simFrames = runTo(() => {
 // Pin the Warden in a clean chase so the frame is the cast, not the next
 // verb's windup (the orbs are independent projectiles and stay mid-flight).
 warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
-const tag = `pursuit: ${theme} d${depth} — FROZEN after ${simFrames} sim frames, ${orbsIn().length}/${pu.n} hunters in flight (n by design, b59.142)`;
+const tag = `pursuit: ${theme} d${depth} — FROZEN after ${simFrames} sim frames, ${orbsIn().length}/${pu.n} hunters in flight (n by design b59.142, flanking b59.143)`;
 
 function loop() {
   try {

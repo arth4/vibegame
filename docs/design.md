@@ -323,7 +323,15 @@ skill still matters (kiting, saving the dash, baiting packs).
    Y pin at dt=1/60: pursuitLeft ended at 1). The verb the player
    actually experienced was always two hunters; the number now matches
    the experience. The cast window carries one stagger of margin
-   (0.6 + stagger×n) so the count is exact for any n. b59.133
+   (0.6 + stagger×n) so the count is exact for any n. b59.143
+   (player: "instead of spawning both chasers in front of the warden we
+   do one to the left and one to the right (still spaced out in time) it
+   might make the players dodging more interesting"): the hunters
+   FLANK — each exits ±flank (1.1 rad ≈ 63°) from the Warden→you axis,
+   opposite sides, lead side random per cast, the 0.35s stagger kept:
+   two arcs arriving from opposite directions instead of one converging
+   column; they still home (2.4 rad/s) so the flank is the early read
+   and the axis is where they converge. b59.133
    (player: "kill the wardens homing attack projectiles on warden
    death"): the hunters die with their Warden — the boss-death block
    kills every live orb on the killing blow (a projectile that

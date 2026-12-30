@@ -1739,12 +1739,21 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'pursuitSpawn') {
-    // the cast + the stagger: the hunters leave the Warden one by one,
-    // aimed at where you ARE (a small scatter so they don't stack).
+    // the cast + the stagger: the hunters leave the Warden one by one.
+    // b59.143 (player: "one to the left and one to the right (still
+    // spaced out in time) it might make the players dodging more
+    // interesting"): they FLANK — the first exits one side of the
+    // Warden→you axis, the second the OTHER side (lead side random per
+    // cast): two arcs arriving from opposite directions instead of one
+    // converging column. They still home (2.4 rad/s), so the flank is
+    // the early read — step toward the open side, and the axis is where
+    // they converge.
     const pu = CFG.warden.acts.pursuit;
     e.pursuitT -= dt;
     if (e.pursuitT <= 0 && e.pursuitLeft > 0) {
-      const a = Math.atan2(p.y - e.y, p.x - e.x) + rand(-0.5, 0.5);
+      if (e.pursuitSide === undefined) e.pursuitSide = rand() < 0.5 ? 1 : -1;
+      const a = Math.atan2(p.y - e.y, p.x - e.x) + e.pursuitSide * pu.flank + rand(-0.15, 0.15);
+      e.pursuitSide = -e.pursuitSide; // the next hunter takes the other side
       spawnEProj(game, e.x, e.y, a, {
         speed: pu.speed, radius: pu.radius, dmg: e.dmg * pu.dmgMul,
         life: pu.life, color: e.color, boss: true, pursuit: true,

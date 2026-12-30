@@ -4684,6 +4684,20 @@ function checkState(g) {
     run(wR, 'pursuitSpawn', 200);
     assert(wR.pursuitLeft === 0, `Y: b59.142 — the real cast leaves ALL ${puR.n} hunters (pursuitLeft=${wR.pursuitLeft})`);
     assert(g.enemyProjectiles.filter((q) => q.pursuit).length === puR.n, `Y: b59.142 — all ${puR.n} hunters are in the air`);
+    // b59.143: the FLANK — one hunter exits left of the Warden→player
+    // axis, the other right (opposite sides, lead random per cast).
+    // Their homing arcs curve TOWARD the axis and never cross it (the
+    // turn rate chases the target angle and dies as it aligns), so the
+    // side is stable for the whole flight — the pincer the player dodges.
+    {
+      const ax = p.x - wR.x, ay = p.y - wR.y;
+      const side = (q) => Math.sign((q.x - wR.x) * ay - (q.y - wR.y) * ax);
+      const sides = g.enemyProjectiles.filter((q) => q.pursuit).map(side);
+      assert(sides.length === puR.n && sides.every((s) => s !== 0),
+        `Y: b59.143 — both hunters are off the axis (${sides.join('/')})`);
+      assert(sides[0] !== sides[1],
+        `Y: b59.143 — the hunters flank: one left, one right of the Warden→player line (${sides.join('/')})`);
+    }
   }
 
   // b59.133 (player: "kill the wardens homing attack projectiles on
