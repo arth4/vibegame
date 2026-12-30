@@ -2325,6 +2325,11 @@ export class Game {
       // the way into depths 5 / 10 / 15. wardensDown still counts (the run
       // record and the auto-save both carry it).
       this.wardensDown++;
+      // b59.133 (player: "kill the wardens homing attack projectiles on
+      // warden death"): the pursuit hunters are the one verb whose
+      // projectiles outlive their cause — the Warden is gone, its
+      // hunters are too.
+      for (const q of this.enemyProjectiles) if (q.pursuit) q.dead = true;
       this.emit('bossdown', e);
     }
 

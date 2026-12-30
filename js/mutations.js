@@ -73,9 +73,19 @@ export const MUTATIONS = [
   },
   {
     id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 8, tint: '#effbb6', hue: 124,
-    desc: 'Shot size +35%, shot damage +8%.',
-    up: 'Shot size +35%, shot damage +8%.',
-    apply: (g) => { g.player.stats.projRadius *= 1.35; g.player.stats.damage *= 1.08; },
+    desc: 'Each: shot size +35% of the base size, shot damage +8%.',
+    up: 'Each: shot size +35% of the base size, shot damage +8%.',
+    apply: (g) => {
+      const p = g.player;
+      // b59.133 (player: "the size increase should be +35% of the
+      // ORIGINAL base size per level, not a compounding factor"): the
+      // radius is derived from the base at the current level (1 +
+      // 0.35×n) — the old `*= 1.35` compounded (8 picks ≈ 9.5× base).
+      // The pick replay (restore/re-roll) is the same formula, so the
+      // rebuild is identical.
+      p.stats.projRadius = CFG.weapon.projRadius * (1 + 0.35 * Math.max(1, g.mutCount.oversize || 0));
+      p.stats.damage *= 1.08;
+    },
     apex: [
       { id: 'sledge', name: 'Sledge', desc: '+200% shot damage.', apply: (g) => { g.player.stats.damage *= 3; } },
       { id: 'quake', name: 'Quake', desc: 'Landed shots push the creature back.', apply: () => {} },

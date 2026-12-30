@@ -14,7 +14,7 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, spawnEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
 import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, directorUpdate, depthEnv } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
@@ -795,6 +795,19 @@ function checkState(g) {
   g.glow = 60; p.hp = 1;
   g.damagePlayer(5, null);
   assert(g.mode === 'gameover', 'F: last light — the second death is a real death');
+  // b59.133 (player: "the +35% per upgrade should be of the ORIGINAL
+  // base size, not a compounding factor"): Heavy Shot's size is
+  // derived from the base at the current level.
+  {
+    const { g: gF2 } = makeGame();
+    gF2.start();
+    const pF = gF2.player;
+    const os = MUTATIONS.find((c) => c.id === 'oversize');
+    const base = CFG.weapon.projRadius;
+    for (let n = 1; n <= 3; n++) { gF2.mutCount.oversize = n; os.apply(gF2); }
+    assert(Math.abs(pF.stats.projRadius - base * (1 + 0.35 * 3)) < 1e-9,
+      `F: b59.133 — Heavy Shot size is LINEAR off the base (lv3: ×${(pF.stats.projRadius / base).toFixed(2)}, not the compounding ×${Math.pow(1.35, 3).toFixed(2)})`);
+  }
   checkState(g);
   console.log('F novel cards| finisher, flare dash, overload, presence, ward, scorch, feast, fever, last light — all asserted');
 }
@@ -4362,6 +4375,24 @@ function checkState(g) {
       updateEProj(orb, g, 1 / 60);
       assert(Math.abs(Math.hypot(orb.vx, orb.vy) - pu.speed) < 1e-6, 'Y: pursuit — the hunters keep their speed');
     }
+  }
+
+  // b59.133 (player: "kill the wardens homing attack projectiles on
+  // warden death"): the WARDEN IS GONE — its hunters are too.
+  {
+    const { g: gY2 } = makeGame();
+    gY2.start();
+    const pY = gY2.player;
+    pY.maxHp = 1e6; pY.hp = 1e6; pY.stats.damage = 0; pY.stats.presence = 0; pY.stats.overload = 0; pY.xpNext = 1e9;
+    const w2 = makeEnemy('warden', pY.x - 500, pY.y - 400, 1);
+    w2.maxHp = 1e9; w2.hp = 1e9; w2.phase = 1;
+    gY2.enemies.push(w2);
+    const pu2 = CFG.warden.acts.pursuit;
+    for (const a of [0, 1]) spawnEProj(gY2, w2.x, w2.y, a, { speed: pu2.speed, radius: pu2.radius, dmg: w2.dmg * pu2.dmgMul, life: pu2.life, color: w2.color, boss: true, pursuit: true });
+    const live = () => gY2.enemyProjectiles.filter((q) => q.pursuit && !q.dead).length;
+    assert(live() === 2, 'Y: b59.133 — the hunters are live while the Warden lives');
+    gY2.damageEnemy(w2, 1e9); // the kill: the Warden falls
+    assert(live() === 0, `Y: b59.133 — the Warden falls, its hunters die with it (${live()} left)`);
   }
 
   // --- b59.82: the heart is CUT -------------------------------------------

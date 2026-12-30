@@ -282,7 +282,12 @@ skill still matters (kiting, saving the dash, baiting packs).
    position, perpendicular to the room-center→you axis; the answer is the
    radial cross (1.0s dashed tell, 0.35s white-hot burn, one hit); the
    **Hunters** (phase 1, cd 5.5s) — three slow homing orbs (195 vs your
-   290; they TURN, 6s life, the arena rim is the wall). (b59.82: the **Heartbeat**
+   290; they TURN, 6s life, the arena rim is the wall). b59.133
+   (player: "kill the wardens homing attack projectiles on warden
+   death"): the hunters die with their Warden — the boss-death block
+   kills every live orb on the killing blow (a projectile that
+   outlives its author breaks the release beat: the field became
+   light, the room is yours again). (b59.82: the **Heartbeat**
    — the phase-2 center mega-ring — is CUT: it was a second "ring
    crosses the room" beside the shockwave, and the endgame keeps one
    wave.) Phase-0 untouched (the b59.15 learnability contract);
