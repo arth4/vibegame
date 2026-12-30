@@ -3517,20 +3517,24 @@ export class Renderer {
     const nm = g.player.stats.moons;
     if (nm) {
       const M = CFG.moons;
+      // b59.145: the effective ring (count/size/orbit) comes from the sim
+      // (p.moonGeom) — the Binary Moons and Far Orbit apexes reshape the
+      // ring and the draw follows 1:1 (never a second geometry).
+      const mg = g.player.moonGeom || { count: nm, size: M.size, orbit: M.radius };
       const skp2 = this.skin.player || {};
       const headC = skp2.head || '#ffffff';
-      for (let i = 0; i < nm; i++) {
-        const a = g.player.moonPhase + (i / nm) * TAU;
+      for (let i = 0; i < mg.count; i++) {
+        const a = g.player.moonPhase + (i / mg.count) * TAU;
         // b59.144 (device: companions vanished past a certain world X): vis()
         // tests WORLD coords against camX/camY — cull in world space, then
         // transform to screen (the old screen-coord test silently dropped the
         // ring once the player's world coords drifted from the origin).
-        const mwx = g.player.x + Math.cos(a) * M.radius, mwy = g.player.y + Math.sin(a) * M.radius;
+        const mwx = g.player.x + Math.cos(a) * mg.orbit, mwy = g.player.y + Math.sin(a) * mg.orbit;
         if (!vis(mwx, mwy)) continue;
         const mx = sx(mwx), my = sy(mwy);
-        this.glow(mx, my, M.size * 2.4 * S, headC, 0.35);
+        this.glow(mx, my, mg.size * 2.4 * S, headC, 0.35);
         ctx.fillStyle = headC;
-        ctx.beginPath(); ctx.arc(mx, my, Math.max(1, M.size * S), 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(mx, my, Math.max(1, mg.size * S), 0, TAU); ctx.fill();
       }
     }
     // b59.134 Friend: a simple smiley face, tinted with the player's
@@ -3558,6 +3562,13 @@ export class Renderer {
         ctx.strokeStyle = ink;
         ctx.lineWidth = Math.max(1, fr * 0.12);
         ctx.beginPath(); ctx.arc(fx, fy + fr * 0.08, fr * 0.42, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+        // b59.145 Friend/Taunt Cry: the shout is live — a ring around him
+        // for the 10s it runs (tell #1; the heads turning is tell #2).
+        if (kf.tauntT > 0) {
+          ctx.strokeStyle = 'rgba(251, 182, 242, 0.85)';
+          ctx.lineWidth = Math.max(1.5, fr * 0.16);
+          ctx.beginPath(); ctx.arc(fx, fy, fr * 1.9, 0, TAU); ctx.stroke();
+        }
       }
     }
     // b59.32 Simulacrum (deep): the second you — the same worm beside you at

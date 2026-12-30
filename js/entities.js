@@ -107,18 +107,33 @@ export function updateEnemy(e, game, dt) {
     if (inR) speedMul = Math.min(speedMul, 1 - CFG.presence.hazeSlow);
   }
   if ((e.markT || 0) > 0) { e.markT -= dt; if (e.markT <= 0) e.tremorN = 0; }
+  // b59.145 Friend/Marksman: the friend's spotlight clock (his shots brand
+  // the target; the +20% is read centrally in game.damageEnemy).
+  if ((e.mmT || 0) > 0) e.mmT -= dt;
+  // b59.145 Moons/Lunar Pull: inside the ring of moons the swarm crawls at
+  // half pace (a continuous field, read like Haze). The Warden gets its own
+  // slower version in updateWarden: base walk only, its dashing verbs keep.
+  if (!e.boss && game.player.stats.moons > 0 && game.apexChosen.moons === 'lunarpull') {
+    const p0 = game.player;
+    const mr = CFG.moons.radius + e.radius;
+    if ((e.x - p0.x) ** 2 + (e.y - p0.y) ** 2 <= mr * mr) speedMul = Math.min(speedMul, 0.5);
+  }
 
   const p = game.player;
-  const ang = angleTo(e.x, e.y, p.x, p.y);
+  // b59.145 Friend/Taunt Cry: while the shout runs, the creature faces the
+  // friend — his body is the target, and a shattered friend ends the shout.
+  const tp = tauntTarget(game) || p;
+  const ang = angleTo(e.x, e.y, tp.x, tp.y);
   e.angle = ang;
 
   // R48: the lost-sight drift is gone with the dim — every enemy, in every
-  // state of the light, chases what it can see, which is you.
+  // state of the light, chases what it can see, which is you (or, for the
+  // 10s of a shout, your friend).
 
   switch (e.kind) {
     case 'mote':
     case 'husk':
-      moveToward(e, p, e.speed * speedMul, dt);
+      moveToward(e, tp, e.speed * speedMul, dt);
       break;
     case 'dart': {
       // fast + slightly weaving
@@ -129,7 +144,7 @@ export function updateEnemy(e, game, dt) {
       break;
     }
     case 'spitter': {
-      const d = dist(e.x, e.y, p.x, p.y);
+      const d = dist(e.x, e.y, tp.x, tp.y);
       const want = 250;
       if (e.state === 'lunge') {
         // b59.23 (FE): basic enemies are contact-only — projectiles are
@@ -154,7 +169,7 @@ export function updateEnemy(e, game, dt) {
         if (d < want - 30) a = ang + Math.PI;      // too close, back off
         else if (d > want + 40) a = ang;            // far, approach
         else a = ang + Math.PI / 2 * Math.sign(Math.sin(e.t * 2 + e.seed)); // strafe
-        moveToward(e, p, e.speed * speedMul, dt, a);
+        moveToward(e, tp, e.speed * speedMul, dt, a);
         e.fireCd -= dt;
         if (e.fireCd <= 0 && d < 520) {
           e.state = 'lunge'; e.stateT = 0;
@@ -173,6 +188,17 @@ export function updateEnemy(e, game, dt) {
       updateWarden(e, game, dt, ang);
       break;
   }
+}
+
+// b59.145 Friend/Taunt Cry: the shout's master clock lives on the friend
+// body (k.tauntT, armed by game.updateCompanions). While it runs, every
+// body that aims at the player aims at him instead: the swarm's chase, the
+// Warden's walk, and the Warden's aim-lock verbs ("where you are" reads
+// "where he is"). He shatters and the shout dies with him.
+function tauntTarget(game) {
+  if (game.apexChosen.friend !== 'taunt') return null;
+  const k = game.player.kin;
+  return (k && k.alive && (k.tauntT || 0) > 0) ? k : null;
 }
 
 function moveToward(e, p, speed, dt, aOverride) {
@@ -391,6 +417,17 @@ function updateWarden(e, game, dt, ang) {
     }
   }
   const p = game.player;
+  // b59.145 Friend/Taunt Cry: the shout turns the Warden's aim-lock grammar
+  // on the friend — every verb that locks "where you are" locks "where he
+  // is" for the 10s it runs (the chase, the stomp, the meteor, the hunters'
+  // flight, the cloak's ambush: the whole grammar, one rule).
+  const wtp = tauntTarget(game) || p;
+  const wtx = wtp.x, wty = wtp.y;
+  // b59.145 Moons/Lunar Pull: the ring slows the Warden's WALK — the
+  // base-chase speed only. Its dashing and charging verbs keep their own
+  // pace (the moat feeds on the chase, never on the lunge).
+  const wMoonSlow = (game.apexChosen.moons === 'lunarpull' && p.stats.moons > 0 &&
+    (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= (CFG.moons.radius + e.radius) ** 2) ? 0.5 : 1;
   // b59.38: the world signatures' POOLS — the ember's molten sun-set pool,
   // the inkwell's spreading bleed. Warden-owned floor zones that BURN ON
   // CONTACT (a tick every `z.tick` while the player stands in them, gated
@@ -473,8 +510,8 @@ function updateWarden(e, game, dt, ang) {
   }
 
   if (e.state === 'enter') {
-    moveToward(e, p, e.speed * rest, dt);
-    if (dist(e.x, e.y, p.x, p.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
+    moveToward(e, wtp, e.speed * rest * wMoonSlow, dt);
+    if (dist(e.x, e.y, wtp.x, wtp.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
     return;
   }
 
@@ -493,7 +530,7 @@ function updateWarden(e, game, dt, ang) {
     // painted on the body. (The `far` 2.8× leash and the overclock
     // frenzy both stack on top — the leash is a PRESENCE rule, not a
     // speed cap.)
-    moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest * (e.frenzyT > 0 ? CFG.warden.acts.overclock.speedMul : 1) * (e.enraged ? CFG.warden.enrage.speedMul : 1), dt);
+    moveToward(e, wtp, e.speed * (far ? 2.8 : 1) * rest * (e.frenzyT > 0 ? CFG.warden.acts.overclock.speedMul : 1) * (e.enraged ? CFG.warden.enrage.speedMul : 1) * wMoonSlow, dt);
     if (e.stateT <= 0) {
       // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave
       // (b59.67: the A3 phase ghost is retired — A3 runs the A2 pool).
@@ -566,7 +603,7 @@ function updateWarden(e, game, dt, ang) {
           // player's LAST position at a random angle; the 0.8s windup is the
           // CROSS window. The first verb that rewards position history.
           e.state = 'strike'; e.stateT = CFG.warden.acts.strike.windup;
-          e.strikeX = p.x; e.strikeY = p.y;
+          e.strikeX = wtx; e.strikeY = wty; // b59.145: the shout re-aims the channel
           e.strikeAng = rand(0, TAU);
           game.audio.play('strikeTelegraph'); // b59.112: the strike's own voice (the sky charges) — the generic rumble said nothing about what was coming
         }
@@ -593,10 +630,10 @@ function updateWarden(e, game, dt, ang) {
           const b = CFG.warden.acts.ball;
           e.state = 'ballStand';
           e.stateT = b.stand;
-          e.ballX = p.x; e.ballY = p.y; // the locked centre (the player's spot at the tell)
-          e.loopAng0 = Math.atan2(e.y - p.y, e.x - p.x); // the shark's angle about the centre
+          e.ballX = wtx; e.ballY = wty; // the locked centre (the player's spot at the tell — or the friend's, mid-shout)
+          e.loopAng0 = Math.atan2(e.y - wty, e.x - wtx); // the shark's angle about the centre
           e.loopT = 0;
-          e.loopR0 = Math.max(60, Math.hypot(e.x - p.x, e.y - p.y)); // ease from where the shark IS
+          e.loopR0 = Math.max(60, Math.hypot(e.x - wtx, e.y - wty)); // ease from where the shark IS
           game.audio.play('shockwaveTelegraph'); // the tell is HEARD, not just stood at
         }
         else if (k === 'stomp') {
@@ -610,7 +647,7 @@ function updateWarden(e, game, dt, ang) {
           const s = CFG.warden.acts.stomp;
           e.state = 'stompLift';
           e.stateT = s.lift;
-          e.stompX = p.x; e.stompY = p.y; // locks at windup START — the aim-lock grammar, never at impact
+          e.stompX = wtx; e.stompY = wty; // locks at windup START — the aim-lock grammar, never at impact
           e.stompAng = stompAngle(game);   // no two live cracks run parallel
           e.stompJag = game.crackJag();
           game.audio.play('stompLift');
@@ -629,11 +666,11 @@ function updateWarden(e, game, dt, ang) {
           e.meteors = [];
           for (let i = 0; i < mt.n; i++) {
             let mx, my;
-            if (i === 0) { mx = p.x; my = p.y; }
+            if (i === 0) { mx = wtx; my = wty; }
             else {
               const a = (i / (mt.n - 1)) * TAU + rand(0, TAU);
               const rr = rand(mt.gap[0], mt.gap[1]);
-              mx = p.x + Math.cos(a) * rr; my = p.y + Math.sin(a) * rr;
+              mx = wtx + Math.cos(a) * rr; my = wty + Math.sin(a) * rr;
             }
             e.meteors.push({ x: mx, y: my, t0: i * 0.25, falling: false, landed: false });
           }
@@ -657,7 +694,7 @@ function updateWarden(e, game, dt, ang) {
           const sp = CFG.warden.acts.spore;
           e.state = 'sporeWind';
           e.stateT = sp.windup;
-          e.sporeX = p.x; e.sporeY = p.y; // locks at windup START — the aim-lock grammar
+          e.sporeX = wtx; e.sporeY = wty; // locks at windup START — the aim-lock grammar
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'aegis') {
@@ -683,14 +720,14 @@ function updateWarden(e, game, dt, ang) {
           const n = e.phase >= sw.nPhase ? sw.n : 1;
           e.drops = [];
           for (let i = 0; i < n; i++) {
-            e.drops.push({ x: p.x, y: p.y, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul });
+            e.drops.push({ x: wtx, y: wty, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul });
           }
           // b59.131: the standing-still fallback line of the chain —
           // Warden→player, locked at the cast (the chain walks PAST the
           // player, away from the Warden).
-          const dl0 = Math.hypot(p.x - e.x, p.y - e.y) || 1;
-          e.dropDirX = (p.x - e.x) / dl0;
-          e.dropDirY = (p.y - e.y) / dl0;
+          const dl0 = Math.hypot(wtx - e.x, wty - e.y) || 1;
+          e.dropDirX = (wtx - e.x) / dl0;
+          e.dropDirY = (wty - e.y) / dl0;
           e.dropsSpawned = 0;
           e.dropT = 0; // the first lands immediately, under the feet
           e.state = 'sweepDrop';
@@ -711,14 +748,14 @@ function updateWarden(e, game, dt, ang) {
           const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
           const pts = [];
           for (let i = 0; i < fd.n; i++) {
-            let x = p.x, y = p.y, tries = 0;
+            let x = wtx, y = wty, tries = 0;
             do {
               const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * fd.maxSpawn;
-              x = p.x + Math.cos(a) * rr; y = p.y + Math.sin(a) * rr;
+              x = wtx + Math.cos(a) * rr; y = wty + Math.sin(a) * rr;
             } while (tries++ < 8 && game.arena && Math.hypot(x - ac.x, y - ac.y) > ac.r * 0.8);
             pts.push({ x, y });
           }
-          pts.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y));
+          pts.sort((a, b) => Math.hypot(a.x - wtx, a.y - wty) - Math.hypot(b.x - wtx, b.y - wty));
           e.fieldZones = pts.map((z, i) => ({ x: z.x, y: z.y, appear: fd.appear + i * fd.step, t: fd.fuse, shown: false, popped: false, popT: 0 }));
           e.fieldPopSnd = false;
           e.state = 'fieldSlam';
@@ -745,13 +782,13 @@ function updateWarden(e, game, dt, ang) {
           // Told 1.0s before the flash; the flash is 0.35s of light.
           const sm = CFG.warden.acts.seam;
           const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
-          let dx = p.x - ac.x, dy = p.y - ac.y;
+          let dx = wtx - ac.x, dy = wty - ac.y;
           const dd = Math.hypot(dx, dy);
           if (dd < 1) { const a = rand(0, TAU); dx = Math.cos(a); dy = Math.sin(a); }
           else { dx /= dd; dy /= dd; }
           const px = -dy, py = dx; // unit perpendicular
           const L = ac.r * 1.2;
-          e.seam = { x1: p.x - px * L, y1: p.y - py * L, x2: p.x + px * L, y2: p.y + py * L, w: sm.width, hit: false };
+          e.seam = { x1: wtx - px * L, y1: wty - py * L, x2: wtx + px * L, y2: wty + py * L, w: sm.width, hit: false };
           e.state = 'seamMark';
           e.stateT = sm.mark;
           game.audio.play('shockwaveTelegraph');
@@ -791,7 +828,7 @@ function updateWarden(e, game, dt, ang) {
           for (let i = 0; i < 3; i++) {
             const oa = (i / 3) * TAU + rand(0, TAU);
             const px = e.x + Math.cos(oa) * 90, py = e.y + Math.sin(oa) * 90;
-            e.unravelPhants.push({ x: px, y: py, ang: angleTo(px, py, p.x, p.y), t: i * un.stagger, fired: false });
+            e.unravelPhants.push({ x: px, y: py, ang: angleTo(px, py, wtx, wty), t: i * un.stagger, fired: false });
           }
           game.audio.play('shockwaveTelegraph');
         }
@@ -846,7 +883,7 @@ function updateWarden(e, game, dt, ang) {
           const bl = CFG.warden.acts.bleed;
           e.state = 'bleed';
           e.stateT = bl.tele;
-          e.bleedX = p.x; e.bleedY = p.y;
+          e.bleedX = wtx; e.bleedY = wty;
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'pinball') {
@@ -873,8 +910,8 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'nestTell';
           e.stateT = 0.8;
           const na = rand(0, TAU);
-          e.nestX = p.x + Math.cos(na) * 180;
-          e.nestY = p.y + Math.sin(na) * 180;
+          e.nestX = wtx + Math.cos(na) * 180;
+          e.nestY = wty + Math.sin(na) * 180;
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'gaze') {
@@ -884,8 +921,8 @@ function updateWarden(e, game, dt, ang) {
           const gz = CFG.warden.acts.gaze;
           e.state = 'gazeLock';
           e.stateT = gz.lock;
-          e.gazeAng = angleTo(e.x, e.y, p.x, p.y);
-          e.gazeX = p.x; e.gazeY = p.y; // b59.46: the locked POINT (where the player was) — the marker is drawn here, and the line runs to it
+          e.gazeAng = angleTo(e.x, e.y, wtx, wty);
+          e.gazeX = wtx; e.gazeY = wty; // b59.46: the locked POINT (where the player was) — the marker is drawn here, and the line runs to it
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'fork') {
@@ -910,7 +947,7 @@ function updateWarden(e, game, dt, ang) {
           const ch = CFG.warden.acts.chalk;
           e.state = 'chalkMark';
           e.stateT = ch.mark;
-          e.chalkX = p.x; e.chalkY = p.y;
+          e.chalkX = wtx; e.chalkY = wty;
           e.chalkR = ch.r0;
           // b59.131 (player, device: "unremarkable, just looks like
           // another AoE"): the circle is SCRIBBLED, not drawn — two
@@ -934,7 +971,7 @@ function updateWarden(e, game, dt, ang) {
           const wh = CFG.warden.acts.whip;
           e.state = 'whipWind';
           e.stateT = wh.windup;
-          e.whipAng0 = angleTo(e.x, e.y, p.x, p.y);
+          e.whipAng0 = angleTo(e.x, e.y, wtx, wty);
           e.whipHit = false;
           // b59.114 (audit, FE): the borrowed Foundry groan (stompLift) is GONE — the windup is silent: the crescent holds 0.4 alpha from frame one, so the visual carries the read; the swing gets the whip's own voice (whipSwing, below).
         }
@@ -968,7 +1005,7 @@ function updateWarden(e, game, dt, ang) {
       // b59.28 (FE act): Vector Split's second pass re-runs the SAME locked
       // line — holdAng keeps the first lunge's angle (the ∞ continues); a
       // fresh charge re-aims at the player.
-      e.charge = e.holdAng !== undefined ? e.holdAng : angleTo(e.x, e.y, p.x, p.y);
+      e.charge = e.holdAng !== undefined ? e.holdAng : angleTo(e.x, e.y, wtx, wty);
       e.holdAng = undefined;
       // b59.28 (FE act): the sting is SHORT — same 0.7s read, 0.4s lunge.
       // b59.38: the STILLNESS' lunge is the 0.5s fast one (1.6× below).
@@ -1752,7 +1789,7 @@ function updateWarden(e, game, dt, ang) {
     e.pursuitT -= dt;
     if (e.pursuitT <= 0 && e.pursuitLeft > 0) {
       if (e.pursuitSide === undefined) e.pursuitSide = rand() < 0.5 ? 1 : -1;
-      const a = Math.atan2(p.y - e.y, p.x - e.x) + e.pursuitSide * pu.flank + rand(-0.15, 0.15);
+      const a = Math.atan2(wty - e.y, wtx - e.x) + e.pursuitSide * pu.flank + rand(-0.15, 0.15);
       e.pursuitSide = -e.pursuitSide; // the next hunter takes the other side
       spawnEProj(game, e.x, e.y, a, {
         speed: pu.speed, radius: pu.radius, dmg: e.dmg * pu.dmgMul,
@@ -1829,9 +1866,9 @@ function updateWarden(e, game, dt, ang) {
     // state in tests) keeps the old live-behind-the-player resolution.
     const cl = CFG.warden.acts.cloak;
     if (e.cloakX !== undefined) {
-      const cdx = e.x - p.x, cdy = e.y - p.y;
+      const cdx = e.x - wtx, cdy = e.y - wty;
       const cd = Math.hypot(cdx, cdy) || 1;
-      const ix = p.x - (cdx / cd) * cl.gap, iy = p.y - (cdy / cd) * cl.gap;
+      const ix = wtx - (cdx / cd) * cl.gap, iy = wty - (cdy / cd) * cl.gap;
       const f = Math.min(1, (cl.track || 3) * dt);
       e.cloakX += (ix - e.cloakX) * f;
       e.cloakY += (iy - e.cloakY) * f;
@@ -1843,12 +1880,12 @@ function updateWarden(e, game, dt, ang) {
       if (e.cloakX !== undefined) {
         e.x = e.cloakX; e.y = e.cloakY;
       } else {
-        const dx = e.x - p.x, dy = e.y - p.y;
+        const dx = e.x - wtx, dy = e.y - wty;
         const d = Math.hypot(dx, dy) || 1;
         // behind the player = the far side of them from where the Deep One
         // was (the player is looking at the threat; its back is the far side).
-        e.x = p.x - (dx / d) * cl.gap;
-        e.y = p.y - (dy / d) * cl.gap;
+        e.x = wtx - (dx / d) * cl.gap;
+        e.y = wty - (dy / d) * cl.gap;
       }
       spawnParticle(game, ox, oy, '#7a86a8', 10, 110, 0.5); // the fade-out settles
       burst(game, e.x, e.y, e.color, 12, 150, 0.5);          // the reappearance
@@ -2155,6 +2192,12 @@ export function makeProjectile(x, y, angle, s, crit) {
     boomerang: s.boomerang ? 1 : 0,
     returning: false,
     travel: 0,
+    // b59.145 apex fields: Rim Shot (one arena bounce), Shotgun (range cap),
+    // Piercing (the homing missile + the per-creature strike ledger),
+    // Deep Cut (the travel/homing extension counter), the friend's rounds
+    // (Marksman mark, Shell Fire burst).
+    arenaBounce: false, bounced: false, rangeCap: 0,
+    pierceHoming: false, extN: 0, fromFriend: false,
   };
 }
 
@@ -2162,6 +2205,8 @@ export function updateProjectile(p, game, dt) {
   // Long Shot (b57, skill): every shot logs the distance it has flown —
   // kiting is a damage source, so the meter runs on all of them.
   p.travel += Math.hypot(p.vx, p.vy) * dt;
+  // b59.145 Split/Shotgun: the round dies at its own range (300px).
+  if (p.rangeCap && p.travel >= p.rangeCap) p.dead = true;
   // Boomerang (b57): a shot that has flown 45% of its range turns home.
   // The return leg can still strike NEW enemies on the way in, and at
   // level 2 hits harder. Seeker bolts are exempt — they already curve for
@@ -2201,7 +2246,22 @@ export function updateProjectile(p, game, dt) {
   }
   if (p.homing || p.seeker) {
     // b59.31 Seeker/Lock On apex: homing bolts acquire at double range.
-    const t = nearestEnemy(game, p.x, p.y, p.vx, p.vy, (p.seeker && game.apex('seeker') === 'lockon') ? 1200 : 600);
+    let range = (p.seeker && game.apex('seeker') === 'lockon') ? 1200 : 600;
+    // b59.145 Piercing: the homing missile and its ledger. A shot that has
+    // already struck a creature stops chasing it (Double Tap: it may take
+    // exactly one more strike on that body). Deep Cut widens the reach as
+    // the line deepens.
+    let skip = null;
+    if (p.pierceHoming) {
+      const cap = game.apex('pierce') === 'doubletap' ? 2 : 1;
+      if (game.apex('pierce') === 'deepcut' && p.extN > 0) range *= 1 + 0.1 * Math.min(5, p.extN);
+      skip = new Set();
+      for (const en of game.enemies) {
+        if (en.dead) continue;
+        if ((p.hitN.get(en) || 0) >= cap) skip.add(en);
+      }
+    }
+    const t = nearestEnemy(game, p.x, p.y, p.vx, p.vy, range, skip);
     if (t) {
       const want = angleTo(p.x, p.y, t.x, t.y);
       let cur = p.angle;
@@ -2219,15 +2279,33 @@ export function updateProjectile(p, game, dt) {
   }
   p.x += p.vx * dt;
   p.y += p.vy * dt;
+  // b59.145 Split/Rim Shot: the arena rim is a wall that RETURNS — a shot
+  // that reaches it reflects once (the bounce), then flies on as normal.
+  if (p.arenaBounce && !p.bounced && game.arena) {
+    const a = game.arena;
+    const dx = p.x - a.x, dy = p.y - a.y;
+    const d = Math.hypot(dx, dy);
+    const max = a.r - p.radius;
+    if (d > max) {
+      const nx = dx / d, ny = dy / d;
+      const dot = p.vx * nx + p.vy * ny;
+      p.vx -= 2 * dot * nx; p.vy -= 2 * dot * ny;
+      p.x = a.x + nx * max; p.y = a.y + ny * max;
+      p.bounced = true;
+    }
+  }
   p.life -= dt;
 }
 
 // Pick the most-forward enemy within range (used by seekers/homing).
-export function nearestEnemy(game, x, y, vx, vy, range) {
+// b59.145: `skip` is the Piercing ledger — creatures a shot has already
+// struck its full share of (Double Tap: its two).
+export function nearestEnemy(game, x, y, vx, vy, range, skip) {
   let best = null, bestScore = -Infinity;
   const rr = range * range;
   for (let i = 0; i < game.enemies.length; i++) {
     const e = game.enemies[i];
+    if (skip && skip.has(e)) continue;
     const dx = e.x - x, dy = e.y - y;
     const d2 = dx * dx + dy * dy;
     if (d2 > rr) continue;
@@ -2273,7 +2351,9 @@ export function updateEProj(p, game, dt) {
   // wall that makes the turn matter. (The 6s life fades a hunter you never
   // let in — the threat is real only while you're playing its game.)
   if (p.pursuit) {
-    const q = game.player;
+    // b59.145 Friend/Taunt Cry: the hunters hunt the friend while the
+    // shout runs (they turn at their capped rate, so the bait is real).
+    const q = tauntTarget(game) || game.player;
     const dx = q.x - p.x, dy = q.y - p.y;
     if (dx * dx + dy * dy > 1) {
       const cs = Math.hypot(p.vx, p.vy) || 1;

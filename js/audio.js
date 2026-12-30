@@ -358,6 +358,14 @@ export class GameAudio {
           this._noiseHit({ t, dur: 0.06, gain: 0.11, type: 'highpass', f0: 900, q: 0.7 });
           break;
         }
+        case 'taunt': {
+          // b59.145 Friend/Taunt Cry: the shout — a rising two-tone cry.
+          // Embellishment only: the frame-1 cue is the ring on the friend
+          // and the room's heads turning (audio is never the tell).
+          this._tone({ t, type: 'square', f0: 340, f1: 720, dur: 0.28, gain: 0.12, attack: 0.01 });
+          this._tone({ t: t + 0.09, type: 'triangle', f0: 520, f1: 980, dur: 0.22, gain: 0.08, attack: 0.005 });
+          break;
+        }
         case 'bossdown':
           // Big warm boom, then an upward chime (A–E–A) for the payoff.
           this._tone({ t, type: 'sine', f0: 110, f1: 32, dur: 1.1, gain: 0.55, attack: 0.01, filterFreq: 420, filterQ: 0.5 });

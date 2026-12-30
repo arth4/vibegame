@@ -54,21 +54,29 @@ export const MUTATIONS = [
     desc: '+1 projectile per volley.',
     up: '+1 projectile per volley.',
     apply: (g) => { g.player.stats.projCount += 1; },
+    // b59.145 (player sign-off): the stat trio (Volley / Volley Focus /
+    // Heavy Rounds) is replaced by three shapes: a rim geometry (Rim Shot),
+    // a back-cover mirror (Backfire), a range tax (Shotgun).
     apex: [
-      { id: 'volley', name: 'Volley', desc: '+2 projectiles per volley.', apply: (g) => { g.player.stats.projCount += 2; } },
-      { id: 'tight', name: 'Volley Focus', desc: 'Each projectile in your volley deals +5% damage per extra projectile in it.', apply: () => {} },
-      { id: 'heavy', name: 'Heavy Rounds', desc: 'Each shot deals +25% damage.', apply: (g) => { g.player.stats.damage *= 1.25; } },
+      { id: 'rimshot', name: 'Rim Shot', desc: 'Your shots bounce once off the arena rim.', apply: () => {} },
+      { id: 'backfire', name: 'Backfire', desc: 'Each shot also fires a twin at 180° behind you.', apply: () => {} },
+      { id: 'shotgun', name: 'Shotgun', desc: 'Your shots deal 3× damage but vanish at 300px.', apply: () => {} },
     ],
   },
   {
+    // b59.145 (player sign-off): the base shot BECOMES the homing missile —
+    // it homes at 600px, flies straight with no enemy in range, and strikes
+    // each creature once (the hit ledger, lifted to two by Double Tap). The
+    // stat trio (Railgun / Keelhaul / Long Blade) is gone: Lance Barrage,
+    // Deep Cut, Double Tap.
     id: 'pierce', name: 'Piercing Shot', icon: '→', max: 8, tint: '#e9fbb6', hue: 142,
-    desc: 'Shots pass through +1 creature.',
+    desc: 'Shots pass through +1 creature. Your shots home toward enemies in range. A shot strikes each creature once; with no enemy in range it flies straight.',
     up: 'Shots pass through +1 more creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
     apex: [
-      { id: 'railgun', name: 'Railgun', desc: 'Shots pass through +3 creatures.', apply: (g) => { g.player.stats.pierce += 3; } },
-      { id: 'keelhaul', name: 'Keelhaul', desc: 'A piercing shot hits each successive creature 30% harder.', apply: () => {} },
-      { id: 'longblade', name: 'Long Blade', desc: 'Shots deal +40% damage.', apply: (g) => { g.player.stats.damage *= 1.4; } },
+      { id: 'lance', name: 'Lance Barrage', desc: 'A shot that passes through 3 or more creatures explodes on exit for 2× shot damage in a 120px radius.', apply: () => {} },
+      { id: 'deepcut', name: 'Deep Cut', desc: 'Each creature a shot passes through extends its travel and homing range by 10%, up to +50%.', apply: () => {} },
+      { id: 'doubletap', name: 'Double Tap', desc: 'Your shots can strike the same creature twice.', apply: () => {} },
     ],
   },
   {
@@ -308,14 +316,18 @@ export const MUTATIONS = [
     // flees the nearest enemy, fires at the nearest enemy with your shot
     // power, and takes half of everything that could hit you. The Warden
     // never aims at him. He shatters; 80 + 2s brings him back. Only one.
+    // b59.145 (player sign-off): the stat trio (Sturdy / Big Mouth /
+    // Quick Heart) is replaced by three jobs: the decoy (Taunt Cry, the
+    // player's own example), the spotlight (Marksman), the area cleaner
+    // (Shell Fire).
     id: 'friend', name: 'Friend', icon: '☺', max: 8, tint: '#fbb6f2', hue: 300,
-    desc: 'Spend 80 drive: a friend fires beside you. He trails your rear and rides your dash. Each: +30 friend HP, +25% friend damage.',
+    desc: 'Spend 80 drive: a friend fires beside you. He is free: he stays within reach, shoots the nearest enemy and runs from danger. Each: +30 friend HP, +25% friend damage.',
     up: '+30 friend HP, +25% friend damage.',
     apply: (g) => { g.player.stats.kin += 1; },
     apex: [
-      { id: 'sturdy', name: 'Sturdy', desc: 'Your friend\'s max HP +50%.', apply: () => {} },
-      { id: 'bigmouth', name: 'Big Mouth', desc: 'Your friend\'s shots deal +50% damage.', apply: () => {} },
-      { id: 'quickheart', name: 'Quick Heart', desc: 'Your friend costs 20 less drive and returns in 1s instead of 2.', apply: () => {} },
+      { id: 'taunt', name: 'Taunt Cry', desc: 'Every 30s your friend shouts: all enemies target him for 10s. He takes half damage as usual.', apply: () => {} },
+      { id: 'marksman', name: 'Marksman', desc: 'Enemies hit by your friend take +20% damage from you for 3s.', apply: () => {} },
+      { id: 'shellfire', name: 'Shell Fire', desc: 'Your friend\'s shots burst on impact: 1× shot damage in a 60px radius.', apply: () => {} },
     ],
   },
   {
@@ -324,14 +336,18 @@ export const MUTATIONS = [
     // didn't want that"): the FE fold's shove is GONE — the bite IS the tooth
     // (one shot of damage per contact-enter, a lingering overlap doesn't
     // re-bite); Spike Ring re-homed from shove-power to bite damage.
+    // b59.145 (player sign-off): the stat trio (Spike Ring / Fanged /
+    // Gyroscope) is replaced by three ring shapes: the gravity well inside
+    // the ring (Lunar Pull), the doubled ring (Binary Moons), the wide
+    // ring (Far Orbit).
     id: 'moons', name: 'Moons', icon: '☾', max: 8, tint: '#b6d9ff', hue: 210,
-    desc: 'Each: a moon circles you and bites enemies it touches (one shot of damage).',
+    desc: 'Each: a moon circles you and hits enemies it touches (one shot of damage).',
     up: '+1 moon.',
     apply: (g) => { g.player.stats.moons += 1; },
     apex: [
-      { id: 'spike', name: 'Spike Ring', desc: 'Moon bites deal double damage.', apply: () => {} },
-      { id: 'fangs', name: 'Fanged', desc: 'Moon bites deal +50% damage.', apply: () => {} },
-      { id: 'gyro', name: 'Gyroscope', desc: 'Your moons orbit 50% faster.', apply: () => {} },
+      { id: 'lunarpull', name: 'Lunar Pull', desc: 'Your moons orbit 50% faster. Enemies inside your ring of moons are slowed 50%. The Warden is slowed in its normal movement only.', apply: () => {} },
+      { id: 'binary', name: 'Binary Moons', desc: 'Each moon splits into two moons at half size.', apply: () => {} },
+      { id: 'far', name: 'Far Orbit', desc: 'Your moons orbit at double distance (600).', apply: () => {} },
     ],
   },
   {

@@ -2923,7 +2923,353 @@ function checkState(g) {
     g.update(1 / 60);
     assert(w.hp < 1e9 && w.x < wx + 10, 'O: Moons — the Warden takes the bite but keeps his ground (no shove)');
   }
-  console.log('O companions | friend (b59.144 free roam: leash/flee/shoot, dash-carried, snap-back; 0.5×, shatter+re-summon, own shots) + moons (4×, orbit 200, edge-bite ring, the shove, the Warden chips) — all asserted');
+  console.log('O companions | friend (b59.144 free roam: leash/flee/shoot, dash-carried, snap-back; 0.5×, shatter+re-summon, own shots) + moons (4×, orbit 300, edge-bite ring, the shove is GONE, the Warden chips) — all asserted');
+}
+
+// --- O2: b59.145 — the apex rework (player sign-off): Friend (Taunt Cry /
+//     Marksman / Shell Fire), Moons (Lunar Pull / Binary / Far Orbit),
+//     Split Shot (Rim Shot / Backfire / Shotgun), Piercing (the homing
+//     base + Lance Barrage / Deep Cut / Double Tap) ------------------------
+{
+  // --- Friend/Taunt Cry: the shout turns the room on him ----------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const fr = MUTATIONS.find((c) => c.id === 'friend');
+    p.stats.glowMult = 0;
+    fr.apply(g);
+    g.apexChosen.friend = 'taunt';
+    g.glow = 100;
+    p.facing = 0;
+    g.update(1 / 60);
+    const k = p.kin;
+    assert(k && k.alive, 'O2: Taunt Cry — the friend is summoned');
+    k.tauntCd = 0.01; // force the shout on the next frame
+    g.update(1 / 60);
+    assert(k.tauntT === 10 && k.tauntCd === 30, 'O2: Taunt Cry — the shout runs 10s, the clock resets to 30s');
+    // The swarm faces HIM: a mote beside the friend walks toward the friend.
+    const mote = makeEnemy('mote', k.x + 250, k.y, 1);
+    mote.hp = 1e9; mote.maxHp = 1e9;
+    g.enemies.push(mote);
+    // The friend free-roams — pin his spot so the measurement is the mote's
+    // walk, not his wander (the harness re-pin pattern).
+    const kx0 = k.x, ky0 = k.y;
+    const md0 = Math.hypot(mote.x - k.x, mote.y - k.y);
+    for (let i = 0; i < 10; i++) { g.update(1 / 60); k.x = kx0; k.y = ky0; }
+    const md1 = Math.hypot(mote.x - kx0, mote.y - ky0);
+    assert(md1 < md0 - 5, `O2: Taunt Cry — mid-shout the swarm faces the friend (${md0.toFixed(1)}→${md1.toFixed(1)}px)`);
+    // The Warden's walk turns with the room too (base chase only). The friend
+    // stays pinned so the measurement is the Warden's walk, not his wander.
+    const w = makeEnemy('warden', p.x + 400, p.y + 400, 1);
+    w.hp = 1e9; w.maxHp = 1e9; w.state = 'chase'; w.stateT = 5;
+    g.enemies.push(w);
+    const wd0 = Math.hypot(w.x - kx0, w.y - ky0);
+    for (let i = 0; i < 6; i++) { g.update(1 / 60); k.x = kx0; k.y = ky0; }
+    const wd1 = Math.hypot(w.x - kx0, w.y - ky0);
+    assert(wd1 < wd0 - 3, `O2: Taunt Cry — the Warden's walk follows the shout (${wd0.toFixed(1)}→${wd1.toFixed(1)}px)`);
+    // A shattered friend ends the shout: out of the spawn i-frames, then
+    // the shatter, and a fresh mote walks back toward YOU.
+    for (let i = 0; i < 70; i++) g.update(1 / 60);
+    g.damageKin(1e6, null);
+    assert(!p.kin.alive, 'O2: Taunt Cry — the friend shatters');
+    const m2 = makeEnemy('mote', p.x + 200, p.y, 1);
+    m2.hp = 1e9; m2.maxHp = 1e9;
+    g.enemies.push(m2);
+    const pd0 = Math.hypot(m2.x - p.x, m2.y - p.y);
+    for (let i = 0; i < 10; i++) g.update(1 / 60);
+    const pd1 = Math.hypot(m2.x - p.x, m2.y - p.y);
+    assert(pd1 < pd0 - 2, 'O2: Taunt Cry — the friend is dead and the room turns back on you');
+  }
+  // --- Friend/Marksman: the spotlight ------------------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const fr = MUTATIONS.find((c) => c.id === 'friend');
+    p.stats.glowMult = 0;
+    fr.apply(g);
+    g.apexChosen.friend = 'marksman';
+    g.glow = 100;
+    p.facing = 0;
+    g.update(1 / 60);
+    const k = p.kin;
+    const foe = makeEnemy('mote', k.x + 150, k.y, 1);
+    foe.hp = 1e9; foe.maxHp = 1e9;
+    g.enemies.push(foe);
+    let marked = false;
+    for (let i = 0; i < 120 && !marked; i++) { g.update(1 / 60); marked = (foe.mmT || 0) > 0; }
+    assert(marked, 'O2: Marksman — a friend hit brands the target');
+    const h0 = foe.hp;
+    g.damageEnemy(foe, 10, false);
+    assert(Math.abs((h0 - foe.hp) - 12) < 1e-9, `O2: Marksman — the mark is +20% from you (got ${(h0 - foe.hp).toFixed(2)})`);
+  }
+  // --- Friend/Shell Fire: the burst on impact -----------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const fr = MUTATIONS.find((c) => c.id === 'friend');
+    p.stats.glowMult = 0;
+    fr.apply(g);
+    g.apexChosen.friend = 'shellfire';
+    g.glow = 100;
+    p.facing = 0;
+    g.update(1 / 60);
+    const k = p.kin;
+    const foe = makeEnemy('mote', k.x + 150, k.y + 100, 1);
+    const ally2 = makeEnemy('mote', k.x + 160, k.y + 140, 1); // 40px off the line, inside the 60px burst
+    foe.hp = 1e9; foe.maxHp = 1e9; ally2.hp = 1e9; ally2.maxHp = 1e9;
+    g.enemies.push(foe); g.enemies.push(ally2);
+    let burst = false;
+    for (let i = 0; i < 180 && !burst; i++) { g.update(1 / 60); burst = ally2.hp < 1e9; }
+    assert(burst, 'O2: Shell Fire — the friend\'s shot bursts on impact (the off-line neighbor is hit too)');
+  }
+  // --- Moons/Lunar Pull: the well inside the ring --------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const mo = MUTATIONS.find((c) => c.id === 'moons');
+    mo.apply(g);
+    g.apexChosen.moons = 'lunarpull';
+    g.update(1 / 60);
+    assert(Math.abs(p.moonPhase - CFG.moons.speed * 1.5 / 60) < 1e-9, 'O2: Lunar Pull — the orbit runs 50% faster');
+    // A mote inside the ring crawls at half pace; one outside walks full.
+    const in1 = makeEnemy('mote', p.x + 150, p.y, 1);
+    const out1 = makeEnemy('mote', p.x + 450, p.y, 1);
+    in1.hp = 1e9; in1.maxHp = 1e9; out1.hp = 1e9; out1.maxHp = 1e9;
+    g.enemies.push(in1); g.enemies.push(out1);
+    const ix0 = in1.x, ox0 = out1.x;
+    g.update(1 / 60);
+    const din = ix0 - in1.x, dout = ox0 - out1.x;
+    assert(din > 0 && dout > 1.9 * din, `O2: Lunar Pull — inside the ring is 50% slow (in ${din.toFixed(3)} vs out ${dout.toFixed(3)}px)`);
+    // The Warden: the WALK slows, the CHARGE does not.
+    const w = makeEnemy('warden', p.x + 150, p.y, 1);
+    w.hp = 1e9; w.maxHp = 1e9; w.state = 'chase'; w.stateT = 5;
+    g.enemies.push(w);
+    const wx0 = w.x;
+    g.update(1 / 60);
+    const dwalk = wx0 - w.x;
+    w.state = 'charge'; w.charge = Math.PI; w.stateT = 0.5; // dash toward the player (−x)
+    const wx1 = w.x;
+    g.update(1 / 60);
+    const dcharge = wx1 - w.x;
+    assert(dwalk > 0 && dcharge > 3 * dwalk, `O2: Lunar Pull — the Warden's charge keeps its pace (walk ${dwalk.toFixed(2)} vs charge ${dcharge.toFixed(2)}px)`);
+  }
+  // --- Moons/Binary + Far: the ring geometry (sim = draw) ------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const mo = MUTATIONS.find((c) => c.id === 'moons');
+    mo.apply(g); mo.apply(g);
+    g.apexChosen.moons = 'binary';
+    g.update(1 / 60);
+    assert(p.moonGeom && p.moonGeom.count === 4 && p.moonGeom.size === 12 && p.moonGeom.orbit === 300,
+      'O2: Binary Moons — two half-moons per moon (lv2 → 4 at half size)');
+    g.apexChosen.moons = 'far';
+    g.update(1 / 60);
+    assert(p.moonGeom.orbit === 600, 'O2: Far Orbit — the ring runs at double distance (600)');
+  }
+  // --- Split/Rim Shot: the wall that returns -------------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.apexChosen.split = 'rimshot';
+    g.arena = { x: p.x, y: p.y, r: 150, t: 0 }; // a small room: the far rim is reachable
+    const pr = makeProjectile(p.x, p.y, 0, p.stats, false);
+    g.splitApex(pr);
+    g.projectiles.push(pr);
+    for (let i = 0; i < 84; i++) g.update(1 / 60);
+    assert(pr.bounced, 'O2: Rim Shot — a shot that reaches the arena rim reflects');
+    // (life-expired shots are culled from the array without setting .dead —
+    // the position is the pin: a second bounce would turn it back inside.)
+    assert(pr.x < p.x - 300, `O2: Rim Shot — it bounces ONCE (it crossed the far rim with no second bounce — x ${pr.x.toFixed(1)})`);
+  }
+  // --- Split/Backfire: the twin at 180° ------------------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.apexChosen.split = 'backfire';
+    const foe = makeEnemy('mote', p.x + 300, p.y, 1);
+    foe.hp = 1e9; foe.maxHp = 1e9;
+    g.enemies.push(foe);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    assert(g.projectiles.length === 2, `O2: Backfire — the shot fires a twin (got ${g.projectiles.length} bolts)`);
+    const vx = g.projectiles.map((q) => q.vx);
+    assert(vx.some((v) => v > 0) && vx.some((v) => v < 0), 'O2: Backfire — one bolt flies at the target, the twin flies behind you');
+  }
+  // --- Split/Shotgun: the 3× / 300px tax -----------------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.apexChosen.split = 'shotgun';
+    const foe = makeEnemy('mote', p.x + 400, p.y, 1); // beyond 300: it must survive
+    foe.speed = 0; foe.hp = 1e9; foe.maxHp = 1e9;
+    g.enemies.push(foe);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const pr = g.projectiles[0];
+    assert(Math.abs(pr.dmg - p.stats.damage * 3) < 1e-9, `O2: Shotgun — 3× the shot damage (got ×${(pr.dmg / p.stats.damage).toFixed(2)})`);
+    assert(pr.rangeCap === 300, 'O2: Shotgun — the round carries the 300px cap');
+    for (let i = 0; i < 180; i++) g.update(1 / 60);
+    assert(foe.hp === 1e9, 'O2: Shotgun — the round vanishes at 300px (the 400px foe is unscathed)');
+  }
+  // --- Piercing base: the homing missile + the once-per-creature ledger -----
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.glow = 0; // the start-of-run OVERDRIVE would tax the exact-damage math
+    const pc = MUTATIONS.find((c) => c.id === 'pierce');
+    pc.apply(g); // pierce 1
+    g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
+    // A and B sit on the shot line: the missile hits A, re-acquires B, spends.
+    const A = makeEnemy('mote', p.x + 200, p.y, 1);
+    const B = makeEnemy('mote', p.x + 300, p.y, 1);
+    A.speed = 0; B.speed = 0;
+    A.hp = 1e9; A.maxHp = 1e9; B.hp = 1e9; B.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A, B);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const pr = g.projectiles[0];
+    assert(pr.homing && pr.pierceHoming && pr.hitN instanceof Map, 'O2: Piercing — the shot is the homing missile (its own strike ledger)');
+    p.stats.fireRate = 0; // one salvo is the whole test
+    for (let i = 0; i < 120; i++) { g.enemies.length = 0; g.enemies.push(A, B); g.update(1 / 60); }
+    assert(!g.projectiles.includes(pr), 'O2: Piercing — the shot runs out (pierce spent)');
+    assert(Math.abs(A.hp - (1e9 - pr.dmg)) < 1e-9, `O2: Piercing — the shot strikes A exactly ONCE (${(1e9 - A.hp).toFixed(2)} off)`);
+    assert(Math.abs(B.hp - (1e9 - pr.dmg)) < 1e-9, `O2: Piercing — then it re-acquires the next UNHIT creature (B) and strikes it once`);
+    // The ledger holds even against a crafted shot aimed back at a struck body.
+    const A2 = makeEnemy('mote', p.x + 20, p.y, 1);
+    A2.speed = 0; A2.hp = 1e9; A2.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A2);
+    const c2 = makeProjectile(p.x - 30, p.y, 0, p.stats, false);
+    c2.homing = true; c2.pierceHoming = true; c2.hitN = new Map([[A2, 1]]);
+    g.projectiles.push(c2);
+    for (let i = 0; i < 30; i++) { g.enemies.length = 0; g.enemies.push(A2); g.update(1 / 60); }
+    assert(A2.hp === 1e9, 'O2: Piercing — a shot never re-strikes a creature it has already struck');
+  }
+  // --- Piercing/Lance Barrage: three in a line detonates --------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.glow = 0; // the start-of-run OVERDRIVE would tax the exact-damage math
+    const pc = MUTATIONS.find((c) => c.id === 'pierce');
+    pc.apply(g); pc.apply(g); pc.apply(g); // pierce 3
+    g.apexChosen.pierce = 'lance';
+    g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
+    // The line is spaced 170px apart — the detonation fires where the shot
+    // strikes C (~17px short of C's centre, toward B) and reaches 120+radius,
+    // so only the off-line target D is caught; A, B, C pay their one shot each.
+    const A = makeEnemy('mote', p.x + 150, p.y, 1);
+    const B = makeEnemy('mote', p.x + 320, p.y, 1);
+    const C = makeEnemy('mote', p.x + 490, p.y, 1);
+    const D = makeEnemy('mote', p.x + 500, p.y + 80, 1); // the splash target, off the line
+    for (const m of [A, B, C, D]) { m.speed = 0; m.hp = 1e9; m.maxHp = 1e9; }
+    g.enemies.length = 0; g.enemies.push(A, B, C, D);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const pr = g.projectiles[0];
+    p.stats.fireRate = 0;
+    for (let i = 0; i < 120; i++) { g.enemies.length = 0; g.enemies.push(A, B, C, D); g.update(1 / 60); }
+    assert(pr.dead, 'O2: Lance Barrage — the line detonates on the third creature (the shot is spent)');
+    for (const [m, n] of [[A, 'A'], [B, 'B'], [C, 'C']])
+      assert(Math.abs(m.hp - (1e9 - pr.dmg)) < 1e-9, `O2: Lance Barrage — the line ran through ${n} for one shot each`);
+    assert(Math.abs(D.hp - (1e9 - 2 * pr.dmg)) < 1e-9, `O2: Lance Barrage — the detonation strikes the off-line target for 2× the shot`);
+  }
+  // --- Piercing/Deep Cut: the line extends itself ---------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.glow = 0; // the start-of-run OVERDRIVE would tax the exact-damage math
+    const pc = MUTATIONS.find((c) => c.id === 'pierce');
+    pc.apply(g); // pierce 1
+    g.apexChosen.pierce = 'deepcut';
+    g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
+    const A = makeEnemy('mote', p.x + 200, p.y, 1);
+    A.speed = 0; A.hp = 1e9; A.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const pr = g.projectiles[0];
+    p.stats.fireRate = 0;
+    let maxTravel = 0;
+    for (let i = 0; i < 100; i++) {
+      g.enemies.length = 0; g.enemies.push(A); g.update(1 / 60);
+      if (!pr.dead) maxTravel = Math.max(maxTravel, pr.travel);
+    }
+    assert(pr.extN === 1, 'O2: Deep Cut — a passed creature extends the line (extN = 1)');
+    assert(maxTravel > CFG.weapon.projLife * CFG.weapon.projSpeed, `O2: Deep Cut — the shot flies past its base range (${maxTravel.toFixed(0)} vs ${CFG.weapon.projLife * CFG.weapon.projSpeed}px)`);
+    // Homing reach: with extN 1 the 660px reach sees what 600px cannot.
+    // A is out of the steering picture; only B (658px) is left to acquire.
+    const B = makeEnemy('mote', p.x + 100, p.y + 650, 1); // 658px out
+    B.speed = 0; B.hp = 1e9; B.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(B);
+    const wide = makeProjectile(p.x, p.y, 0, p.stats, false);
+    wide.homing = true; wide.pierceHoming = true; wide.extN = 1; wide.hitN = new Map();
+    const tight = makeProjectile(p.x, p.y, 0, p.stats, false);
+    tight.homing = true; tight.pierceHoming = true; tight.extN = 0; tight.hitN = new Map();
+    g.projectiles.push(wide); g.projectiles.push(tight);
+    for (let i = 0; i < 30; i++) { g.enemies.length = 0; g.enemies.push(B); g.update(1 / 60); }
+    assert(wide.angle > 0.8, `O2: Deep Cut — the extended reach (660px) turns the shot onto a 658px target (angle ${wide.angle.toFixed(2)})`);
+    assert(tight.angle < 0.05, 'O2: Deep Cut — without the extension the same target is out of reach (straight flight)');
+  }
+  // --- Piercing/Double Tap: the ledger runs to two ---------------------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.glow = 0; // the start-of-run OVERDRIVE would tax the exact-damage math
+    const pc = MUTATIONS.find((c) => c.id === 'pierce');
+    pc.apply(g); // pierce 1
+    g.apexChosen.pierce = 'doubletap';
+    g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
+    // Collision: a second strike on the same body.
+    const A = makeEnemy('mote', p.x + 20, p.y, 1);
+    A.speed = 0; A.hp = 1e9; A.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A);
+    const c1 = makeProjectile(p.x - 30, p.y, 0, p.stats, false);
+    c1.homing = true; c1.pierceHoming = true; c1.hitN = new Map([[A, 1]]);
+    g.projectiles.push(c1);
+    for (let i = 0; i < 12; i++) { g.enemies.length = 0; g.enemies.push(A); g.update(1 / 60); }
+    assert(Math.abs(A.hp - (1e9 - c1.dmg)) < 1e-9 && c1.hitN.get(A) === 2, 'O2: Double Tap — the missile takes a SECOND strike on the same body');
+    p.stats.fireRate = 0; // the steering phase runs on crafted shots only
+    // Steering: a struck-once body is re-acquired (a cap-1 ledger skips it).
+    // A2 is the ONLY target, and it sits BEHIND the shot — the missile has
+    // to turn around to find it. A cap-1 shot has no target and flies straight.
+    g.projectiles.length = 0;
+    const A2 = makeEnemy('mote', p.x - 50, p.y, 1);
+    A2.speed = 0; A2.hp = 1e9; A2.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A2);
+    const re = makeProjectile(p.x, p.y, 0, p.stats, false);
+    re.homing = true; re.pierceHoming = true; re.hitN = new Map([[A2, 1]]);
+    g.projectiles.push(re);
+    for (let i = 0; i < 40; i++) { g.enemies.length = 0; g.enemies.push(A2); g.update(1 / 60); }
+    assert(re.angle > 1.0, `O2: Double Tap — the shot turns back onto the struck-once body (angle ${re.angle.toFixed(2)})`);
+    // The control under the base ledger (cap 1) skips the struck body: no
+    // target left to chase, so it flies straight.
+    g.apexChosen.pierce = null;
+    const ctl = makeProjectile(p.x, p.y, 0, p.stats, false);
+    ctl.homing = true; ctl.pierceHoming = true; ctl.hitN = new Map([[A2, 1]]);
+    g.projectiles.push(ctl);
+    for (let i = 0; i < 40; i++) { g.enemies.length = 0; g.enemies.push(A2); g.update(1 / 60); }
+    assert(ctl.angle < 0.05, 'O2: Double Tap — without the apex the struck body stays skipped (straight flight)');
+  }
+  console.log('O2 apex rework | friend (Taunt Cry retargets swarm+Warden, shatter ends it, Marksman +20% mark, Shell Fire burst) + moons (Lunar Pull 50% field/walk-only boss slow, Binary 4×12, Far 600) + split (Rim Shot one bounce, Backfire 180° twin, Shotgun 3×/300px) + pierce (homing base, once-ledger, Lance 3-line detonation, Deep Cut self-extension, Double Tap 2-strike) — all asserted');
 }
 
 // --- S: theme acts (R59.20) — the EIGHT surviving named verbs ---------

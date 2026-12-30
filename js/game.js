@@ -1391,16 +1391,40 @@ export class Game {
   // b59.134 companions: the Friend (a rear-arc trailer that rides your dash)
   // and the Moons (a solid ring that bites the swarm).
   // -------------------------------------------------------------------------
+  // b59.145: the friend's three apexes (Taunt Cry, Marksman, Shell Fire)
+  // change WHAT HIS SHOTS DO and WHO THE ROOM FACES — none touches the
+  // dials, so the dials are the plain table again.
   kinMaxHp() {
     const K = CFG.kin, s = this.player.stats;
-    return (K.hpBase + (s.kin - 1) * K.hpStep) * (this.apex('friend') === 'sturdy' ? 1.5 : 1);
+    return K.hpBase + (s.kin - 1) * K.hpStep;
   }
   kinDmgMul() {
     const K = CFG.kin, s = this.player.stats;
-    return (K.dmgBase + (s.kin - 1) * K.dmgStep) * (this.apex('friend') === 'bigmouth' ? 1.5 : 1);
+    return K.dmgBase + (s.kin - 1) * K.dmgStep;
   }
   kinCost() {
-    return CFG.kin.cost - (this.apex('friend') === 'quickheart' ? 20 : 0);
+    return CFG.kin.cost;
+  }
+  // b59.145 Split Shot: the apexes arm the ROUND, not the stats — Rim Shot
+  // bounces once off the arena rim, Shotgun triples the damage and caps the
+  // range at 300px. (Backfire fires its twin at the shot line itself, where
+  // the shot's own angle lives.)
+  splitApex(pr) {
+    if (this.apex('split') === 'rimshot') pr.arenaBounce = true;
+    if (this.apex('split') === 'shotgun') { pr.dmg *= 3; pr.rangeCap = 300; }
+  }
+  // b59.145: the per-round arming for the player's own gun — the Split
+  // apexes, and the Piercing base: the shot IS the homing missile (it
+  // homes at 600px, flies straight with no enemy in range, and strikes
+  // each creature once — Double Tap lifts the ledger to two).
+  armPlayerShot(pr, s, dmgBoost) {
+    pr.dmg = s.damage * dmgBoost;
+    this.splitApex(pr);
+    if (s.pierce > 0) {
+      pr.homing = true;
+      pr.pierceHoming = true;
+      pr.hitN = new Map();
+    }
   }
   trySummonKin() {
     const p = this.player;
@@ -1435,27 +1459,39 @@ export class Game {
   }
   updateCompanions(dt) {
     const p = this.player;
-    // --- Moons: the biting ring (b59.134; b59.144: the FE fold's shove is
-    // GONE — player: "the moon has a push? I didn't want that") -----------
+    // --- Moons: the ring (b59.134; b59.144: the shove is GONE) -----------
+    // b59.145: the apexes reshape the RING, not the numbers — Lunar Pull
+    // (50% faster orbit; the inside of the ring is a 50% slow field, in
+    // entities.js), Binary Moons (two half-moons per moon), Far Orbit
+    // (double distance). The effective geometry is published on p.moonGeom
+    // so the renderer draws exactly what the sim hits (1:1 by construction).
     const n = p.stats.moons;
+    const mAp = this.apex('moons');
+    if (n) {
+      p.moonGeom = {
+        count: n * (mAp === 'binary' ? 2 : 1),
+        size: CFG.moons.size * (mAp === 'binary' ? 0.5 : 1),
+        orbit: CFG.moons.radius * (mAp === 'far' ? 2 : 1),
+      };
+    }
     if (n && p.absentT <= 0) {
       const M = CFG.moons;
-      p.moonPhase += M.speed * (this.apex('moons') === 'gyro' ? 1.5 : 1) * dt;
-      const biteMul = this.apex('moons') === 'spike' ? 2 : this.apex('moons') === 'fangs' ? 1.5 : 1;
-      for (let i = 0; i < n; i++) {
-        const a = p.moonPhase + (i / n) * TAU;
-        const mx = p.x + Math.cos(a) * M.radius, my = p.y + Math.sin(a) * M.radius;
+      const mg = p.moonGeom;
+      p.moonPhase += M.speed * (mAp === 'lunarpull' ? 1.5 : 1) * dt;
+      for (let i = 0; i < mg.count; i++) {
+        const a = p.moonPhase + (i / mg.count) * TAU;
+        const mx = p.x + Math.cos(a) * mg.orbit, my = p.y + Math.sin(a) * mg.orbit;
         for (const e of this.enemies) {
           if (e.dead) continue;
           if (e.kind === 'warden' && e.state === 'cloak') continue; // the ghost is a ghost
-          const rr = M.size + e.radius;
+          const rr = mg.size + e.radius;
           const dx = e.x - mx, dy = e.y - my;
           const inR = dx * dx + dy * dy <= rr * rr;
           const touch = e.moonTouch || (e.moonTouch = new Set());
           if (inR) {
             if (!touch.has(i)) {
               touch.add(i); // edge-triggered: re-arms only after the overlap breaks
-              this.damageEnemy(e, p.stats.damage * biteMul); // b59.144: bite only — no shove
+              this.damageEnemy(e, p.stats.damage); // one shot of damage, no shove
             }
           } else touch.delete(i);
         }
@@ -1478,6 +1514,21 @@ export class Game {
     if (p.absentT > 0) return; // Remembered: no worm, no friend — he holds his ground
     k.invuln = Math.max(0, k.invuln - dt);
     k.hurtT = Math.max(0, k.hurtT - dt);
+    // b59.145 Friend/Taunt Cry: every 30s the friend SHOUTS — every creature
+    // in the room turns on him for 10s (entities.js tauntTarget reads
+    // k.tauntT — the master clock; the swarm, the Warden's walk and the
+    // Warden's aim-lock verbs all re-aim on him). His 0.5× dial is the whole
+    // cost: a shattered friend ends the shout.
+    if (this.apex('friend') === 'taunt') {
+      k.tauntT = Math.max(0, (k.tauntT || 0) - dt);
+      k.tauntCd = (k.tauntCd === undefined ? 30 : k.tauntCd - dt);
+      if (k.tauntCd <= 0) {
+        k.tauntCd = 30;
+        k.tauntT = 10;
+        burst(this, k.x, k.y, '#fbb6f2', 16, 220, 0.6); // the shout: a ring of him, gone
+        this.audio.play('taunt'); // embellishment — the ring + the heads turning are the cue
+      }
+    }
     const K = CFG.kin;
     // b59.144 (player: "he should NOT be just stuck to the player"): the
     // friend is FREE — no fixed rear-arc spot. He roams on his own, bound by
@@ -1527,6 +1578,8 @@ export class Game {
         const pr = makeProjectile(k.x, k.y, a, p.stats, false);
         pr.dmg = p.stats.damage * this.kinDmgMul();
         pr.homing = false; pr.seeker = false; pr.boomerang = 0; // the friend flies straight
+        pr.fromFriend = true; // b59.145: the Marksman mark + the Shell Fire burst read this
+        this.splitApex(pr);   // b59.145: his shots are your shots (Rim Shot, Shotgun)
         this.projectiles.push(pr);
         if (this.projectiles.length > 400) this.projectiles.splice(0, this.projectiles.length - 400);
       }
@@ -1570,12 +1623,8 @@ export class Game {
     const base = angleTo(fx, fy, target.x, target.y);
     // Beacon power. The OVERDRIVE +20% is applied centrally in damageEnemy, so
     // fire, dash, nova, flare and thorns all wear it (R48: one source of truth).
-    // QA b59.31: `let` — the Volley Focus apex multiplies it (const crashed).
-    let dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
+    const dmgBoost = 1 + this.streakMult * CFG.combo.maxDamageBonus;
     const n = s.projCount;
-    // b59.31 Split/Volley Focus apex: the volley's size IS its power — each
-    // projectile carries +5% per extra projectile in the same volley.
-    if (this.apex('split') === 'tight') dmgBoost *= 1 + 0.05 * (n - 1);
     // b59.44 Overload: the 9th shot is a BEAM — when you can pay for it.
     // The counter is game-level: the Simulacrum's second gun feeds the same
     // pool (one worm, one pulse). If the meter can't pay, the shot goes
@@ -1621,13 +1670,19 @@ export class Game {
     const from = this.projectiles.length;
     for (let i = 0; i < n; i++) {
       if (beamShot) { this.fireBeam(fx, fy, base, s.damage * dmgBoost); beamShot = false; firedBeam = true; continue; }
-      // b59.31 Split/Tight Apex: the fan closes to 40% width.
       const off = (i - (n - 1) / 2) * CFG.weapon.spread;
       // b59.31 Executioner/Overclock apex: +15% crit chance while OVERDRIVE.
       const crit = chance(s.crit + (this.overdrive && this.apexChosen.executioner === 'overclock' ? 0.15 : 0));
       const pr = makeProjectile(fx, fy, base + off, s, crit);
-      pr.dmg = s.damage * dmgBoost;
+      this.armPlayerShot(pr, s, dmgBoost); // b59.145: Split apexes + the Piercing homing
       this.projectiles.push(pr);
+      // b59.145 Split/Backfire: every shot also flies a twin at 180° behind
+      // you — the fan now covers your back (a full copy of the shot).
+      if (this.apex('split') === 'backfire') {
+        const bt = makeProjectile(fx, fy, base + off + Math.PI, s, false);
+        this.armPlayerShot(bt, s, dmgBoost);
+        this.projectiles.push(bt);
+      }
     }
     for (let i = 0; i < s.seeker; i++) {
       const pr = makeProjectile(fx, fy, base + rand(-0.5, 0.5), s, false);
@@ -1718,7 +1773,13 @@ export class Game {
       }
     }
     for (const e of this.enemies) {
-      if (e.dead || p.hit.has(e)) continue;
+      if (e.dead) continue;
+      // R59.1: the hit ledger — a shot can't strike the same enemy twice.
+      // b59.145 Piercing/Double Tap: on the homing shot the ledger runs to
+      // TWO strikes on the same body (the missile finishes the job).
+      const strikes = p.pierceHoming ? (p.hitN.get(e) || 0) : (p.hit.has(e) ? 1 : 0);
+      const cap = (p.pierceHoming && this.apex('pierce') === 'doubletap') ? 2 : 1;
+      if (strikes >= cap) continue;
       if (e.kind === 'warden' && e.state === 'cloak') continue; // the cloaked Deep One is untargetable — a shot passes through
       const rr = p.radius + e.radius;
       const dx = e.x - p.x, dy = e.y - p.y;
@@ -1740,10 +1801,20 @@ export class Game {
             || (pl.echo && pl.echo.alive && dist2(pl.echo.x, pl.echo.y, e.x, e.y) <= (pr + e.radius) ** 2);
           if (inR) this.gainGlow(1);
         }
-        // b59.31 Pierce/Keelhaul apex: a piercing shot hits each successive
-        // creature 30% harder than the last.
-        if (this.apex('pierce') === 'keelhaul') hit *= 1 + 0.3 * p.hit.size;
         this.damageEnemy(e, hit, true, p.crit);
+        // b59.145 Friend/Marksman: the friend's shot brands the target —
+        // +20% from you for 3s (the mark is read centrally in damageEnemy).
+        if (p.fromFriend && this.apex('friend') === 'marksman') e.mmT = 3;
+        // b59.145 Friend/Shell Fire: the friend's shot is a SHELL — it
+        // bursts on impact (1× its damage in a 60px radius) and is spent.
+        if (p.fromFriend && this.apex('friend') === 'shellfire') {
+          for (const o of this.enemies) {
+            if (o.dead || o === e) continue;
+            if (dist2(p.x, p.y, o.x, o.y) <= (60 + o.radius) ** 2) this.damageEnemy(o, p.dmg, false);
+          }
+          p.dead = true;
+          break;
+        }
         // b59.31 Critical Flash/Lucky Shot apex: a landed crit readies your dash.
         if (p.crit && this.apex('crit') === 'luckyshot') pl.dashCd = 0;
         // b59.31 Heavy Shot/Quake apex: big shots shove the creature back.
@@ -1791,6 +1862,27 @@ export class Game {
         // b59.31 Executioner/Stun apex: a crit pins the target for a beat.
         if (p.crit && this.apexChosen.executioner === 'stun' && !e.boss) e.stunT = 0.3;
         p.hit.add(e);
+        if (p.pierceHoming) {
+          // b59.145 Piercing/Deep Cut: the line deepens — each creature the
+          // shot passes through extends its travel (and its homing reach).
+          if (this.apex('pierce') === 'deepcut') {
+            p.extN = Math.min(5, (p.extN || 0) + 1);
+            p.life += CFG.weapon.projLife * 0.1;
+          }
+          p.hitN.set(e, (p.hitN.get(e) || 0) + 1);
+          // b59.145 Piercing/Lance Barrage: three creatures in a line — the
+          // line detonates where it completes (2× the shot, 120px radius).
+          if (this.apex('pierce') === 'lance' && p.hitN.size >= 3 && !p.lanceFired) {
+            p.lanceFired = true;
+            // 2× the shot damage (the card's promise) in a 120px radius.
+            for (const o of this.enemies) {
+              if (o.dead || o === e) continue;
+              if (dist2(p.x, p.y, o.x, o.y) <= (120 + o.radius) ** 2) this.damageEnemy(o, p.dmg * 2, false);
+            }
+            p.dead = true;
+            break;
+          }
+        }
         // Chain Arc (b57): the hit arcs onward to the nearest untouched
         // creature. (Hops = card level: L1 arcs once, L2 arcs twice.)
         // b59.31: max 10 — the arc hops a second time at L4 and a third at L7.
@@ -2184,6 +2276,10 @@ export class Game {
     // b59.31 Seismic/Tremor apex: marked creatures take +10% PER STACK
     // (max 3 wave hits) from you.
     if ((e.markT || 0) > 0 && this.apex('seismic') === 'tremor') dmg *= 1 + 0.1 * (e.tremorN || 1);
+    // b59.145 Friend/Marksman: the friend's spotlight — +20% from you for
+    // 3s on anything his shot has touched (the mark is set in
+    // projectileCollide, the clock in entities.updateEnemy).
+    if ((e.mmT || 0) > 0 && this.apex('friend') === 'marksman') dmg *= 1.2;
     // b59.31 deep cards that ride every hit:
     // War Drum — while a Warden lives, the drums play (flag set per frame).
     if (this.warDrum) dmg *= 1.5;
