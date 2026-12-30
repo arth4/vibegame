@@ -451,7 +451,7 @@ export const CFG = {
       // white-hot charging body + striped FORM do the rest).
       candy: {
         bg0: '#300b25', bg1: '#7a2a53', hue: 335, vign: '#160511',
-        tune: { spawn: 1.25, scale: 1.0, verbs: { radial: 1.6 }, acts: { 1: { verb: 'pinball' } } },   // b59.38 (player): the accent (the pinwheel ring) is REPLACED by the world's signature — THE GUMDROP PINBALL   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
+        tune: { spawn: 1.25, scale: 1.0, rScale: 1.3, verbs: { radial: 1.6 }, acts: { 1: { verb: 'pinball' } } },   // b59.140 (player: "match hitbox to draw (1:1)" — the candy copy report): rScale — the peppermint's DRAWN disc (1.3×) IS the hitbox; the multiplier moved from render.js into the sim (radius only, HP/speed untouched). The disc visually covered the Simulacrum's echo while the 40px hitbox never reached it — no contact, no Ward pop, "the shield was up the whole time"   // b59.38 (player): the accent (the pinwheel ring) is REPLACED by the world's signature — THE GUMDROP PINBALL   // R56: bouncy; R58.8: the peppermint SPINS (radial pinwheel); R59.21 (N.2 perceived floor): 0.80 → 1.0 — chunkier candy (the R56 "fewer, chunkier" direction), the arrow clears the gummy floor
         ground: [
           // R46 re-shoot: the per-cell FLIP on a tile whose cells are
           // dome-dominated left a lockable tone step at the cell boundary
@@ -629,7 +629,7 @@ export const CFG = {
         // itself disappeared. Now dark slate (abyss-adjacent, the dark end
         // of the band) with the chalk layer pushed to real contrast.
         bg0: '#060d0a', bg1: '#14261e', hue: 155, vign: '#020503',
-        tune: { spawn: 1.05, scale: 1.0, verbs: { charge: 1.4 }, acts: { 2: { verb: 'chalk' } } },   // b59.38 (player): the accent (the double lunge) is REPLACED by the world's signature — THE CHALK CIRCLE, at phase 2 (a precise kill-zone is an escalation)   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
+        tune: { spawn: 1.05, scale: 1.0, rScale: 2.0, verbs: { charge: 1.4 }, acts: { 2: { verb: 'chalk' } } },   // b59.140 (1:1): the oroboros's draw-only ×2 (b59.117, player: "maybe blackboard warden twice as big") moves into the sim — the chalk loops' reach IS the hitbox   // b59.38 (player): the accent (the double lunge) is REPLACED by the world's signature — THE CHALK CIRCLE, at phase 2 (a precise kill-zone is an escalation)   // R56: quick scrawl; R58.8: the chalk STRIKES (precise lunges); R59.21 (N.2 perceived floor): 0.90 → 1.0 — the chalk glyphs clear half the sigma's body
         ground: [
           // b44 re-shoot fold: the board is ONE 2880px tile — bigger than
           // the phone viewport in BOTH directions (1440 was still 2.2
@@ -664,7 +664,7 @@ export const CFG = {
         // base sand was one notch too dark for the "brightest ground in the
         // campaign" promise; true sun-bleached now (the dune arcs carry it).
         bg0: '#5f3d1c', bg1: '#b08a48', hue: 38, vign: '#1a0e04',
-        tune: { spawn: 0.60, scale: 0.95, acts: { 1: { verb: 'whip' } } },   // b59.38 (player): the accent (the fast sting) is REPLACED by the world's signature — THE TAIL WHIP, from phase 1 (a close-range tax on the world that is ALL open distance)   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
+        tune: { spawn: 0.60, scale: 0.95, rScale: 2.16, acts: { 1: { verb: 'whip' } } },   // b59.140 (1:1): the scorpion's draw-only ×2.16 (b59.49, player: "should be twice as big") moves into the sim — the whole drawn body IS the hitbox   // b59.38 (player): the accent (the fast sting) is REPLACED by the world's signature — THE TAIL WHIP, from phase 1 (a close-range tax on the world that is ALL open distance)   // R56 FE fold: the open waste: sparse, small, skittish-fast; R59.21 (device: "a tiny dot, <5% of the player's body"): 0.85 → 0.95 — keeps the desert the sparsest world (spawn 0.60) but the beetles are BEETLES now: the peppergrass beetle fattens 0.65 → 1.1r, the ant grows its segments
         ground: [
           // re-shoot catch: the global per-cell FLIP mirrored the broad arcs
           // between cells — a soft-brightness cell patch (visible rectangle
@@ -713,7 +713,7 @@ export const CFG = {
       // cave swarm (the red giant included).
       space: {
         bg0: '#04050e', bg1: '#101632', hue: 232, vign: '#010208',
-        tune: { spawn: 0.8, scale: 1.3, acts: { 1: { verb: 'well' } } },   // R44: roomier belt; b59.25 (FE act): THE STAR FALLS — b59.67 (player): the A3 phase accent is RETIRED (player: "remove that, it's not good") and the well drops to phase 1 — at d6-8 (two phases) it is the fight's heartbeat, and its 9s cooldown makes it the signature the highest-cooldown rule protects
+        tune: { spawn: 0.8, scale: 1.3, rScale: 1.5, acts: { 1: { verb: 'well' } } },   // b59.140 (1:1): the red giant's drawn disc (1.5×) IS the hitbox — the photosphere hugs the disc, the well's pull drags you into a body that now bites at its visible edge   // R44: roomier belt; b59.25 (FE act): THE STAR FALLS — b59.67 (player): the A3 phase accent is RETIRED (player: "remove that, it's not good") and the well drops to phase 1 — at d6-8 (two phases) it is the fight's heartbeat, and its 9s cooldown makes it the signature the highest-cooldown rule protects
         ground: [
           { tile: 'starFieldDeep', alpha: 0.8, s: 700, z: 1.0, drift: [0, 0], add: true },   // stars + dust (anchor, additive)
           { tile: 'nebulaHaze', alpha: 0.18, s: 900, z: 1.0, drift: [0, 0], add: true }, // milky haze (additive)
@@ -760,7 +760,7 @@ export const CFG = {
       // (AC directive: flat dark circles = a form the batch hasn't had).
       swamp: {
         bg0: '#0e120c', bg1: '#26301f', hue: 110, vign: '#040604',
-        tune: { spawn: 0.85, scale: 1.35, verbs: { summon: 1.3 }, acts: { 1: { verb: 'spore' } } },   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction); R59.21 (N.2 perceived floor): 1.25 → 1.35 — the spore-moth wings fatten (the firefly's body is a full beetle, the floor rises with it)
+        tune: { spawn: 0.85, scale: 1.35, rScale: 1.6, verbs: { summon: 1.3 }, acts: { 1: { verb: 'spore' } } },   // b59.140 (player, picked (b): the stork is a thin spindly bird — a disc can't match its head-to-toe extent, so rScale hugs the BODY core (1.6, not the full 2.0): the body hits like your own body, the beak/neck/legs read as safe. Was 2.0 (the b59.124 "twice as big") until the player flagged the spindly case)   // b59.124 (device: "make stork twice as big"): draw-only ×2 — the ×2 moved into the sim (radius only)   // R56: drifting bog; R58.8: the bog BREEDS; R59.4 (device): "the enemies are too small" in the bog — 1.10 → 1.25 (bigger + tougher + slower, balanced by construction); R59.21 (N.2 perceived floor): 1.25 → 1.35 — the spore-moth wings fatten (the firefly's body is a full beetle, the floor rises with it)
         ground: [
           { tile: 'mudBlobs', alpha: 0.30, s: 700, z: 1.0, drift: [0, 0], add: false, noflip: true }, // muddy water mottle (anchor)
           // the pad IS the frame: 7-9 pads per 900 tile, varied size,
@@ -814,7 +814,7 @@ export const CFG = {
       // oil stains. The only boxy Warden in the campaign.
       mecha: {
         bg0: '#141210', bg1: '#2e2822', hue: 35, vign: '#070505',
-        tune: { spawn: 0.75, scale: 1.30, verbs: { shock: 1.6 }, acts: { 1: { verb: 'stomp' } } },   // R56: deliberate; R58.8: the foundry SLAMS (shockwave press); b59.27 (FE act): THE FOUNDRY SLAMS from phase 1 — the tell (the ghost line) and the aftermath (the burning crack, the hiss) are all VISIBLE, and "the line stays" stacks on three learned grammars (aim-lock, line-avoidance, contact): self-teaching in one watch, the ball's phase-1 standard
+        tune: { spawn: 0.75, scale: 1.30, rScale: 1.15, verbs: { shock: 1.6 }, acts: { 1: { verb: 'stomp' } } },   // b59.140 (1:1): the pillar machine's +15% (R46 AC) moves into the sim — the drawn press IS the hitbox   // R56: deliberate; R58.8: the foundry SLAMS (shockwave press); b59.27 (FE act): THE FOUNDRY SLAMS from phase 1 — the tell (the ghost line) and the aftermath (the burning crack, the hiss) are all VISIBLE, and "the line stays" stacks on three learned grammars (aim-lock, line-avoidance, contact): self-teaching in one watch, the ball's phase-1 standard
         ground: [
           // BIG plates: 2-3px seams + rivets, the seam layout mirrors per
           // cell (flip) so no two neighbours match. Full-tile opaque: no

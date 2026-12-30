@@ -7598,7 +7598,7 @@ export class Renderer {
       // to be bigger than it at a glance).
       // b59.28 (FE act): the Candy Vortex spins the disc up while it throws
       // (spin: 0 idle, 1 the spiral is live) — the swirl is the clock.
-      const R = r * 1.3, rot = t * (0.5 + 3.5 * spin);
+      const R = r, rot = t * (0.5 + 3.5 * spin); // b59.140: the 1.3 moved to the sim (tune.rScale) — the drawn disc IS the hitbox (1:1), pixels unchanged
       fillPoly(ctx, discPts(x, y, R), bodyC);
       // candy-white stripes edged in the CONSTANT dark berry — at idle the
       // stripes read on the red body; at white-hot the dark EDGE carries
@@ -7800,7 +7800,7 @@ export class Renderer {
       // call, not a balance change — hitbox untouched, the fight stands).
       // The lemniscate's chalk strokes thicken with it (a bigger chalk
       // stroke, on-board).
-      ctx.save(); ctx.translate(x, y); ctx.scale(2, 2); ctx.rotate(ang * 0.3 + Math.sin(t * 0.7) * 0.15);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang * 0.3 + Math.sin(t * 0.7) * 0.15); // b59.140: the ×2 moved to the sim (tune.rScale) — the drawn loops ARE the hitbox (1:1), pixels unchanged
       const p = 1 + 0.05 * Math.sin(t * 1.4);
       // b44 rep pass: v1's loops overlapped — a VENN DIAGRAM. b45 AC fold:
       // two TANGENT circles still read as Venn (the loops never pinch). Now
@@ -7838,7 +7838,7 @@ export class Renderer {
       // hitbox r38 untouched (the fight is tuned — "the boss fight there is
       // really good now" — and the thunderbird precedent, R59.15: a boss's
       // PLACE in the waste is a draw call, not a balance change).
-      ctx.save(); ctx.translate(x, y); ctx.scale(2.16, 2.16); ctx.rotate(ang);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang); // b59.140: the 2.16 moved to the sim (tune.rScale) — the drawn scorpion IS the hitbox (1:1), pixels unchanged
       const sway = Math.sin(t * 2.2) * r * 0.08;
       // legs: 3 per side, splayed under the carapace (the creature read)
       for (const off of [-1, 1]) {
@@ -8074,7 +8074,7 @@ export class Renderer {
       // (0.5 × 2×floor) IS the floor. Render-side only — the sim's pull
       // still ramps in with wellAmt, the game is unchanged.
       const wv = wellTell ? Math.max(well, 2 * CFG.warden.tellFloor) : well;
-      const R = r * 1.5 * pulse * (1 + 0.16 * wv);
+      const R = r * pulse * (1 + 0.16 * wv); // b59.140: the 1.5 moved to the sim (tune.rScale) — the star's disc IS the hitbox (1:1), pixels unchanged
       const bodyW = wv > 0 ? mixHex(bodyC, '#8a1020', 0.5 * wv) : bodyC;
       const flareMul = 1 - 0.45 * wv;
       for (let i = 0; i < 4; i++) {
@@ -8097,7 +8097,7 @@ export class Renderer {
       // hazard red: the well never damages — the red star is the hazard
       // (drifting INTO it is the read).
       if (wv > 0) {
-        const WR = CFG.warden.acts.well.radius * S;
+        const WR = (this.game.arena ? this.game.arena.r * 2 : CFG.warden.acts.well.radius) * S; // b59.139: ripples are born at the well's TRUE reach (2× arena — the sim's full-arena pull), not the old fixed circle
         for (let i = 0; i < 4; i++) {
           const frac = (t * 0.8 + i * 0.25) % 1; // a 1.25s inward trip, staggered
           const rr = WR * (1 - frac);
@@ -8166,7 +8166,7 @@ export class Renderer {
       // bog is a draw call, not a balance change): the hitbox/HP/speed
       // are untouched, the bog just gets a much bigger bird.
       ctx.save(); ctx.translate(x, y);
-      ctx.scale(Math.cos(ang) < 0 ? -2 : 2, 2); // face the player, don't tumble — ×2 all around
+      ctx.scale(Math.cos(ang) < 0 ? -1 : 1, 1); // face the player, don't tumble — the ×2 moved to the sim (b59.140 tune.rScale, 1:1), pixels unchanged
       const hb = (skW && skW.spore) || '#b9bec9'; // R59.21: the heron is PALE GRAY (the old moss-brown fallback wore the bog's own value band)
       const hbEdge = mixHex(hb, '#000000', 0.4);
       const hbLight = mixHex(hb, '#ffffff', 0.35);
@@ -8230,8 +8230,7 @@ export class Renderer {
       // faces down there) — now local-wider so it lands TALLER than wide.
       // +15% size (it was a mid-mob, not a boss).
       ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-      ctx.scale(1.15, 1.15);
-      const steel = mixHex((skW && skW.spore) || '#b89860', '#000000', 0.45);
+      const steel = mixHex((skW && skW.spore) || '#b89860', '#000000', 0.45); // b59.140: the 1.15 moved to the sim (tune.rScale) — the drawn press IS the hitbox (1:1), pixels unchanged
       const steelHi = mixHex((skW && skW.spore) || '#b89860', '#ffffff', 0.25);
       const press = Math.abs(Math.sin(t * 1.1)); // the piston's thud cycle
       const col = roundedRectPts(-r * 0.45, 0, r * 0.9, r * 2.3, r * 0.12);

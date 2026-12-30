@@ -227,16 +227,28 @@ export function directorUpdate(d, game, dt) {
 // quietly break balance (a 5× scale would be a different game).
 function worldTune(game) {
   const t = (CFG.themes.worlds[game.theme] || {}).tune;
-  return { spawn: t && t.spawn ? t.spawn : 1, scale: t && t.scale ? t.scale : 1 };
+  return { spawn: t && t.spawn ? t.spawn : 1, scale: t && t.scale ? t.scale : 1, rScale: t && t.rScale ? t.rScale : 1 };
 }
 // Apply the scale half after speed is set (it divides speed by scale).
-function applyWorldTune(e, game) {
-  const s = worldTune(game).scale;
-  if (s === 1) return;
-  e.radius *= s;
-  e.hp *= s;
-  e.maxHp *= s;
-  e.speed /= s; // bigger, slower
+// b59.140 (player: "match hitbox to draw (1:1)"): `rScale` is the boss's
+// VISIBLE mass — the drawn body scale moved from the render into the sim,
+// so the contact radius IS the drawn body (the 1:1 campaign rule, enforced
+// by construction: both read the same number). Radius only — HP and speed
+// untouched, so the fight's tuned numbers stand. Exported so Case S pins
+// the audit table (candy 1.3 / space 1.5 / desert 2.16 / numbers 2.0 /
+// swamp 1.6 — the spindly stork hugs its body, not its extent / mecha 1.15).
+export function applyWorldTune(e, game) {
+  const tun = worldTune(game);
+  const s = tun.scale;
+  if (s !== 1) {
+    e.radius *= s;
+    e.hp *= s;
+    e.maxHp *= s;
+    e.speed /= s; // bigger, slower
+  }
+  // The boss only — spawnOne applies this to EVERY creature in the world;
+  // the swarm keeps its tuned size, the Warden's drawn mass is its own.
+  if (tun.rScale !== 1 && e.boss) e.radius *= tun.rScale;
 }
 
 function spawnOne(game, d, kind) {

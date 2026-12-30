@@ -15,7 +15,7 @@
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, spawnEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
-import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, directorUpdate, depthEnv } from '../js/director.js';
+import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, directorUpdate, depthEnv, applyWorldTune } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
@@ -2998,6 +2998,32 @@ function checkState(g) {
   assert(gate('space', 1, 'well') && gate('space', 2, 'well') && gate('space', 3, 'well'), 'S: the red giant owns the well from phase 1 (b59.67: 2+ → 1+ — the d6-8 heartbeat)');
   assert(!gate('ocean', 3, 'well') && !gate('candy', 3, 'well'), 'S: acts are world-owned — no other world gets the well');
   assert(CFG.warden.acts.well.force < CFG.player.speed, `S: the fairness invariant — the near-side drift (${CFG.warden.acts.well.force}) is under the player's own speed (${CFG.player.speed})`);
+  // b59.140 (player: "match hitbox to draw (1:1)" — the candy copy report):
+  // the boss's VISIBLE mass IS the boss. The six drawn-body scales moved
+  // from render.js into the sim (tune.rScale — radius only, HP/speed and
+  // the swarm untouched): the draw and the contact read the same number,
+  // so the 1:1 campaign rule holds by construction.
+  {
+    const AUDIT = { candy: 1.3, space: 1.5, desert: 2.16, numbers: 2.0, swamp: 1.6, mecha: 1.15 };
+    for (const [th, rs] of Object.entries(AUDIT)) {
+      const { g: gT } = makeGame(); gT.start(); gT.theme = th;
+      const bw = makeEnemy('warden', 0, 0, 1);
+      applyWorldTune(bw, gT);
+      assert(Math.abs(bw.radius - CFG.creatures.warden.radius * (CFG.themes.worlds[th].tune.scale || 1) * rs) < 1e-6,
+        `S: ${th} — the Warden's contact radius IS its drawn body (r ${bw.radius} = ${CFG.creatures.warden.radius} × scale × ${rs})`);
+      const mob = makeEnemy('mote', 0, 0, 1);
+      applyWorldTune(mob, gT);
+      assert(Math.abs(mob.radius - CFG.creatures.mote.radius * (CFG.themes.worlds[th].tune.scale || 1)) < 1e-6,
+        `S: ${th} — the swarm keeps its tuned size (rScale is the boss's own mass, not the world's)`);
+    }
+    // the original symptom, closed: the candy Warden's two-body reach now
+    // crosses the 112px echo offset — the copy is no longer geometry-safe.
+    const { g: gC2 } = makeGame(); gC2.start(); gC2.theme = 'candy';
+    const cw = makeEnemy('warden', 0, 0, 1);
+    applyWorldTune(cw, gC2);
+    assert((cw.radius + CFG.player.radius) * 2 > CFG.deep.simulacrum.offset,
+      `S: candy — the Warden can now touch BOTH bodies (2×${(cw.radius + CFG.player.radius)}px > ${CFG.deep.simulacrum.offset}px offset)`);
+  }
   {
     // the earlier blocks' furniture (Wardens, sentinels, strays) doesn't
     // hunt into this test — the no-damage assert below is exact, so the

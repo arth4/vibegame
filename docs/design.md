@@ -555,7 +555,10 @@ skill still matters (kiting, saving the dash, baiting packs).
   lollipop, …), each with its own silhouette; (3) **how does the feel
   change?** a world may carry a small **tuning block** —
   `tune: { spawn: 0.7, scale: 1.3 }` in its env table — that adjusts spawn
-  density / creature scale so bigger or slower creatures stay balanced
+  density / creature scale so bigger or slower creatures stay balanced;
+  (b59.140) `rScale` additionally sets the WARDEN's contact radius to its
+  drawn body — radius only, the boss's visible mass (the swarm keeps
+  `scale`, HP/speed untouched) — so the 1:1 rule holds by construction
   (player-authorized exception to the byte-identical sim: the *rules* stay
   identical, the knob is data, and Case N smoke-gates its range so a
   tuning block can't quietly break balance). The roster now names the

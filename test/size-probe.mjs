@@ -221,6 +221,15 @@ export function measureEnemy(theme, kind, sc, ss = 1, phases = PHASES) {
                   // mixes the two)
     const e = makeEnemy(kind, 0, 0, 1);
     e.radius *= sc; e.hp *= sc; e.maxHp *= sc;
+    // b59.140 (1:1): rScale is the boss's OWN mass — applyWorldTune multiplies
+    // the Warden's radius by tune.rScale (swamp 1.6, desert 2.16, …) and that
+    // is now what the drawn body reads (the draw multipliers moved into the
+    // sim). The probe must measure what the sim actually spawns, or N.2 reads
+    // the pre-1:1 size (the desert scorpion false-failed: 142 vs floor 145).
+    if (e.boss) {
+      const rs = ((CFG.themes.worlds[theme] || {}).tune || {}).rScale || 1;
+      e.radius *= rs;
+    }
     e.t = t; e.angle = 0; e.hitFlash = 0; e.burnT = 0;
     e.seed = 1.2345; e.fireCd = 1.5; // pinned (fireCd 1.5 → ready 0 = min mouth)
     if (e.boss) { e.state = 'chase'; e.stateT = 9; e.phase = 0; e.arch = 0; }
