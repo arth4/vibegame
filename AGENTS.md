@@ -271,5 +271,51 @@ independent verdict: *beauty and visual identity*.
   (`test/smoke.mjs`) so logic is verified without a browser. Keep it that way.
 - **Browser-only code** (`render.js`, `ui.js`, `main.js`, `audio.js`) must
   never import from logic modules in a way that breaks the headless test.
+- **Capture harnesses: shoot the frame, don't reason about it.** When the
+  device read is about what's ON SCREEN ("I've only ever seen it do 2",
+  "it looks small"), the answer is a captured frame from a dev harness —
+  `test/roster.html` (the Art Critic's roster frame) and `test/pursuit.html`
+  (a mid-action frozen frame) drive the REAL sim + REAL Renderer at phone
+  scale (390×844 pinned, vs=0.361 — never a mockup). Pitfalls that have
+  cost real time:
+  - **`file://` blocks ES modules.** Module scripts need an HTTP origin:
+    serve the repo over `http://127.0.0.1` (a ~20-line node static server
+    is fine) and load `http://127.0.0.1:<port>/test/<harness>.html`. A
+    pure-black frame with an EMPTY corner tag = the module never ran, not
+    a render bug.
+  - **New headless Edge screenshots at page settle, not at the
+    virtual-time budget.** `--virtual-time-budget=6000` no longer
+    guarantees hundreds of rAF frames — the shot has landed at ~frame 7.
+    So STAGE THE FRAME SYNCHRONOUSLY before the first draw: pre-run the
+    sim in a tight `while` loop until the freeze condition, then let rAF
+    only draw the frozen state (the cloak-mode pattern in roster.html).
+    The last drawn frame is the screenshot.
+  - **Diagnose with `--dump-dom`, not by squinting at the PNG.** The 12px
+    corner tag is unreadable at 390px wide; dump the DOM and grep the tag
+    text for exact values (state, timers, counts).
+  - **When forcing a verb/state, go through the REAL code path.** A
+    harness that hand-sets state-machine fields re-states config
+    expressions and drifts the moment the sim changes (one harness carried
+    a retired zero-margin window long after the sim had moved on). Rigging
+    the verb pool instead (every other verb sat out on cooldown) makes
+    the Warden's own roll fire the real cast — the capture then proves
+    the shipped code, not a copy of it.
+  - **Pinning actors:** re-pin staged positions EVERY frame
+    (`stageX/stageY`), cull the director's ambient spawns every frame,
+    give pinned bodies 1e6+ HP (the player's autofire is live), and force
+    `mode='playing'` after each update (a level-up pause eats your sim
+    frames silently).
+  - **Verify the toolchain before the game.** This machine's headless
+    Chromium stack has died system-level before (Chrome AND Edge, even
+    `about:blank`); if every harness goes black, screenshot a
+    one-colour canvas probe first. DPI scaling on this box has also
+    inflated `--window-size` CSS viewports (390 → 504) — pin the canvas
+    explicitly (the roster pattern).
+  - **A zero-margin clock is a race.** If a sim window ends on the same
+    frame its last event is due, float drift (inexact dt, two different
+    subtraction histories) flips the state one frame early and silently
+    drops the last event. "I've only ever seen X" from the device is the
+    tell — capture it, then pin the REAL path in smoke at fixed dt so the
+    count is exact for good.
 - **Respect the Fun Evaluator.** When in doubt, make it more fun and less
   complicated. That is the whole job.
