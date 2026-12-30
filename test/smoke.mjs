@@ -229,9 +229,11 @@ function checkState(g) {
   });
 
   const dt = 1 / 60;
-  // 11 min cap: the deep speaks on the descent into depth 5 (b59.116), and
-  // the fatter d3-d5 Wardens stretch the fights — the window absorbs a slow
-  // run (probe: the bot reaches depth 6 with a fight in the bag at ~660s).
+  // 11 min cap: the deep speaks when the d5 Warden FALLS (b59.122) — the
+  // kill IS the depth-6 door, so the offer lands exactly at the window edge
+  // — and the fatter d3-d5 Wardens stretch the fights. The window absorbs a
+  // slow run (probe: the bot reaches the d5 kill at ~660s); the post-window
+  // settle loop below answers the offer if it spoke.
   const frames = 660 * 60;
   let t = 0, maxConc = 0, maxBeacon = 0, odFrames = 0;
   const levelTimes = [];
@@ -250,12 +252,22 @@ function checkState(g) {
     maxBeacon = Math.max(maxBeacon, g.streakMult);
     if (g.mode === 'gameover') break;
   }
-  // A real player clicks through any pending level-ups; do the same for a clean end state.
+  // A real player clicks through any pending level-ups; do the same for a
+  // clean end state. b59.122: the deep's moment moved off the door onto the
+  // KILL — the d5 Warden dying IS the depth-6 door (probe: ~660s), so the
+  // offer now lands exactly at the window edge: queued, mid-breath, or
+  // chained behind fresh clear-XP level-ups when the window ends (the
+  // 0.7s breath pauses while pendingLevels > 0). Settle until the world is
+  // truly still: resolve level-ups, let the breath count, decline the offer
+  // when it speaks, repeat.
   let guard = 0;
-  while (g.mode === 'levelup' && guard++ < 60) pickMutation(g);
+  while (guard++ < 240 && (g.mode === 'levelup' || g.mode === 'deepchoice' || g.deepQueued)) {
+    if (g.mode === 'levelup') pickMutation(g);
+    else if (g.mode === 'deepchoice') g.chooseDeep(g.deepOffer.length); // the bot declines (see the loop above)
+    else g.update(dt); // playing: the breath (deepFadeT) counts down
+  }
   for (let i = 0; i < 120; i++) g.update(dt);
   guard = 0; while (g.mode === 'levelup' && guard++ < 60) pickMutation(g); // settle can trigger fresh level-ups (Warden-clear XP)
-  if (g.mode === 'deepchoice') g.chooseDeep(g.deepOffer.length); // the bot declines (see the loop above)
   checkState(g);
 
   const gaps = [];
@@ -286,13 +298,15 @@ function checkState(g) {
   // OVERDRIVE a good share of the run — kill + mote income outpace the 5/s
   // decay, so the +20% bonus is a lived state, not a ghost.
   assert(odFrames > frames * 0.2, `C: a killing player is often OVERDRIVE (${odFrames}/${frames} frames)`);
-  // b59.116: the gate is SURVIVAL to the deep's moment — descending into
-  // depth 5 (the offer below was resolved) with mode=playing above. The
-  // fatter staircase pushes the descent to the window edge; 5/5 trials
-  // reach it within the cap, but the exact pace is a device-pressure
-  // question, not a correctness gate, so we don't pin it.
+  // b59.122 (was b59.116): the gate is SURVIVAL to the deep's moment — the
+  // d5 Warden's KILL (the offer, if it spoke, was resolved by the settle
+  // loop above) with mode=playing. The kill sits at the window edge; a
+  // slow build that ends mid-d5-fight has not heard the deep yet — REACH
+  // (depth) is the gate, the exact pace is a device-pressure question,
+  // not a correctness one, so an un-spoken offer is no failure.
   assert(g.depth >= 5, `C: the run reached the deep's gate (depth ${g.depth}, wardens down ${g.wardensDown})`);
-  assert(g.deepChosen === 'declined', `C: the deep offer was answered (bot declines; picks are Case J's) — ${g.deepChosen}`);
+  assert(g.deepChosen === 'declined' || g.deepChosen == null,
+    `C: the deep offer, if it spoke, was answered (bot declines; picks are Case J's) — ${g.deepChosen}`);
 }
 
 // --- D: glow — light is power (R48: glow 0 is harmless; OVERDRIVE is the bonus)
@@ -1057,7 +1071,7 @@ function checkState(g) {
   console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes), weighted (${beamRolls}/2000) — all asserted`);
 }
 
-// --- J: THE DEEP OFFERS (R37; b59.116: the descent gates) — depths 5/10/15 ---
+// --- J: THE DEEP OFFERS (R37; b59.122: the WARDEN KILLS at 5/10/15) ---
 {
   const { g } = makeGame();
   g.start();
@@ -1065,13 +1079,18 @@ function checkState(g) {
   p.maxHp = 1e6; p.hp = 1e6; p.stats.presence = 0; p.stats.overload = 0; p.xpNext = 1e9;
   const dt = 1 / 60;
 
-  // b59.116 (player: "move the deep offerings back to just at 5, 10 and
-  // 15"): Trigger — the DESCENT INTO DEPTH 5 (not the kill-beat, not a
-  // spawn, not any other depth) queues the moment; the 0.7s breath plays
-  // out, then it speaks.
-  g.depth = 4; g.worldPath = ['neon', 'ember', 'frost', 'abyss'];
-  g.descendPortal({ theme: 'inkwell', x: p.x, y: p.y });
-  assert(g.depth === 5 && g.deepQueued === true, 'J: descending into depth 5 queues the offer');
+  // b59.122 (player: "deep offer should appear on killing depth 5,10,15
+  // warden"): Trigger — the KILL of the WARDEN OF depth 5 (the 5th
+  // Warden; not the descent, not a spawn, not any other depth) queues
+  // the moment; the 0.7s breath plays out, then it speaks.
+  const killWardenAt = (gg, depth) => {
+    const w = makeEnemy('warden', gg.player.x + 100, gg.player.y, depth);
+    gg.enemies.push(w);
+    gg.damageEnemy(w, w.hp + 1);
+  };
+  g.depth = 5; g.worldPath = ['neon', 'ember', 'frost', 'abyss', 'inkwell'];
+  killWardenAt(g, 5);
+  assert(g.deepQueued === true, 'J: killing the depth-5 Warden queues the offer');
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
   // Decline is a real branch (index 3: 3 offered cards + decline).
@@ -1082,9 +1101,16 @@ function checkState(g) {
   assert(g.deepOffer.every((c) => c && c.id), 'J: every offered card is defined');
   g.chooseDeep(3);
   assert(g.deepChosen === 'declined' && g.mode === 'playing', 'J: the decline is a real branch');
-  // A non-gate descent (into 6) offers nothing — the deep speaks only at 5/10/15.
+  // A Warden kill at a non-gate depth offers nothing — the deep speaks
+  // only when its 5th / 10th / 15th Warden falls.
+  g.depth = 6;
+  killWardenAt(g, 6);
+  assert(g.deepQueued === false, 'J: a non-gate Warden kill (depth 6) is no offer');
+  // b59.122: the retired b59.116 trigger stays dead — the DESCENT into
+  // depth 5 offers nothing (the moment is the kill, not the door).
+  g.depth = 4;
   g.descendPortal({ theme: 'candy', x: p.x, y: p.y });
-  assert(g.deepQueued === false, 'J: a non-gate descent (into 6) is no offer');
+  assert(g.depth === 5 && g.deepQueued === false, 'J: descending into depth 5 no longer queues the offer');
 
   // b59.116: the 10th and 15th gates speak again; a taken card leaves the
   // pool. (Separate game: the main 'g' stays clean for the deterministic
@@ -1094,19 +1120,19 @@ function checkState(g) {
     g6.start();
     const p6 = g6.player;
     p6.maxHp = 1e6; p6.hp = 1e6; p6.stats.presence = 0; p6.stats.overload = 0; p6.xpNext = 1e9;
-    g6.depth = 9; g6.worldPath = ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'garden', 'storm', 'crystal'];
-    g6.descendPortal({ theme: 'numbers', x: p6.x, y: p6.y });
-    assert(g6.depth === 10 && g6.deepQueued === true, 'J: descending into depth 10 queues the second offer');
+    g6.depth = 10; g6.worldPath = ['neon', 'ember', 'frost', 'abyss', 'inkwell', 'candy', 'garden', 'storm', 'crystal', 'numbers'];
+    killWardenAt(g6, 10);
+    assert(g6.deepQueued === true, 'J: killing the depth-10 Warden queues the second offer');
     for (let i = 0; i < 120 && g6.mode !== 'deepchoice'; i++) g6.update(dt);
     assert(g6.mode === 'deepchoice' && g6.deepOffer.length === 3, `J: the deep speaks at the 10 (mode ${g6.mode})`);
     assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (2nd offer)');
     const took = g6.deepOffer[0].id;
     g6.chooseDeep(0);
     assert(g6.deepChosen === took, `J: a deep pick resolves (${took})`);
-    g6.depth = 14;
-    g6.descendPortal({ theme: 'circuit', x: p6.x, y: p6.y });
+    g6.depth = 15;
+    killWardenAt(g6, 15);
     for (let i = 0; i < 120 && g6.mode !== 'deepchoice'; i++) g6.update(dt);
-    assert(g6.mode === 'deepchoice', `J: the 15th gate speaks a third time (mode ${g6.mode})`);
+    assert(g6.mode === 'deepchoice', `J: the 15th Warden kill speaks a third time (mode ${g6.mode})`);
     assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (3rd offer)');
     assert(!g6.deepOffer.some((c) => c.id === took), `J: a taken card leaves the pool (${took} not re-offered)`);
     g6.chooseDeep(3);
@@ -1478,7 +1504,7 @@ function checkState(g) {
       `J: afterstep — chaining restarts the cooldown (${p9.dashCd.toFixed(3)})`);
     assert(p9.dashChainT === 0, 'J: afterstep — the chain consumes the window (no re-open)');
   }
-  console.log('J deep offers | the descent gates (5/10/15), 11 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
+  console.log('J deep offers | the Warden kills (5/10/15) — not the descent, not a non-gate kill, 11 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------
@@ -3166,7 +3192,7 @@ function checkState(g) {
   // the deep's moment moves off the b59.31 every-4th-kill beat to the
   // descent gates.
   assert(CFG.deep.offerDepths.length === 3 && CFG.deep.offerDepths[0] === 5 && CFG.deep.offerDepths[1] === 10 && CFG.deep.offerDepths[2] === 15,
-    `V: the deep speaks at the descent gates 5/10/15 (${JSON.stringify(CFG.deep.offerDepths)})`);
+    `V: the deep speaks when the 5th / 10th / 15th Warden falls (${JSON.stringify(CFG.deep.offerDepths)})`);
   // b59.116 (player: "the xp required per level … always at least by 2"):
   // the per-level increment is floored — xpNext += max(minStep, xpNext×(growth−1)).
   assert(CFG.xp.minStep === 2, `V: the xp increment floor is +2 (minStep ${CFG.xp.minStep})`);

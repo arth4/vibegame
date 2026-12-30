@@ -1126,7 +1126,7 @@ export const CFG = {
   // ~7.5-10 min in and a normal run never met the deep. FE R37: the kill —
   // not the spawn — is the release beat.
   deep: {
-    offerDepths: [5, 10, 15], // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"): the deep speaks when you DESCEND into the 5th / 10th / 15th world (game.js descendPortal) — three fixed, predictable gates. Replaces b59.31's every-4th-Warden-kill recurrence (offerEvery retired); the finale guard and the owned-cards-leave-pool rules carry over.
+    offerDepths: [5, 10, 15], // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"); b59.122 (player: "deep offer should appear on killing depth 5,10,15 warden"): the deep speaks when the WARDEN OF depth 5 / 10 / 15 FALLS (game.js Warden death) — the 5th / 10th / 15th Warden kill, three fixed, predictable rewards. The b59.116 descent trigger is retired (the door-moment read as "before the fight"); b59.31's every-4th-kill recurrence stays retired; the finale guard and the owned-cards-leave-pool rules carry over.
     // Simulacrum: the second body's fixed offset beside the main. 60, not
     // 26 → 60 (FE P0-1, b59.32): at phone scale (vs ≈ 0.36) 26px was 9px
     // centre-to-centre — sub-body-width, so the echo fused into the main's

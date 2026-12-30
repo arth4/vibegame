@@ -208,6 +208,22 @@ body.touch #pause-btn { display: flex; }
    too-tall overlay scrolls from the top instead of clipping it. */
 .overlay > :first-child { margin-top: auto; }
 .overlay > :last-child { margin-bottom: auto; }
+/* b59.122 (device: "the deep offer cards spawn at the top of the screen,
+   not the middle"): the centering trick above failed on ONE overlay —
+   deepchoice's first child is the ABSOLUTELY-POSITIONED .deep-veil, which
+   is out of the flex flow, so the margin-top:auto never landed on the
+   title and the whole block pinned to the top. The first IN-FLOW child
+   gets the top auto margin: the block centers when it fits, and scrolls
+   from the top when it overflows (the documented tall-content behavior). */
+#deepchoice .deep-title { margin-top: auto; }
+/* b59.122 (device: "the deep offer cards spawn at the top of the screen,
+   not the middle"): the centering trick above failed on ONE overlay —
+   deepchoice's first child is the ABSOLUTELY-POSITIONED .deep-veil, which
+   is out of the flex flow, so the margin-top:auto never landed on the
+   title and the whole block pinned to the top. The first IN-FLOW child
+   gets the top auto margin: the block centers when it fits, and scrolls
+   from the top when it overflows (the documented tall-content behavior). */
+#deepchoice .deep-title { margin-top: auto; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 /* b59.58 (device: "make the menu screen its own screen (not have the game
    behind it)"): the title is an OPAQUE surface — the deep above the first

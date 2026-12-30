@@ -1227,29 +1227,9 @@ export class Game {
     this.flash(0.3, this.depthColor());
     this.addShake(12);
     this.audio.play('descent');
-    // b59.116 (player): THE DEEP'S MOMENT at the descent gates — descending
-    // into depth 5 / 10 / 15 queues the offer (three not-yet-held deep
-    // cards). The b59.31 rules carry over: owned cards leave the pool, the
-    // offer speaks after the pending level-ups settle (deepFadeT), and the
-    // finale (every world already seen) is the deep's LAST WORD — no offer
-    // interrupts the campaign's last exhale.
-    if (CFG.deep.offerDepths.includes(this.depth) && !this.deepQueued) {
-      const unseenLeft = CFG.themes.active.filter((t) => !this.worldPath.includes(t)).length;
-      if (unseenLeft > 0) {
-        const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
-        if (unheld.length > 0) {
-          // QA b59.31 BUG 1: the hand-rolled loop called rand() with no
-          // args — NaN index, a no-op swap — so the offer was DETERMINISTIC
-          // (same three cards every run) and, with 8+ deep cards held,
-          // slice(0,3) carried undefined slots into the UI (render crash).
-          // util.shuffle is the correct Fisher-Yates.
-          shuffle(unheld);
-          this.deepOffer = unheld.slice(0, 3);
-          this.deepQueued = true;
-          this.deepFadeT = 0.7;
-        }
-      }
-    }
+    // (b59.122: the deep's moment moved off the door and onto the KILL —
+    // see the Warden's death block. Descent is descent; the deep speaks
+    // when its Warden falls.)
     this.emit('descend', { depth: this.depth, theme: this.theme, from });
   }
 
@@ -2187,6 +2167,32 @@ export class Game {
       this.flash(0.25, e.color);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 20);
       this.clearField(); // the release: the whole field becomes light, then the arena breathes
+      // b59.122 (player: "deep offer should appear on killing depth 5,10,
+      // 15 warden"): THE DEEP'S MOMENT is the KILL — the Warden of depth 5
+      // / 10 / 15 falling queues the offer (three not-yet-held deep cards).
+      // The b59.31 rules carry over: owned cards leave the pool, the offer
+      // speaks after the pending level-ups settle (deepFadeT 0.7s breath),
+      // and the finale (every world already seen) is the deep's LAST WORD —
+      // no offer interrupts the campaign's last exhale. (b59.116's
+      // descent trigger is retired: the door-moment landed "before the
+      // fight", the player wanted the reward "for" it.)
+      if (CFG.deep.offerDepths.includes(this.depth) && !this.deepQueued) {
+        const unseenLeft = CFG.themes.active.filter((t) => !this.worldPath.includes(t)).length;
+        if (unseenLeft > 0) {
+          const unheld = DEEP_CARDS.filter((c) => !this.mutCount[c.id]);
+          if (unheld.length > 0) {
+            // QA b59.31 BUG 1: the hand-rolled loop called rand() with no
+            // args — NaN index, a no-op swap — so the offer was
+            // DETERMINISTIC (same three cards every run) and, with 8+ deep
+            // cards held, slice(0,3) carried undefined slots into the UI
+            // (render crash). util.shuffle is the correct Fisher-Yates.
+            shuffle(unheld);
+            this.deepOffer = unheld.slice(0, 3);
+            this.deepQueued = true;
+            this.deepFadeT = 0.7;
+          }
+        }
+      }
       // The FORKED DESCENT (R57 player call): the Warden's death opens up
       // to TWO gates, one each side of the player, each labelled with the
       // world it opens onto — the descent is a choice you make on foot.
