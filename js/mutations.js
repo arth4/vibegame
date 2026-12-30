@@ -140,16 +140,31 @@ export const MUTATIONS = [
     up: '+25% max HP, and heal 25.',
     apply: (g) => {
       const p = g.player;
-      const delta = Math.round(p.maxHp * 1.25 + 10) - p.maxHp;
+      // b59.136 (player, device: "health increases picked up after
+      // simulacrum just seem to go to one of them, rather than being
+      // split"): with two bodies the pool is BOTH pools — the +25% reads
+      // the whole pool, and the grant SPLITS (the pick's split-pool
+      // contract, carried into future growth). Single body: exactly the
+      // old math.
+      const ec = p.echo && p.echo.alive ? p.echo : null;
+      const pool = p.maxHp + (ec ? ec.maxHp : 0);
+      const delta = Math.round(pool * 1.25 + 10) - pool;
       // b59.131 (player: the bargain halves the efficacy of ALL health
       // increases, already taken and future): while the bargain is held
       // the pool growth runs at half rate. The grant is tracked in
       // p.hpGain (the pool's collected gains) so the bargain can fold
-      // the already-taken gains retroactively.
+      // the already-taken gains retroactively — per body, the way the
+      // bargain's re-split already reads it.
       const give = p.stats.bargain ? Math.ceil(delta * 0.5) : delta;
-      p.maxHp += give;
-      p.hpGain = (p.hpGain || 0) + give;
-      p.hp = Math.min(p.maxHp, p.hp + 25);
+      const mGive = ec ? Math.ceil(give / 2) : give;
+      p.maxHp += mGive;
+      p.hpGain = (p.hpGain || 0) + mGive;
+      p.hp = Math.min(p.maxHp, p.hp + (ec ? 13 : 25));
+      if (ec) {
+        ec.maxHp += give - mGive;
+        ec.hpGain = (ec.hpGain || 0) + (give - mGive);
+        ec.hp = Math.min(ec.maxHp, ec.hp + (25 - 13)); // the heal splits too: 13 + 12 = the card's 25
+      }
     },
     passive: true,
   },
@@ -392,18 +407,12 @@ export const MUTATIONS = [
       { id: 'hurricane', name: 'Hurricane', desc: 'The return leg flies 50% faster.', apply: () => {} },
     ],
   },
-  {
-    // b57: the rhythm card. b59.31 max 10: wider, stronger (slow caps at 85%).
-    id: 'well', name: 'Gravity Well', icon: '◎', max: 8, tint: '#e2d9fb', hue: 265,
-    desc: 'Every kill opens a slowing well at the corpse (2.5s, slows 35%).',
-    up: 'The kill well: radius +25px, slow +10%.', // b59.102: reads standalone
-    apply: (g) => { g.player.stats.well += 1; },
-    apex: [
-      { id: 'singularity', name: 'Singularity', desc: 'Your wells are 150px wider.', apply: () => {} },
-      { id: 'deepwell', name: 'Deep Well', desc: 'Your wells slow creatures by up to 95%.', apply: () => {} },
-      { id: 'tidal', name: 'Tidal Force', desc: 'Your wells pull creatures toward the corpse.', apply: () => {} },
-    ],
-  },
+  // b59.136 (player, device: "Don't like gravity well mutation, remove"):
+  // retired. The corpse-well was terrain the player made without deciding
+  // to make it — a passive slow on the one stat (enemy speed) that reads
+  // least on device. Its ground-control job lives on in Seismic's
+  // Faultline apex (a line YOU place, on a dash you already pay for).
+  // Deck: 38 → 37.
   // --- Skill set (b57): cards that pay in a player DECISION ---------------
   {
     // b59.28: the dash's wake. b59.31 max 10: +2% and +0.1s per level.
@@ -476,7 +485,7 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.seismic += 1; },
     apex: [
       { id: 'stomp', name: 'Stomp', desc: 'The wave also stuns creatures for 0.35s.', apply: () => {} },
-      { id: 'shatter', name: 'Shatter', desc: 'The wave deals double damage to creatures inside your Gravity Wells.', needs: 'well', apply: () => {} },
+      { id: 'faultline', name: 'Faultline', desc: 'The wave leaves a crack line through your position (2s): creatures crossing it take 1× shot damage.', apply: () => {} }, // b59.136 (player picked the name): replaces Shatter, which retired with Gravity Well
       { id: 'tremor', name: 'Tremor', desc: 'Creatures hit by the wave take +10% damage from you per wave hit (up to 3 stacks, 2s).', apply: () => {} },
     ],
   },

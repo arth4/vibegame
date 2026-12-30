@@ -167,10 +167,18 @@ export const CFG = {
   // Boomerang (b57): a shot that has flown 45% of its range turns home and
   // can strike again on the way back. Level 2: the return leg hits ×1.5.
   boomerang: { turn: 0.45 },
-  // Gravity Well (b57): a kill opens a well at the corpse that slows the
-  // swarm inside it for 2.5s. Per level: wider and stronger. The rhythm
-  // card — kills carve quiet pockets into the pressure.
-  well: { radius: 80, dur: 2.5, slow: 0.35, rStep: 25, sStep: 0.1 },
+  // b59.136 (player, device: "Don't like gravity well mutation, remove"):
+  // the corpse well is retired (the card + its sim + its draw are gone).
+  // Seismic's Faultline apex takes over the placed-hazard job:
+  seismic: {
+    // b59.136 (player picked the apex): the dash's shockwave leaves a
+    // crack line through the dashing body's position, along the dash
+    // direction. Creatures crossing the band take 1× shot damage ONCE
+    // (per line, per creature — the dashHit ledger grammar). Bosses are
+    // exempt, same as the wave itself (the deck's boss-exclusion
+    // convention). A line YOU place, on a dash you already pay for.
+    fault: { len: 280, halfW: 15, dur: 2 },
+  },
   // b59.44 (player: "maybe overload costs drive?"): the meter-gated big
   // swing. Every 9th shot becomes a beam when you can PAY — the cost is the
   // card: feed the meter and the beat keeps coming, run it dry and it goes
@@ -948,7 +956,7 @@ export const CFG = {
     // 22667, off an exact third by 1/3 of an HP point). d5+ keeps the ×1.1
     // continuation from the new d4 value, so every depth lands at 2/3 of
     // its b59.67 value (d20: 156k → ~104k).
-    hpEarly: [5000, 10000, 32000, 68000, 93750, 112500, 135000, 162000], // b59.116 (player: "the wardens feel a bit too easy — 3rd: double, 4th: 4x, 5th: 8x?") — the committee's call after the discussion: the staircase steepens where the melt was visible (d3 ×2, d4 ×3, d5 ×5 vs the b59.41 table — the player's 4×/8× softened at the top), d1-2 untouched (the learnable gate, the b59.15 contract); b59.123 (player, device: "4 and 5 a bit too long, 6 even more, 7 and 8 2× too long"): the b59.116 ×1.5 top (d6 187.5k / d7 281k / d8 422k) outpaced the player's DPS growth (~×1.2/depth), so FIGHT TIME grew ~×1.25/depth and the d8 fight ran ~2× the d5 — exactly the device read. The top is flattened to ×1.2/depth (d6 150k / d7 180k / d8 216k): fight time goes flat instead of climbing, and "each Warden is meatier" now rides speed/damage/phases/verbs instead of a longer HP slog. b59.131 (player, device: "wardens at depth 5 and after still maybe 25% too much health"): d5+ drops a clean ×0.75 (d5 125k→93.75k / d6 150k→112.5k / d7 180k→135k / d8 216k→162k) — the ×1.1 continuation re-anchors off the new d8 automatically. Steps: 2×, 3.2×, 2.1×, 1.38×, 1.2×, 1.2×, 1.2×, then the ×1.1 continuation.
+    hpEarly: [5000, 10000, 32000, 68000, 93750, 112500, 180000, 324000], // b59.116 (player: "the wardens feel a bit too easy — 3rd: double, 4th: 4x, 5th: 8x?") — the committee's call after the discussion: the staircase steepens where the melt was visible (d3 ×2, d4 ×3, d5 ×5 vs the b59.41 table — the player's 4×/8× softened at the top), d1-2 untouched (the learnable gate, the b59.15 contract); b59.123 (player, device: "4 and 5 a bit too long, 6 even more, 7 and 8 2× too long"): the b59.116 ×1.5 top (d6 187.5k / d7 281k / d8 422k) outpaced the player's DPS growth (~×1.2/depth), so FIGHT TIME grew ~×1.25/depth and the d8 fight ran ~2× the d5 — exactly the device read. The top is flattened to ×1.2/depth (d6 150k / d7 180k / d8 216k): fight time goes flat instead of climbing, and "each Warden is meatier" now rides speed/damage/phases/verbs instead of a longer HP slog. b59.131 (player, device: "wardens at depth 5 and after still maybe 25% too much health"): d5+ drops a clean ×0.75 (d5 125k→93.75k / d6 150k→112.5k / d7 180k→135k / d8 216k→162k) — the ×1.1 continuation re-anchors off the new d8 automatically. Steps: 2×, 3.2×, 2.1×, 1.38×, 1.2×, 1.2×, 1.2×, then the ×1.1 continuation. b59.136 (player, device: "Wardens beyond 6 feel too easy? 8 was way to easy (like maybe needs 2x at least)"): the b59.131 ×0.75 cut overshot the top — d1-d6 stand (no complaint there), the climb restarts where the melt returned: d7 ×1.6 (135k→180k), d8 EXACTLY 2× (162k→324k — the player's own number). The ×1.1 continuation re-anchors off the new d8 (d9 356.4k, d10 392k, … d20 ≈ 1.0M). Steps: 2×, 3.2×, 2.1×, 1.38×, 1.2×, 1.6×, 1.8×, then ×1.1.
     // b59.116 (player: "wardens feel a bit too easy"): THE ENRAGE — a fight
     // that drags past `at` seconds means the player is winning ON TIME; the
     // Warden stops holding back: the inter-verb rest tightens (restMul ×

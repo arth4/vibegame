@@ -75,9 +75,12 @@ the classic 0.9 s back exactly.
 1. **Seismic Dash** (`seismic`) — *the dash as ground control*: dashing sends a
    shockwave — creatures within 120px (+8px/lvl) take 1× shot damage and are
    slowed 35% (+2%/lvl) for 1s. Apex: **Stomp** (the wave stuns 0.35s) /
-   **Shatter** (×2 damage to creatures inside your Gravity Wells, `needs: well`)
-   / **Tremor** (each wave hit stacks +10% damage taken, up to 3, 2s — the mark
-   is drawn as ground-crack arcs).
+   **Faultline** (b59.136, player-picked — the wave leaves a 280px crack
+   line through your feet along the dash direction, 2s: creatures crossing
+   the band take 1× shot damage ONCE per line, bosses exempt — a line YOU
+   place, on a dash you already pay for; Shatter retired with Gravity
+   Well) / **Tremor** (each wave hit stacks +10% damage taken, up to 3, 2s
+   — the mark is drawn as ground-crack arcs).
 2. **Bloodfurnace** (`furnace`) — *HP as a fuel gauge*: below half HP, +12%/lvl
    damage, scaled by how low you are (full at empty). The risk build the pool
    never had. Apex: **Gambit** (while lit, kills heal 4) / **Ember Dash** (while
@@ -204,7 +207,13 @@ the index past the end.
   the folded-away growth (35/45, not 35/35). Simulacrum's split sets
   `echo.hpGain` (the floor half of the collected gains); the picks are
   order-independent and the run save needs no new field (the pick
-  replay rebuilds `hpGain`/`echo.hpGain` in pick order).
+  replay rebuilds `hpGain`/`echo.hpGain` in pick order). b59.136 (device:
+  "health increases picked up after simulacrum just seem to go to one of
+  them, rather than being split"): with two bodies alive, Chitin's +25%
+  reads the WHOLE pool (main + echo) and the grant SPLITS — main
+  `ceil(give/2)` / echo the floor, the heal splits too (13 + 12 = the
+  card's 25), and each body tracks its own share of `hpGain` (the
+  bargain's fold already reads both). Single body: exactly the old math.
 - **Simulacrum ⧉** (`simulacrum`, b59.32, player) — *you are two.* The pick
   splits the max-HP pool (ceil/floor, total preserved; current HP splits as
   the remainder) and spawns `player.echo` at a fixed 112px offset (b59.33;

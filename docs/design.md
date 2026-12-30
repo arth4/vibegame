@@ -232,7 +232,18 @@ skill still matters (kiting, saving the dash, baiting packs).
    b59.131 (device: "wardens at depth 5 and after still maybe 25% too
    much health"): d5+ drops a clean ×0.75 (93.75k / 112.5k / 135k /
    162k) — d1-4 untouched — and the ×1.1 continuation re-anchors off the
-   new d8.
+   new d8. b59.136 (device: "Wardens beyond 6 feel too easy? 8 was way
+   to easy (like maybe needs 2x at least)"): the b59.131 cut overshot
+   the top — the old ×1.1 continuation ran BELOW the player's DPS growth
+   (~×1.2/depth), so fight time SHRANK with depth and the late game
+   literally got easier. d1–d6 stand (no complaint there); the climb
+   restarts where the melt returned: d7 ×1.6 (135k → 180k), d8 EXACTLY
+   2× (162k → 324k — the player's own number); the ×1.1 continuation
+   re-anchors off the new d8, so d9+ all double with it (d10 392k — the
+   2nd deep-offer gate, d15 631k — the finale gate, d20 ≈ 1.02M).
+   Enrage (b59.116) softens the raw number: longer fights drag past the
+   70s mark, tighten the Warden's rest and climb its damage — "2× HP"
+   reads as "a fight that fights back harder", not a 2× slog.
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some
@@ -605,16 +616,20 @@ skill still matters (kiting, saving the dash, baiting packs).
   damage", "Dash cooldown −15%", "Shots apply a burn: 4 damage/s per level" — never assuming the
   player knows the card from its title. The old per-world `desc` fields
   are retired.
-- **Mutations** (38 — b59.97: 2 lanes went passive; b59.100: Gilded Feast
-  retired; b59.134: +Friend +Moons, −Second Wind): the core stat lanes (damage, fire rate,
+- **Mutations** (37 — b59.97: 2 lanes went passive; b59.100: Gilded Feast
+  retired; b59.134: +Friend +Moons, −Second Wind; b59.136: −Gravity
+  Well): the core stat lanes (damage, fire rate,
   +projectile, pierce, projectile size, max HP, Sap (b59.41: +1 HP per
    MOTE collected, per level; b59.93: flat per mote, value-independent; b59.97: passive, max 5, no branch; the rework of the old lifesteal, which the
    device called "way too powerful"); crit, homing
   bolts, aoe-on-kill, thorns) — the novel mechanics (Flare Dash, Slow
   Time, Scorch, Ward, Fever, Delayed Fuse,
-  Chain Arc, Boomerang, Gravity Well, Slipstream, Long Shot, Finisher,
+  Chain Arc, Boomerang, Slipstream, Long Shot, Finisher,
   Friend (b59.134 — the trailing friend you can lose), Moons (b59.134 —
-  the solid biting ring); Second Wind retired b59.134) —
+  the solid biting ring); Second Wind retired b59.134, Gravity Well
+  retired b59.136 (device: "Don't like gravity well mutation, remove" —
+  the corpse-well was terrain made without deciding to make it; its
+  placed-hazard job lives on in Seismic's Faultline apex) —
   and the b59.31 expansion: Executioner (crit power: crit damage),
   Ablative Plating (damage reduction), Knowledge Hoard (meta: XP), Glow
   Capacitor (meter fuel: glow per kill), Repulsor Rounds (control: shot
@@ -629,11 +644,11 @@ skill still matters (kiting, saving the dash, baiting packs).
   Rounds is retired (FE cut: shot speed is unfeelable in an auto-aim
   game). Full spec + all 99 apexes: `docs/design-cards.md`.
 - **Card flavor** (R41, b59.31): every card speaks the world's vocabulary.
-  The same 38 effects, the same math — but the card you're offered in the
+  The same 37 effects, the same math — but the card you're offered in the
   Ember world is "Molten Core", in the Frost world "Glacier Vein"
   (js/flavor.js; the neon cave IS the base vocabulary, so it has no
   table). Content-only: the sim never reads it, the UI falls back to the
-  base names, and Case I gates completeness (every set covers all 38 +
+  base names, and Case I gates completeness (every set covers all 37 +
   Radiance, references no ghost ids, actually renames, ≤ 20 chars).
   Scaling to 20 worlds = adding a row, not code.
 - **The Deep's Offer** (b59.116, player: **the descent gates** — on

@@ -3238,23 +3238,30 @@ export class Renderer {
       ctx.beginPath(); ctx.arc(x, y, r * 0.45 * S, 0, TAU); ctx.fill();
     }
 
-    // Gravity Well (b57): a fresh kill leaves a slowing pool at the corpse.
-    // Warm amber with a dashed rim (a player-made thing, the same family as
-    // the flare) — the rim is the read, the fill the mood.
-    if (g.wells) for (const w of g.wells) {
-      if (!vis(w.x, w.y)) continue;
-      const k = w.t / w.max; // 1 → 0 over the life
-      const a = Math.min(1, (1 - k) / 0.08) * Math.min(1, k / 0.25); // snap in, fade out
-      const wx = sx(w.x), wy = sy(w.y), wr = w.r * S;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = withAlpha('#ffb648', 0.05 * a + 0.03);
-      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.fill();
-      ctx.strokeStyle = withAlpha('#ffb648', 0.10 + 0.28 * a);
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([8, 10]);
-      ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.globalCompositeOperation = 'source-over';
+    // b59.136 Seismic/Faultline: the crack line left by the dash's wave —
+    // a jagged dark tear with a warm rim (the foundry-crack grammar: dark
+    // gap + white-hot edge), fading as it heals. A line YOU placed, so it
+    // carries the player's warm tint, not a hazard red.
+    if (g.dashFaults) for (const f of g.dashFaults) {
+      const fx0 = sx(f.x - Math.cos(f.ang) * CFG.seismic.fault.len / 2), fy0 = sy(f.y - Math.sin(f.ang) * CFG.seismic.fault.len / 2);
+      const fx1 = sx(f.x + Math.cos(f.ang) * CFG.seismic.fault.len / 2), fy1 = sy(f.y + Math.sin(f.ang) * CFG.seismic.fault.len / 2);
+      if (!vis((fx0 + fx1) / 2, (fy0 + fy1) / 2)) continue;
+      const a = Math.min(1, f.t / 0.5); // heal out over the last half second
+      ctx.save();
+      ctx.translate((fx0 + fx1) / 2, (fy0 + fy1) / 2);
+      ctx.rotate(Math.atan2(fy1 - fy0, fx1 - fx0));
+      const L = Math.hypot(fx1 - fx0, fy1 - fy0) / 2;
+      // a deterministic zigzag (the crack is a NATURAL break, not a ruler line)
+      const jags = [[-L, 0], [-L * 0.6, -5 * S], [-L * 0.25, 4 * S], [0, 0], [L * 0.3, -4 * S], [L * 0.65, 5 * S], [L, 0]];
+      ctx.strokeStyle = withAlpha('#14141c', 0.75 * a);
+      ctx.lineWidth = Math.max(2, 5 * S);
+      ctx.beginPath(); ctx.moveTo(jags[0][0], jags[0][1]);
+      for (let i = 1; i < jags.length; i++) ctx.lineTo(jags[i][0], jags[i][1]);
+      ctx.stroke();
+      ctx.strokeStyle = withAlpha('#e8b070', 0.5 * a);
+      ctx.lineWidth = Math.max(1, 2 * S);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Presence (b59.44, FE fold): the field draws its light. The card was

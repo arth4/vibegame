@@ -892,21 +892,21 @@ function checkState(g) {
   console.log('H fold-ins   | beacon tint (dominant + inversion floor) — all asserted');
 }
 
-// --- I: the deck (b59.31, cut b59.97/b59.100/b59.134) — 38 cards (31 active
-//     max-8 + 7 passive max-5), universal mechanical text, a 3-way
-//     APEX branch at the 8th pick, weighted toward owned ---
+// --- I: the deck (b59.31, cut b59.97/b59.100/b59.134/b59.136) — 37 cards
+//     (30 active max-8 + 7 passive max-5), universal mechanical text, a
+//     3-way APEX branch at the 8th pick, weighted toward owned ---
 {
   const { g } = makeGame();
   g.start();
-  // The deck: 38 cards — 37 (b59.31 player: 38 — b59.100 retired Gilded
-  // Feast) + Friend and Moons (b59.134) − Second Wind (b59.134 retired).
-  // The original 26 + the 10-lane expansion, minus Hyper Rounds (FE cut:
-  // shot speed is unfeelable in an auto-aim game), plus Seismic Dash,
-  // Bloodfurnace, and the Coolant passive (the dash-cooldown lane — the
-  // base cooldown doubled, so the old Swift Phase active retired into the
-  // dash-POWER lane: Blade Dash). No cost fields (the Lumen gate is
-  // gone), no unlock gate.
-  assert(MUTATIONS.length === 38, `I: the deck is 38 cards (b59.134: +Friend +Moons −Second Wind; was 37) (${MUTATIONS.length})`);
+  // The deck: 37 cards — 38 (b59.134: +Friend +Moons −Second Wind) −
+  // Gravity Well (b59.136: the player cut it; its placed-hazard job lives
+  // on in Seismic's Faultline apex). The original 26 + the 10-lane
+  // expansion, minus Hyper Rounds (FE cut: shot speed is unfeelable in an
+  // auto-aim game), plus Seismic Dash, Bloodfurnace, and the Coolant
+  // passive (the dash-cooldown lane — the base cooldown doubled, so the
+  // old Swift Phase active retired into the dash-POWER lane: Blade Dash).
+  // No cost fields (the Lumen gate is gone), no unlock gate.
+  assert(MUTATIONS.length === 37, `I: the deck is 37 cards (b59.136: −Gravity Well; was 38) (${MUTATIONS.length})`);
   assert(MUTATIONS.every((m) => m.cost === undefined), 'I: no card carries a Lumen cost');
   for (const id of ['seismic', 'furnace', 'coolant', 'motecall', 'overload', 'presence', 'stride', 'executioner', 'plating', 'hoard', 'capacitor', 'repulse', 'momentum'])
     assert(MUTATIONS.some((m) => m.id === id), `I: new card present (${id})`);
@@ -917,6 +917,8 @@ function checkState(g) {
   assert(!MUTATIONS.some((m) => m.id === 'darkdrink'), 'I: Dark Drink retired (it paid for being dim)');
   assert(!MUTATIONS.some((m) => m.id === 'seeddash'), 'I: Seed Dash is retired');
   assert(!MUTATIONS.some((m) => m.id === 'lastlight'), 'I: Second Wind (lastlight) retired (b59.134: the revive was a deck roll of Remembered, the earned deep)');
+  assert(!MUTATIONS.some((m) => m.id === 'well'), 'I: Gravity Well (well) retired (b59.136: the player cut it — the placed-hazard job moved to Seismic Faultline)');
+  assert(MUTATIONS.find((m) => m.id === 'seismic').apex.some((a) => a.id === 'faultline'), 'I: Seismic carries the Faultline apex (Shatter retired with the well)');
   // b59.31 (player): the PASSIVE TIER — the pure-stat lanes (fire rate,
   // move speed, HP, mote reach). Max 5, no branch (the cap IS the cut).
   // b59.97 (player): the XP lane (hoard) and the mote-heal lane (leech)
@@ -991,8 +993,8 @@ function checkState(g) {
   let beamRolls = 0;
   for (let r = 0; r < 2000; r++) if (rollOptions(g).some((m) => m.id === 'beam')) beamRolls++;
   Math.random = realRandom;
-  assert(beamRolls === 208,
-    `I: 1.5x weight — beam in ${beamRolls}/2000 seeded rolls (golden 208 — b59.134 re-pin, 38-card pool, was 247 at 37; a uniform shuffle would be ~158 — re-pin the golden if the draw implementation changed on purpose)`);
+  assert(beamRolls === 247,
+    `I: 1.5x weight — beam in ${beamRolls}/2000 seeded rolls (golden 247 — b59.136 re-pin, 37-card pool, was 208 at 38; a uniform shuffle would be ~158 — re-pin the golden if the draw implementation changed on purpose)`);
   // The APEX FLOW, headless: at count 7 the pick does NOT apply an 8th
   // increment — it opens the branch (b59.96: was count 9 / level 10). The
   // apex pick IS level 8: the card maxes, leaves the pool, and the
@@ -1094,7 +1096,7 @@ function checkState(g) {
       p.stats.dashExtend = 0;
     }
   }
-  console.log(`I deck        | 38 cards (7 passive max-5 + 31 active max-8, 3-way apexes; b59.134: +Friend +Moons −Second Wind), weighted (${beamRolls}/2000) — all asserted`);
+  console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes; b59.136: −Gravity Well), weighted (${beamRolls}/2000) — all asserted`);
 }
 
 // --- J: THE DEEP OFFERS (R37; b59.122: the WARDEN KILLS at 5/10/15) ---
@@ -1432,6 +1434,29 @@ function checkState(g) {
     const pL = gL.player;
     assert(pL.maxHp === pK.maxHp && pL.echo.maxHp === pK.echo.maxHp,
       `J: bargain+simulacrum — order-independent (${pL.maxHp}/${pL.echo.maxHp} vs ${pK.maxHp}/${pK.echo.maxHp})`);
+  }
+
+  // b59.136 (device: "health increases picked up after simulacrum just
+  // seem to go to one of them, rather than being split"): Chitin reads the
+  // WHOLE pool and the grant SPLITS across both bodies — the heal splits
+  // too (13 + 12 = the card's 25), and the collected gains track per body
+  // (the bargain's fold reads them).
+  {
+    const { g: gC } = makeGame(); gC.start();
+    const pC = gC.player;
+    pC.maxHp = 100; pC.hp = 100; pC.xpNext = 1e9;
+    DEEP_CARDS.find((c) => c.id === 'simulacrum').apply(gC);
+    const m0 = pC.maxHp, e0 = pC.echo.maxHp, h0 = pC.hp, eh0 = pC.echo.hp;
+    MUTATIONS.find((c) => c.id === 'bulwark').apply(gC);
+    assert(pC.maxHp > m0 && pC.echo.maxHp > e0,
+      `J: chitin/simulacrum — the max-HP gain SPLITS across both bodies (${pC.maxHp}/${pC.echo.maxHp})`);
+    const expect = Math.round((m0 + e0) * 1.25 + 10) - (m0 + e0);
+    assert((pC.maxHp - m0) + (pC.echo.maxHp - e0) === expect,
+      `J: chitin/simulacrum — the POOL grows by the card's +25% (${(pC.maxHp - m0) + (pC.echo.maxHp - e0)} vs ${expect})`);
+    assert((pC.hp - h0) + (pC.echo.hp - eh0) === 25,
+      `J: chitin/simulacrum — the heal splits too (${(pC.hp - h0)} + ${(pC.echo.hp - eh0)} = the card's 25)`);
+    assert((pC.hpGain || 0) + (pC.echo.hpGain || 0) === expect,
+      'J: chitin/simulacrum — the collected gains track per body (the bargain fold reads them)');
   }
 
   // b59.131 (player): THE RE-ROLL — the build is unwritten: every
@@ -2563,45 +2588,52 @@ function checkState(g) {
     p.stats.boomerang = 0;
   }
 
-  // --- Gravity Well: a kill opens a well at the corpse; the swarm inside
-  //     moves slower than the swarm outside; L2 is wider and stronger.
+  // --- b59.136 Seismic/Faultline (Shatter retired with Gravity Well): a
+  //     dashing wave leaves a crack line through the feet — a creature on
+  //     the band takes 1× shot damage ONCE per line (no re-bite), bosses
+  //     are exempt (the wave's own convention), the line heals over 2s.
   {
     const { g } = makeGame();
     g.start();
     const p = g.player;
-    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
-    g.glow = 10;
-    p.stats.well = 1;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9; p.stats.damage = 50;
+    p.stats.seismic = 1;
+    g.apexChosen.seismic = 'faultline';
     const px = p.x, py = p.y;
-    const wk = makeEnemy('mote', px + 200, py, 1);
-    wk.hp = 100; wk.maxHp = 100;
-    g.enemies.push(wk);
-    g.damageEnemy(wk, 1e9); // kill it in place
-    assert(g.wells.length === 1, 'R: well — a kill opens a well');
-    assert(Math.abs(g.wells[0].x - (px + 200)) < 1 && Math.abs(g.wells[0].y - py) < 1,
-      'R: well — the well is at the CORPSE');
-    // One mote inside (the well's centre), one outside, both chasing the
-    // same pinned player on the same line: the inside one moves less.
-    const w1 = makeEnemy('mote', px + 200, py, 1);
-    const w2 = makeEnemy('mote', px + 500, py, 1);
-    const s1x = w1.x, s2x = w2.x;
-    for (let i = 0; i < 60; i++) {
-      g.enemies.length = 0; g.enemies.push(w1, w2);
-      p.x = px; p.y = py;
-      g.update(dt);
-    }
-    const d1 = Math.hypot(w1.x - s1x, w1.y - py);
-    const d2 = Math.hypot(w2.x - s2x, w2.y - py);
-    assert(d2 > d1 * 1.4,
-      `R: well — the swarm inside moves slower (${d1.toFixed(0)}px vs ${d2.toFixed(0)}px in 1s)`);
-    // Level 2: wider and stronger.
-    p.stats.well = 2;
-    const wk2 = makeEnemy('mote', px + 260, py, 1);
-    wk2.hp = 100; wk2.maxHp = 100;
-    g.enemies.length = 0; g.enemies.push(wk2);
-    g.damageEnemy(wk2, 1e9);
-    assert(g.wells.some((w) => w.r > CFG.well.radius), 'R: well — level 2 opens a WIDER well');
-    assert(g.wells.some((w) => w.slow > CFG.well.slow), 'R: well — level 2 slows HARDER');
+    p.facing = 0; // the line runs along the dash direction (the +x axis)
+    g.glow = 0; // fresh runs START in OVERDRIVE (glow 100) — it would ×1.2 the bite
+    const dash = () => { p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false; };
+    dash();
+    assert(g.dashFaults.length === 1, 'R: faultline — a dashing wave leaves a crack line');
+    const fl = g.dashFaults[0];
+    assert(Math.abs(fl.x - px) < 60 && Math.abs(fl.y - py) < 60,
+      'R: faultline — the line is at the DASH position (a line you placed, not a corpse)');
+    // The auto-aim is retired for the read (the pin is about the LINE, not
+    // the gun) — the player's own shots would otherwise reach the mote.
+    const stepN = (n) => { for (let i = 0; i < n; i++) { g.update(dt); g.projectiles.length = 0; } };
+    // ON the line (130px along it, inside the 140px half-length + radius;
+    // the 15px halfW + 12px mote radius swallows the band), placed AFTER
+    // the dash so the wave's instant hit never touched it: exactly one
+    // bite, 1× shot.
+    const m1 = makeEnemy('mote', px + 130, py, 1);
+    m1.hp = m1.maxHp = 1e4; m1.speed = 0;
+    g.enemies.push(m1);
+    stepN(30);
+    assert(Math.abs(m1.hp - (1e4 - 50)) < 1e-6,
+      `R: faultline — crossing the crack takes 1× shot damage (${(1e4 - m1.hp).toFixed(0)})`);
+    stepN(60);
+    assert(Math.abs(m1.hp - (1e4 - 50)) < 1e-6,
+      'R: faultline — a lingering creature is not re-bitten (one bite per line, per creature)');
+    // The Warden is exempt — the deck's boss convention, same as the wave.
+    const wd = makeEnemy('warden', px - 100, py, 1);
+    wd.maxHp = wd.hp = 1e9; wd.speed = 0;
+    g.enemies.push(wd);
+    stepN(5);
+    assert(wd.hp === 1e9, 'R: faultline — the Warden is exempt (the line is a dash bonus, the wave is too)');
+    // The crack heals over its life and closes.
+    stepN(150);
+    assert(g.dashFaults.length === 0, 'R: faultline — the crack heals out (2s, then gone)');
+    p.stats.seismic = 0;
   }
 
   // (b57 late cut: the Phantom and Hunt Mark sub-tests are retired with the
@@ -2719,7 +2751,7 @@ function checkState(g) {
     assert(far2Dmg > 50 && far2Dmg < 65, `R: long shot — level 2 climbs to ×3 (${far2Dmg.toFixed(1)})`);
   }
 
-  console.log('R new mechanics| fuse, arc, boomerang, well, slipstream, long shot — all asserted');
+  console.log('R new mechanics| fuse, arc, boomerang, faultline (b59.136 — the well retired), slipstream, long shot — all asserted');
 }
 
 // --- O: b59.134 — the companions: the Friend (rear-arc trailer, rides the
@@ -3421,8 +3453,12 @@ function checkState(g) {
   // ×1.5 top is flattened to ×1.2/depth so fight time goes flat, then the
   // ×1.1 continuation re-anchored off the new d8; b59.131 (device:
   // "wardens at depth 5 and after still maybe 25% too much health"): d5+
-  // drops a clean ×0.75 and the continuation re-anchors off the new d8.
-  const HP123 = [5000, 10000, 32000, 68000, 93750, 112500, 135000, 162000];
+  // drops a clean ×0.75 and the continuation re-anchors off the new d8;
+  // b59.136 (device: "Wardens beyond 6 feel too easy? 8 was way to easy
+  // (like maybe needs 2x at least)"): d1-6 stand, d7 ×1.6 (135k→180k),
+  // d8 exactly 2× (162k→324k — the player's number), and the ×1.1
+  // continuation re-anchors off the new d8 (d9+ all double with it).
+  const HP123 = [5000, 10000, 32000, 68000, 93750, 112500, 180000, 324000];
   for (let d = 1; d <= 8; d++)
     assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
   assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');

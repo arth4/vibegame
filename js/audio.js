@@ -431,15 +431,6 @@ export class GameAudio {
           this._tone({ t, type: 'square', f0: 1900, f1: 420, dur: 0.09, gain: 0.07, attack: 0.001 });
           break;
         }
-        case 'well': {
-          // Gravity Well (b57): a well opens at the corpse — a soft low suck
-          // into a hum. Quiet: it's terrain you made, not an attack.
-          if (t - this._lastWell < 0.1) return;
-          this._lastWell = t;
-          this._tone({ t, type: 'sine', f0: 220, f1: 74, dur: 0.5, gain: 0.12, attack: 0.06 });
-          this._tone({ t: t + 0.12, type: 'sine', f0: 110, dur: 0.7, gain: 0.05, attack: 0.2 });
-          break;
-        }
         case 'deep': {
           // The deep speaks (R37's moment; b59.41 gothic rework, device-
           // corrected): the gift comes from the dark — a floor-drop sub,

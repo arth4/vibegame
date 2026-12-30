@@ -81,7 +81,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.135</div>
+      <div class="build-tag">b59.136</div>
     </div>
   </div>
 
@@ -326,12 +326,15 @@ export function createUI(root, game) {
     // the old `.hurt` class lost to this per-frame inline write, and the
     // "which half paid" readout never actually showed.
     el.hplfill.style.background = p.absentT > 0 ? '#5b6b8c' : (p.hurtT > 0 ? '#ffffff' : '#ff5252');
-    el.hpltext.textContent = `${Math.ceil(Math.max(0, p.hp))}/${p.maxHp}`;
+    // b59.136 (player, device: "HP bar numbers don't fit when split for
+    // simulacrum — just show current value, not /max"): the read is the
+    // NUMBER, the bar is the fraction (it's right there, filled).
+    el.hpltext.textContent = String(Math.ceil(Math.max(0, p.hp)));
     if (split) {
       show(el.hpr, true);
       el.hprfill.style.width = (Math.max(0, ec.hp / ec.maxHp) * 100) + '%';
       el.hprfill.style.background = ec.hurtT > 0 ? '#ffffff' : '#ff5252';
-      el.hprtext.textContent = `${Math.ceil(Math.max(0, ec.hp))}/${ec.maxHp}`;
+      el.hprtext.textContent = String(Math.ceil(Math.max(0, ec.hp))); // b59.136: current value only (the bar carries the fraction)
     } else show(el.hpr, false);
     // GLOW bar (R37, R48): the core resource has a readout, and the bar is
     // the meter — gold when OVERDRIVE (60+), plain below. No dim state exists

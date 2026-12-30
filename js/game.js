@@ -172,7 +172,7 @@ export class Game {
     this.bombs = [];      // Delayed Fuse (b57): the dash bombs burning their fuse
     this.bombBlast = null; // the newest detonation's expanding ring {x,y,max,t}
     this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
-    this.wells = [];      // Gravity Well (b57): the wells lingering at recent corpses
+    this.dashFaults = []; // b59.136 Seismic/Faultline: the crack lines left by a dashing body {x,y,ang,t,hit} (the Gravity Well's corpse wells are retired)
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
@@ -263,7 +263,6 @@ export class Game {
         dashBomb: 0,       // Delayed Fuse (b57): stacks — dashing leaves a 3s bomb (dmg + radius per level)
         arc: 0,            // Chain Arc (b57): stacks (max 2) — a landed shot arcs to the nearest other
         boomerang: 0,      // Boomerang (b57): stacks (max 2) — shots turn home and strike again
-        well: 0,           // Gravity Well (b57): stacks (max 2) — kills open a slowing well at the corpse
         slipstream: 0,    // Slipstream (b59.28, replaces Parry): stacks (max 2) — dashing leaves a wake: +30% move speed for 1.2s / 1.8s (L2)
         range: 0,          // Long Shot (b57, skill): stacks (max 2) — the farther a shot flies, the harder it hits
         // --- b59.31 (player): the 10-card expansion — every stat a new card
@@ -539,15 +538,23 @@ export class Game {
         if (e.y - wp.y < -A) e.y += C; else if (e.y - wp.y > A) e.y -= C;
       }
     }
-    // b59.31 Gravity Well/Tidal Force apex: the well PULLS — creatures drift
-    // toward the corpse at its centre (the slow still applies inside).
-    if (this.apex('well') === 'tidal' && this.wells.length) {
-      for (const e of this.enemies) {
-        if (e.dead || e.boss) continue;
-        for (const w of this.wells) {
-          const dx = w.x - e.x, dy = w.y - e.y;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < w.r * w.r && d2 > 1) { const d = Math.sqrt(d2); e.x += (dx / d) * 70 * dt; e.y += (dy / d) * 70 * dt; break; }
+    // b59.136 Seismic/Faultline: the crack line bites — creatures crossing
+    // the band take 1× shot damage ONCE (per line, per creature). Bosses
+    // are exempt, same as the wave (the deck's boss-exclusion convention).
+    if (this.dashFaults.length) {
+      const F = CFG.seismic.fault;
+      for (const f of this.dashFaults) {
+        const ca = Math.cos(f.ang), sa = Math.sin(f.ang);
+        for (const e of this.enemies) {
+          if (e.dead || e.boss || f.hit.has(e)) continue;
+          const dx = e.x - f.x, dy = e.y - f.y;
+          const u = dx * ca + dy * sa; // along the line
+          if (Math.abs(u) > F.len / 2 + e.radius) continue;
+          const v = Math.abs(-sa * dx + ca * dy); // across the band
+          if (v < F.halfW + e.radius) {
+            f.hit.add(e);
+            this.damageEnemy(e, this.player.stats.damage, false);
+          }
         }
       }
     }
@@ -630,10 +637,10 @@ export class Game {
       this.arcs[i].t -= dt;
       if (this.arcs[i].t <= 0) this.arcs.splice(i, 1);
     }
-    // Gravity Well: fresh wells linger at their corpse, then close.
-    for (let i = this.wells.length - 1; i >= 0; i--) {
-      this.wells[i].t -= dt;
-      if (this.wells[i].t <= 0) this.wells.splice(i, 1);
+    // b59.136 Seismic/Faultline: the crack heals over its life, then closes.
+    for (let i = this.dashFaults.length - 1; i >= 0; i--) {
+      this.dashFaults[i].t -= dt;
+      if (this.dashFaults[i].t <= 0) this.dashFaults.splice(i, 1);
     }
     // (b59.28: Parry is retired — player device call: "only the Warden does
     // projectiles, it's not as valuable". Its slot takes Slipstream, a
@@ -803,7 +810,8 @@ export class Game {
       }
       // b59.31 Seismic Dash: the dash sends a shockwave through the ground —
       // 1× shot damage + a 1s slow at your feet. Apexes: Stomp (stun 0.35s),
-      // Shatter (×2 inside your Gravity Wells), Tremor (slowed take +10%).
+      // Faultline (b59.136, player-picked — a crack line through your feet;
+      // Shatter retired with Gravity Well), Tremor (slowed take +10%).
       if (p.stats.seismic > 0) {
         const R = 120 + (p.stats.seismic - 1) * 8;
         const slowF = Math.min(0.8, 0.35 + (p.stats.seismic - 1) * 0.02);
@@ -814,9 +822,7 @@ export class Game {
           for (const e of this.enemies) {
             if (e.dead || e.boss) continue;
             if (dist2(b.x, b.y, e.x, e.y) <= (R + e.radius) ** 2) {
-              let wd = p.stats.damage;
-              if (this.apex('seismic') === 'shatter' && this.wellSlowAt(e.x, e.y) > 0) wd *= 2;
-              this.damageEnemy(e, wd, false);
+              this.damageEnemy(e, p.stats.damage, false);
               e.slowT = Math.max(e.slowT || 0, 1);
               e.slowF = Math.max(e.slowF || 0, slowF);
               if (this.apex('seismic') === 'stomp') e.stunT = Math.max(e.stunT || 0, 0.35);
@@ -834,6 +840,14 @@ export class Game {
           // dash"): the wave is DRAWN — a ring blooming out of the feet at
           // the wave's own radius (the Warden's grammar, player's side).
           this.dashShocks.push({ x: b.x, y: b.y, r: R, t: 0.35 });
+          // b59.136 Faultline: the wave leaves a crack line through the
+          // dashing body's feet, along the dash direction (the update
+          // loop above is what bites — 1× shot, once per creature,
+          // bosses exempt).
+          if (this.apex('seismic') === 'faultline') {
+            const dAng = moving ? Math.atan2(my, mx) : p.facing;
+            this.dashFaults.push({ x: b.x, y: b.y, ang: dAng, t: CFG.seismic.fault.dur, hit: new Set() });
+          }
         }
         this.addShake(5);
       }
@@ -1173,14 +1187,6 @@ export class Game {
         }
       }
     }
-  }
-
-  // b59.31 Seismic Dash/Shatter apex: the strongest Gravity Well covering a
-  // point (0 when none) — the wave's ×2 multiplier keys on it.
-  wellSlowAt(x, y) {
-    let s = 0;
-    for (const w of this.wells) if (dist2(x, y, w.x, w.y) <= w.r * w.r) s = Math.max(s, w.slow);
-    return s;
   }
 
   // Ward (b57 rework of Repulsor): a shield that absorbs the NEXT hit, then
@@ -2317,21 +2323,8 @@ export class Game {
         this.enemies.push(d);
       }
     }
-    // Gravity Well (b57): the kill leaves a slowing well at the corpse — the
-    // rhythm beat, a pocket of quiet in the pressure. The Warden's death
-    // already ends the fight, so no well for it.
-    if (!e.boss && S.well) {
-      const W = CFG.well, n = S.well;
-      if (this.wells.length >= 5) this.wells.shift(); // the oldest closes
-      this.wells.push({
-        x: e.x, y: e.y, t: W.dur, max: W.dur,
-        // b59.31: max 10 — the slow caps at 85% (a well pins, it never
-        // freezes); Singularity apex +150 radius, Deep Well apex caps at 95%.
-        r: W.radius + (n - 1) * W.rStep + (this.apex('well') === 'singularity' ? 150 : 0),
-        slow: Math.min(this.apex('well') === 'deepwell' ? 0.95 : 0.85, W.slow + (n - 1) * W.sStep),
-      });
-      this.audio.play('well');
-    }
+    // b59.136 (player, device: "Don't like gravity well mutation, remove"):
+    // the corpse well is gone with the card — nothing opens here anymore.
     // b59.31 Scorch/Spread Flame apex: a creature that dies while burning
     // passes the brand to up to three near neighbours.
     if (!e.boss && this.apex('scorch') === 'spread' && (e.burnT || 0) > 0) {

@@ -87,15 +87,9 @@ export function updateEnemy(e, game, dt) {
   // knockback lunge still decays; its AI simply doesn't run).
   if (e.stunT > 0) { e.stunT -= dt; return; }
 
-  // Gravity Well (b57): a fresh well under your feet slows the swarm
-  // (the Warden doesn't care). Computed once so every AI path wears it.
+  // b59.136 (player, device: "Don't like gravity well mutation, remove"):
+  // the corpse well is gone — no ambient slow left to compute here.
   let speedMul = 1;
-  if (!e.boss && game.wells) {
-    for (const w of game.wells) {
-      const dx = e.x - w.x, dy = e.y - w.y;
-      if (dx * dx + dy * dy < w.r * w.r) { speedMul = 1 - w.slow; break; }
-    }
-  }
   // b59.31 Seismic Dash: the shockwave's timed slow field (the Warden doesn't
   // care either); markT is the Tremor apex's "takes +10% from you" clock.
   if (!e.boss && e.slowT > 0) { e.slowT -= dt; speedMul = Math.min(speedMul, 1 - e.slowF); }
