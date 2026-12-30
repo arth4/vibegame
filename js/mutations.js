@@ -96,15 +96,16 @@ export const MUTATIONS = [
     // adds distance. b59.124 (player, device: the old text "you are
     // invincible for the whole dash" made a BASE property sound like the
     // card's gift — "makes it sound like you weren't before this"): the
-    // text now says exactly what the card adds. The dash still hits on
-    // contact (the commit stays — Deadly Edge keys on it).
+    // text now says exactly what the card adds. b59.127: the base dash hit
+    // is retired — the dash is a pure phase, and Deadly Edge (the apex) is
+    // the dash's strike itself now.
     id: 'phase', name: 'Long Dash', icon: '⇶', max: 8, tint: '#b7fbb6', hue: 286,
     desc: 'Your dash goes 15% farther — your dash invulnerability carries the extra distance.',
     up: 'Your dash goes 15% farther again.',
     apply: (g) => { g.player.stats.dashExtend += 0.15; },
     apex: [
       { id: 'rephase', name: 'Rephase', desc: 'Your invulnerability lingers 0.4s after the dash ends.', apply: () => {} },
-      { id: 'deathedge', name: 'Deadly Edge', desc: 'Dashes deal +150% damage to creatures below half HP.', apply: () => {} },
+      { id: 'deathedge', name: 'Deadly Edge', desc: 'Your dash strikes creatures below half HP for 3× your shot.', apply: () => {} }, // b59.127: re-based — the apex is the strike itself now (the base dash hit is retired)
       { id: 'drift', name: 'Momentum Dash', desc: 'Each dash grants a Kill Momentum stack.', needs: 'momentum', apply: () => {} },
     ],
   },
@@ -434,7 +435,7 @@ export const MUTATIONS = [
     apply: (g) => { g.player.stats.furnace += 1; },
     apex: [
       { id: 'gambit', name: 'Gambit', desc: 'While the furnace is lit (below half HP): kills heal you 4.', apply: () => {} },
-      { id: 'emberdash', name: 'Ember Dash', desc: 'While the furnace is lit: your dash deals +50% damage.', apply: () => {} },
+      { id: 'emberdash', name: 'Ember Dash', desc: 'While the furnace is lit: your dash strikes for 2× your shot.', apply: () => {} }, // b59.127: re-based (the base dash hit is retired)
       { id: 'lastflame', name: 'Last Flame', desc: 'Crossing below half HP: burst 1× shot damage at creatures within 100px, and refund 2 drive.', apply: () => {} },
     ],
   },
@@ -651,6 +652,21 @@ export const DEEP_CARDS = [
     id: 'afterstep', name: 'Afterstep', icon: '≫', hue: 321, tint: '#b3fbc9',
     desc: 'A dash leaves 1 second to dash again — a free second phase. Chaining it restarts your cooldown.',
     apply: (g) => { g.player.stats.afterstep = 1; },
+  },
+  {
+    // b59.127 (player): the dash's price. The base dash is a pure phase
+    // (the base 1.5× contact hit retires this same build) — this card
+    // replaces the dash's i-frames with a 50/50 exchange: while dashing,
+    // the body takes half of body contact, and the creature it touches
+    // takes the other half. Shots and zones still can't touch a dashing
+    // body (the dash keeps its i-frames against everything but bodies).
+    // The Warden dive is the set piece: its body contact is the loudest
+    // number in the game (12 base, +0.2/depth, ×2.5 breakdown ramp), so
+    // the dive trades a quarter of the pool for a full shot — and the
+    // knife sharpens as the fight goes on.
+    id: 'deepslam', name: 'Deep Slam', icon: '⚔', hue: 322, tint: '#b4fbc7',
+    desc: 'Your dash is no longer invincible: while dashing you take 50% of body contact, and the creature you touch takes the other 50%.',
+    apply: (g) => { g.player.stats.deepSlam = 1; },
   },
 ];
 

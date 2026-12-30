@@ -504,8 +504,10 @@ skill still matters (kiting, saving the dash, baiting packs).
    silhouette — that triad is the ship gate.
 - **Beacon**: a rolling kill-streak (kills within 2.6 s) swells your glow and
   grants up to +50% damage; any hit breaks it. Good play should feel like power.
-- **Dash** damages and scatters the creatures you phase through (1.5× your
-  weapon damage), so dashing is a tool, not just an escape.
+- **Dash** is a pure phase — i-frames + a body-check push, no damage
+  (b59.127, player: the base 1.5× contact hit is retired; the dash's teeth
+  are card-owned — Flare Dash's flare, Nova Step's detonation, the Deadly
+  Edge and Ember Dash apexes, and Deep Slam's 50/50 exchange).
 - **The Deck** (b59.31): 38 mutation cards, all available from run 1 (R36
   removed the Lumen gate that had locked 13 of them — the "always the same
   cards" report was the 5-card starter pool, not broken RNG). Level-up
@@ -666,6 +668,13 @@ skill still matters (kiting, saving the dash, baiting packs).
     for the normal cooldown, empty when ready — and the moment the ring
     empties the pad does a one-beat warm-gold pulse, so "ready" is a signal,
     not an absence (b59.35 FE).
+  - **Deep Slam ⚔** (b59.127, player) — the dash's price: the dash's
+    i-frames become a 50/50 exchange — while dashing you take half of body
+    contact, and the creature you touch takes the other half. Shots and
+    zones still can't touch a dashing body (only bodies bite, and the bite
+    is split). The Warden dive is the set piece: its body number (12 base,
+    +0.2/depth, ×2.5 breakdown ramp) makes the dive a quarter-pool bid for
+    a full shot — and the knife sharpens as the fight goes on.
 - **Touch**: left-half virtual stick (analog), right-half dash zone (tap
   anywhere to dash; the pad's arc ring shows the cooldown ticking down), pause
   button; the game targets any screen size and zooms out on small ones.

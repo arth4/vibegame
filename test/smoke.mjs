@@ -88,9 +88,10 @@ function towardPortal(g, p) {
 // a DIM B with a picked Hollow Light couldn't fire while the blind Warden
 // ran its orbit, an unrecoverable deadlock for a bot with no agency — is
 // gone with the dim.) It dies the same way a real player's stall does:
-// ENGAGE. Walking at it closes range in ~2s, and the DASH is the game's own
-// designed close-range tool — dash contact deals 1.5x damage, so the kill
-// is a guaranteed one-shot at any glow.
+// ENGAGE. Walking at it (500 px/s + a 0.1s-cooldown dash train) closes the
+// 672-900px band in ~2s — b59.127: the dash is a pure phase again (no base
+// contact hit), so the kill is the gun: 8000 damage x 10 shots the moment
+// the Warden is inside the 672px shot reach.
 function towardWarden(g, p) {
   const w = g.enemies.find((e) => e.boss);
   if (!w) return false;
@@ -1068,7 +1069,7 @@ function checkState(g) {
       // FULL window the card promised (distance = speed × time rides dashT).
       assert(Math.abs(p.dashT - (CFG.dash.time * 2.2 - dt)) < 1e-6, `I: long dash — the burst runs 2.2× the base time (${p.dashT.toFixed(3)}s vs ${(CFG.dash.time * 2.2).toFixed(3)}s)`);
       assert(Math.abs(p.invuln - (CFG.dash.time * 2.2 + 0.02 - dt)) < 1e-6, `I: long dash — i-frames last the whole dash (+0.02) (${p.invuln.toFixed(3)}s)`);
-      assert(bd.hp < 1e4, 'I: long dash — the dash still hits on contact (the commit stays)');
+      assert(bd.hp === 1e4, 'I: long dash — the base dash hit is retired (b59.127: the dash phases; its teeth are card-owned)');
       p.stats.dashExtend = 0;
     }
   }
@@ -1098,7 +1099,7 @@ function checkState(g) {
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
   // Decline is a real branch (index 3: 3 offered cards + decline).
-  assert(DEEP_CARDS.length === 11, `J: the deep holds eleven cards (${DEEP_CARDS.length})`);
+  assert(DEEP_CARDS.length === 12, `J: the deep holds twelve cards (${DEEP_CARDS.length})`);
   assert(g.deepOffer.length === 3, `J: the offer draws three (${g.deepOffer.map((c) => c.id).join('/')})`);
   // QA BUG 1 guard: every offered slot is a real card (the NaN-shuffle left
   // undefined slots behind once 6+ deep cards were held).
@@ -1508,7 +1509,7 @@ function checkState(g) {
       `J: afterstep — chaining restarts the cooldown (${p9.dashCd.toFixed(3)})`);
     assert(p9.dashChainT === 0, 'J: afterstep — the chain consumes the window (no re-open)');
   }
-  console.log('J deep offers | the Warden kills (5/10/15) — not the descent, not a non-gate kill, 11 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
+  console.log('J deep offers | the Warden kills (5/10/15) — not the descent, not a non-gate kill, 12 cards, 3+decline, owned leaves pool, simulacrum, afterstep — all asserted');
 }
 
 // --- K: magnet lock (R38) — a pull that started is a pull that finishes ------
@@ -4594,6 +4595,95 @@ function checkState(g) {
     assert(Math.abs((hp1 - wb.hp) - want2) < 0.01, `CC: the breakdown caps at ×${CFG.warden.enrage.breakCap} (${(hp1 - wb.hp).toFixed(1)} vs ${want2})`);
   }
   console.log('CC b59.117 folds | homing bolt half (Hunter full), the phase read off-screen (no screen flash, body pulse), the enrage breakdown converges (the mutual mirror is pinned in Case V) — all asserted');
+}
+
+// --- DD: b59.127 — the base dash hit is gone; Deep Slam's 50/50 ---------
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 100; p.hp = 100;
+  g.glow = 0; g.overdrive = false; // hermetic: the ×1.2 OVERDRIVE line must not ride the pins (the run starts lit at 100)
+  const mr = CFG.creatures.mote.radius;
+  const inDash = (dy) => ({ x: p.x + p.radius + mr + 10, y: p.y + dy }); // 10 < 18: inside the dash's fixed reach
+  const touching = (dy) => ({ x: p.x + p.radius + mr - 4, y: p.y + dy }); // overlap: body contact
+  // 1) The base dash no longer strikes: a creature in reach takes no
+  // damage when phased through (the 1.5× base hit is retired), but the
+  // body-check push stays (displacement, not damage) and there is no hit
+  // flash on a body that took nothing.
+  p.stats.thorns = 0.9;
+  const e1 = makeEnemy('mote', inDash(0).x, inDash(0).y, 1);
+  e1.hp = 1e4; e1.maxHp = 1e4;
+  g.enemies.length = 0; g.enemies.push(e1);
+  p.dashActive = true; p.dashT = 0; p.dashHit = new Set(); p.dashBig = false;
+  g.dashHit();
+  assert(e1.hp === 1e4, 'DD: base dash — no contact damage (the 1.5× base hit is retired)');
+  assert(Math.abs(e1.kbx) > 0 || Math.abs(e1.kby) > 0, 'DD: base dash — the body-check push stays');
+  assert(!e1.hitFlash, 'DD: base dash — no hit flash on a body that took nothing');
+  p.dashActive = false; p.dashT = 0; p.dashHit = null;
+  // 2) The default dash still PHASES: without Deep Slam, body contact never
+  // lands mid-dash — so Thorns (which reflects what lands) stays silent.
+  p.invuln = 0.2; // a dashing body is "invulnerable" the same way (dashT + 0.02)
+  const e2 = makeEnemy('mote', touching(0).x, touching(0).y, 1);
+  e2.hp = 1000; e2.maxHp = 1000; e2.dmg = 40;
+  g.enemies.length = 0; g.enemies.push(e2);
+  p.dashActive = true; p.dashT = 0.2; p.dashHit = new Set();
+  g.handleContacts();
+  assert(p.hp === 100, 'DD: default dash — still invincible to body contact (no Deep Slam)');
+  assert(e2.hp === 1000, 'DD: default dash — Thorns stays silent mid-dash (nothing lands)');
+  p.dashActive = false; p.stats.thorns = 0;
+  // 3) Deep Slam: the dashing body's i-frames are the 50/50 exchange —
+  // contact lands, the player takes half, the creature takes the other.
+  p.stats.deepSlam = 1;
+  p.invuln = 0.2;
+  const e3 = makeEnemy('mote', touching(0).x, touching(0).y, 1);
+  e3.hp = 1000; e3.maxHp = 1000; e3.dmg = 40;
+  g.enemies.length = 0; g.enemies.push(e3);
+  p.dashActive = true; p.dashT = 0.2; p.dashHit = new Set();
+  g.handleContacts();
+  assert(p.hp === 100 - 20, 'DD: deep slam — the dashing body takes half of body contact');
+  assert(e3.hp === 1000 - 20, 'DD: deep slam — the creature it touches takes the other half');
+  p.dashActive = false;
+  // 4) The Warden dive — the set piece: the exchange works on the boss
+  // body too (its 12-base number, +0.2/depth, is the loudest in the game).
+  p.hp = 100; p.hurtChain = 0;
+  p.invuln = 0.2;
+  const w = makeEnemy('mote', touching(0).x, touching(0).y, 1);
+  w.hp = 1e6; w.maxHp = 1e6; w.dmg = 57.6; w.boss = true;
+  g.enemies.length = 0; g.enemies.push(w);
+  p.dashActive = true; p.dashT = 0.2; p.dashHit = new Set();
+  g.handleContacts();
+  assert(Math.abs(p.hp - (100 - 28.8)) < 1e-9, 'DD: deep slam — the Warden dive costs half its body number');
+  assert(Math.abs(w.hp - (1e6 - 28.8)) < 1e-9, 'DD: deep slam — the Warden takes the other half');
+  p.dashActive = false;
+  // 5) The re-based apexes: Deadly Edge is the dash's own strike vs
+  // below-half-HP (3× shot — a full-HP body is not the execution target);
+  // Ember Dash while the furnace is lit (2× shot).
+  p.stats.damage = 20;
+  const e5 = makeEnemy('mote', inDash(0).x, inDash(0).y, 1);
+  e5.hp = 1000; e5.maxHp = 1000;
+  g.enemies.length = 0; g.enemies.push(e5);
+  g.apexChosen.phase = 'deathedge';
+  p.dashActive = true; p.dashT = 0; p.dashHit = new Set(); p.dashBig = false;
+  g.dashHit();
+  assert(e5.hp === 1000, 'DD: deadly edge — a full-HP creature is not the execution target');
+  e5.hp = 400; // below half — now it is
+  p.dashHit = new Set();
+  g.dashHit();
+  assert(e5.hp === 400 - 20 * 3, 'DD: deadly edge — 3× your shot vs below-half-HP');
+  const e6 = makeEnemy('mote', inDash(0).x, inDash(0).y, 1); // e5 is cleared out; same slot
+  e6.hp = 1000; e6.maxHp = 1000;
+  g.enemies.length = 0; g.enemies.push(e6);
+  g.apexChosen.phase = null;
+  g.apexChosen.furnace = 'emberdash';
+  p.maxHp = 100; p.hp = 49; // the furnace is lit (below half)
+  p.dashHit = new Set();
+  g.dashHit();
+  assert(e6.hp === 1000 - 20 * 2, 'DD: ember dash — 2× your shot while the furnace is lit');
+  g.apexChosen.furnace = null;
+  p.dashActive = false; p.dashT = 0; p.dashHit = null;
+  p.stats.thorns = 0; p.stats.deepSlam = 0;
+  console.log('DD b59.127 dash rework | base dash no longer strikes (push stays, Thorns silent mid-dash), Deep Slam splits body contact 50/50 (Warden included), Deadly Edge 3× / Ember Dash 2× re-based — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

@@ -250,6 +250,7 @@ export class Game {
         remembered: 0, // Remembered (deep card): 1 = shatter, not die (glow is the life bank)
         hardlight: 0,  // Hard Light (deep card): 1 = no decay, kills feed +2
         novaStep: 0,   // Nova Step (deep card, b59.31): 1 = the dash detonates
+        deepSlam: 0,   // b59.127 Deep Slam (deep card): 1 = the dash's i-frames become a 50/50 exchange
         deadfall: 0,   // Deadfall (deep): 1 = every kill detonates
         relentless: 0, // Relentless (deep): 1 = the beacon never goes out
         warDrum: 0,    // War Drum (deep): 1 = +50% dmg / +25% speed while a Warden lives
@@ -1064,7 +1065,9 @@ export class Game {
     return !!(ec && ec.alive && ec.hp < ec.maxHp * frac);
   }
 
-  // Dashing is a tool: phase through creatures to damage + scatter them.
+  // b59.127 (player): the base dash hit is retired — dashing phases
+  // (scatter, no damage); the strike is card-owned (flare, the Deadly Edge
+  // / Ember Dash apexes, the Deep Slam exchange).
   // b59.51 (player): with Simulacrum the dash is BOTH bodies' dash — the
   // edge hit, the flare, and the Nova Step detonation all run around each
   // body, each with its own hit ledger and its own once-per-dash gate.
@@ -1079,13 +1082,17 @@ export class Game {
     // b59.31 Flare Dash/Embers apex: the flare reaches 40px wider.
     const reach = p.radius + (big ? F.baseReach + (p.stats.dashFlare - 1) * F.reachStep + (this.apex('flaredash') === 'embers' ? 40 : 0) : 18);
     const kb = big ? 620 : CFG.dash.knockback;
-    // (b59.112: the dash-damage lane is gone with Blade Dash — the card is
-    // Long Dash now; the dash still hits at its base 1.5× on contact.)
+    // b59.127 (player): the base 1.5× dash hit is RETIRED — the dash is a
+    // pure phase again; its teeth are card-owned (Flare Dash's flare, Nova
+    // Step's detonation, the Deadly Edge / Ember Dash apexes, and the Deep
+    // Slam deep card). The apexes were multipliers on the retired base, so
+    // they are re-based as their OWN strikes and the card text now says
+    // exactly what the card adds (the b59.124 Long Dash lesson): Deadly
+    // Edge 3× vs below-half-HP (was 1.5×2.5 = 3.75×), Ember Dash 2× while
+    // lit (was 1.5×1.5 = 2.25×). The body-check knockback stays —
+    // displacement, not damage.
     // b59.31 Flare Dash/Inferno apex: the flare burns twice as hot.
     const flareDmg = F.baseDmg + (p.stats.dashFlare - 1) * F.dmgStep;
-    // Bloodfurnace/Ember Dash apex: a lit furnace makes the dash burn +50%
-    // (b59.51: a wounded body — either one — lights the furnace).
-    const ember = this.apex('furnace') === 'emberdash' && this.bodyLow(0.5) ? 1.5 : 1;
     const bodies = [p, p.echo && p.echo.alive ? p.echo : null].filter(Boolean);
     for (const b of bodies) {
       const hits = b === p ? p.dashHit : (b.dashHit || (b.dashHit = new Set()));
@@ -1095,14 +1102,19 @@ export class Game {
         const dx = e.x - b.x, dy = e.y - b.y;
         if (dx * dx + dy * dy <= rr * rr) {
           hits.add(e);
-          // b59.31 Blade Dash/Deadly Edge apex: low-vitality creatures take +150%.
-          const deadly = this.apex('phase') === 'deathedge' && e.hp < e.maxHp * 0.5 ? 2.5 : 1;
-          this.damageEnemy(e, p.stats.damage * (big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 1.5) * ember * deadly); // scales with your weapon, so it never becomes the flat "safe" answer
+          // b59.127: the strike, card-owned. The flare's own number, plus
+          // Deadly Edge (the executioner — below-half-HP only) plus Ember
+          // Dash (the lit furnace; b59.51: a wounded body — either one —
+          // lights it).
+          let mul = big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 0;
+          if (this.apex('phase') === 'deathedge' && e.hp < e.maxHp * 0.5) mul += 3;
+          if (this.apex('furnace') === 'emberdash' && this.bodyLow(0.5)) mul += 2;
+          // scales with your weapon, so it never becomes the flat "safe" answer
+          if (mul > 0) this.damageEnemy(e, p.stats.damage * mul);
           const d = Math.hypot(dx, dy) || 1;
           e.kbx += (dx / d) * kb;
           e.kby += (dy / d) * kb;
-          e.hitFlash = 1;
-          spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
+          if (mul > 0) { e.hitFlash = 1; spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3); }
         }
       }
     }
@@ -1880,13 +1892,18 @@ export class Game {
 
   handleContacts() {
     const pl = this.player;
-    if (pl.dashActive) return; // a dash phases BOTH bodies (it moves them together)
+    // b59.127 Deep Slam: while dashing, the bodies' i-frames are a 50/50
+    // exchange — contact LANDS on the dashing body (damageBody splits it).
+    const slam = !!pl.stats.deepSlam;
+    if (pl.dashActive && !slam) return; // a dash phases BOTH bodies (it moves them together)
     for (const e of this.enemies) {
       if (e.dead || e.contactCd > 0) continue;
       const rr = e.radius + pl.radius;
       // b59.32 Simulacrum: each body has its OWN contact and its OWN
       // i-frames — a swarm closing on the echo only wounds the echo.
-      if (pl.invuln <= 0) {
+      // b59.127: mid-dash under Deep Slam the invuln gate lifts — the
+      // exchange IS the i-frame.
+      if (pl.invuln <= 0 || (pl.dashActive && slam)) {
         const dx = e.x - pl.x, dy = e.y - pl.y;
         if (dx * dx + dy * dy <= rr * rr) {
           e.contactCd = 0.6;
@@ -1895,7 +1912,7 @@ export class Game {
         }
       }
       const ec = pl.echo;
-      if (ec && ec.alive && ec.invuln <= 0) {
+      if (ec && ec.alive && (ec.invuln <= 0 || (pl.dashActive && slam))) {
         const dx = e.x - ec.x, dy = e.y - ec.y;
         if (dx * dx + dy * dy <= rr * rr) {
           e.contactCd = 0.6;
@@ -2366,6 +2383,19 @@ export class Game {
     // Remembered: while absent the body doesn't exist — nothing can hit it,
     // and a second shatter/true-death mid-absence is impossible by this gate.
     if (b.absentT > 0) return;
+    // b59.127 Deep Slam: mid-dash, the body's i-frames are a 50/50 EXCHANGE
+    // — it takes `share` of the body contact, and the creature it touches
+    // takes the rest. Only body contact reaches here mid-dash (handleContacts
+    // is the sole contact path, and every other hazard keeps its !dashActive
+    // gate — the dash still stops shots and zones). The creature's half is
+    // a normal "damage you deal" (it wears the OVERDRIVE / drum multipliers),
+    // and the player's half runs through Ward / plating / thorns like any
+    // other hit.
+    if (p.stats.deepSlam && p.dashActive && src) {
+      const share = CFG.deep.deepSlam.share;
+      this.damageEnemy(src, amount * (1 - share));
+      amount *= share;
+    }
     // Ward (b57): the shield absorbs the next hit whole, then begins its
     // recharge. A beat of invuln after the pop so the next contact has room.
     // SHARED: one build carries one shield — it answers for both bodies.

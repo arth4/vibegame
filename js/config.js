@@ -1173,6 +1173,11 @@ export const CFG = {
     wadded: { dmgMul: 2 },  // b59.112 Wadded Shot: the salvo fuses — 2× the SUM of its shots' damage, the sum of their sizes
     novaStep: { dmgMul: 6, radius: 200, knockback: 800 }, // Nova Step: the dash detonates
     deadfall: { dmgMul: 2, radius: 80, knockback: 300 },  // Deadfall: kills detonate
+    // b59.127 (player) Deep Slam: the dash's i-frames become a 50/50
+    // EXCHANGE — the dashing body takes `share` of body contact, and the
+    // creature it touches takes the rest. Shots and zones are untouched
+    // (the dash keeps its i-frames against everything but bodies).
+    deepSlam: { share: 0.5 },
     hardlightKillGlow: 2, // Hard Light: kill glow (motes +1 / Warden +80 unchanged)
   },
 
