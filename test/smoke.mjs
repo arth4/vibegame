@@ -3456,12 +3456,15 @@ function checkState(g) {
   // drops a clean ×0.75 and the continuation re-anchors off the new d8;
   // b59.136 (device: "Wardens beyond 6 feel too easy? 8 was way to easy
   // (like maybe needs 2x at least)"): d1-6 stand, d7 ×1.6 (135k→180k),
-  // d8 exactly 2× (162k→324k — the player's number), and the ×1.1
-  // continuation re-anchors off the new d8 (d9+ all double with it).
-  const HP123 = [5000, 10000, 32000, 68000, 93750, 112500, 180000, 324000];
+  // d8 exactly 2× (162k→324k — the player's number), and the continuation
+  // re-anchors off the new d8 (d9+ all double with it); b59.137: the
+  // continuation steepens ×1.1 → ×1.15 (the d14 one-shot device read);
+  // b59.138 (device: "the 2x is way overboard" — the player PLAYED the
+  // 324k): d8 settles at 1.5× (243k), d7 stands.
+  const HP123 = [5000, 10000, 32000, 68000, 93750, 112500, 180000, 243000];
   for (let d = 1; d <= 8; d++)
     assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
-  assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');
+  assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.15 growth from d8 (b59.137: was ×1.1)');
   assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.45 && CFG.warden.enrage.speedMul === 1.15 && CFG.warden.enrage.dmgMul === undefined,
     `V: the enrage dials (70s mark / ×0.45 rest + ×1.15 chase — the b59.124 tempo surge — / the flat dmgMul step is retired, damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
@@ -4362,7 +4365,8 @@ function checkState(g) {
 //       light-mender (mote-heal, not lifesteal) ---------------------------
 {
   // 1) The Warden HP curve: b59.116's staircase (d3 ×2 / d4 ×3 / d5 ×5 vs
-  //    the b59.41 table), ×1.5/depth to d8, then the ×1.1 continuation.
+  //    the b59.41 table), ×1.5/depth to d8, then the continuation
+  //    (b59.137: ×1.15 — was ×1.1).
   //    d1-2 untouched (the learnable gate, b59.15).
   const d8 = CFG.warden.hpEarly[7];
   assert(CFG.warden.hpEarly.length === 8 && wardenHp(1) === 5000 && wardenHp(2) === 10000 && wardenHp(8) === d8,

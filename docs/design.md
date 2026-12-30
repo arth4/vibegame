@@ -243,7 +243,21 @@ skill still matters (kiting, saving the dash, baiting packs).
    2nd deep-offer gate, d15 631k — the finale gate, d20 ≈ 1.02M).
    Enrage (b59.116) softens the raw number: longer fights drag past the
    70s mark, tighten the Warden's rest and climb its damage — "2× HP"
-   reads as "a fight that fights back harder", not a 2× slog.
+   reads as "a fight that fights back harder", not a 2× slog. b59.137
+   (device: "I just beat the depth 14 in about 1 second so maybe slightly
+   boost the scaling too" — on the OLD build, whose d14 was 287k): the
+   continuation steepens ×1.1 → ×1.15 — it had been running below the
+   build's DPS growth all along (the b59.123 estimate, made worse by the
+   b59.134 companions' own guns), so fight time kept shrinking with
+   depth. d1–d8 stand; the late curve re-anchors off the same d8:
+   d14 574k → 749k, d15 631k → 851k (the finale gate), d20 1.02M →
+   1.73M. b59.138 (device: "d8 warden has way too much health, the 2x is
+   way overboard" — the player played the 324k): 2× was the player's
+   lower-bound guess; the real feel landed between 162k (too easy) and
+   324k (too much), so d8 settles at 1.5× (243k) and d7 stands (180k,
+   unflagged). The ×1.15 continuation re-anchors off the new d8: the
+   late curve above shifts with it (d14 ≈ 562k, d15 ≈ 646k — the finale
+   gate, d20 ≈ 1.30M).
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some
