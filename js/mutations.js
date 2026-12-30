@@ -90,11 +90,16 @@ export const MUTATIONS = [
     // b59.112 (player: "dash damage mutation card replace with length
     // increase (further and invincible for longer as dash takes a longer)"):
     // the card is LONG DASH — +15%/level duration (same speed → the dash
-    // travels farther), and invulnerability lasts the WHOLE dash, so a
-    // longer dash is invincible longer. The dash still hits on contact
-    // (the commit stays — Deadly Edge keys on it).
+    // travels farther). The dash already i-frames for its whole duration
+    // (game.js sets invuln to the full dashT on every dash), so the
+    // longer trip simply carries those i-frames farther — the card only
+    // adds distance. b59.124 (player, device: the old text "you are
+    // invincible for the whole dash" made a BASE property sound like the
+    // card's gift — "makes it sound like you weren't before this"): the
+    // text now says exactly what the card adds. The dash still hits on
+    // contact (the commit stays — Deadly Edge keys on it).
     id: 'phase', name: 'Long Dash', icon: '⇶', max: 8, tint: '#b7fbb6', hue: 286,
-    desc: 'Your dash goes 15% farther, and you are invincible for the whole dash.',
+    desc: 'Your dash goes 15% farther — your dash invulnerability carries the extra distance.',
     up: 'Your dash goes 15% farther again.',
     apply: (g) => { g.player.stats.dashExtend += 0.15; },
     apex: [
@@ -133,10 +138,14 @@ export const MUTATIONS = [
     // collected (+1 per level). Motes are the game's movement economy —
     // the card pays for the same walking the run already demands, and a
     // shot that misses heals nothing.
+    // b59.124 (player, device: "HP from motes too good — make first card
+    // 0.25HP per mote then make each upgrade double it"): the heal curve
+    // is 0.25 → 0.5 → 1 → 2 → 4 HP/mote across the five levels (a big
+    // L1 nerf, roughly the old top end at max).
     id: 'leech', name: 'Sap', icon: '⌬', max: 5, tint: '#d0fbb6', hue: 214,
-    desc: 'Motes you collect heal you: +1 HP each.', // b59.93: flat per mote (the b59.42 "by the mote's worth" scale is cut)
-    up: '+1 more HP per collected mote.', // b59.102: reads standalone
-    apply: (g) => { g.player.stats.moteHeal += 1; },
+    desc: 'Motes you collect heal you: +0.25 HP each.', // b59.93: flat per mote (the b59.42 "by the mote's worth" scale is cut)
+    up: 'Doubles the heal per mote.', // b59.102: reads standalone
+    apply: (g) => { const s = g.player.stats; s.moteHeal = s.moteHeal > 0 ? s.moteHeal * 2 : 0.25; },
     // b59.97 (player: "same for the hp more mutation" — confirmed: Sap):
     // the mote-heal lane joins the PASSIVE TIER (max 5, no branch). The
     // three apexes (Drain / Thirst / Blood Debt) retire with the branch;
@@ -262,8 +271,12 @@ export const MUTATIONS = [
   {
     // b57: the defensive tempo card. b59.31 max 10: recharge 8s − 0.6s/level.
     id: 'ward', name: 'Ward', icon: '⬡', max: 8, tint: '#ffe9b6', hue: 50,
-    desc: 'A shield absorbs the next hit. Recharges in 8s (−0.6s per level).',
-    up: 'Your shield recharges 0.6s faster.', // b59.102: reads standalone
+    // b59.124 (player, device: "the staring shield cooldow is too good —
+    // start at 1min and improve from there"): 60s at L1, −5s per level,
+    // max 8 → 25s at the cap. The shield starts as a rare big save; the
+    // lane's investment genuinely pays off.
+    desc: 'A shield absorbs the next hit. Recharges in 60s (−5s per level).',
+    up: 'Your shield recharges 5s faster.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.ward += 1; },
     apex: [
       { id: 'bastion', name: 'Bastion', desc: 'Your shield takes two hits before it pops.', apply: () => {} },

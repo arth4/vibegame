@@ -3294,34 +3294,39 @@ export class Renderer {
       }
     }
     // b59.53 (player: "make the floor visually and physically slippery
-    // for a short time"): THE STILLNESS' ICE, drawn — a sheen breathes in
-    // over the first 0.4s of the 5s, holds, fades over the last 0.8s,
-    // with two slow diagonal gleams sweeping across (the specular read:
-    // THIS FLOOR DOES NOT GRIP). The coats mark the hold; the sheen marks
-    // the RINK — it outlives the lunge, so the tail of the move is the
-    // ice wearing off under your feet.
-    if (g.iceT > 0) {
+    // for a short time"): THE STILLNESS' ICE, drawn. b59.124 (player,
+    // device: "the ice floor effect is visually too subtle — draw like a
+    // bright cyan floor just in the arenas with some white streak to look
+    // like an ice rink"): the old 7%-alpha full-screen sheen was invisible
+    // on device. Now a BRIGHT CYAN RINK clipped to the arena circle, with
+    // a few fixed white streak chords across it (the hockey-read: THIS
+    // FLOOR DOES NOT GRIP). The streaks are deterministic scratches —
+    // they do not shimmer. Breathes in fast, wears off at the tail.
+    if (g.iceT > 0 && g.arena) {
       const iceDur = CFG.warden.acts.stillness.ice;
       const u = 1 - Math.min(1, g.iceT / iceDur); // 0→1 across the ice
       const ve = Math.min(1, u / 0.08, (1 - u) / 0.16);
       if (ve > 0.01) {
-        const vw = this.canvas.width / this.dpr, vh = this.canvas.height / this.dpr;
-        ctx.fillStyle = withAlpha('#dceeff', 0.07 * ve);
-        ctx.fillRect(0, 0, vw, vh);
-        const t = this.bgTime;
-        for (let k = 0; k < 2; k++) {
-          const off = ((t * 120 + k * (vw + 700)) % (vw + 700)) - 350;
-          ctx.save();
-          ctx.translate(off, vh / 2);
-          ctx.rotate(-0.45);
-          const gr = ctx.createLinearGradient(-130, 0, 130, 0);
-          gr.addColorStop(0, 'rgba(225,240,255,0)');
-          gr.addColorStop(0.5, `rgba(225,240,255,${(0.055 * ve).toFixed(3)})`);
-          gr.addColorStop(1, 'rgba(225,240,255,0)');
-          ctx.fillStyle = gr;
-          ctx.fillRect(-130, -vh * 1.5, 260, vh * 3);
-          ctx.restore();
+        const ax = sx(g.arena.x), ay = sy(g.arena.y);
+        const AR = g.arena.r * S * 0.97;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(ax, ay, AR, 0, TAU); ctx.clip();
+        ctx.fillStyle = withAlpha('#59e8ff', 0.34 * ve);
+        ctx.fillRect(ax - AR, ay - AR, AR * 2, AR * 2);
+        for (let k = 0; k < 5; k++) {
+          const a = -0.55 + k * 0.32;
+          const off = (k - 2) * AR * 0.32;
+          const len = AR * (0.55 + 0.18 * Math.abs(Math.sin(k * 2.7)));
+          const ca = Math.cos(a), sa = Math.sin(a);
+          const cx2 = ax - sa * off, cy2 = ay + ca * off;
+          ctx.strokeStyle = withAlpha('#ffffff', (0.5 - k * 0.06) * ve);
+          ctx.lineWidth = (1.6 + (k % 3)) * S;
+          ctx.beginPath();
+          ctx.moveTo(cx2 - ca * len / 2, cy2 - sa * len / 2);
+          ctx.lineTo(cx2 + ca * len / 2, cy2 + sa * len / 2);
+          ctx.stroke();
         }
+        ctx.restore();
       }
     }
 
@@ -5278,11 +5283,19 @@ export class Renderer {
     // AROUND the body instead of hugging it, and the line keeps its weight
     // at the new radius.
     if (p.stats.ward && p.wardUp) {
+      // b59.124 (player, device: "shield is still too tight around the
+      // player especially on larger player themes"): the ring offset was
+      // a FIXED +14px — at the base body that's a 2.0× gap, but on a
+      // big-theme body (pr ×3) the same 14px is a 1.47× gap and the ring
+      // sits ON the body. Now the offset is PROPORTIONAL (2.1× pr — the
+      // base gap is ~unchanged, and every theme keeps its own margin).
+      // Draw-only: the ward absorbs damage, it has no hitbox.
+      const wr = pr * 2.1;
       ctx.strokeStyle = withAlpha('#8fd8ff', 0.75);
       ctx.lineWidth = Math.max(1.5, 3 * S);
-      ctx.beginPath(); ctx.arc(x, y, (pr + 14) * S, 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, wr * S, 0, TAU); ctx.stroke();
       ctx.fillStyle = withAlpha('#8fd8ff', 0.07);
-      ctx.beginPath(); ctx.arc(x, y, (pr + 14) * S, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, wr * S, 0, TAU); ctx.fill();
     }
     // b45 bloom fold: the heart point-light shrinks to an inner accent —
     // the silhouette bloom above carries the body's glow now.
@@ -8048,8 +8061,12 @@ export class Renderer {
       // player: a real S-neck, an elongated body, a needle beak, stilt
       // legs — tall as the staging ring. The red hazard code stays on the
       // universal ring + telegraph.
+      // b59.124 (player, device: "make stork twice as big"): draw-only
+      // ×2 — the R59.15 thunderbird precedent (a boss's PLACE in the
+      // bog is a draw call, not a balance change): the hitbox/HP/speed
+      // are untouched, the bog just gets a much bigger bird.
       ctx.save(); ctx.translate(x, y);
-      ctx.scale(Math.cos(ang) < 0 ? -1 : 1, 1); // face the player, don't tumble
+      ctx.scale(Math.cos(ang) < 0 ? -2 : 2, 2); // face the player, don't tumble — ×2 all around
       const hb = (skW && skW.spore) || '#b9bec9'; // R59.21: the heron is PALE GRAY (the old moss-brown fallback wore the bog's own value band)
       const hbEdge = mixHex(hb, '#000000', 0.4);
       const hbLight = mixHex(hb, '#ffffff', 0.35);

@@ -334,6 +334,13 @@ function updateWarden(e, game, dt, ang) {
   // breakCap): a dragging fight is a deathmatch — both sides escalate
   // together, so the fight converges from both ends. The white-hot body
   // shift (render) + the voice are the cue; the sim just steps the dials.
+  // b59.124 (player, device: "I saw it going white out i didnt really
+  // notice what the effect was doing"): the ramp starts at ×1.0, so the
+  // white-out promised an escalation you couldn't feel. THE TEMPO SURGE
+  // (player-chosen option A): on the mark the Warden ALSO chases at
+  // speedMul × (the `far` leash line below) and the rest tightens to the
+  // new restMul (0.45) — "it goes all-in RIGHT NOW" is visible on frame
+  // one, and the damage mirror rides underneath as the slow burn.
   e.fightT = (e.fightT || 0) + dt;
   if (!e.enraged && e.fightT >= CFG.warden.enrage.at) {
     e.enraged = true;
@@ -440,7 +447,12 @@ function updateWarden(e, game, dt, ang) {
     // so a bright kiter stalls it in a ~900-1100px band rather than being caught.
     // Kiting is still self-defeating (R48): no kills -> no glow -> no BRIGHT.
     // b59.28: the overclocked Core HUNTS at 1.5× while the frenzy lives.
-    moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest * (e.frenzyT > 0 ? CFG.warden.acts.overclock.speedMul : 1), dt);
+    // b59.124: the enrage TEMPO SURGE — an enraged Warden chases at
+    // speedMul × (×1.15): the white-out is felt in the hunt, not just
+    // painted on the body. (The `far` 2.8× leash and the overclock
+    // frenzy both stack on top — the leash is a PRESENCE rule, not a
+    // speed cap.)
+    moveToward(e, p, e.speed * (far ? 2.8 : 1) * rest * (e.frenzyT > 0 ? CFG.warden.acts.overclock.speedMul : 1) * (e.enraged ? CFG.warden.enrage.speedMul : 1), dt);
     if (e.stateT <= 0) {
       // Verb pool by archetype: A1 = the base Warden; A2 adds shockwave
       // (b59.67: the A3 phase ghost is retired — A3 runs the A2 pool).
@@ -1863,7 +1875,13 @@ function updateWarden(e, game, dt, ang) {
     // vulnerable, the line locked at the tell). Then the bolt flies.
     const gz = CFG.warden.acts.gaze;
     if (e.stateT <= 0) {
-      spawnEProj(game, e.x, e.y, e.gazeAng, { speed: gz.boltSpeed, dmg: e.dmg * gz.dmgMul, radius: gz.boltR, life: gz.boltLife, color: e.color, boss: true, gaze: true });
+      // b59.124 (player, device: "the bolt didn't even always live long
+      // enough to reach the point it targeted"): the life is now
+      // DISTANCE-BASED — exactly long enough to cover the locked point
+      // plus a beat (the old fixed 0.8s expired ~416px short at 520 px/s,
+      // so a bolt aimed at the far side of the arena died in transit).
+      const gzd = Math.hypot(e.gazeX - e.x, e.gazeY - e.y);
+      spawnEProj(game, e.x, e.y, e.gazeAng, { speed: gz.boltSpeed, dmg: e.dmg * gz.dmgMul, radius: gz.boltR, life: gzd / gz.boltSpeed + 0.15, color: e.color, boss: true, gaze: true });
       game.audio.play('boss');
       e.state = 'chase';
       e.stateT = restInterval(tempo);

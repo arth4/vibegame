@@ -324,6 +324,14 @@ function spawnWarden(game) {
   game.clearField();
   game.audio.play('boss');
   game.addShake(10);
-  game.flash(0.2, c.color);
+  // b59.124 (player, device: "the screen flashed red when the neon warden
+  // spawned — red flash is reserved for player taking damage"): the
+  // arrival flash is RETIRED. It tinted the whole screen the Warden's
+  // own colour — and the neon Warden is red — so a boss SPAWNING read
+  // exactly like getting hit (the same channel the b59 phase-shift flash
+  // broke, ruled on for the shift in b59.114; the arrival never got the
+  // same treatment). The arrival is still loud without it: the pre-warning
+  // herald (wardenWarn), the arena's rise-in, the field clearing, the
+  // heartbeat, and the shake all carry it.
   game.emit('boss', e);
 }

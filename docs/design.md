@@ -196,8 +196,14 @@ skill still matters (kiting, saving the dash, baiting packs).
    converges to the true AoE edge; the 11 unclaimed twists stay
    inventory (no twist claim exists today — the signature owns the slot).
    **b59.116 — the enrage**: a fight clock runs on every Warden; past the
-   mark (`CFG.warden.enrage { at: 70, restMul: 0.7, breakPer10, breakCap }`
-   — b59.123: 80 → 70) it stops holding back: the inter-verb rest ×0.7 and
+   mark (`CFG.warden.enrage { at: 70, restMul: 0.45, speedMul: 1.15,
+   breakPer10, breakCap }` — b59.123: 80 → 70) it stops holding back:
+   the inter-verb rest ×0.45 and — **b59.124 (device: "I saw it going
+   white out i didnt really notice what the effect was doing")** — the
+   TEMPO SURGE: the instant it goes white it ALSO chases ×1.15 (the
+   mutual ramp's +15%/10s is imperceptible hit-to-hit, so the white-out
+   needed a punch: "it goes all-in RIGHT NOW" on frame one, faster hunt
+   + more attacks, the damage mirror riding underneath) and
    — **b59.123 (player: "the wardens attack should increase by the same
    amount to mirror the players attack being increased")** — its damage
    CLIMBS on the breakdown's own curve (the flat ×1.5 `dmgMul` step is

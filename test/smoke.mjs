@@ -214,10 +214,11 @@ function checkState(g) {
   // without changing what the case measures (horde shape, level-ups, fights).
   // b59.116 QA (SHIP-WITH-MINORS P1): the enrage added a new flake path —
   // a weak random draw can stretch a fight past the 70s mark, and the
-  // enraged Warden (dmg mirror-ramping to ×2.5, ×0.7 rest — b59.123) can
+  // enraged Warden (dmg mirror-ramping to ×2.5, the b59.124 tempo surge —
+  // ×0.45 rest, ×1.15 chase) can
   // kill the no-agency bot inside the gate. 1200 closes it with the case's
   // own story (the bot carries durability, not positioning).
-  p.maxHp = 1200; p.hp = 1200; p.stats.moteHeal = 2; // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
+  p.maxHp = 1200; p.hp = 1200; p.stats.moteHeal = 4; // b59.124: the Sap curve is now 0.25×2^(lvl−1) — level 4 = 2 HP/mote (the same sustain the old flat-1 bot carried at level 2) // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
 
   let bossSpawnAt = -1;
   const fights = [];
@@ -698,14 +699,17 @@ function checkState(g) {
   }
 
   // Ward (b57 rework of Repulsor — the state-adjacent aura is gone): a
-  // shield absorbs the next hit whole, then recharges (8s; level 2: 5s).
+  // shield absorbs the next hit whole, then recharges. b59.124 (player,
+  // device: "the staring shield cooldow is too good — start at 1min and
+  // improve from there"): 60s at L1, −5s per level, max 8 (60 → 25 at the
+  // cap) — the shield starts as a rare big save.
   p.stats.ward = 1;
   p.wardUp = true; p.wardT = 0;
   const wv0 = p.hp;
   g.damagePlayer(20, null);
   assert(p.hp === wv0, 'F: ward — the shield absorbs the next hit');
   assert(p.wardUp === false, 'F: ward — the shield is spent');
-  assert(p.wardT > 7.9 && p.wardT <= 8, `F: ward — the 8s recharge starts (${p.wardT})`);
+  assert(p.wardT > 59.9 && p.wardT <= 60, `F: ward — the 60s recharge starts (${p.wardT})`);
   p.invuln = 0; p.hurtChain = 0;
   const wv1 = p.hp;
   g.damagePlayer(20, null);
@@ -716,8 +720,8 @@ function checkState(g) {
   p.wardUp = true; p.invuln = 0; p.hurtChain = 0;
   p.stats.ward = 2;
   g.damagePlayer(20, null);
-  // b59.31: max 10 — recharge 8s − 0.6s per level (old: L2 = 8×0.6).
-  assert(p.wardT > 7.3 && p.wardT <= 7.4, `F: ward — level 2 recharges at 8 − 0.6 (${p.wardT})`);
+  // b59.124: 60s − 5s per level, max 8 (the card cap).
+  assert(p.wardT > 54.9 && p.wardT <= 55, `F: ward — level 2 recharges at 60 − 5 (${p.wardT})`);
   p.stats.ward = 0; p.wardUp = false; p.wardT = 0;
 
   // Scorch (b57 rework of Breakthrough — the state-crossing card is gone):
@@ -3188,8 +3192,8 @@ function checkState(g) {
   for (let d = 1; d <= 8; d++)
     assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
   assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.1 growth from d8');
-  assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.7 && CFG.warden.enrage.dmgMul === undefined,
-    `V: the enrage dials (70s mark / ×0.7 rest / the flat dmgMul step is retired — damage mirrors the breakdown)`);
+  assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.45 && CFG.warden.enrage.speedMul === 1.15 && CFG.warden.enrage.dmgMul === undefined,
+    `V: the enrage dials (70s mark / ×0.45 rest + ×1.15 chase — the b59.124 tempo surge — / the flat dmgMul step is retired, damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
   // the deep's moment moves off the b59.31 every-4th-kill beat to the
   // descent gates.
@@ -3832,6 +3836,12 @@ function checkState(g) {
     step();
     const bolt = g.enemyProjectiles.find((q) => q.gaze);
     assert(bolt && Math.abs(bolt.dmg - w.dmg * gz.dmgMul) < 0.01, `X: gaze — the bolt rides the tier × ${gz.dmgMul} (${bolt && bolt.dmg.toFixed(1)})`);
+    // b59.124 (player, device: "the bolt didn't even always live long
+    // enough to reach the point it targeted"): the life is DISTANCE-
+    // BASED — it must cover the full lock distance at bolt speed, with a
+    // beat to spare (the old fixed 0.8s died ~416px short at 520 px/s).
+    const gzd = Math.hypot(w.gazeX - w.x, w.gazeY - w.y);
+    assert(bolt && bolt.life * gz.boltSpeed >= gzd * 0.98, `X: gaze — the bolt LIVES to the locked point (${gzd.toFixed(0)}px in ${bolt && bolt.life.toFixed(2)}s)`);
     bolt.x = px; bolt.y = py + 10; bolt.vx = 0; bolt.vy = 0; // park it on the player
     step();
     assert(p.rootT > 0, `X: gaze — the bolt ROOTS the player (${p.rootT.toFixed(2)}s of stone)`);
@@ -4288,9 +4298,9 @@ function checkState(g) {
     assert(sap && /mote/i.test(sap.desc), 'Y: sap — the card is the light-mender now (mote text, no lifesteal)');
     p.stats.moteHeal = 0;
     sap.apply(g);
-    assert(p.stats.moteHeal === 1, 'Y: sap — level 1: +1 HP per collected mote');
+    assert(p.stats.moteHeal === 0.25, 'Y: sap — level 1: +0.25 HP per collected mote (b59.124)');
     sap.apply(g);
-    assert(p.stats.moteHeal === 2, 'Y: sap — +1 per level');
+    assert(p.stats.moteHeal === 0.5, 'Y: sap — each upgrade DOUBLES the heal (0.25 → 0.5)');
     // no card: a mote feeds XP + glow, nothing else
     gx();
     p.stats.moteHeal = 0;
@@ -4299,26 +4309,26 @@ function checkState(g) {
     const hp0 = p.hp;
     step();
     assert(p.hp === hp0, 'Y: sap — without the card a mote heals nothing');
-    // the card: each collected mote mends
-    p.stats.moteHeal = 3;
+    // the card: each collected mote mends (b59.124: three levels = 0.25×2² = 1)
+    p.stats.moteHeal = 1;
     p.hp = 500;
     g.motes.push(makeMote(p.x, p.y, 1));
     const hp1 = p.hp;
     step();
-    assert(Math.abs((p.hp - hp1) - 3) < 1e-9, `Y: sap — three levels mend ${(p.hp - hp1).toFixed(1)} HP per mote`);
+    assert(Math.abs((p.hp - hp1) - 1) < 1e-9, `Y: sap — three levels (0.25 × 2²) mend ${(p.hp - hp1).toFixed(2)} HP per mote`);
     // (b59.97: Sap is passive, max 5, no branch — the Thirst / Blood Debt
     // apex pins retire with the branch; the flat per-mote heal below is
     // the whole card.)
     // b59.93 (player: "per mote irrespective of its value"): the b59.42
     // ×worth scale is CUT — an 8-worth mote mends for the SAME flat amount
     // as a 1-worth mote.
-    p.stats.moteHeal = 3;
+    p.stats.moteHeal = 1; // three levels (0.25 × 2²) — the same heal the subcase above
     p.hp = 500;
     g.motes.length = 0;
     g.motes.push(makeMote(p.x, p.y, 8));
     const hp4 = p.hp;
     step();
-    assert(Math.abs((p.hp - hp4) - 3) < 0.5, `Y: sap/flat — three levels mend ${(p.hp - hp4).toFixed(1)} HP per mote, value-independent (an 8-worth mote is not worth 8× the heal)`);
+    assert(Math.abs((p.hp - hp4) - 1) < 0.5, `Y: sap/flat — three levels mend ${(p.hp - hp4).toFixed(2)} HP per mote, value-independent (an 8-worth mote is not worth 8× the heal)`);
   }
 
   // --- b59.42: ONE mote per kill, carrying the full worth ---------------
