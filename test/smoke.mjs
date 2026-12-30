@@ -15,7 +15,7 @@
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
-import { wardenPhasePlan, spawnBatch, depthScale, wardenHp } from '../js/director.js';
+import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, directorUpdate, depthEnv } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
@@ -4684,6 +4684,49 @@ function checkState(g) {
   p.dashActive = false; p.dashT = 0; p.dashHit = null;
   p.stats.thorns = 0; p.stats.deepSlam = 0;
   console.log('DD b59.127 dash rework | base dash no longer strikes (push stays, Thorns silent mid-dash), Deep Slam splits body contact 50/50 (Warden included), Deadly Edge 3× / Ember Dash 2× re-based — all asserted');
+}
+
+// --- SS: b59.128 — the siege is a short rate wall (2× for 6s, one kind) ---
+{
+  const { g } = makeGame();
+  g.start();
+  const d = g.director;
+  d.warmup = 0; d.bossDownAt = 0; d.sieged = false;
+  g.calmT = 0;
+  const tuneSpawn = ((((CFG.themes.worlds[g.theme] || {}).tune) || {}).spawn) || 1;
+  // the unboosted interval the sim would re-arm at right now (same math as
+  // directorUpdate: 1.5 / rate / worldTune.spawn / depthEnv, floor-clamped)
+  const unboosted = () => Math.min(Math.max(
+    1.5 / (g.depthScale.rate * tuneSpawn) / depthEnv(g, d),
+    CFG.spawn.intervalFloor), CFG.spawn.intervalMax);
+  // 1) The trigger: at 55% of the window the wall lights — one shot per depth.
+  g.depthTimer = CFG.rhythm.siegeAt * CFG.depth.every - 0.01;
+  d.timer = 1e9; // pin the trigger without a trickle tick
+  directorUpdate(d, g, 0.02);
+  assert(d.sieged, 'SS: the siege fires once, at 55% of the window');
+  assert(d.siegeT > 0 && d.siegeT <= CFG.rhythm.siegeDur, `SS: it lights a ${CFG.rhythm.siegeDur}s rate wall`);
+  // 2) While the wall is up: every tick is ONE tanky kind (time is far past
+  // every unlock → husks) and the tick re-arms at the boosted interval.
+  g.time = 9999;
+  g.enemies.length = 0;
+  d.timer = 0;
+  directorUpdate(d, g, 0.016);
+  assert(g.enemies.length > 0, 'SS: the wall pours in while it is up');
+  assert(g.enemies.every((e) => e.kind === 'husk'), 'SS: the wall is one tanky kind, not a mixed wave');
+  assert(d.timer < 0.7 * unboosted(), `SS: the boosted tick re-arms faster (${d.timer.toFixed(3)}s < ${(0.7 * unboosted()).toFixed(3)}s, the unboosted floor)`);
+  // 3) When the wall burns out, the normal interval is back.
+  d.timer = 1e9;
+  while (d.siegeT > 0) directorUpdate(d, g, 0.1);
+  assert(d.siegeT <= 0, 'SS: the wall burns out after its duration');
+  d.timer = 0;
+  directorUpdate(d, g, 0.016);
+  assert(d.timer >= 0.7 * unboosted(), `SS: after the wall the interval is back to normal (${d.timer.toFixed(3)}s)`);
+  // 4) The cap stays sacred: a full field blocks the wall too.
+  g.enemies.length = CFG.spawn.maxConcurrent;
+  d.siegeT = CFG.rhythm.siegeDur; d.timer = 0;
+  directorUpdate(d, g, 0.016);
+  assert(g.enemies.length === CFG.spawn.maxConcurrent, 'SS: the wall cannot push past maxConcurrent');
+  console.log('SS b59.128 siege rate wall | one-shot trigger at 55%, 6s of 2× one-kind pours, cap sacred — all asserted');
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

@@ -853,9 +853,11 @@ export const CFG = {
   //   quiet: x0.5 for `quiet` s — the exhale; continues the 2.5s post-kill
   //          calm (no spawns at all) so the release reads as a real breath
   //   surge: ramps 0.5 -> 1.25 over `surge` s — pressure building
-  //   siege: ONE heavy batch of 4-6 (tanky-weighted) at `siegeAt` of the
-  //          window — the single visible "wall you break" that makes the arc
-  //          legible. No repeats.
+  //   siege: ONE short RATE WALL at `siegeAt` of the window (b59.128,
+  //          player: a flat 4-6 batch was invisible against a deep field) —
+  //          for `siegeDur` s the spawn rate runs at `siegeBoost`× and every
+  //          new creature is one tanky kind: the single visible "wall you
+  //          break" that makes the arc legible. No repeats.
   //   hold:  x1.1 until the Warden lands as the finale.
   // The multiplier only ever SHRINKS the spawn interval toward intervalFloor
   // (it's divided in before the floor clamp, see director.js), so it cannot
@@ -866,7 +868,13 @@ export const CFG = {
     surge: 20,         // s to ramp 0.5 -> 1.25
     surgeMul: 1.25,
     siegeAt: 0.55,     // fraction of the window where the one-shot siege lands
-    siegeN: 5,         // batch size (spawned 4-6)
+    // b59.128 (player): the siege is a SHORT RATE WALL, not a one-frame
+    // batch — for `siegeDur` s the rate runs at `siegeBoost`× and every new
+    // creature is one tanky kind. Early depths: the wall pours in 2× faster.
+    // Deep: the interval is already at the 0.25s floor, so the wall is "the
+    // cap's budget filled with one kind" — self-capped by maxConcurrent.
+    siegeBoost: 2,
+    siegeDur: 6,
     holdMul: 1.1,
   },
 

@@ -13,6 +13,7 @@ export function makeDirector() {
     bossDownAt: null, // depthTimer of the last Warden death — the rhythm window starts at the kill
     bossWas: false,   // was a Warden alive last frame (transition detection for bossDownAt)
     sieged: false,    // the one-shot siege has fired this depth
+    siegeT: 0,        // b59.128: seconds of rate wall left (the siege burst)
     warned: false,    // the pre-warning rumble has fired for the current window
   };
 }
@@ -159,6 +160,15 @@ export function directorUpdate(d, game, dt) {
   if (alive) return;
 
   // Continuous spawns (gentle ramp, floored interval, small batches)
+  // b59.128 (player): the one-shot siege is now a SHORT RATE WALL — while
+  // d.siegeT > 0 the rate runs at siegeBoost× and every tick is the one
+  // tanky kind (the "wall you break"). The boost divides into the interval
+  // BEFORE the floor clamp, exactly like the rhythm envelope, so it can
+  // never push the interval below intervalFloor — deep, where the interval
+  // is already at the floor, the wall is "the cap's budget filled with one
+  // kind" instead, self-capped by maxConcurrent.
+  const inSiege = d.siegeT > 0;
+  if (inSiege) d.siegeT -= dt;
   d.timer -= dt;
   const budget = CFG.spawn.maxConcurrent - game.enemies.length;
   if (d.timer <= 0 && budget > 0) {
@@ -171,7 +181,7 @@ export function directorUpdate(d, game, dt) {
     // worldTune().spawn divides the density in BEFORE the floor clamp, so a
     // "fewer" world (ocean 0.7) only lengthens the interval toward intervalMax
     // — it can never push past the same floor the unmodified sim uses.
-    const interval = clamp(1.5 / (ds.rate * worldTune(game).spawn) / depthEnv(game, d), CFG.spawn.intervalFloor, CFG.spawn.intervalMax);
+    const interval = clamp(1.5 / (ds.rate * worldTune(game).spawn) / depthEnv(game, d) / (inSiege ? CFG.rhythm.siegeBoost : 1), CFG.spawn.intervalFloor, CFG.spawn.intervalMax);
     d.timer = interval * rand(0.7, 1.2);
     // One difficulty dial (ds.rate) drives both tempo and wave size; the old
     // depth>3 term double-counted depth and left minutes 1-3 at batch 1.
@@ -182,24 +192,26 @@ export function directorUpdate(d, game, dt) {
     // d6's door, > 3 at d11's door, > 4.5 at d18's mid: waves 1 → 2 → 3
     // → 4 across the run, each step a gradual thickening, not a cliff.
     const batch = spawnBatch(ds.rate);
-    for (let i = 0; i < batch && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d);
+    // b59.128: while the wall is up, every tick is the siege kind — the
+    // wall is one tanky kind, not a mixed wave.
+    const siegeKindNow = inSiege ? siegeKind(game) : undefined;
+    for (let i = 0; i < batch && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d, siegeKindNow);
   }
 
-  // Siege: one heavy batch per depth, at ~55% of the way through the post-boss
-  // window. A single visible event — the "wall you break" that makes the
-  // quiet->surge->hold arc legible. Never fires while a boss is alive or in
-  // calm (those return above), so it always lands in the normal-spawn window.
+  // Siege trigger: once per depth, at ~55% of the way through the window it
+  // lights the rate wall above (d.siegeT). A single visible event — the
+  // "wall you break" that makes the quiet->surge->hold arc legible. Never
+  // fires while a boss is alive or in calm (those return above), so it
+  // always lands in the normal-spawn window.
   if (!d.sieged) {
     const start = d.bossDownAt ?? 0; // depth 1: the whole depth is the window
     const win = CFG.depth.every - start;
     if (game.depthTimer - start >= CFG.rhythm.siegeAt * win) {
       d.sieged = true;
+      d.siegeT = CFG.rhythm.siegeDur;
       // b59.39: the wall you break is HEARD in the floor before you see it
       // close — one low gathering rumble per siege (4s guard in the audio).
       game.audio.play('siege');
-      const kind = siegeKind(game);
-      const n = Math.round(CFG.rhythm.siegeN * rand(0.8, 1.2)); // 4-6
-      for (let i = 0; i < n && game.enemies.length < CFG.spawn.maxConcurrent; i++) spawnOne(game, d, kind);
     }
   }
 }

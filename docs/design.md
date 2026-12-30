@@ -125,7 +125,8 @@ skill still matters (kiting, saving the dash, baiting packs).
   room (no enemies: you cannot be hunted there, though glow keeps decaying,
   so dawdling costs your light). Walking in advances the depth, changes the
   world, and re-keys the rhythm envelope to the new act (12 s exhale, surge,
-  the one mid-depth siege, the Warden finale at 90 s). **The finale**
+  the one mid-depth siege — b59.128: a short 2× rate wall of one tanky
+  kind, not a one-frame batch — the Warden finale at 90 s). **The finale**
    (b59.103, player: "the game should end after defeating all themes, not
    keep going for ever"): the descent is FINITE — the 20 themed worlds are
    the campaign, and the last unseen Warden is the last Warden. Its death

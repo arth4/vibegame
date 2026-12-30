@@ -1240,6 +1240,7 @@ export class Game {
     const d = this.director;
     d.bossDownAt = 0; // rhythm re-key: the new depth opens in the exhale
     d.sieged = false; // (x0.5 for 12s), builds through surge + the one siege,
+    d.siegeT = 0;     // b59.128: the rate wall resets with the window
     d.bossWas = false; // and ends on the Warden at the 90s mark
     d.timer = CFG.spawn.initialDelay;
     this.flash(0.3, this.depthColor());
