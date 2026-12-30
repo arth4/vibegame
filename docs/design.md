@@ -257,7 +257,12 @@ skill still matters (kiting, saving the dash, baiting packs).
    324k (too much), so d8 settles at 1.5× (243k) and d7 stands (180k,
    unflagged). The ×1.15 continuation re-anchors off the new d8: the
    late curve above shifts with it (d14 ≈ 562k, d15 ≈ 646k — the finale
-   gate, d20 ≈ 1.30M).
+   gate, d20 ≈ 1.30M). b59.141 (player, on the pre-b59.136 run analysis):
+   the continuation steepens ×1.15 → ×1.2 — the optimized build's
+   Warden-DPS outgrew ×1.15 (the fight shrank ~20%/depth, d11+ one-shot),
+   so the late curve re-anchors off the same d8 243k: d14 ≈ 726k, d15 ≈
+   871k, d17 ≈ 1.25M, d20 ≈ 2.17M. It closes about half the DPS gap
+   without touching the d8 anchor; the dial stays one number.
  - **The Warden's moving zones** (b59.37, player - "add some additional
    attacks the warden can do... a big telegraph AoE moves... then it
    explodes", "tune the time between attacks and the cooldowns", "some

@@ -2759,7 +2759,7 @@ export class Game {
     });
   }
 
-  die() {
+  die(causeOverride) {
     if (this.mode === 'gameover') return;
     this.player.hp = 0;
     this.mode = 'gameover';
@@ -2775,7 +2775,7 @@ export class Game {
     this.emit('gameover', {
       depthTime: this.depthTime, kills: this.kills, // b59.125: score retired — depth + time are the record
       time: this.time, level: this.player.level, depth: this.depth,
-      cause: this.lastCause, // the last hit that landed (the killing blow)
+      cause: causeOverride || this.lastCause, // the last hit that landed (the killing blow); the debug DIE button passes 'debug' so a force-quit doesn't masquerade as a Warden kill (b59.141)
       path: this.worldPath.slice(), // the route: the last entry is where you fell
     });
   }

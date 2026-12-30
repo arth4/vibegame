@@ -227,7 +227,7 @@ export function createDebugPanel(root, game, tracker) {
     },
     glow: () => { game.glow = game.glowCap(); },
     hp: () => { game.player.hp = game.player.maxHp; },
-    die: () => { game.die(); },
+    die: () => { game.die('debug'); }, // b59.141: report the force-quit as 'debug', not the stale last-cause
     surface: () => { game.surface(); },
   };
   // The PAUSED overlay is "tap ANYWHERE to resume" (ui.js's click handler

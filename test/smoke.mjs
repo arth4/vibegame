@@ -857,6 +857,20 @@ function checkState(g) {
   assert(g.causeOf(null, true, 'shockwave') === "the " + noun + "'s shockwave", 'G: shockwave is named');
   assert(g.causeOf(null, true, 'spore') === "the " + noun + "'s attack", 'G: Warden spores are named');
   assert(g.causeOf(null, false) === 'the swarm', 'G: mob deaths are named');
+  // b59.141: the debug DIE button force-ends the run — its cause must read
+  // 'debug', not the stale last-cause (a force-quit isn't a Warden kill).
+  {
+    const { g: gd, ev: evd } = makeGame(); gd.start();
+    gd.lastCause = "the " + (WARDEN_NOUN[gd.theme] || 'Warden') + "'s shockwave"; // a stale hit
+    gd.die('debug');
+    assert(gd.mode === 'gameover' && evd.gameover && evd.gameover.cause === 'debug',
+      `G: the debug force-quit reports 'debug', not the stale cause (${evd.gameover && evd.gameover.cause})`);
+    const { g: gn, ev: evn } = makeGame(); gn.start();
+    gn.lastCause = "the " + (WARDEN_NOUN[gn.theme] || 'Warden') + "'s shockwave";
+    gn.die(); // no override → the last cause stands
+    assert(evn.gameover && evn.gameover.cause !== 'debug',
+      `G: a natural death keeps its real cause (${evn.gameover && evn.gameover.cause})`);
+  }
   checkState(g);
   console.log('G death      | chain pain (escalate/cap/decay) + cause of death — all asserted');
 }
@@ -3557,11 +3571,13 @@ function checkState(g) {
   // re-anchors off the new d8 (d9+ all double with it); b59.137: the
   // continuation steepens ×1.1 → ×1.15 (the d14 one-shot device read);
   // b59.138 (device: "the 2x is way overboard" — the player PLAYED the
-  // 324k): d8 settles at 1.5× (243k), d7 stands.
+  // 324k): d8 settles at 1.5× (243k), d7 stands; b59.141 (player, on the
+  // pre-b59.136 run analysis): the continuation steepens ×1.15 → ×1.2 (the
+  // optimized build's Warden-DPS outgrows ×1.15, so d11+ read as one-shots).
   const HP123 = [5000, 10000, 32000, 68000, 93750, 112500, 180000, 243000];
   for (let d = 1; d <= 8; d++)
     assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
-  assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.15 growth from d8 (b59.137: was ×1.1)');
+  assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.2 growth from d8 (b59.141: was ×1.15; b59.137 was ×1.1)');
   assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.45 && CFG.warden.enrage.speedMul === 1.15 && CFG.warden.enrage.dmgMul === undefined,
     `V: the enrage dials (70s mark / ×0.45 rest + ×1.15 chase — the b59.124 tempo surge — / the flat dmgMul step is retired, damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
