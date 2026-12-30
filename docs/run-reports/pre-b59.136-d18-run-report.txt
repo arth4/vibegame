@@ -1,0 +1,74 @@
+DEEP DIMENSIONS — RUN REPORT (device, pre-b59.136 Warden-scaling build)
+Captured for the b59.141 continuation analysis (×1.15 → ×1.2).
+NOTE: "result: died (the heron's shockwave)" is the debug DIE button's
+stamped cause (a force-quit at d18), not a real Warden kill. The heron is
+the d11 Bog Warden — the label was stale.
+
+DEEP DIMENSIONS — RUN REPORT
+run 42:19 · kills 11835 · level 75 · depth 18 (reached in 41:00)
+result: died (the heron's shockwave)
+route: Neon Cave  →  Geode  →  Dune Sea  →  Petri Dish  →  Undergrowth  →  Ember Deep  →  Blackboard  →  Open Water  →  Marble Temple  →  Frost Hollow  →  Bog  →  Circuit  →  Foundry  →  Starlight  →  Asteroid Belt  →  Candyland  →  Hadal  →  Inkwell
+
+LEVELS (run time reached)
+LV2 0:03   LV3 0:13   LV4 0:29   LV5 0:48   LV6 1:00   LV7 1:16
+LV8 1:32   LV9 1:52   LV10 2:27   LV11 3:07   LV12 3:20   LV13 3:20
+LV14 3:48   LV15 4:06   LV16 4:19   LV17 4:27   LV18 4:39   LV19 4:45
+LV20 4:59   LV21 5:19   LV22 6:00   LV23 6:20   LV24 6:49   LV25 7:06
+LV26 7:17   LV27 7:29   LV28 7:38   LV29 7:49   LV30 8:07   LV31 8:59
+LV32 9:22   LV33 9:35   LV34 9:46   LV35 9:51   LV36 10:01   LV37 10:12
+LV38 10:22   LV39 10:30   LV40 11:22   LV41 12:40   LV42 13:05   LV43 13:26
+LV44 13:43   LV45 14:33   LV46 16:12   LV47 16:37   LV48 16:53   LV49 17:11
+LV50 17:29   LV51 18:27   LV52 18:51   LV53 19:14   LV54 20:06   LV55 21:00
+LV56 21:33   LV57 22:55   LV58 23:32   LV59 25:24   LV60 26:13   LV61 26:45
+LV62 28:23   LV63 29:01   LV64 30:21   LV65 30:48   LV66 31:20   LV67 32:32
+LV68 33:58   LV69 34:43   LV70 35:43   LV71 36:46   LV72 38:09   LV73 39:34
+LV74 40:44   LV75 42:08
+
+WARDENS (fight = spawn → kill)
+#1  Neon Cave  d1  fight 1:48  kill @ 3:18
+#2  Geode  d2  fight 1:16  kill @ 6:15
+#3  Dune Sea  d3  fight 0:57  kill @ 8:50
+#4  Petri Dish  d4  fight 1:43  kill @ 12:12
+#5  Undergrowth  d5  fight 1:55  kill @ 15:51
+#6  Ember Deep  d6  fight 0:26  kill @ 17:57
+#7  Blackboard  d7  fight 0:28  kill @ 20:00
+#8  Open Water  d8  fight 0:43  kill @ 22:20
+#9  Marble Temple  d9  fight 1:20  kill @ 25:17
+#10  Frost Hollow  d10  fight 0:42  kill @ 27:38
+#11  Bog  d11  fight 0:18  kill @ 29:35
+#12  Circuit  d12  fight 0:13  kill @ 31:34
+#13  Foundry  d13  fight 0:32  kill @ 33:41
+#14  Starlight  d14  fight 0:09  kill @ 35:24
+#15  Asteroid Belt  d15  fight 0:21  kill @ 37:22
+#16  Candyland  d16  fight 0:12  kill @ 39:10
+#17  Hadal  d17  fight 0:07  kill @ 40:53
+
+WORLDS (time in)
+Neon Cave  d1  0:00 → 3:28  (3:28)
+Geode  d2  3:28 → 6:23  (2:55)
+Dune Sea  d3  6:23 → 8:59  (2:35)
+Petri Dish  d4  8:59 → 12:25  (3:26)
+Undergrowth  d5  12:25 → 16:00  (3:35)
+Ember Deep  d6  16:00 → 18:02  (2:01)
+Blackboard  d7  18:02 → 20:06  (2:04)
+Open Water  d8  20:06 → 22:26  (2:19)
+Marble Temple  d9  22:26 → 25:25  (2:59)
+Frost Hollow  d10  25:25 → 27:46  (2:20)
+Bog  d11  27:46 → 29:51  (2:05)
+Circuit  d12  29:51 → 31:38  (1:47)
+Foundry  d13  31:38 → 33:44  (2:05)
+Starlight  d14  33:44 → 35:31  (1:47)
+Asteroid Belt  d15  35:31 → 37:27  (1:55)
+Candyland  d16  37:27 → 39:15  (1:48)
+Hadal  d17  39:15 → 41:00  (1:44)
+Inkwell  d18  41:00 → 42:19  (1:19)
+
+BUILD (cards held)
+Focal Beam×2  Rapid Pulse×2  Split Shot×4  Piercing Shot×4
+Heavy Shot×8  Long Dash×2  Coolant×2  Chitin×5
+Sap×2  Seeker Bolt×4  Detonator×7  Thorns×1
+Finisher×3  Flare Dash×1  Scorch×8  Ward×2
+Fever×3  Delayed Fuse×5  Chain Arc×2  Gravity Well×3
+Slipstream×2  Long Shot×4  Mote Call×5  Seismic Dash×1
+Bloodfurnace×2  Executioner×2  Ablative Plating×2  Kill Momentum×8
+Deadfall×1  Simulacrum×1  The Re-Roll×1
