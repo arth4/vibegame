@@ -64,7 +64,9 @@ skill still matters (kiting, saving the dash, baiting packs).
     the event lost its signature).
    (The offer and the portal are independent beats: the 5th kill opens both,
    you resolve the cards, then walk through.)
-7. Die → game over with stats + best score (localStorage). The game-over
+7. Die → game over with stats (the headline is the run's TIME — b59.125:
+    the score is gone; a run is judged by DEPTH and the time to reach it,
+    and the best run is the ledger's top row). The game-over
     screen names the route you fell through — the world-path line
     ("the Neon Cave → the Ember Deep → the Study"), last entry = where you
     died. The names are place nouns ("the Frost Hollow", not "the Frost" —
@@ -81,7 +83,8 @@ skill still matters (kiting, saving the dash, baiting packs).
    order it was made — the build is a REPLAYED history, not a stat
    snapshot, so a card that scales off another's apply-time state lands
    exactly as it did in the live run), the body's scalars (HP, level,
-   XP), the run's scalars (score, time, kills, Warden kills), and the
+   XP), the run's scalars (time, depthTime, kills, Warden kills —
+   b59.125: the score is gone), and the
    echo's pool (with Simulacrum). In-flight state is deliberately NOT
    stored — projectiles, Warden state machines, glow, streak: a resumed
    run re-enters the world it descended into FRESH, the Warden fight

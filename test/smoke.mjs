@@ -168,7 +168,7 @@ function checkState(g) {
   checkState(g);
   assert(g.mode === 'gameover', `A: a sitting duck dies (mode ${g.mode})`);
   assert(ev.gameover, 'A: gameover event fired');
-  console.log(`A sitting-duck | died @${t.toFixed(0)}s kills=${g.kills} score=${g.score}`);
+  console.log(`A sitting-duck | died @${t.toFixed(0)}s kills=${g.kills}`);
 }
 
 // --- B: invincible, crosses depth + Warden ----------------------------------
@@ -275,7 +275,7 @@ function checkState(g) {
   for (let i = 1; i < levelTimes.length; i++) gaps.push(levelTimes[i] - levelTimes[i - 1]);
   const maxFight = fights.length ? Math.max(...fights) : 0;
 
-  console.log(`C skilled  | t=${t.toFixed(0)}s lvl=${p.level} depth=${g.depth} kills=${g.kills} score=${g.score} mode=${g.mode}`);
+  console.log(`C skilled  | t=${t.toFixed(0)}s lvl=${p.level} depth=${g.depth} kills=${g.kills} mode=${g.mode}`);
   console.log(`            maxConcurrent=${maxConc} (cap ${CFG.spawn.maxConcurrent})  medianLevelGap=${median(gaps).toFixed(0)}s  levelups=${levelTimes.length}`);
   console.log(`            wardenFights=[${fights.map(f => f.toFixed(0)).join(', ')}]s  fieldAfterWarden=${clearLeft}  maxBeacon=${maxBeacon.toFixed(2)}`);
 
@@ -4372,15 +4372,18 @@ function checkState(g) {
   assert(sanitizeName('Deep Diver!') === 'DeepDiver', 'Z: spaces and specials are stripped');
   assert(sanitizeName('a'.repeat(30)) === 'a'.repeat(12), 'Z: 12 letters is the cap');
   assert(sanitizeName('') === '' && sanitizeName(null) === '' && sanitizeName('!!!') === '', 'Z: nothing left, nothing saved');
-  // the list: top 5 by score, the floor drops the tail.
+  // the list (b59.125): top 5 by DEPTH, then TIME — faster to the same
+  // depth wins, deeper beats slower. The score column is gone.
   let L = [];
-  for (let i = 1; i <= 7; i++) L = insertScore(L, { name: 'N' + i, title: null, score: i * 100, depth: 1, ts: i });
+  for (let i = 1; i <= 7; i++) L = insertScore(L, { name: 'N' + i, title: null, depth: i, time: 100, ts: i });
   assert(MAX_SCORES === 5 && L.length === MAX_SCORES, `Z: the list keeps ${MAX_SCORES} rows (got ${L.length})`);
-  assert(L[0].score === 700 && L[4].score === 300, `Z: sorted by score, the tail drops (${L[0].score}..${L[4].score})`);
-  L = insertScore(L, { name: 'low', title: null, score: 1, depth: 1, ts: 8 });
-  assert(L.length === 5 && L.every((e) => e.score >= 300), 'Z: a score below the floor never lands');
-  L = insertScore(L, { name: 'new', title: 'Depths Dweller', score: 1000, depth: 11, ts: 9 });
-  assert(L[0].name === 'new' && L.length === 5 && L.every((e) => e.score >= 300), 'Z: a new best takes the top row');
+  assert(L[0].depth === 7 && L[4].depth === 3, `Z: sorted by depth, the tail drops (${L[0].depth}..${L[4].depth})`);
+  L = insertScore(L, { name: 'low', title: null, depth: 1, time: 1, ts: 8 });
+  assert(L.length === 5 && L.every((e) => e.depth >= 3), 'Z: a depth below the floor never lands (even at a fast time)');
+  L = insertScore(L, { name: 'faster', title: null, depth: 7, time: 50, ts: 9 });
+  assert(L[0].name === 'faster' && L.length === 5, 'Z: same depth, faster time takes the top row');
+  L = insertScore(L, { name: 'deeper', title: 'Depths Dweller', depth: 11, time: 99999, ts: 10 });
+  assert(L[0].name === 'deeper', 'Z: a deeper run takes the top even at a slow time');
   // the menu door (b59.47 player flow): only a FINISHED run retires to
   // the title screen; a live run keeps running.
   const gz = new Game();
@@ -4478,7 +4481,7 @@ function checkState(g) {
   // The run's scalars, as a live run that has descended and taken some hits.
   const p9 = g9.player;
   g9.depth = 3; g9.theme = 'frost'; g9.worldPath = ['neon', 'candy', 'frost'];
-  g9.score = 1234; g9.time = 300; g9.kills = 40; g9.wardensDown = 2;
+  g9.depthTime = 1234; g9.time = 300; g9.kills = 40; g9.wardensDown = 2;
   p9.hp = 37; p9.level = 4;
   { let x9 = CFG.xp.basePerLevel; for (let L = 1; L < p9.level; L++) x9 = Math.floor(x9 + Math.max(CFG.xp.minStep, x9 * (CFG.xp.growth - 1))); p9.xpNext = x9; } // the real level-4 need (b59.116: the floored curve — QA P2: the old closed form is retired)
   p9.xp = p9.xpNext - 4; // below the bar, as any live level-4 run is (xp >= xpNext would level up on frame one)
@@ -4496,8 +4499,8 @@ function checkState(g) {
   g10.restoreRun(stamped);
   assert(g10.depth === 3 && g10.theme === 'frost' && g10.worldPath.join() === 'neon,candy,frost',
     'BB: the route restores (depth, theme, worldPath)');
-  assert(g10.score === 1234 && g10.time === 300 && g10.kills === 40 && g10.wardensDown === 2,
-    'BB: the run scalars restore (score/time/kills/wardensDown)');
+  assert(g10.depthTime === 1234 && g10.time === 300 && g10.kills === 40 && g10.wardensDown === 2,
+    'BB: the run scalars restore (depthTime/time/kills/wardensDown — the score is gone, b59.125)');
   const p10 = g10.player;
   assert(p10.maxHp === p9.maxHp && p10.hp === 37 && p10.level === 4 && p10.xp === p9.xp && p10.xpNext === p9.xpNext,
     `BB: the body restores (hp ${p10.hp}/${p10.maxHp}, lv ${p10.level})`);

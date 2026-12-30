@@ -26,9 +26,10 @@ export function createUI(root, game) {
       <div class="beacon hidden">BEACON <span class="beacon-m"></span></div>
     </div>
     <div class="hud-right">
+      <!-- b59.125 (player: "Completely remove the concept of score"):
+           the SCORE and BEST stats are gone — the HUD's whole read is
+           TIME + DEPTH, the ledger's two axes. -->
       <div class="time"></div>
-      <div class="stat"><label>SCORE</label><span class="score"></span></div>
-      <div class="stat beststat"><label>BEST</label><span class="best"></span></div>
       <div class="stat"><label>DEPTH</label><span class="depth"></span></div>
     </div>
     <div class="mute-tag hidden">MUTED</div>
@@ -58,7 +59,8 @@ export function createUI(root, game) {
          space between them) instead of squashing in the middle. -->
     <div class="t-top">
       <h1><span class="h1a">DEEP</span><span class="h1b">DIMENSIONS</span></h1>
-      <div class="best-title">BEST <span class="tb"></span></div>
+      <!-- b59.125: the BEST score line is retired with the score — the
+           ledger (HIGH SCORES) carries the best run now. -->
     </div>
     <!-- b59.47 (player flow): the title screen is a MENU — the run's
          ledger got its own page (HIGH SCORES), and after a run the
@@ -79,12 +81,13 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.124</div>
+      <div class="build-tag">b59.125</div>
     </div>
   </div>
 
   <!-- b59.47 (player flow): the LEDGER page — the top 5 named runs by
-       score, the title worn by the name. Reached from the menu's HIGH
+       depth, then time (b59.125: the score is gone), the title worn by
+       the name. Reached from the menu's HIGH
        SCORES button AND as the destination of a finished run (CONTINUE
        on the end screen); BACK (or Esc) returns to the menu. -->
   <div id="highscores" class="overlay hidden">
@@ -197,12 +200,12 @@ export function createUI(root, game) {
     hpl: q('.hpl'), hplfill: q('.hplfill'), hpltext: q('.hpltext'),
     hpr: q('.hpr'), hprfill: q('.hprfill'), hprtext: q('.hprtext'),
     lv: q('.lv'), xpb: q('.xpb'), beacon: q('.beacon'), beaconM: q('.beacon-m'),
-    time: q('.time'), score: q('.score'),
-    best: q('.best'), depth: q('.depth'), muteTag: q('.mute-tag'),
+    time: q('.time'),
+    depth: q('.depth'), muteTag: q('.mute-tag'),
     dashbtn: q('#dashbtn'),
     bossbar: q('#bossbar'), bossfill: q('.bossfill'), bossticks: q('.bossticks'),
     pauseBtn: q('#pause-btn'),
-    title: q('#title'), titleBest: q('.tb'),
+    title: q('#title'),
     glowfill: q('.glowfill'), glowtext: q('.glowtext'), odtag: q('.odtag'),
     pause: q('#pause'), levelup: q('#levelup'), cards: q('.cards'),
     lvTitle: q('#lv-title'), lvSub: q('#lv-sub'),
@@ -304,7 +307,6 @@ export function createUI(root, game) {
       zhRunSeen = true;
       show(el.zoneHint, true);
     }
-    if (m === 'title') el.titleBest.textContent = String(game.best);
   }
 
   function updateHud() {
@@ -345,8 +347,6 @@ export function createUI(root, game) {
     el.lv.textContent = 'LV ' + p.level;
     el.xpb.textContent = `${Math.floor(p.xp)}/${p.xpNext}`;
     el.time.textContent = fmtTime(game.time);
-    el.score.textContent = String(game.score);
-    el.best.textContent = String(game.best);
     el.depth.textContent = String(game.depth);
 
     const sm = game.streakMult;
@@ -480,7 +480,10 @@ export function createUI(root, game) {
     });
   }
 
-  function showGameOver(stats, best, newBest, info) {
+  // b59.125: the signature is (stats, newBest, top, info) — the score is
+  // gone; the headline is the run's TIME, and the best line reads the
+  // ledger's top row (depth + its time-to-reach).
+  function showGameOver(stats, newBest, top, info) {
     // b59.103: a surfaced run ends the same screen — but the moment is a
     // door opening upward, not a body falling (the sim's flash + chime
     // carry the tone; the text carries the read).
@@ -508,10 +511,9 @@ export function createUI(root, game) {
     el.goDims.textContent = dims + (dims === 1 ? ' DIMENSION DEEP' : ' DIMENSIONS DEEP');
     el.goPath.textContent = path.map(placeName).join('  →  ');
     el.stats.innerHTML = `
-      <div class="big">${stats.score.toLocaleString()}</div>
-      <div class="newbest ${newBest ? 'on' : ''}">${newBest ? 'NEW BEST' : 'BEST ' + best.toLocaleString()}</div>
+      <div class="big">${fmtTime(stats.time)}</div>
+      <div class="newbest ${newBest ? 'on' : ''}">${newBest ? 'NEW BEST RUN' : (top ? 'BEST — depth ' + top.depth + ' · ' + fmtTime(top.time) : '')}</div>
       <div class="grid">
-        <div><label>TIME</label><span>${fmtTime(stats.time)}</span></div>
         <div><label>KILLS</label><span>${stats.kills.toLocaleString()}</span></div>
         <div><label>LEVEL</label><span>${stats.level}</span></div>
         <div><label>DEPTH</label><span>${stats.depth}</span></div>
@@ -622,9 +624,10 @@ export function createUI(root, game) {
   game.on('start', setMode);
 
   // --- b59.47: the run list (title screen) ---------------------------------
-  // Top-5 named runs by score. A row wears the title the run earned
-  // ("Depths Dweller Arthu"); a run with no title shows the name alone.
-  // Hidden until the first saved run.
+  // Top-5 named runs by DEPTH, then TIME (b59.125: the score is gone —
+  // the ledger's axes are how far and how fast). A row wears the title
+  // the run earned ("Depths Dweller Arthu"); a run with no title shows
+  // the name alone. Hidden until the first saved run.
   function updateScores(list) {
     el.scoreRows.innerHTML = '';
     if (!list || !list.length) { el.scoresEmpty.classList.remove('hidden'); return; }
@@ -645,7 +648,8 @@ export function createUI(root, game) {
       // QA B3 (b59.47): a hand-edited entry without ts renders no date,
       // not "Invalid Date".
       const date = e.ts ? new Date(e.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
-      meta.textContent = `${e.score.toLocaleString()} · depth ${e.depth}${date ? ' · ' + date : ''}`;
+      // b59.125: depth + the time to first reach it (e.time), not score.
+      meta.textContent = `depth ${e.depth} · ${fmtTime(e.time)}${date ? ' · ' + date : ''}`;
       li.appendChild(name); li.appendChild(meta);
       el.scoreRows.appendChild(li);
     }

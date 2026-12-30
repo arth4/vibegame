@@ -166,8 +166,7 @@ export const CFG = {
     window: 2.6,         // seconds between kills before the streak breaks
     perKill: 0.05,       // streak value per kill (full beacon at 20)
     maxDamageBonus: 0.5, // +50% damage at full beacon
-    scorePerSec: 60,     // extra score/sec at full beacon
-  },
+  }, // b59.125: the beacon's scorePerSec is retired with the score (the damage bonus + glow stay)
 
   depth: {
     every: 90,          // the Warden (the signature moment) comes at 1:30, not 2:00

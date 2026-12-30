@@ -89,7 +89,7 @@ export function buildReport(d) {
   L.push('DEEP DIMENSIONS — RUN REPORT');
   if (!d.started || !d.final) { L.push('(run in progress)'); return L.join('\n'); }
   const s = d.final;
-  L.push(`run ${f(s.time)} · score ${s.score.toLocaleString()} · kills ${s.kills} · level ${s.level} · depth ${s.depth}`);
+  L.push(`run ${f(s.time)} · kills ${s.kills} · level ${s.level} · depth ${s.depth} (reached in ${f(s.depthTime)})`); // b59.125: the score is gone
   L.push(`result: ${s.surfaced ? 'SURFACED' : 'died' + (s.cause ? ` (${s.cause})` : '')}`);
   L.push(`route: ${(s.path || []).map(placeName).join('  →  ')}`);
   L.push('');

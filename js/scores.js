@@ -3,8 +3,13 @@
 // the ceremony; smoke pins the rules here.
 //
 // The player's design (b59.47): at the end of a run you name the run
-// (letters only, max 12); the name + score + depth go to a top-5 list on
-// the title screen. CLEARING depth 10 / 15 / 20 ("all") earns a TITLE —
+// (letters only, max 12); the name + depth + time go to a top-5 list on
+// the title screen. b59.125 (player: "Completely remove the concept of
+// score — highscore table can be sorted on depth and then time (faster
+// better)"): the score is GONE; the table sorts by DEPTH first, then
+// TIME (faster wins), where an entry's time is the run-second the run
+// first REACHED that depth (not its death time — the player's call: a
+// longer survival at the same depth must not rank worse). CLEARING depth 10 / 15 / 20 ("all") earns a TITLE —
 // "clearing" depth N means passing its portal, i.e. being on depth N+1 —
 // and the first time a run earns a title higher than anything earned
 // and the title ceremony plays — b59.110 (player: "show the ceremony every
@@ -35,7 +40,9 @@ export function sanitizeName(s) {
 
 export const MAX_SCORES = 5;
 
-// Top-N by score (a new run either lands on the list or drops the tail).
+// Top-N by depth, then time (b59.125) — a new run either lands on the
+// list or drops the tail. `entry.time` is the run-second the run first
+// reached `entry.depth` (game.depthTime).
 export function insertScore(list, entry, limit = MAX_SCORES) {
-  return list.concat([entry]).sort((a, b) => b.score - a.score).slice(0, limit);
+  return list.concat([entry]).sort((a, b) => (b.depth - a.depth) || (a.time - b.time)).slice(0, limit);
 }

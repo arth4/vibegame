@@ -101,37 +101,25 @@ const unlock = () => audio.unlock();
 window.addEventListener('pointerdown', unlock);
 window.addEventListener('keydown', unlock);
 
-// --- best score (localStorage, guarded for privacy mode) ------------------
-// R46 rename: the key moved with the name; a one-time migration carries the
-// player's best over from the old GLOWWORM key.
-const BEST_KEY = 'deepdimensions.best';
-const OLD_BEST_KEY = 'glowworm.best';
-const loadBest = () => {
-  let v = 0;
-  try { v = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch (e) {}
-  if (!v) {
-    try {
-      const old = parseInt(localStorage.getItem(OLD_BEST_KEY) || '0', 10) || 0;
-      if (old > 0) { v = old; localStorage.setItem(BEST_KEY, String(old)); }
-    } catch (e) {}
-  }
-  return v;
-};
-const saveBest = (v) => { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) {} };
-game.best = loadBest();
+// b59.125 (player: "Completely remove the concept of score"): the
+// separate BEST-SCORE value (and its localStorage key + GLOWWORM
+// migration) is RETIRED — the best run is simply the top row of the
+// ledger (depth first, then time), which lives below. Old keys in a
+// returning player's storage are simply never read again.
 
 // b59.47 (player idea): run records — the last name and the top-5 list.
-// Same guarded localStorage as the best score (privacy mode drops them
-// silently). (b59.110: the earned-titles ledger is cut — the ceremony is
-// no longer first-time-only, so nothing reads the set anymore.)
+// Same guarded localStorage pattern (privacy mode drops them silently).
+// (b59.110: the earned-titles ledger is cut — the ceremony is no longer
+// first-time-only, so nothing reads the set anymore.)
 const NAME_KEY = 'deepdimensions.name';
 const SCORES_KEY = 'deepdimensions.scores';
 const loadJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
 const saveJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 // QA B2 (b59.47): valid-JSON-wrong-shape (a hand-edited "foo", an entry
-// missing score) must not brick boot or kill the ceremony — shape the
-// loads, not just the parse.
-const asList = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e === 'object' && Number.isFinite(e.score));
+// missing its numbers) must not brick boot or kill the ceremony — shape
+// the loads, not just the parse. b59.125: a row is depth + time (the
+// score column is gone).
+const asList = (v) => (Array.isArray(v) ? v : []).filter((e) => e && typeof e === 'object' && Number.isFinite(e.depth) && Number.isFinite(e.time));
 let lastName = loadJSON(NAME_KEY, '');
 let scoreList = asList(loadJSON(SCORES_KEY, []));
 ui.updateScores(scoreList);
@@ -142,7 +130,7 @@ ui.updateScores(scoreList);
 // (death OR surfacing — a finished run retires its save). The blob is
 // STAMPED with the build: a future code change discards a shape it no
 // longer understands instead of corrupting a run (QA B2's shape rule).
-const BUILD = 'b59.124';
+const BUILD = 'b59.125';
 const SAVE_KEY = 'deepdimensions.save';
 const loadSave = () => {
   const v = loadJSON(SAVE_KEY, null);
@@ -173,9 +161,11 @@ let pendingRun = null; // { stats, runTitle, owed }
 let runCommitted = false;
 let ceremonyDone = true;
 game.on('gameover', (stats) => {
-  const prev = game.best;
-  const isNew = stats.score > prev;
-  if (isNew) { game.best = stats.score; saveBest(stats.score); }
+  // b59.125: "new best" = this run would sit ON TOP of the ledger
+  // (depth first, then time-to-reach). Probed on a scratch copy — the
+  // real row commits with the name (insertScore is pure).
+  const probe = { name: '', title: null, depth: stats.depth, time: stats.depthTime, ts: 0 };
+  const isNew = insertScore(scoreList.slice(), probe)[0] === probe;
   // b59.103 FE (the summit must be paid): the Surface gate IS depth 20's
   // portal — a surfaced run CLEARS it, so it earns Depths Reaper (the
   // campaign's last beat is the title ceremony: name the run, then the
@@ -189,7 +179,7 @@ game.on('gameover', (stats) => {
   runCommitted = false;
   ceremonyDone = true;
   clearSave(); // b59.113: a run that ENDS (died or surfaced) retires its save
-  ui.showGameOver(stats, game.best, isNew, { lastName, owed: !!owed });
+  ui.showGameOver(stats, isNew, scoreList[0] || null, { lastName, owed: !!owed });
   overAt = performance.now();
 });
 // Portal acts (R39): depth advances through the portal, not the old 90s
@@ -206,9 +196,10 @@ game.on('bossdown', () => audio.setBoss(false));
 game.on('start', () => { audio.setIntensity(0); audio.setDim(false); audio.setBoss(false); audio.setTheme(game.theme); });
 
 // b59.47: commit the run record — name (prefilled, letters only, max 12;
-// an empty field falls back to 'Nameless'), score, depth, the title the
-// run earned (if any) — into the top-5 list. Once per run. When a
-// ceremony is owed, this is also what plays it.
+// an empty field falls back to 'Nameless'), depth + the time to first
+// reach it (b59.125: the score is gone), the title the run earned (if
+// any) — into the top-5 list. Once per run. When a ceremony is owed,
+// this is also what plays it.
 const goName = document.getElementById('go-name');
 // b59.117 (device: "the name text box can only have letters written in,
 // not space or other chars, auto delete them"): the letters-only rule
@@ -224,8 +215,8 @@ function commitRun() {
   const entry = {
     name,
     title: pendingRun.runTitle ? pendingRun.runTitle.name : null,
-    score: pendingRun.stats.score,
     depth: pendingRun.stats.depth,
+    time: pendingRun.stats.depthTime, // b59.125: the ledger's time = time to first reach the depth
     ts: Date.now(),
   };
   scoreList = insertScore(scoreList, entry); saveJSON(SCORES_KEY, scoreList);

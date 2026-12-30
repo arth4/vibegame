@@ -127,8 +127,13 @@ export class Game {
     this.prevTheme = null; // the world from two descents back (run texture: no A-B-A)
     this.worldPath = ['neon']; // the route you fell through (game-over path line, R41 FE)
     this.kills = 0;
-    this.score = 0;
-    this.newBest = false;
+    // b59.125 (player: "Completely remove the concept of score? It's not
+    // really grounded or needed"): the score is GONE — a run is judged by
+    // DEPTH (how far) and TIME (how fast). depthTime = the run-second the
+    // CURRENT depth was first entered (depth only ever increases, so
+    // current = max) — the ledger's "time" is THIS, not the death time
+    // (the player's call: no die-quickly incentive at equal depth).
+    this.depthTime = 0;
     this.depthScale = depthScale(1);
     this.fireT = 0;
     this.pendingLevels = 0;
@@ -157,7 +162,6 @@ export class Game {
     this.streak = 0;     // kill streak (the "beacon")
     this.streakT = 0;    // time since last kill
     this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
-    this.comboScore = 0; // extra score earned while the beacon is up
     this.glow = CFG.glow.start; // light fuel (0..max)
     this.held = false;   // the world waits for the first touch (zone tutorial, touch only)
     // R48: the dim state is GONE. The OVERDRIVE bonus is computed, not
@@ -323,7 +327,7 @@ export class Game {
       worldPath: this.worldPath.slice(),
       picks: this.picks,
       lastMut: this.lastMut,
-      score: this.score,
+      depthTime: this.depthTime, // b59.125: the score is gone — the ledger's time is what restores
       time: this.time,
       kills: this.kills,
       wardensDown: this.wardensDown,
@@ -342,7 +346,7 @@ export class Game {
     if (!Number.isInteger(v.depth) || v.depth < 1 || v.depth > 21) return false;
     if (typeof v.theme !== 'string' || !v.theme) return false;
     if (!Array.isArray(v.worldPath) || !Array.isArray(v.picks)) return false;
-    if (!Number.isFinite(v.score) || !Number.isFinite(v.time) || !Number.isFinite(v.kills)) return false;
+    if (!Number.isFinite(v.depthTime) || !Number.isFinite(v.time) || !Number.isFinite(v.kills)) return false;
     if (!Number.isFinite(v.hp) || !Number.isFinite(v.maxHp) || v.maxHp <= 0) return false;
     for (const pk of v.picks) {
       if (!pk || typeof pk !== 'object' || typeof pk.id !== 'string' || !pk.t) return false;
@@ -371,7 +375,7 @@ export class Game {
     this.theme = s.theme;
     this.worldPath = s.worldPath.slice();
     this.recomputeScale();
-    this.score = s.score;
+    this.depthTime = s.depthTime || 0; // b59.125: the score is gone — the ledger's time restores
     this.time = s.time;
     this.kills = s.kills;
     this.wardensDown = s.wardensDown || 0;
@@ -696,7 +700,6 @@ export class Game {
     if (this.motes.length > CFG.fx.maxMotes) this.motes.splice(0, this.motes.length - CFG.fx.maxMotes);
     this.particles = this.particles.filter((p) => p.life > 0);
 
-    this.score = Math.floor(this.time * 10 + this.kills * 25 + this.comboScore);
     this.checkLevel();
   }
 
@@ -984,9 +987,11 @@ export class Game {
       if (this.streakT > CFG.combo.window && !this.player.stats.relentless) this.streak = 0;
     }
     this.streakMult = Math.min(1, this.streak * CFG.combo.perKill);
+    // b59.125: the beacon's score-per-second is retired with the score —
+    // the beacon keeps its damage bonus and glow, it just stops paying
+    // in points.
     // b59.31 War Drum (deep): the flag — the drums play while a Warden lives.
     this.warDrum = !!this.player.stats.warDrum && this.enemies.some((e) => e.kind === 'warden' && !e.dead);
-    this.comboScore += this.streakMult * CFG.combo.scorePerSec * dt;
   }
 
   // Glow: light is power (R48). Feed it with kills and motes; at
@@ -1194,6 +1199,7 @@ export class Game {
     for (const m of this.motes) if (!m.dead) this.gainXp(m.value);
     this.motes = [];
     this.depth++;
+    this.depthTime = this.time; // b59.125: the ledger's time = when you first REACHED this depth
     this.theme = pt.theme;
     this.prevTheme = from;
     this.worldPath.push(this.theme); // the descent adds a place to the route
@@ -2523,7 +2529,7 @@ export class Game {
     this.audio.stopMusic();
     this.audio.play('surface');
     this.emit('gameover', {
-      score: this.score, kills: this.kills,
+      depthTime: this.depthTime, kills: this.kills, // b59.125: score retired — depth + time are the record
       time: this.time, level: this.player.level, depth: this.depth,
       cause: 'surfaced', surfaced: true,
       path: this.worldPath.slice(), // the last entry is where you came UP
@@ -2544,7 +2550,7 @@ export class Game {
     if (this.lastHitClose) this.audio.play('dieClose');
     this.audio.play('gameover');
     this.emit('gameover', {
-      score: this.score, kills: this.kills,
+      depthTime: this.depthTime, kills: this.kills, // b59.125: score retired — depth + time are the record
       time: this.time, level: this.player.level, depth: this.depth,
       cause: this.lastCause, // the last hit that landed (the killing blow)
       path: this.worldPath.slice(), // the route: the last entry is where you fell
