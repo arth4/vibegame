@@ -438,9 +438,9 @@ export const MUTATIONS = [
     up: 'After dashing: +2% more move speed, 0.1s longer.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.slipstream += 1; },
     apex: [
-      { id: 'wakefield', name: 'Wake Field', desc: 'Inside your wake: +15% firing rate.', apply: () => {} },
-      { id: 'longwake', name: 'Long Wake', desc: 'Inside your wake: you take 10% less damage.', apply: () => {} },
-      { id: 'slipgate', name: 'Slip Gate', desc: 'Your wake lasts 1 second longer.', apply: () => {} },
+      { id: 'wakefield', name: 'Wake Field', desc: 'Inside your wake: +25% firing rate.', apply: () => {} }, // b59.147: 15 → 25 (player)
+      { id: 'wakecurrent', name: 'Wake Current', desc: "While your wake is live, creatures near your last dash's path are pulled toward that path.", apply: () => {} }, // b59.147: replaces Long Wake (the trail pull, player design)
+      { id: 'slipgate', name: 'Slip Gate', desc: 'Your wake lasts 2× longer.', apply: () => {} }, // b59.147: the flat +1s is a clean 2× (player)
     ],
   },
   {

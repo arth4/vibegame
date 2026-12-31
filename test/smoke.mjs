@@ -2733,6 +2733,65 @@ function checkState(g) {
     g.input.dash = true; g.update(dt); g.input.dash = false;
     assert(p.slipT > (CFG.slipstream.durBase + CFG.slipstream.durStep) - dt * 2 && p.slipT <= CFG.slipstream.durBase + CFG.slipstream.durStep,
       `R: slipstream — level 2's wake is longer (slipT ${p.slipT.toFixed(2)})`);
+    // b59.147 apexes: Slip Gate's clean 2×, Wake Field's 25%, Wake Current's
+    // trail pull (Long Wake's blunt is retired).
+    // Slip Gate: the wake lasts 2× longer (the whole duration, levels in).
+    g.apexChosen.slipstream = 'slipgate';
+    p.dashCd = 0; p.dashActive = false; p.slipT = 0;
+    g.input.dash = true; g.update(dt); g.input.dash = false;
+    const gateT = (CFG.slipstream.durBase + CFG.slipstream.durStep) * 2; // L2 × 2
+    assert(Math.abs(p.slipT - gateT) < dt * 2, `R: Slip Gate — the wake is 2× longer (slipT ${p.slipT.toFixed(2)} vs ${gateT.toFixed(2)})`);
+    g.apexChosen.slipstream = null;
+    // Wake Field: +25% firing rate inside the wake (same window, more shots).
+    g.glow = 0; // the start-of-run OVERDRIVE would tax the firing-rate math
+    g.apexChosen.slipstream = 'wakefield';
+    const foeW = makeEnemy('mote', p.x + 250, p.y, 1);
+    foeW.speed = 0; foeW.hp = 1e9; foeW.maxHp = 1e9;
+    g.director.timer = 1e9; g.director.sieged = true;
+    p.stats.fireRate = 4;
+    p.slipT = 10; // the wake stays live for the whole 4s window
+    g.projectiles.length = 0;
+    g.fireT = 0; // the hermetic fireRate-0 stretch backlogged fireT (a test artifact)
+    const s0 = g.shotN;
+    for (let i = 0; i < 240; i++) { g.enemies.length = 0; g.enemies.push(foeW); g.update(dt); }
+    const wakeShots = g.shotN - s0;
+    g.apexChosen.slipstream = null;
+    g.projectiles.length = 0;
+    g.fireT = 0;
+    const s1 = g.shotN;
+    for (let i = 0; i < 240; i++) { g.enemies.length = 0; g.enemies.push(foeW); g.update(dt); }
+    const baseShots = g.shotN - s1;
+    assert(wakeShots - baseShots >= 3 && wakeShots <= baseShots * 1.3, `R: Wake Field — +25% firing rate inside the wake (${wakeShots} vs ${baseShots} shots in 4s)`);
+    // Wake Current: creatures near the dash's path are dragged toward it
+    // while the wake is live; the Warden (boss) is exempt; the pull ends
+    // with the wake.
+    g.apexChosen.slipstream = 'wakecurrent';
+    p.stats.fireRate = 0;
+    g.input.up = g.input.down = g.input.left = g.input.right = false;
+    p.dashCd = 0; p.dashActive = false; p.slipT = 0;
+    g.input.dash = true; g.update(dt); g.input.dash = false;
+    const tr = p.wakeTrail;
+    assert(tr && Math.hypot(tr.x2 - tr.x1, tr.y2 - tr.y1) > 10, 'R: Wake Current — the dash records its path as the current line');
+    const mx0 = (tr.x1 + tr.x2) / 2, my0 = (tr.y1 + tr.y2) / 2;
+    let lx = tr.x2 - tr.x1, ly = tr.y2 - tr.y1;
+    const ll = Math.hypot(lx, ly) || 1; lx /= ll; ly /= ll;
+    const nx = -ly, ny = lx; // the line's unit normal
+    const m1 = makeEnemy('mote', mx0 + nx * 60, my0 + ny * 60, 1);
+    m1.speed = 0; m1.hp = 1e9; m1.maxHp = 1e9;
+    const m2 = makeEnemy('mote', mx0 - nx * 60, my0 - ny * 60, 1);
+    m2.speed = 0; m2.boss = true; m2.hp = 1e9; m2.maxHp = 1e9; // the Warden's grammar
+    g.enemies.length = 0; g.enemies.push(m1, m2);
+    p.slipT = 3; // the wake is live for the pull window
+    const d0 = Math.hypot(m1.x - mx0, m1.y - my0);
+    for (let i = 0; i < 60; i++) { g.enemies.length = 0; g.enemies.push(m1, m2); g.update(dt); }
+    const d1 = Math.hypot(m1.x - mx0, m1.y - my0);
+    assert(d1 < d0 - 10, `R: Wake Current — the creature is dragged toward the dash's path (${d0.toFixed(0)}px → ${d1.toFixed(0)}px)`);
+    assert(Math.hypot(m2.x - (mx0 - nx * 60), m2.y - (my0 - ny * 60)) < 1, 'R: Wake Current — the Warden (boss) is not pulled');
+    // The pull dies with the wake.
+    p.slipT = 0;
+    const d2 = Math.hypot(m1.x - mx0, m1.y - my0);
+    for (let i = 0; i < 30; i++) { g.enemies.length = 0; g.enemies.push(m1, m2); g.update(dt); }
+    assert(Math.abs(Math.hypot(m1.x - mx0, m1.y - my0) - d2) < 1, 'R: Wake Current — the pull ends with the wake');
   }
 
   // --- Spitter lunge (b59.23): the windup (fireCd + mouth tell) ends in a
@@ -2811,7 +2870,7 @@ function checkState(g) {
     assert(far2Dmg > 50 && far2Dmg < 65, `R: long shot — level 2 climbs to ×3 (${far2Dmg.toFixed(1)})`);
   }
 
-  console.log('R new mechanics| fuse, arc, boomerang, faultline (b59.136 — the well retired), slipstream, long shot — all asserted');
+  console.log('R new mechanics| fuse, arc, boomerang, faultline (b59.136 — the well retired), slipstream (b59.147: Slip Gate 2×, Wake Field 25%, Wake Current trail pull — Long Wake retired), long shot — all asserted');
 }
 
 // --- O: b59.134 — the companions: the Friend (rear-arc trailer, rides the

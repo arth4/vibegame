@@ -558,6 +558,33 @@ export class Game {
         }
       }
     }
+    // b59.147 Slipstream/Wake Current: while the wake is live, the LAST
+    // dash's path is a CURRENT — creatures near the line are dragged
+    // toward the nearest point on it (not toward the player; the wake
+    // pulls the swarm along the way you ran). The Warden is exempt (the
+    // boss keeps its own fight grammar, same as the Seismic wave). A
+    // position offset, so the arena clamp and the torus wrap still rule.
+    const wp = this.player;
+    if (wp.slipT > 0 && this.apex('slipstream') === 'wakecurrent' && wp.wakeTrail) {
+      const tr = wp.wakeTrail;
+      const C = CFG.slipstream.current;
+      const ex = tr.x2 - tr.x1, ey = tr.y2 - tr.y1;
+      const len2 = ex * ex + ey * ey;
+      if (len2 >= 1) { // a zero-length dash (rooted) leaves no path
+        for (const e of this.enemies) {
+          if (e.dead || e.boss) continue;
+          const t = clamp(((e.x - tr.x1) * ex + (e.y - tr.y1) * ey) / len2, 0, 1);
+          const cx = tr.x1 + ex * t, cy = tr.y1 + ey * t;
+          const dx = cx - e.x, dy = cy - e.y;
+          const d = Math.hypot(dx, dy);
+          if (d < C.radius && d > 1) {
+            const step = Math.min(C.strength * dt, d);
+            e.x += (dx / d) * step;
+            e.y += (dy / d) * step;
+          }
+        }
+      }
+    }
     this.updateWard(dt);
     // b59.25 (FE act): THE STAR FALLS — this frame's well source. During
     // the swell + hold the star's pull bends the player, the motes and
@@ -798,8 +825,9 @@ export class Game {
       // +30% move speed for a while. The dash itself is unchanged (it has
       // its own speedMul); the wake is what the NEXT seconds inherit.
       // b59.31: the wake is per-level (1.2s + 0.1s/level).
-      // b59.31 Slipstream/Slip Gate apex: the wake lasts a full second longer.
-      p.slipT = p.stats.slipstream ? CFG.slipstream.durBase + (p.stats.slipstream - 1) * CFG.slipstream.durStep + (this.apex('slipstream') === 'slipgate' ? 1 : 0) : 0;
+      // b59.147 Slipstream/Slip Gate apex: the wake lasts 2× longer (the
+      // whole duration, levels included — the player's "clean 2×").
+      p.slipT = p.stats.slipstream ? (CFG.slipstream.durBase + (p.stats.slipstream - 1) * CFG.slipstream.durStep) * (this.apex('slipstream') === 'slipgate' ? 2 : 1) : 0;
       // b59.31 Blade Dash/Momentum Dash apex: the dash is a kill-rhythm
       // beat — it earns a Kill Momentum stack (worth something only with the
       // card, which is why the ASCEND screen tags it "needs Kill Momentum").
@@ -852,6 +880,15 @@ export class Game {
         this.addShake(5);
       }
       p.dashDir = moving ? { x: mx, y: my } : { x: Math.cos(p.facing), y: Math.sin(p.facing) };
+      // b59.147 Slipstream/Wake Current: the dash's PATH is the current's
+      // pull line — from where the dash started to where it ends (the dash
+      // is a straight burst: stats.speed × dash.speedMul for dashT). A new
+      // dash replaces it (and re-arms the wake).
+      p.wakeTrail = {
+        x1: p.x, y1: p.y,
+        x2: p.x + p.dashDir.x * p.stats.speed * CFG.dash.speedMul * p.dashT,
+        y2: p.y + p.dashDir.y * p.stats.speed * CFG.dash.speedMul * p.dashT,
+      };
       // b59.112: i-frames last the WHOLE dash (+0.02 keeps the base 0.18s —
       // a longer dash is invincible longer, the card's promise). Rephase
       // apex: the phase LINGERS 0.4s after the dash ends.
@@ -1347,11 +1384,12 @@ export class Game {
     // Fever: a while-OVERDRIVE bonus — +15% pulse rate per level.
     // b59.31 Momentum/Frenzy apex: at max stacks, +25% fire rate for 3s.
     const frenzy = p.frenzyT > 0 && this.apexChosen.momentum === 'frenzy' ? 1.25 : 1;
-    // b59.31 fire-rate apexes: Slipstream/Wake Field +15% inside a dash
-    // wake; Long Shot/Overwatch +20% always (the kiting build fires fast).
+    // b59.31 fire-rate apexes: Slipstream/Wake Field +25% inside a dash
+    // wake (b59.147: 15 → 25, player); Long Shot/Overwatch +20% always
+    // (the kiting build fires fast).
     // (Rapid Pulse is passive-tier — fire-rate scaling with no branch.
     // b59.100: Gilded Feast/Feast Frenzy is retired with the card.)
-    const wakeRate = p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 1.15 : 1;
+    const wakeRate = p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 1.25 : 1;
     const overRate = this.apex('range') === 'overwatch' ? 1.2 : 1;
     // b59.31 Death Throes (deep): below 10% HP the trigger works +30% faster.
     const throesRate = p.stats.deathThroes && p.hp > 0 && p.hp < p.maxHp * 0.1 ? 1.3 : 1;
@@ -2745,8 +2783,8 @@ export class Game {
       burst(this, b.x, b.y, '#8fd8ff', 10, 160, 0.35);
       return; // the hit never lands — no pain chain, no cause, no thorns
     }
-    // b59.31 Slipstream/Long Wake apex: the wake also blunts incoming hits.
-    if (p.slipT > 0 && this.apex('slipstream') === 'longwake') amount *= 0.9;
+    // (b59.147: Long Wake's 10% blunt is retired — the third slot is now
+    // Wake Current, the trail pull.)
     // b59.31 Ablative Plating: flat % damage reduction, cap 80%. Apexes:
     // Shard reflects 20% of the absorbed damage back; Second Skin doubles
     // the plating while a Ward is up; Molten Core adds +15% below 25% HP

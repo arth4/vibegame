@@ -196,7 +196,7 @@ export const CFG = {
   // valuable") — Parry retired; Slipstream takes its slot: dashing leaves a
   // wake, +30% move speed. b59.31 (max 10): wake 1.3× + 0.02/level,
   // duration 1.2s + 0.1s/level.
-  slipstream: { speedBase: 1.3, speedStep: 0.02, durBase: 1.2, durStep: 0.1 },
+  slipstream: { speedBase: 1.3, speedStep: 0.02, durBase: 1.2, durStep: 0.1, current: { radius: 100, strength: 160 } }, // b59.147 Wake Current: the last dash's path is a pull line — creatures within `radius` are dragged to the nearest point on it at `strength` px/s (Warden-exempt, live while the wake is)
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.

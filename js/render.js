@@ -4773,6 +4773,20 @@ export class Renderer {
       this.glow(x, y, pr * (objSeg ? 1.26 : 2.7) * beacon * gl * tailMul * odPulse, od ? odC : (pBloom || bodyC),
         Math.max(0, t.life / 0.35) * (objSeg ? 0.18 : 0.32) * ga);
     }
+    // b59.147 Slipstream/Wake Current: the last dash's path is the CURRENT
+    // — a fading wake line (the pull's visible source; frame-1 readable).
+    // It lives as long as the wake and fades out over its final 1.2s.
+    if (p.wakeTrail && p.slipT > 0 && g.apexChosen.slipstream === 'wakecurrent') {
+      const tr = p.wakeTrail;
+      const a = Math.min(1, p.slipT / 1.2) * 0.5 * ga;
+      ctx.strokeStyle = withAlpha('#c8f4fb', a);
+      ctx.lineWidth = Math.max(1.5, 5 * S);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx(tr.x1), sy(tr.y1));
+      ctx.lineTo(sx(tr.x2), sy(tr.y2));
+      ctx.stroke();
+    }
     const x = sx(p.x), y = sy(p.y);
     // b59.38 (myth): THE IDOL'S GAZE — rooted: the feet are stone for
     // rootT (a chalk-white root ring under the body, the numbers' own
