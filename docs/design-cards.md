@@ -334,7 +334,7 @@ meta-curve. The offer is `game.deepOffer` (3 cards).
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives
   (all `max: 10`). `needs: '<cardId>'` tags an apex whose power requires a
-  partner card (Reaper→Finisher, Longshot Feed→Long Shot, Second Skin→Ward,
+  partner card (Reaper→Finisher, Second Skin→Ward,
   Momentum Dash→Kill Momentum); the ASCEND screen dims + tags it only while the
   partner is unowned (it still works if you pick the partner later).
 - `rollOptions` keeps a card in the pool until its count hits its max (max 8

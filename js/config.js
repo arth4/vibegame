@@ -203,7 +203,8 @@ export const CFG = {
   // Long Shot (b57, skill): distance is damage — the farther a shot has
   // flown when it lands, the harder it hits (+100% per level at 300px).
   // Kiting stops being just survival; it's a damage source.
-  range: { px: 300 },
+  // b59.150 Long Barrel apex: the round swells `grow` over the same 300px.
+  range: { px: 300, grow: 0.5 },
   // b59.31 Kill Momentum: +4% damage per live stack per card level; a stack
   // expires 2s after the last kill; max 10 stacks.
   momentum: { stackDmg: 0.04, maxStacks: 10, decay: 2 },

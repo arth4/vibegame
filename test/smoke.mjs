@@ -2947,9 +2947,24 @@ function checkState(g) {
     for (let i = 0; i < 60 && !s3.dead; i++) { g.enemies.length = 0; g.enemies.push(far2); g.update(dt); }
     const far2Dmg = 1e4 - far2.hp;
     assert(far2Dmg > 50 && far2Dmg < 65, `R: long shot — level 2 climbs to ×3 (${far2Dmg.toFixed(1)})`);
+    // b59.150 Long Barrel apex: the round swells as it flies. Travel is
+    // pre-staged so the growth curve is EXACT (the update adds one
+    // step of speed×dt before the growth math runs).
+    g.apexChosen.range = 'longbarrel';
+    g.enemies.length = 0;
+    const step = p.stats.projSpeed * dt;
+    const bb = makeProjectile(px, py, 0, p.stats, false);
+    g.projectiles.push(bb);
+    bb.travel = -step; g.update(dt); // → 0px
+    assert(Math.abs(bb.radius - bb.baseRadius) < 1e-9, 'R: long barrel — at the muzzle the round is base size');
+    bb.travel = 150 - step; g.update(dt); // → 150px
+    assert(Math.abs(bb.radius - bb.baseRadius * 1.25) < 1e-9, 'R: long barrel — halfway (150px) the round is 25% larger');
+    bb.travel = 400 - step; g.update(dt); // → 400px (past the cap)
+    assert(Math.abs(bb.radius - bb.baseRadius * 1.5) < 1e-9, 'R: long barrel — past 300px the round is capped at 50% larger');
+    g.apexChosen.range = null;
   }
 
-  console.log('R new mechanics| fuse, arc, boomerang, faultline (b59.136 — the well retired), slipstream (b59.147: Slip Gate 2×, Wake Field 25%, Wake Current trail pull — Long Wake retired), long shot — all asserted');
+  console.log('R new mechanics| fuse, arc, boomerang, faultline (b59.136 — the well retired), slipstream (b59.147: Slip Gate 2×, Wake Field 25%, Wake Current trail pull — Long Wake retired), long shot + long barrel (b59.150) — all asserted');
 }
 
 // --- O: b59.134 — the companions: the Friend (rear-arc trailer, rides the

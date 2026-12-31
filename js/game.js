@@ -1435,15 +1435,14 @@ export class Game {
     // b59.31 Momentum/Frenzy apex: at max stacks, +25% fire rate for 3s.
     const frenzy = p.frenzyT > 0 && this.apexChosen.momentum === 'frenzy' ? 1.25 : 1;
     // b59.31 fire-rate apexes: Slipstream/Wake Field +25% inside a dash
-    // wake (b59.147: 15 → 25, player); Long Shot/Overwatch +20% always
-    // (the kiting build fires fast).
+    // wake (b59.147: 15 → 25, player). (Long Shot/Overwatch retired
+    // b59.150: the apex slot is Long Barrel.)
     // (Rapid Pulse is passive-tier — fire-rate scaling with no branch.
     // b59.100: Gilded Feast/Feast Frenzy is retired with the card.)
     const wakeRate = p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 1.25 : 1;
-    const overRate = this.apex('range') === 'overwatch' ? 1.2 : 1;
     // b59.31 Death Throes (deep): below 10% HP the trigger works +30% faster.
     const throesRate = p.stats.deathThroes && p.hp > 0 && p.hp < p.maxHp * 0.1 ? 1.3 : 1;
-    const interval = 1 / (p.stats.fireRate * frenzy * wakeRate * overRate * throesRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
+    const interval = 1 / (p.stats.fireRate * frenzy * wakeRate * throesRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;

@@ -2176,6 +2176,7 @@ export function makeProjectile(x, y, angle, s, crit) {
     vx: Math.cos(angle) * s.projSpeed,
     vy: Math.sin(angle) * s.projSpeed,
     radius: s.projRadius,
+    baseRadius: s.projRadius, // b59.150 Long Barrel: the spawn size the growth ramps from
     dmg: s.damage,
     pierce: s.pierce,
     life: CFG.weapon.projLife,
@@ -2206,6 +2207,11 @@ export function updateProjectile(p, game, dt) {
   // Long Shot (b57, skill): every shot logs the distance it has flown —
   // kiting is a damage source, so the meter runs on all of them.
   p.travel += Math.hypot(p.vx, p.vy) * dt;
+  // b59.150 Long Shot/Long Barrel apex: the round swells as it flies —
+  // from its spawn size to 1 + CFG.range.grow at CFG.range.px of travel,
+  // capped (a Boomerang return leg comes home as its biggest self).
+  if (game.apex('range') === 'longbarrel')
+    p.radius = p.baseRadius * (1 + CFG.range.grow * Math.min(1, p.travel / CFG.range.px));
   // b59.145 Split/Shotgun: the round dies at its own range (300px).
   if (p.rangeCap && p.travel >= p.rangeCap) p.dead = true;
   // Boomerang (b57): a shot that has flown 45% of its range turns home.

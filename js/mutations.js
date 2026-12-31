@@ -452,7 +452,7 @@ export const MUTATIONS = [
     apex: [
       { id: 'sniper', name: 'Sniper', desc: 'Long Shot adds +300% at range.', apply: () => {} },
       { id: 'longfuse', name: 'Long Fuse', desc: 'All your shots live 35% longer.', apply: () => {} },
-      { id: 'overwatch', name: 'Overwatch', desc: '+20% firing rate.', apply: () => {} },
+      { id: 'longbarrel', name: 'Long Barrel', desc: 'Shots grow the farther they fly: 50% larger at 300px.', apply: () => {} }, // b59.150: replaces Overwatch (the kiting build hits bigger, not faster)
     ],
   },
   // --- b59.31 (player): the 10-card expansion -----------------------------
