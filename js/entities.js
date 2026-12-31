@@ -2192,12 +2192,13 @@ export function makeProjectile(x, y, angle, s, crit) {
     boomerang: s.boomerang ? 1 : 0,
     returning: false,
     travel: 0,
-    // b59.145 apex fields: Rim Shot (one arena bounce), Shotgun (range cap),
-    // Piercing (the homing missile + the per-creature strike ledger),
-    // Deep Cut (the travel/homing extension counter), the friend's rounds
-    // (Marksman mark, Shell Fire burst).
+    // b59.146 apex fields: Rim Shot (one arena bounce), Shotgun (range cap),
+    // Piercing (the per-creature strike ledger; homing only via the Seeker
+    // synergy), Deep Cut (the travel extension counter), Chaos Jump (the
+    // once-per-bolt leap flag), the friend's rounds (Marksman mark,
+    // Shell Fire burst).
     arenaBounce: false, bounced: false, rangeCap: 0,
-    pierceHoming: false, extN: 0, fromFriend: false,
+    pierceLedger: false, extN: 0, chaosUsed: false, fromFriend: false,
   };
 }
 
@@ -2247,14 +2248,12 @@ export function updateProjectile(p, game, dt) {
   if (p.homing || p.seeker) {
     // b59.31 Seeker/Lock On apex: homing bolts acquire at double range.
     let range = (p.seeker && game.apex('seeker') === 'lockon') ? 1200 : 600;
-    // b59.145 Piercing: the homing missile and its ledger. A shot that has
-    // already struck a creature stops chasing it (Double Tap: it may take
-    // exactly one more strike on that body). Deep Cut widens the reach as
-    // the line deepens.
+    // b59.146 Piercing (the Seeker synergy): when the shot homes, a body it
+    // has already struck its full share of (Double Tap: its two) is skipped.
+    // Deep Cut is travel-only now — it no longer widens the homing reach.
     let skip = null;
-    if (p.pierceHoming) {
+    if (p.pierceLedger) {
       const cap = game.apex('pierce') === 'doubletap' ? 2 : 1;
-      if (game.apex('pierce') === 'deepcut' && p.extN > 0) range *= 1 + 0.1 * Math.min(5, p.extN);
       skip = new Set();
       for (const en of game.enemies) {
         if (en.dead) continue;
@@ -2275,6 +2274,26 @@ export function updateProjectile(p, game, dt) {
       const sp = p.seeker ? 300 : CFG.weapon.projSpeed;
       p.vx = Math.cos(cur) * sp;
       p.vy = Math.sin(cur) * sp;
+    } else if (p.pierceLedger && p.hit.size > 0 && !p.chaosUsed) {
+      // b59.146 Seeker/Chaos Jump: the homing missile has eaten its local
+      // prey and found no fresh target in range — it leaps 300px to a
+      // random bearing to keep hunting (once per bolt). A burst at each
+      // end so the jump reads. (Needs the Piercing synergy to survive its
+      // first hit; a plain bolt is spent on impact.)
+      p.chaosUsed = true;
+      const ox = p.x, oy = p.y;
+      const a = rand(0, TAU);
+      p.x += Math.cos(a) * 300;
+      p.y += Math.sin(a) * 300;
+      const ar = game.arena;
+      if (ar) {
+        const dx = p.x - ar.x, dy = p.y - ar.y;
+        const d = Math.hypot(dx, dy);
+        const max = ar.r - p.radius - 2;
+        if (d > max) { p.x = ar.x + (dx / d) * max; p.y = ar.y + (dy / d) * max; }
+      }
+      spawnParticle(game, ox, oy, p.color, 2, 120, 0.3);
+      spawnParticle(game, p.x, p.y, p.color, 2, 120, 0.3);
     }
   }
   p.x += p.vx * dt;

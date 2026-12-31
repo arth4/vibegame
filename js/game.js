@@ -1413,17 +1413,18 @@ export class Game {
     if (this.apex('split') === 'rimshot') pr.arenaBounce = true;
     if (this.apex('split') === 'shotgun') { pr.dmg *= 3; pr.rangeCap = 300; }
   }
-  // b59.145: the per-round arming for the player's own gun — the Split
-  // apexes, and the Piercing base: the shot IS the homing missile (it
-  // homes at 600px, flies straight with no enemy in range, and strikes
-  // each creature once — Double Tap lifts the ledger to two).
+  // b59.146: the per-round arming for the player's own gun — the Split
+  // apexes, and the Piercing base: a STRAIGHT shot that passes through
+  // creatures (the per-creature ledger; Double Tap lifts it to two).
+  // Homing is the Seeker's realm — the shot only homes when the Seeker
+  // card is built (the synergy: a homing piercing missile).
   armPlayerShot(pr, s, dmgBoost) {
     pr.dmg = s.damage * dmgBoost;
     this.splitApex(pr);
     if (s.pierce > 0) {
-      pr.homing = true;
-      pr.pierceHoming = true;
+      pr.pierceLedger = true;
       pr.hitN = new Map();
+      pr.homing = s.seeker > 0;
     }
   }
   trySummonKin() {
@@ -1674,7 +1675,7 @@ export class Game {
       // b59.31 Executioner/Overclock apex: +15% crit chance while OVERDRIVE.
       const crit = chance(s.crit + (this.overdrive && this.apexChosen.executioner === 'overclock' ? 0.15 : 0));
       const pr = makeProjectile(fx, fy, base + off, s, crit);
-      this.armPlayerShot(pr, s, dmgBoost); // b59.145: Split apexes + the Piercing homing
+      this.armPlayerShot(pr, s, dmgBoost); // b59.146: Split apexes + the Piercing straight shot
       this.projectiles.push(pr);
       // b59.145 Split/Backfire: every shot also flies a twin at 180° behind
       // you — the fan now covers your back (a full copy of the shot).
@@ -1695,6 +1696,10 @@ export class Game {
       // the half base — the apex identity: "your homing hits as hard as
       // your gun").
       pr.dmg = s.damage * dmgBoost * (this.apex('seeker') === 'hunter' ? 1 : 0.5);
+      // b59.146 synergy: the homing bolt ALSO pierces when the Piercing card
+      // is built — it inherits the per-creature ledger and the pierce apexes
+      // (the whole build is homing piercing missiles).
+      if (s.pierce > 0) { pr.pierceLedger = true; pr.hitN = new Map(); }
       this.projectiles.push(pr);
     }
     this.shotN++; // b59.50: ONE shot, however many bolts it threw
@@ -1775,10 +1780,10 @@ export class Game {
     for (const e of this.enemies) {
       if (e.dead) continue;
       // R59.1: the hit ledger — a shot can't strike the same enemy twice.
-      // b59.145 Piercing/Double Tap: on the homing shot the ledger runs to
-      // TWO strikes on the same body (the missile finishes the job).
-      const strikes = p.pierceHoming ? (p.hitN.get(e) || 0) : (p.hit.has(e) ? 1 : 0);
-      const cap = (p.pierceHoming && this.apex('pierce') === 'doubletap') ? 2 : 1;
+      // b59.146 Piercing/Double Tap: the pierce ledger runs to TWO strikes
+      // on the same body (two hits on the pass).
+      const strikes = p.pierceLedger ? (p.hitN.get(e) || 0) : (p.hit.has(e) ? 1 : 0);
+      const cap = (p.pierceLedger && this.apex('pierce') === 'doubletap') ? 2 : 1;
       if (strikes >= cap) continue;
       if (e.kind === 'warden' && e.state === 'cloak') continue; // the cloaked Deep One is untargetable — a shot passes through
       const rr = p.radius + e.radius;
@@ -1801,7 +1806,10 @@ export class Game {
             || (pl.echo && pl.echo.alive && dist2(pl.echo.x, pl.echo.y, e.x, e.y) <= (pr + e.radius) ** 2);
           if (inR) this.gainGlow(1);
         }
-        this.damageEnemy(e, hit, true, p.crit);
+        // b59.146 Double Tap: the strike lands `cap` times — a piercing shot
+        // crosses a body and strikes it twice (the ledger marks it at cap).
+        // A plain shot is cap 1, so this is a no-op for the non-piercing gun.
+        for (let h = 0; h < cap; h++) this.damageEnemy(e, hit, true, p.crit);
         // b59.145 Friend/Marksman: the friend's shot brands the target —
         // +20% from you for 3s (the mark is read centrally in damageEnemy).
         if (p.fromFriend && this.apex('friend') === 'marksman') e.mmT = 3;
@@ -1862,14 +1870,17 @@ export class Game {
         // b59.31 Executioner/Stun apex: a crit pins the target for a beat.
         if (p.crit && this.apexChosen.executioner === 'stun' && !e.boss) e.stunT = 0.3;
         p.hit.add(e);
-        if (p.pierceHoming) {
-          // b59.145 Piercing/Deep Cut: the line deepens — each creature the
-          // shot passes through extends its travel (and its homing reach).
+        if (p.pierceLedger) {
+          // b59.146 Piercing/Deep Cut: the line deepens — each creature the
+          // shot passes through extends its travel (travel-only now; the
+          // homing-reach clause moved out with the base homing).
           if (this.apex('pierce') === 'deepcut') {
             p.extN = Math.min(5, (p.extN || 0) + 1);
             p.life += CFG.weapon.projLife * 0.1;
           }
-          p.hitN.set(e, (p.hitN.get(e) || 0) + 1);
+          // b59.146 Double Tap: the body is marked at its FULL share (cap)
+          // in one pass — the ledger and the homing skip treat it as spent.
+          p.hitN.set(e, cap);
           // b59.145 Piercing/Lance Barrage: three creatures in a line — the
           // line detonates where it completes (2× the shot, 120px radius).
           if (this.apex('pierce') === 'lance' && p.hitN.size >= 3 && !p.lanceFired) {

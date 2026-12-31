@@ -3126,7 +3126,7 @@ function checkState(g) {
     for (let i = 0; i < 180; i++) g.update(1 / 60);
     assert(foe.hp === 1e9, 'O2: Shotgun — the round vanishes at 300px (the 400px foe is unscathed)');
   }
-  // --- Piercing base: the homing missile + the once-per-creature ledger -----
+  // --- Piercing base: the STRAIGHT pierce + the once-per-creature ledger -----
   {
     const { g } = makeGame();
     g.start();
@@ -3136,7 +3136,7 @@ function checkState(g) {
     const pc = MUTATIONS.find((c) => c.id === 'pierce');
     pc.apply(g); // pierce 1
     g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
-    // A and B sit on the shot line: the missile hits A, re-acquires B, spends.
+    // A and B sit on the shot line: the straight shot runs through A, then B.
     const A = makeEnemy('mote', p.x + 200, p.y, 1);
     const B = makeEnemy('mote', p.x + 300, p.y, 1);
     A.speed = 0; B.speed = 0;
@@ -3144,21 +3144,39 @@ function checkState(g) {
     g.enemies.length = 0; g.enemies.push(A, B);
     for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
     const pr = g.projectiles[0];
-    assert(pr.homing && pr.pierceHoming && pr.hitN instanceof Map, 'O2: Piercing — the shot is the homing missile (its own strike ledger)');
+    assert(!pr.homing && pr.pierceLedger && pr.hitN instanceof Map, 'O2: Piercing — the base shot is straight (no homing) and carries the per-creature ledger');
     p.stats.fireRate = 0; // one salvo is the whole test
     for (let i = 0; i < 120; i++) { g.enemies.length = 0; g.enemies.push(A, B); g.update(1 / 60); }
-    assert(!g.projectiles.includes(pr), 'O2: Piercing — the shot runs out (pierce spent)');
+    assert(!g.projectiles.includes(pr), 'O2: Piercing — the shot runs out (pierce spent after two creatures)');
     assert(Math.abs(A.hp - (1e9 - pr.dmg)) < 1e-9, `O2: Piercing — the shot strikes A exactly ONCE (${(1e9 - A.hp).toFixed(2)} off)`);
-    assert(Math.abs(B.hp - (1e9 - pr.dmg)) < 1e-9, `O2: Piercing — then it re-acquires the next UNHIT creature (B) and strikes it once`);
+    assert(Math.abs(B.hp - (1e9 - pr.dmg)) < 1e-9, `O2: Piercing — then it runs through the next UNHIT creature (B) and strikes it once`);
     // The ledger holds even against a crafted shot aimed back at a struck body.
     const A2 = makeEnemy('mote', p.x + 20, p.y, 1);
     A2.speed = 0; A2.hp = 1e9; A2.maxHp = 1e9;
     g.enemies.length = 0; g.enemies.push(A2);
     const c2 = makeProjectile(p.x - 30, p.y, 0, p.stats, false);
-    c2.homing = true; c2.pierceHoming = true; c2.hitN = new Map([[A2, 1]]);
+    c2.pierceLedger = true; c2.hitN = new Map([[A2, 1]]);
     g.projectiles.push(c2);
     for (let i = 0; i < 30; i++) { g.enemies.length = 0; g.enemies.push(A2); g.update(1 / 60); }
     assert(A2.hp === 1e9, 'O2: Piercing — a shot never re-strikes a creature it has already struck');
+  }
+  // --- Piercing + Seeker: the synergy arms the homing piercing missile -------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const pc = MUTATIONS.find((c) => c.id === 'pierce'); pc.apply(g); // pierce 1
+    const sc = MUTATIONS.find((c) => c.id === 'seeker'); sc.apply(g); // seeker 1
+    g.director.timer = 1e9; g.director.sieged = true;
+    const foe = makeEnemy('mote', p.x + 300, p.y, 1);
+    foe.speed = 0; foe.hp = 1e9; foe.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(foe);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const main = g.projectiles.find((q) => !q.seeker);
+    const bolt = g.projectiles.find((q) => q.seeker);
+    assert(main && main.homing && main.pierceLedger, 'O2: Seeker synergy — the main shot now HOMES when the Seeker card is built');
+    assert(bolt && bolt.seeker && bolt.pierceLedger && bolt.pierce === p.stats.pierce, 'O2: Seeker synergy — the extra homing bolt ALSO pierces (inherits the ledger + the pierce)');
   }
   // --- Piercing/Lance Barrage: three in a line detonates --------------------
   {
@@ -3213,21 +3231,20 @@ function checkState(g) {
     }
     assert(pr.extN === 1, 'O2: Deep Cut — a passed creature extends the line (extN = 1)');
     assert(maxTravel > CFG.weapon.projLife * CFG.weapon.projSpeed, `O2: Deep Cut — the shot flies past its base range (${maxTravel.toFixed(0)} vs ${CFG.weapon.projLife * CFG.weapon.projSpeed}px)`);
-    // Homing reach: with extN 1 the 660px reach sees what 600px cannot.
-    // A is out of the steering picture; only B (658px) is left to acquire.
+    // b59.146: Deep Cut is travel-ONLY — the extension no longer widens the
+    // homing reach. A 658px target is outside the base 600px, and extN 1
+    // must NOT pull it into reach (the homing clause moved out with the
+    // base homing).
     const B = makeEnemy('mote', p.x + 100, p.y + 650, 1); // 658px out
     B.speed = 0; B.hp = 1e9; B.maxHp = 1e9;
     g.enemies.length = 0; g.enemies.push(B);
     const wide = makeProjectile(p.x, p.y, 0, p.stats, false);
-    wide.homing = true; wide.pierceHoming = true; wide.extN = 1; wide.hitN = new Map();
-    const tight = makeProjectile(p.x, p.y, 0, p.stats, false);
-    tight.homing = true; tight.pierceHoming = true; tight.extN = 0; tight.hitN = new Map();
-    g.projectiles.push(wide); g.projectiles.push(tight);
+    wide.homing = true; wide.pierceLedger = true; wide.extN = 1; wide.hitN = new Map();
+    g.projectiles.push(wide);
     for (let i = 0; i < 30; i++) { g.enemies.length = 0; g.enemies.push(B); g.update(1 / 60); }
-    assert(wide.angle > 0.8, `O2: Deep Cut — the extended reach (660px) turns the shot onto a 658px target (angle ${wide.angle.toFixed(2)})`);
-    assert(tight.angle < 0.05, 'O2: Deep Cut — without the extension the same target is out of reach (straight flight)');
+    assert(wide.angle < 0.05, `O2: Deep Cut — travel-only: extN 1 does NOT widen the homing reach (a 658px target stays out, angle ${wide.angle.toFixed(2)})`);
   }
-  // --- Piercing/Double Tap: the ledger runs to two ---------------------------
+  // --- Piercing/Double Tap: two strikes on the pass ---------------------------
   {
     const { g } = makeGame();
     g.start();
@@ -3238,38 +3255,75 @@ function checkState(g) {
     pc.apply(g); // pierce 1
     g.apexChosen.pierce = 'doubletap';
     g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
-    // Collision: a second strike on the same body.
+    // Collision: the shot crosses the body ONCE and strikes it TWICE (2×).
     const A = makeEnemy('mote', p.x + 20, p.y, 1);
     A.speed = 0; A.hp = 1e9; A.maxHp = 1e9;
     g.enemies.length = 0; g.enemies.push(A);
     const c1 = makeProjectile(p.x - 30, p.y, 0, p.stats, false);
-    c1.homing = true; c1.pierceHoming = true; c1.hitN = new Map([[A, 1]]);
+    c1.pierceLedger = true; c1.hitN = new Map();
     g.projectiles.push(c1);
     for (let i = 0; i < 12; i++) { g.enemies.length = 0; g.enemies.push(A); g.update(1 / 60); }
-    assert(Math.abs(A.hp - (1e9 - c1.dmg)) < 1e-9 && c1.hitN.get(A) === 2, 'O2: Double Tap — the missile takes a SECOND strike on the same body');
-    p.stats.fireRate = 0; // the steering phase runs on crafted shots only
-    // Steering: a struck-once body is re-acquired (a cap-1 ledger skips it).
-    // A2 is the ONLY target, and it sits BEHIND the shot — the missile has
-    // to turn around to find it. A cap-1 shot has no target and flies straight.
+    assert(Math.abs(A.hp - (1e9 - 2 * c1.dmg)) < 1e-9, `O2: Double Tap — one pass lands TWO strikes (2× the shot, ${(1e9 - A.hp).toFixed(2)} off)`);
+    assert(c1.hitN.get(A) === 2, 'O2: Double Tap — the body is marked at its full share (cap) in one pass');
+    // Steering: a body marked at the cap is SPENT — the homing shot skips it
+    // and flies straight (no re-acquire; the old "second strike" is gone).
     g.projectiles.length = 0;
-    const A2 = makeEnemy('mote', p.x - 50, p.y, 1);
+    const A2 = makeEnemy('mote', p.x + 100, p.y, 1);
     A2.speed = 0; A2.hp = 1e9; A2.maxHp = 1e9;
     g.enemies.length = 0; g.enemies.push(A2);
     const re = makeProjectile(p.x, p.y, 0, p.stats, false);
-    re.homing = true; re.pierceHoming = true; re.hitN = new Map([[A2, 1]]);
+    re.homing = true; re.pierceLedger = true; re.hitN = new Map([[A2, 2]]);
     g.projectiles.push(re);
     for (let i = 0; i < 40; i++) { g.enemies.length = 0; g.enemies.push(A2); g.update(1 / 60); }
-    assert(re.angle > 1.0, `O2: Double Tap — the shot turns back onto the struck-once body (angle ${re.angle.toFixed(2)})`);
-    // The control under the base ledger (cap 1) skips the struck body: no
-    // target left to chase, so it flies straight.
+    assert(re.angle < 0.05, `O2: Double Tap — a body at the cap is spent and skipped (straight flight, angle ${re.angle.toFixed(2)})`);
+    // The base ledger (cap 1) behaves the same: a struck-once body is spent.
     g.apexChosen.pierce = null;
+    g.projectiles.length = 0;
+    const A3 = makeEnemy('mote', p.x + 100, p.y, 1);
+    A3.speed = 0; A3.hp = 1e9; A3.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A3);
     const ctl = makeProjectile(p.x, p.y, 0, p.stats, false);
-    ctl.homing = true; ctl.pierceHoming = true; ctl.hitN = new Map([[A2, 1]]);
+    ctl.homing = true; ctl.pierceLedger = true; ctl.hitN = new Map([[A3, 1]]);
     g.projectiles.push(ctl);
-    for (let i = 0; i < 40; i++) { g.enemies.length = 0; g.enemies.push(A2); g.update(1 / 60); }
-    assert(ctl.angle < 0.05, 'O2: Double Tap — without the apex the struck body stays skipped (straight flight)');
+    for (let i = 0; i < 40; i++) { g.enemies.length = 0; g.enemies.push(A3); g.update(1 / 60); }
+    assert(ctl.angle < 0.05, 'O2: Double Tap — under the base ledger (cap 1) the struck body is spent and skipped');
   }
-  console.log('O2 apex rework | friend (Taunt Cry retargets swarm+Warden, shatter ends it, Marksman +20% mark, Shell Fire burst) + moons (Lunar Pull 50% field/walk-only boss slow, Binary 4×12, Far 600) + split (Rim Shot one bounce, Backfire 180° twin, Shotgun 3×/300px) + pierce (homing base, once-ledger, Lance 3-line detonation, Deep Cut self-extension, Double Tap 2-strike) — all asserted');
+  // --- Seeker/Chaos Jump: the bolt that ate its prey leaps to keep hunting ---
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.glow = 0; // the start-of-run OVERDRIVE would tax the exact-damage math
+    const pc = MUTATIONS.find((c) => c.id === 'pierce'); pc.apply(g); // pierce 1
+    const sc = MUTATIONS.find((c) => c.id === 'seeker'); sc.apply(g); // seeker 1
+    g.apexChosen.seeker = 'chaos';
+    g.director.timer = 1e9; g.director.sieged = true; // hermetic: no ambient strays
+    // A is the only creature: the bolt homes to it, strikes it (the pierce
+    // keeps it alive), and with A spent in its ledger it finds no fresh
+    // target in range — so it leaps 300px to a random bearing (once).
+    const A = makeEnemy('mote', p.x + 250, p.y, 1);
+    A.speed = 0; A.hp = 1e9; A.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const bolt = g.projectiles.find((q) => q.seeker);
+    assert(bolt && bolt.pierceLedger, 'O2: Chaos Jump — the seeker bolt carries the pierce ledger (the synergy that lets it survive its hit)');
+    p.stats.fireRate = 0;
+    let prevX = bolt.x, prevY = bolt.y, leaped = false, leapD = 0;
+    for (let i = 0; i < 120; i++) {
+      g.enemies.length = 0; g.enemies.push(A);
+      g.update(1 / 60);
+      if (bolt.chaosUsed && !leaped) {
+        leaped = true;
+        leapD = Math.hypot(bolt.x - prevX, bolt.y - prevY);
+      }
+      prevX = bolt.x; prevY = bolt.y;
+    }
+    assert(leaped, 'O2: Chaos Jump — the bolt leaps once after striking, with no target in range');
+    assert(Math.abs(leapD - 300) < 15, `O2: Chaos Jump — the leap is 300px in a random direction (got ${leapD.toFixed(0)}px)`);
+    assert(bolt.chaosUsed === true, 'O2: Chaos Jump — the leap is once per bolt');
+  }
+  console.log('O2 apex rework | friend (Taunt Cry retargets swarm+Warden, shatter ends it, Marksman +20% mark, Shell Fire burst) + moons (Lunar Pull 50% field/walk-only boss slow, Binary 4×12, Far 600) + split (Rim Shot one bounce, Backfire 180° twin, Shotgun 3×/300px) + pierce (straight base, Seeker synergy homing, once-ledger, Lance 3-line detonation, Deep Cut travel-only, Double Tap 2-strike on the pass) + seeker (Chaos Jump 300px once-per-bolt leap) — all asserted');
 }
 
 // --- S: theme acts (R59.20) — the EIGHT surviving named verbs ---------

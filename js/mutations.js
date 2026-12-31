@@ -64,18 +64,19 @@ export const MUTATIONS = [
     ],
   },
   {
-    // b59.145 (player sign-off): the base shot BECOMES the homing missile —
-    // it homes at 600px, flies straight with no enemy in range, and strikes
-    // each creature once (the hit ledger, lifted to two by Double Tap). The
-    // stat trio (Railgun / Keelhaul / Long Blade) is gone: Lance Barrage,
-    // Deep Cut, Double Tap.
+    // b59.145 (player sign-off): the stat trio (Railgun / Keelhaul / Long
+    // Blade) is gone: Lance Barrage, Deep Cut, Double Tap.
+    // b59.146 (player: "the base should not home, that's the homing shot
+    // mutation's realm"): the base is a STRAIGHT pierce again — homing
+    // returns only as the Seeker Bolt synergy (shots + the extra bolt
+    // become homing piercing missiles).
     id: 'pierce', name: 'Piercing Shot', icon: '→', max: 8, tint: '#e9fbb6', hue: 142,
-    desc: 'Shots pass through +1 creature. Your shots home toward enemies in range. A shot strikes each creature once; with no enemy in range it flies straight.',
+    desc: 'Shots pass through +1 creature.',
     up: 'Shots pass through +1 more creature.',
     apply: (g) => { g.player.stats.pierce += 1; },
     apex: [
       { id: 'lance', name: 'Lance Barrage', desc: 'A shot that passes through 3 or more creatures explodes on exit for 2× shot damage in a 120px radius.', apply: () => {} },
-      { id: 'deepcut', name: 'Deep Cut', desc: 'Each creature a shot passes through extends its travel and homing range by 10%, up to +50%.', apply: () => {} },
+      { id: 'deepcut', name: 'Deep Cut', desc: 'Each creature a shot passes through extends its travel by 10%, up to +50%.', apply: () => {} },
       { id: 'doubletap', name: 'Double Tap', desc: 'Your shots can strike the same creature twice.', apply: () => {} },
     ],
   },
@@ -215,7 +216,7 @@ export const MUTATIONS = [
     up: '+1 homing bolt per volley.',
     apply: (g) => { g.player.stats.seeker += 1; },
     apex: [
-      { id: 'swarm', name: 'Swarm', desc: '+3 homing bolts per volley.', apply: (g) => { g.player.stats.seeker += 3; } },
+      { id: 'chaos', name: 'Chaos Jump', desc: 'After a hit, a homing bolt with no target in range leaps 300px in a random direction (once per bolt).', apply: () => {} },
       { id: 'hunter', name: 'Hunter', desc: 'Homing bolts hit as hard as your gun (full damage).', apply: () => {} },
       { id: 'lockon', name: 'Lock On', desc: 'Homing bolts acquire targets at double range.', apply: () => {} },
     ],
