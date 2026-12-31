@@ -303,7 +303,7 @@ meta-curve. The offer is `game.deepOffer` (3 cards).
 - **Emberwake ≋** (`emberwake`, b59.148, player) — the dash leaves a
   burning trail: the dash's path (the same segment the Wake Current pulls
   along) lingers 4 s as a burning line — a DoT on whatever stands in the
-  15 px band (1× shot per second, continuous: a creature on the line for
+  band (1× shot per second, continuous: a creature on the line for
   1 s pays 1×; the line dies, the bite stops). The Warden is exempt (the
   dash-line convention — Faultline, Seismic). Composes with Wake Current
   (the current drags creatures onto the line the embers burn) and
@@ -311,6 +311,25 @@ meta-curve. The offer is `game.deepOffer` (3 cards).
   dash's pushes are retired (the base body-check 340 with the b59.127 base
   hit; Flare Dash's 620 shove — undocumented, gone with it) — the dash is
   a pure phase that touches nothing except card-owned strikes.
+  b59.149 (device pass on the AC's P0 "the hazard's reach is invisible" —
+  the original hairline couldn't be read): the band IS the attack and the
+  ribbon draws it exactly (2× halfW), so the visible fire IS the damage
+  area — halfW 15 → 40 ("the actual attack should be wider too") → **21**
+  ("a bit thinner, match the player diameter": the corridor is the
+  player's drawn diameter, 14 × 1.5 × 2 = 42px). The draw (player rulings
+  149b–149m): BURNING, not pre-burnt — the char base is gone; ONE capsule
+  filled with a gradient ACROSS the band (red rim → orange → amber →
+  white-hot core, "could the whole thing just be a red orange white
+  gradient?"; "still too much red" → red is the rim only); no outline ring
+  ("I don't like the big outline around it") — the gradient's very edge
+  fades to transparent (149k/l, a soft fade over the outer ~14%); a
+  per-frame flicker; the fire is ALIVE with rising ember particles born in
+  the sim (game.js, biased to the fresh end, 0.4–0.9 s life,
+  white-hot/amber/red mix — they freeze with the world), capped at 7 live
+  embers (149m, for performance); the rate + alpha starve over the last
+  1.5 s (cool-out). (149j: the capsule carries its own path — an earlier
+  pass dropped it along with the removed halo, so the band silently stopped
+  rendering; the band now draws the approved look.)
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives

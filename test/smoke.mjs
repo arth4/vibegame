@@ -1221,7 +1221,7 @@ function checkState(g) {
     let lxE = bE.x2 - bE.x1, lyE = bE.y2 - bE.y1;
     const llE = Math.hypot(lxE, lyE) || 1; lxE /= llE; lyE /= llE;
     const nxE = -lyE, nyE = lxE; // the line's unit normal
-    const onLine = makeEnemy('mote', mxE + nxE * 10, myE + nyE * 10, 1); // inside the 15px band
+    const onLine = makeEnemy('mote', mxE + nxE * 10, myE + nyE * 10, 1); // inside the 42px band (b59.149: halfW 21 = the player's drawn diameter)
     onLine.speed = 0; onLine.hp = 1e9; onLine.maxHp = 1e9;
     const offLine = makeEnemy('mote', mxE - nxE * 60, myE - nyE * 60, 1); // well outside
     offLine.speed = 0; offLine.hp = 1e9; offLine.maxHp = 1e9;

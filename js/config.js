@@ -1228,7 +1228,12 @@ export const CFG = {
     wadded: { dmgMul: 2 },  // b59.112 Wadded Shot: the salvo fuses — 2× the SUM of its shots' damage, the sum of their sizes
     novaStep: { dmgMul: 6, radius: 200, knockback: 800 }, // Nova Step: the dash detonates
     deadfall: { dmgMul: 2, radius: 80, knockback: 300 },  // Deadfall: kills detonate
-    emberwake: { dur: 4, halfW: 15, dps: 1 },  // b59.148 Emberwake (deep): the burning dash trail — 4s, a halfW band, creatures on the line take dps× shot damage per second (Warden-exempt)
+    // b59.149 (player, on the AC's P0 + "the actual attack should be wider
+    // too", then "a bit thinner, match the player diameter"): the band IS
+    // the attack — halfW 15 → 40 → 21: the corridor is the player's DRAWN
+    // diameter (radius 14 × drawScale 1.5 × 2 = 42px). The ribbon draws
+    // the band exactly (2× halfW), so the visible fire IS the damage area.
+    emberwake: { dur: 4, halfW: 21, dps: 1 },  // b59.148 Emberwake (deep): the burning dash trail — 4s, a halfW band, creatures on the line take dps× shot damage per second (Warden-exempt)
     // b59.127 (player) Deep Slam: the dash's i-frames become a 50/50
     // EXCHANGE — the dashing body takes `share` of body contact, and the
     // creature it touches takes the rest. Shots and zones are untouched

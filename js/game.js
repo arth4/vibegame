@@ -691,6 +691,24 @@ export class Game {
           const v = Math.abs(-sa * dx + ca * dy); // across the band
           if (v < E.halfW + e.radius) this.damageEnemy(e, perTick, false);
         }
+        // b59.149 (player, on the AC's P0: "it shouldn't be pre-burnt and
+        // charred, it should be BURNING — particles!"): the fire is ALIVE —
+        // rising embers are born along the line (the sim owns them, so they
+        // freeze with the world). The heat is freshest at the player's end
+        // (x2: where the dash finished), so the birth is biased that way;
+        // the rate starves with the fade (last 1.5s the fire dies down).
+        // b59.149m (device: "drop the number of particles to like max 7 at
+        // once for performance"): the birth is capped at 7 LIVE embers —
+        // count the tagged live particles (dead ones are culled each frame,
+        // so the count is the on-screen count) and skip while the cap is met.
+        const liveEmbers = this.particles.reduce((n, p) => n + (p.tag === 'ember' ? 1 : 0), 0);
+        if (liveEmbers < 7 && Math.random() < 1.1 * Math.min(1, b.t / 1.5 + 0.1)) {
+          const t = Math.pow(Math.random(), 0.55); // bias toward x2 (the fresh end)
+          const c = Math.random();
+          spawnParticle(this, b.x1 + ex * t, b.y1 + ey * t,
+            c < 0.45 ? '#ffd9a0' : (c < 0.8 ? '#ff5a2a' : '#ff2a12'),
+            rand(1.5, 4), rand(25, 70), rand(0.4, 0.9), -Math.PI / 2, 0.7, 'ember');
+        }
       }
       for (let i = this.dashEmbers.length - 1; i >= 0; i--) {
         this.dashEmbers[i].t -= dt;

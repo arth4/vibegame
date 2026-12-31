@@ -3263,18 +3263,61 @@ export class Renderer {
       ctx.stroke();
       ctx.restore();
     }
-    // b59.148 Emberwake (deep): the burning trail — the dash's path as a
-    // fading ember line (char under an ember core), alive 4s, cooling out
-    // over its last 1.5s. The floor burns where you ran.
-    if (g.dashEmbers) for (const b of g.dashEmbers) {
+    // b59.149 (player, on the AC's P0 — "it shouldn't be pre-burnt and
+    // charred, it should be BURNING — particles, bright red and thick,
+    // showing the exact full area of damage; a deep card, dramatic"): the
+    // ribbon IS the damage band (2× halfW, the exact bite area).
+    // b59.149b/c (device): no outline ring; the band is ONE capsule
+    // filled with a gradient ACROSS its width (red rim → orange → amber →
+    // white-hot core; the thin seam line is gone — the white is the
+    // gradient's own centre). b59.149e–i (device): the outer glow layer is
+    // gone and nothing re-added (149h's transparent-edge experiments
+    // "made the whole thing disappear" / "the mass isn't back" — reverted
+    // to the solid shot-8 rim). Flickering (alive, not a scratch), cooling
+    // out over its last 1.5s. The embers are born in the sim (game.js), so
+    // they freeze with the world.
+    if (g.dashEmbers) for (let bi = 0; bi < g.dashEmbers.length; bi++) {
+      const b = g.dashEmbers[bi];
       if (!vis(b.x1, b.y1) && !vis(b.x2, b.y2)) continue; // cull in world space
       const a = Math.min(1, b.t / 1.5);
-      ctx.strokeStyle = withAlpha('#1a120c', 0.6 * a);
-      ctx.lineWidth = Math.max(2, 7 * S);
+      const fl = 0.82 + 0.18 * Math.abs(Math.sin(g.time * 21 + bi * 2.7 + b.x1 * 0.013)); // flicker
+      const W = CFG.deep.emberwake.halfW * 2 * S; // the ribbon is the band
+      const x0 = sx(b.x1), y0 = sy(b.y1), x1 = sx(b.x2), y1 = sy(b.y2);
+      const lx = x1 - x0, ly = y1 - y0;
+      const ll = Math.hypot(lx, ly);
+      if (ll < 1) continue; // a zero-length dash (rooted) has no capsule
+      // b59.149e (device: "I still don't want the glow on the edge"): the
+      // outer shimmer layer is GONE. (The transparent-edge request that
+      // came with it was walked back — 149f–h, "made the whole thing
+      // disappear", 149i: solid shot-8 rim restored.)
+      // b59.149d: red is the rim only; the body is orange/amber, the
+      // white-hot core is wide.
       ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(sx(b.x1), sy(b.y1)); ctx.lineTo(sx(b.x2), sy(b.y2)); ctx.stroke();
-      ctx.strokeStyle = withAlpha('#ff8a2a', 0.55 * a);
-      ctx.lineWidth = Math.max(1, 2.5 * S);
+      // THE band's own path (b59.149j — the real bug behind 149e–i): when
+      // the outer shimmer layer was removed (149e) its beginPath/moveTo/
+      // lineTo went with it, so this stroke was drawing a STALE path and
+      // the band never rendered (only the particles showed). The capsule
+      // path is set explicitly, right here, for the gradient stroke.
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+      const nX = -ly / ll, nY = lx / ll;
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, hw = W / 2;
+      const gr = ctx.createLinearGradient(mx - nX * hw, my - nY * hw, mx + nX * hw, my + nY * hw);
+      // b59.149i: the shot-8 gradient (the "almost there" look) — red rim →
+      // orange → amber → white-hot core. b59.149k/l (device): now that the
+      // band actually renders (the 149j path fix), a transparent stop at
+      // the edge softens the cut — extended to the outer ~14% for a longer
+      // fade (149l), the body still solid out to the amber stops.
+      gr.addColorStop(0.0, withAlpha('#ff3b1f', 0));
+      gr.addColorStop(0.14, withAlpha('#ff3b1f', 0.5 * a * fl));
+      gr.addColorStop(0.18, withAlpha('#ff6a1f', 0.7 * a * fl));
+      gr.addColorStop(0.42, withAlpha('#ffb04a', 0.85 * a * fl));
+      gr.addColorStop(0.5, withAlpha('#fff3d9', 0.95 * a * fl));
+      gr.addColorStop(0.58, withAlpha('#ffb04a', 0.85 * a * fl));
+      gr.addColorStop(0.82, withAlpha('#ff6a1f', 0.7 * a * fl));
+      gr.addColorStop(0.86, withAlpha('#ff3b1f', 0.5 * a * fl));
+      gr.addColorStop(1.0, withAlpha('#ff3b1f', 0));
+      ctx.strokeStyle = gr;
+      ctx.lineWidth = Math.max(5, W);
       ctx.stroke();
     }
 

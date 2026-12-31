@@ -6,10 +6,12 @@
      trail read as a burning line (source + reach), is it legible against
      the ground, does it hold at phone scale?
 
-     Stage: the player (pinned, the dash committed to +x), the ember line
-     running out of the dash, a mote ON the band (mid-burn), a twin just
-     OUT of the band (the band's limit is visible), and the Warden far
-     above for scale. Frozen with the trail at full brightness.
+     Stage: the player (pinned, the dash committed to +x) and the ember
+     band running out of the dash — CLEAN (player + trail only). The device
+     pass (b59.149) found the Warden's red and the cyan motes competing with
+     the band, so no staged bodies: the trail is the only thing on screen.
+     The on-line burn proof stays in smoke (Case J). Frozen with the trail
+     at full brightness.
 
      Usage: serve the repo over http://127.0.0.1 (file:// blocks modules),
             then msedge --headless --screenshot=<out>.png --window-size=390,844
@@ -78,23 +80,14 @@ p.hp = 1e9; p.maxHp = 1e9; p.xpNext = 1e9; // the frame is a capture, not a figh
 // The deep card, applied the real way (its own apply).
 DEEP_CARDS.find((c) => c.id === 'emberwake').apply(game);
 
-// Staged bodies (pinned every frame; 1e6+ HP survives the live autofire).
-const onLine = makeEnemy('mote', px + 74, py + 8, depth);   // inside the 15px band — burning
-onLine.hp = onLine.maxHp = 1e9; onLine.speed = 0;
-onLine.stageX = onLine.x; onLine.stageY = onLine.y;
-const offLine = makeEnemy('mote', px + 100, py - 48, depth); // just OUT of the band
-offLine.hp = offLine.maxHp = 1e9; offLine.speed = 0;
-offLine.stageX = offLine.x; offLine.stageY = offLine.y;
-const c = CFG.creatures.warden;
-const warden = makeEnemy('warden', px, py - 340, game.depthScale.hp);
-warden.stageX = warden.x; warden.stageY = warden.y;
-warden.speed = c.speed * game.depthScale.speed;
-warden.dmg = c.dmg * game.depthScale.dmg;
-applyWorldTune(warden, game);
-warden.hp = warden.maxHp = 1e6;
-warden.arch = 1; warden.phase = 1; warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
-game.enemies.push(onLine, offLine, warden);
-const keep = new Set([onLine, offLine, warden]);
+// b59.149 device pass ("move the enemies out of the way so we can see it
+// clearer", then "a strange red blob ... looks like the trail is being
+// drawn in the wrong spot"): CLEAN capture — only the player + the ember
+// trail. The Warden (red) and the cyan motes were competing with the band
+// and a Warden effect read as a stray red blob. No staged bodies: the
+// trail is the only thing on screen. The on-line burn proof stays in
+// smoke (Case J).
+const keep = new Set();
 
 // Commit the real dash (+x) on frame one, then let the trail run to full
 // brightness (t ≈ dur − 1.5: the fade starts at 1.5, so the line is at
@@ -106,9 +99,6 @@ function runTo(maxFrames) {
   while (simFrames++ < maxFrames) {
     for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true; // cull ambient spawns
     p.x = px; p.y = py; p.vx = 0; p.vy = 0;
-    onLine.x = onLine.stageX; onLine.y = onLine.stageY;
-    offLine.x = offLine.stageX; offLine.y = offLine.stageY;
-    warden.x = warden.stageX; warden.y = warden.stageY;
     if (!dashed) { p.dashCd = 0; p.dashActive = false; game.input.dash = true; dashed = true; }
     game.update(1 / 60);
     game.input.dash = false;
@@ -120,9 +110,12 @@ function runTo(maxFrames) {
 }
 const simFrames = runTo(300);
 const b = game.dashEmbers[0];
-const burned = Math.round(1e9 - onLine.hp);
-const offHp = Math.round(1e9 - offLine.hp);
-const tag = `emberwake: ${theme} d${depth} — FROZEN after ${simFrames} sim frames; trail t=${b ? b.t.toFixed(2) : '—'}s of ${CFG.deep.emberwake.dur}s; on-line burn ${burned} vs twin ${offHp}`;
+// Clean frame: drop any autofire shots / effects and the player's own
+// dash-ghost trail, so the ember band is the only effect on screen.
+game.projectiles.length = 0;
+game.bombs.length = 0;
+p.trail.length = 0;
+const tag = `emberwake: ${theme} d${depth} — CLEAN (player + trail only) — FROZEN after ${simFrames} sim frames; trail t=${b ? b.t.toFixed(2) : '—'}s of ${CFG.deep.emberwake.dur}s; band halfW=${CFG.deep.emberwake.halfW}`;
 
 let frames = 0;
 function loop() {

@@ -2503,11 +2503,11 @@ export function updateMote(m, game, dt) {
 // ---------------------------------------------------------------------------
 // Particles
 // ---------------------------------------------------------------------------
-export function spawnParticle(game, x, y, color, size, speed, life, angle, spread) {
+export function spawnParticle(game, x, y, color, size, speed, life, angle, spread, tag) {
   if (game.particles.length >= CFG.fx.maxParticles) return;
   const a = angle !== undefined ? angle + rand(-spread, spread) : rand(0, TAU);
   const sp = rand(0.3, 1) * speed;
-  game.particles.push({
+  const pt = {
     x, y,
     vx: Math.cos(a) * sp,
     vy: Math.sin(a) * sp,
@@ -2515,7 +2515,9 @@ export function spawnParticle(game, x, y, color, size, speed, life, angle, sprea
     size,
     color,
     drag: 0.86,
-  });
+  };
+  if (tag) pt.tag = tag; // b59.149m: lets a source cap its own live count (Emberwake)
+  game.particles.push(pt);
 }
 
 export function burst(game, x, y, color, n, speed, life) {
