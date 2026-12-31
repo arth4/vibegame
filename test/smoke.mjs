@@ -3046,6 +3046,40 @@ function checkState(g) {
     if (p.stats.kin === 0) assert(p.kin === null, 'O: Friend — the re-roll without the card unwinds the friend (no ghost)');
     else assert(p.kin && p.kin.alive, 'O: Friend — a re-dealt hand keeps the friend');
   }
+  // --- b59.156: Warden AoE reaches the friend on HIS OWN radius (device:
+  //     "some aoe wardens don't hit the friend" — a blast that lands on a
+  //     free-roaming friend, far from you, used to do nothing) ---------------
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    const fr = MUTATIONS.find((c) => c.id === 'friend');
+    p.stats.glowMult = 0;
+    fr.apply(g);
+    g.glow = 100;
+    p.facing = 0;
+    g.update(1 / 60);
+    const k = p.kin;
+    assert(k && k.alive, 'O2: Warden AoE — the friend is summoned');
+    // a disc blast centred ON the friend (150px from you — outside threatHit's
+    // ~20px window) hits him at his 0.5× dial.
+    k.x = p.x + 150; k.y = p.y; k.hp = k.maxHp; k.invuln = 0;
+    g.kinDisc(k.x, k.y, 40, 20, null); // 20 → 10 at the 0.5× dial: a hit, not a shatter
+    assert(k.hp < k.maxHp, 'O2: Warden AoE — a disc blast centred on the friend (150px from you) hits him');
+    // the same blast centred on YOU, with the friend 150px away, does not reach him.
+    k.hp = k.maxHp; k.invuln = 0;
+    g.kinDisc(p.x, p.y, 40, 20, null);
+    assert(k.hp === k.maxHp, 'O2: Warden AoE — a disc blast at you (friend 150px away) does not reach him');
+    // the shockwave ring crosses the friend (200px out) while the player sits
+    // at the ring's centre (nowhere near the line) — the hit is HIS, not yours.
+    k.x = p.x + 200; k.y = p.y; k.hp = k.maxHp; k.invuln = 0;
+    g.shockwave = { x: p.x, y: p.y, r: 195, max: 500, speed: 230, hit: false, kinHit: false, dmgMul: 1 };
+    const playerHp0 = p.hp;
+    g.update(1 / 60);
+    assert(k.hp < k.maxHp, 'O2: Warden AoE — the shockwave ring crosses the friend (200px out) on his own radius');
+    assert(p.hp === playerHp0, 'O2: Warden AoE — that ring at 195px does not reach the player at the centre');
+  }
   // --- Moons: the solid ring ------------------------------------------------
   {
     const { g } = makeGame();
@@ -3486,7 +3520,38 @@ function checkState(g) {
     assert(Math.abs(leapD - 300) < 15, `O2: Chaos Jump — the leap is 300px in a random direction (got ${leapD.toFixed(0)}px)`);
     assert(bolt.chaosUsed === true, 'O2: Chaos Jump — the leap is once per bolt');
   }
-  console.log('O2 apex rework | friend (Taunt Cry retargets swarm+Warden, shatter ends it, Marksman +20% mark, Shell Fire burst) + moons (Lunar Pull 50% field/walk-only boss slow, Binary 4×12, Far 600) + split (Rim Shot one bounce, Backfire 180° twin, Shotgun 3×/300px) + pierce (straight base, Seeker synergy homing, once-ledger, Lance 3-line detonation, Deep Cut travel-only, Double Tap 2-strike on the pass) + seeker (Chaos Jump 300px once-per-bolt leap) — all asserted');
+  // --- b59.155: Chaos Jump is GATED on its apex — base Seeker+Piercing
+  //     (no apex) must NOT leap (device: "projectiles jumping around the
+  //     warden" — the ungated leap fired on early builds with no apexes) ---
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+    g.glow = 0;
+    const pc = MUTATIONS.find((c) => c.id === 'pierce'); pc.apply(g); // pierce 1
+    const sc = MUTATIONS.find((c) => c.id === 'seeker'); sc.apply(g); // seeker 1
+    // No apexChosen.seeker — the Chaos Jump apex is NOT picked here.
+    g.director.timer = 1e9; g.director.sieged = true;
+    const A = makeEnemy('mote', p.x + 250, p.y, 1);
+    A.speed = 0; A.hp = 1e9; A.maxHp = 1e9;
+    g.enemies.length = 0; g.enemies.push(A);
+    for (let i = 0; i < 60 && g.projectiles.length === 0; i++) g.update(1 / 60);
+    const bolt = g.projectiles.find((q) => q.seeker);
+    assert(bolt && bolt.pierceLedger, 'O2: no-apex seeker — the bolt carries the pierce ledger');
+    p.stats.fireRate = 0;
+    let prevX = bolt.x, prevY = bolt.y, maxJump = 0;
+    for (let i = 0; i < 120; i++) {
+      g.enemies.length = 0; g.enemies.push(A);
+      g.update(1 / 60);
+      const j = Math.hypot(bolt.x - prevX, bolt.y - prevY);
+      if (j > maxJump) maxJump = j;
+      prevX = bolt.x; prevY = bolt.y;
+    }
+    assert(bolt.chaosUsed === false, 'O2: no-apex seeker — the Chaos Jump apex is off, so the bolt never leaps');
+    assert(maxJump < 40, `O2: no-apex seeker — no 300px teleport (largest single-frame move ${maxJump.toFixed(0)}px)`);
+  }
+  console.log('O2 apex rework | friend (Taunt Cry retargets swarm+Warden, shatter ends it, Marksman +20% mark, Shell Fire burst) + moons (Lunar Pull 50% field/walk-only boss slow, Binary 4×12, Far 600) + split (Rim Shot one bounce, Backfire 180° twin, Shotgun 3×/300px) + pierce (straight base, Seeker synergy homing, once-ledger, Lance 3-line detonation, Deep Cut travel-only, Double Tap 2-strike on the pass) + seeker (Chaos Jump 300px once-per-bolt leap, gated on its apex) — all asserted');
 }
 
 // --- S: theme acts (R59.20) — the EIGHT surviving named verbs ---------

@@ -3452,6 +3452,22 @@ export class Renderer {
       ctx.globalCompositeOperation = 'source-over';
     }
 
+    // b59.155 Detonator: the kill-blast's radius tell — a faint ring at the
+    // true blast radius, in the card's tint, that breathes out and fades. It
+    // fires on EVERY kill, so it stays a whisper (thin, ~0.14 alpha, 0.3s):
+    // the white flash is the beat, the ring just says "that far."
+    if (g.aoeRings) for (const ar of g.aoeRings) {
+      if (!vis(ar.x, ar.y)) continue;
+      const pr = ar.t / ar.life; // 0 fresh → 1 gone
+      const k = 1 - pr;
+      const rr = ar.r * (0.88 + 0.12 * pr) * S; // a quiet breath out to just past the radius
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = withAlpha('#d6fbb6', 0.14 * k * k);
+      ctx.lineWidth = Math.max(1, 1.3 * S);
+      ctx.beginPath(); ctx.arc(sx(ar.x), sy(ar.y), rr, 0, TAU); ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
     // Delayed Fuse (b57): your bomb burning its fuse. R59 (device): "the
     // bombs need a more unique look to set them apart, and the countdown
     // shown visually (not a literal number or bar)". Now a DARK MINE BODY

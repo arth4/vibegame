@@ -178,6 +178,7 @@ export class Game {
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
     this.strikeFX = null; // the Tempest's bolt IMPACT flash {x,y,ang,t,seed} (R59.20 FE fold)
+    this.aoeRings = [];  // b59.155 Detonator: the kill-blast's radius tell — a faint ring (happens a lot: kept subtle)
     this.shotN = 0;       // b59.44 Overload: SHOTS fired this run (the 9th is the beam — b59.50: per shot, not per projectile)
     this.beams = [];      // b59.44 Overload: live beam lines (the render fades them)
     this.burnLines = [];  // b59.44 Overload/Afterlight: the lingering cuts (burn, then fade)
@@ -659,6 +660,10 @@ export class Game {
     this.updateCracks(dt); // b59.27: the floor's burn ticks with the sim (freezes on pause, like the wave)
     this.updateChillZones(dt); // b59.28: the frost patches age out with the sim
     if (this.strikeFX) { this.strikeFX.t -= dt; if (this.strikeFX.t <= 0) this.strikeFX = null; }
+    if (this.aoeRings.length) { // b59.155: the Detonator's blast tells age out with the sim
+      for (const r of this.aoeRings) r.t += dt;
+      this.aoeRings = this.aoeRings.filter((r) => r.t < r.life);
+    }
     this.updateBombs(dt);
     // Chain Arc: the zap lines fade in sim time (a zap is a hit, so it
     // freezes with the world, like everything else).
@@ -777,6 +782,7 @@ export class Game {
         if (dist(p.x, p.y, pl.x, pl.y) < sp.burstR + pl.radius && pl.invuln <= 0 && !pl.dashActive) {
           this.threatHit(p.x, p.y, p.dmg, null, true, 'spore'); // b59.32: the puff's centre chooses the body
         }
+        this.kinDisc(p.x, p.y, sp.burstR, p.dmg, null); // b59.156: the puff's blast reaches the friend on his own radius
         for (let i = 0; i < sp.darts; i++) {
           if (this.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
           const d = makeEnemy('dart', p.x, p.y, this.depthScale.hp);
@@ -1352,6 +1358,7 @@ export class Game {
     if (this.cracks) for (const c of this.cracks) if (c.hissStop) c.hissStop();
     this.cracks = [];
     this.chillZones = []; // b59.28: the frost is this room's floor too — it never drags the next world's feet
+    this.aoeRings = []; // b59.155: the blast tells don't carry through the door either
     // b59.139 (device: "No projectile / bomb / enemy should continue
     // through portal load"): the door ends the WORLD — the old depth's
     // bodies, shots, and fuses die with it, so the next world opens on a
@@ -2015,6 +2022,14 @@ export class Game {
       const a = angleTo(sw.x, sw.y, pl.x, pl.y);
       this.threatHit(sw.x + Math.cos(a) * sw.r, sw.y + Math.sin(a) * sw.r, CFG.warden.shockwave.dmg * this.depthScale.dmg * (sw.dmgMul || 1), null, true, 'shockwave'); // Warden-originated: base dmg × the Warden's own depthScale multiplier × the enrage multiplier (b59.116: the ring bites harder once the fight drags)
     }
+    // b59.156: the friend is crossed by the ring on his OWN terms (his radius,
+    // his own one-shot) — independent of whether the ring also reached you.
+    const swk = pl.kin;
+    if (swk && swk.alive && !sw.kinHit &&
+        Math.abs(dist(swk.x, swk.y, sw.x, sw.y) - sw.r) < swk.radius + 14) {
+      sw.kinHit = true;
+      this.damageKin(CFG.warden.shockwave.dmg * this.depthScale.dmg * (sw.dmgMul || 1), null);
+    }
     if (sw.r > sw.max) this.shockwave = null;
   }
 
@@ -2186,6 +2201,10 @@ export class Game {
         const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
         if (Math.abs(dx * ca + dy * sa) > (c.len ?? this.spawnRadius)) continue; // beyond the tear (b59.28: the seam's burn ends where the seam is drawn)
         const perp = Math.abs(-dx * sa + dy * ca);
+        { // b59.156: the burning seam reaches the friend on his own radius (his i-frames are the cadence)
+          const half = c.len ?? this.spawnRadius;
+          this.kinSeg(c.x - ca * half, c.y - sa * half, c.x + ca * half, c.y + sa * half, c.band / 2, c.dmg * this.depthScale.dmg, null);
+        }
         if (perp < pl.radius + c.band / 2) {
           c.contactCd = 0.6;
           // b59.27 (QA N2): the floor bites like a body — the number rides
@@ -2214,6 +2233,7 @@ export class Game {
               this.threatHit(wx, wy, c.sawDmg, null, false, 'crack'); // "the crack in the floor" — the saw is the crack's
               break outer; // one bite per frame
             }
+            this.kinDisc(wx, wy, sr.r, c.sawDmg, null); // b59.156: the saw's teeth reach the friend on his own radius
           }
         }
       }
@@ -2748,6 +2768,11 @@ export class Game {
         }
       }
       burst(this, e.x, e.y, '#ffffff', 8, 320, 0.3);
+      // b59.155 (player: "a subtle radius tell on the Detonator's kill-blast"):
+      // a faint ring at the true blast radius — it happens on every kill, so
+      // it stays quiet (thin, low alpha, 0.3s). The white flash is the beat;
+      // the ring just says "that far."
+      if (this.aoeRings.length < 24) this.aoeRings.push({ x: e.x, y: e.y, r: R, t: 0, life: 0.3 });
     }
   }
 
@@ -2790,6 +2815,29 @@ export class Game {
       const kr = k.radius + 10;
       if (dist2(x, y, k.x, k.y) <= kr * kr) this.damageKin(amount, src);
     }
+  }
+
+  // b59.156 (device: "some aoe wardens don't hit the friend"): the friend is a
+  // LIVE BODY who roams free, not a stat that trails your shadow. threatHit's
+  // side-effect only reaches him within a ~20px window of the impact point, so
+  // a Warden blast that lands ON him (while you're elsewhere) used to do
+  // nothing. These helpers check the friend against the hazard's ACTUAL shape
+  // (his own radius) and hit him through his one damage path — independent of
+  // whether the hazard also reached the player. damageKin self-gates on his
+  // own i-frames, so a verb that also reaches him via threatHit's window in
+  // the same frame can't double-count.
+  kinDisc(ax, ay, ar, amount, src) {
+    const k = this.player.kin;
+    if (k && k.alive && Math.hypot(k.x - ax, k.y - ay) < ar + k.radius) this.damageKin(amount, src);
+  }
+  kinSeg(x1, y1, x2, y2, halfW, amount, src) {
+    const k = this.player.kin;
+    if (!k || !k.alive) return;
+    const dx = x2 - x1, dy = y2 - y1;
+    const L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((k.x - x1) * dx + (k.y - y1) * dy) / L2));
+    const cx = x1 + t * dx, cy = y1 + t * dy;
+    if (Math.hypot(k.x - cx, k.y - cy) < halfW + k.radius) this.damageKin(amount, src);
   }
 
   // The one damage path, body-aware (b59.32 Simulacrum). `b` is the body

@@ -439,10 +439,19 @@ function updateWarden(e, game, dt, ang) {
       z.life -= dt;
       if (z.growT > 0) { z.growT -= dt; z.r = z.r0 + (z.growTo - z.r0) * (1 - Math.max(0, z.growT) / z.growT0); }
       if (z.tickT > 0) z.tickT -= dt;
-      if (z.life > 0 && z.tickT <= 0 && p.invuln <= 0 && !p.dashActive &&
-          Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.radius * 0.6) {
-        z.tickT = z.tick;
-        game.threatHit(z.x, z.y, e.dmg * z.dmgMul, null, true, z.cause);
+      // b59.156: the floor burns BOTH bodies that stand in it — the tick
+      // fires when the player OR the friend is in the pool (each on its own
+      // i-frames + dash), so a friend lingering in the molten sun-set pays
+      // the same cadence you do.
+      if (z.life > 0 && z.tickT <= 0 && !p.dashActive) {
+        const pIn = p.invuln <= 0 && Math.hypot(p.x - z.x, p.y - z.y) < z.r + p.radius * 0.6;
+        const k = p.kin;
+        const kIn = !!(k && k.alive && k.invuln <= 0 && Math.hypot(k.x - z.x, k.y - z.y) < z.r + k.radius * 0.6);
+        if (pIn || kIn) {
+          z.tickT = z.tick;
+          if (pIn) game.threatHit(z.x, z.y, e.dmg * z.dmgMul, null, true, z.cause);
+          if (kIn) game.damageKin(e.dmg * z.dmgMul, null);
+        }
       }
     }
     e.pools = e.pools.filter(z => z.life > 0);
@@ -495,6 +504,7 @@ function updateWarden(e, game, dt, ang) {
       e.forkHit = true;
       game.threatHit(hx, hy, e.dmg * fk.dmgMul, null, true, 'fork');
     }
+    game.kinDisc(hx, hy, fk.half, e.dmg * fk.dmgMul, null); // b59.156: the fork's head reaches the friend on his own radius
     if (e.forkStopped || e.forkT >= f.len) {
       game.audio.play('forkClatter');
       game.addShake(6);
@@ -1321,6 +1331,7 @@ function updateWarden(e, game, dt, ang) {
         if (Math.hypot(p.x - m.x, p.y - m.y) < mt.r + p.radius && p.invuln <= 0 && !p.dashActive) {
           game.threatHit(m.x, m.y, e.dmg * mt.dmgMul, null, true, 'meteor'); // rides the Warden's tier dmg; b59.32: the impact point chooses the body
         }
+        game.kinDisc(m.x, m.y, mt.r, e.dmg * mt.dmgMul, null); // b59.156: the star's blast reaches the friend on his own radius
         if (!e.meteorHitSnd) { e.meteorHitSnd = true; game.audio.play('shockwave'); game.addShake(6); }
       }
     }
@@ -1429,7 +1440,7 @@ function updateWarden(e, game, dt, ang) {
       // ring (230) is slower than the walk (290): run until the wall ends
       // your options, then dash over the line.
       const a = game.arena;
-      game.shockwave = { x: e.x, y: e.y, r: 0, max: a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false, dmgMul: e.enrageMul || 1 }; // b59.116: the ring bites with the enrage multiplier (game.js reads sw.dmgMul)
+      game.shockwave = { x: e.x, y: e.y, r: 0, max: a ? Math.hypot(e.x - a.x, e.y - a.y) + a.r : CFG.warden.shockwave.radius, speed: CFG.warden.shockwave.speed, hit: false, kinHit: false, dmgMul: e.enrageMul || 1 }; // b59.116: the ring bites with the enrage multiplier (game.js reads sw.dmgMul)
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';
@@ -1454,6 +1465,13 @@ function updateWarden(e, game, dt, ang) {
         // b59.32: the point of the channel under you chooses the body.
         const t = dx * Math.cos(e.strikeAng) + dy * Math.sin(e.strikeAng);
         game.threatHit(e.strikeX + Math.cos(e.strikeAng) * t, e.strikeY + Math.sin(e.strikeAng) * t, e.dmg * st.dmgMul, null, true, 'strike'); // rides the Warden's tier dmg
+      }
+      { // b59.156: the channel reaches the friend — point-to-line distance on his own radius
+        const k = pl.kin;
+        if (k && k.alive) {
+          const kdx = k.x - e.strikeX, kdy = k.y - e.strikeY;
+          if (Math.abs(kdx * nx + kdy * ny) < k.radius + st.width / 2) game.damageKin(e.dmg * st.dmgMul, null);
+        }
       }
       game.audio.play('shockwave');
       game.addShake(10);
@@ -1645,6 +1663,7 @@ function updateWarden(e, game, dt, ang) {
           d.hit = true;
           game.threatHit(p.x, p.y, e.dmg * sw.dmgMul, null, true, 'sweep');
         }
+        game.kinDisc(d.x, d.y, d.size / 2, e.dmg * sw.dmgMul, null); // b59.156: the drop's blast at the DROP's position (was the player's)
         game.audio.play('shockwave');
         game.addShake(12);
         spawnParticle(game, d.x, d.y, '#ffd7d7', 16, 140, 0.5);
@@ -1694,6 +1713,7 @@ function updateWarden(e, game, dt, ang) {
         if (Math.hypot(p.x - z.x, p.y - z.y) < fd.r + p.radius && p.invuln <= 0 && !p.dashActive) {
           game.threatHit(z.x, z.y, e.dmg * fd.dmgMul, null, true, 'field');
         }
+        game.kinDisc(z.x, z.y, fd.r, e.dmg * fd.dmgMul, null); // b59.156: the field's pop reaches the friend on his own radius
         spawnParticle(game, z.x, z.y, '#ffb27a', 6, 90, 0.35);
       }
     }
@@ -1723,6 +1743,7 @@ function updateWarden(e, game, dt, ang) {
         if (Math.hypot(p.x - z.x, p.y - z.y) < ec.r + p.radius && p.invuln <= 0 && !p.dashActive) {
           game.threatHit(z.x, z.y, e.dmg * ec.dmgMul, null, true, 'echo');
         }
+        game.kinDisc(z.x, z.y, ec.r, e.dmg * ec.dmgMul, null); // b59.156: the trail's pop reaches the friend on his own radius
         spawnParticle(game, z.x, z.y, '#ff8a8a', 5, 80, 0.3);
       }
     }
@@ -1764,6 +1785,7 @@ function updateWarden(e, game, dt, ang) {
         sm.hit = true;
         game.threatHit(p.x, p.y, e.dmg * CFG.warden.acts.seam.dmgMul, null, true, 'seam');
       }
+      game.kinSeg(sm.x1, sm.y1, sm.x2, sm.y2, sm.w / 2, e.dmg * CFG.warden.acts.seam.dmgMul, null); // b59.156: the seam reaches the friend on his own radius
     }
     if (e.stateT <= 0) {
       e.seam = null;
@@ -1945,6 +1967,7 @@ function updateWarden(e, game, dt, ang) {
       if (Math.hypot(p.x - b.x, p.y - b.y) < pb.r + p.radius && p.invuln <= 0 && !p.dashActive) {
         game.threatHit(b.x, b.y, e.dmg * pb.dmgMul, null, true, 'pinball');
       }
+      game.kinDisc(b.x, b.y, pb.r, e.dmg * pb.dmgMul, null); // b59.156: the ball reaches the friend on his own radius
     }
     if (e.stateT <= 0) {
       e.pinballs = null;
@@ -2081,6 +2104,7 @@ function updateWarden(e, game, dt, ang) {
       if (Math.hypot(p.x - e.chalkX, p.y - e.chalkY) < ch.r1 + p.radius && p.invuln <= 0 && !p.dashActive) {
         game.threatHit(e.chalkX, e.chalkY, e.dmg * ch.dmgMul, null, true, 'chalk');
       }
+      game.kinDisc(e.chalkX, e.chalkY, ch.r1, e.dmg * ch.dmgMul, null); // b59.156: the circle's detonation reaches the friend on his own radius
       spawnParticle(game, e.chalkX, e.chalkY, '#f4f6ff', 12, 120, 0.4);
       game.audio.play('shockwave');
       e.state = 'chase';
@@ -2118,6 +2142,17 @@ function updateWarden(e, game, dt, ang) {
         game.addShake(6);
       }
     }
+    { // b59.156: the tail's swing reaches the friend — his own radius, his own angle
+      const k = p.kin;
+      if (k && k.alive) {
+        const kd = Math.hypot(k.x - e.x, k.y - e.y);
+        if (kd < wh.r + k.radius) {
+          const ka = Math.atan2(k.y - e.y, k.x - e.x);
+          const da = Math.atan2(Math.sin(ka - e.whipCur), Math.cos(ka - e.whipCur));
+          if (Math.abs(da) < wh.arc / 2) game.damageKin(e.dmg * wh.dmgMul, null);
+        }
+      }
+    }
     if (e.stateT <= 0) {
       e.state = 'chase';
       e.stateT = restInterval(tempo);
@@ -2152,6 +2187,7 @@ function updateWarden(e, game, dt, ang) {
         if (Math.hypot(p.x - c.x, p.y - c.y) < cr.puffR + p.radius && p.invuln <= 0 && !p.dashActive) {
           game.threatHit(c.x, c.y, e.dmg * cr.puffDmg, null, true, 'carrier');
         }
+        game.kinDisc(c.x, c.y, cr.puffR, e.dmg * cr.puffDmg, null); // b59.156: the cell's burst reaches the friend on his own radius
         c.infect = 0;
         c.dead = true; // the burst consumes the cell
         game.addShake(4);
@@ -2280,12 +2316,16 @@ export function updateProjectile(p, game, dt) {
       const sp = p.seeker ? 300 : CFG.weapon.projSpeed;
       p.vx = Math.cos(cur) * sp;
       p.vy = Math.sin(cur) * sp;
-    } else if (p.pierceLedger && p.hit.size > 0 && !p.chaosUsed) {
+    } else if (p.pierceLedger && p.hit.size > 0 && !p.chaosUsed && game.apex('seeker') === 'chaos') {
       // b59.146 Seeker/Chaos Jump: the homing missile has eaten its local
       // prey and found no fresh target in range — it leaps 300px to a
       // random bearing to keep hunting (once per bolt). A burst at each
       // end so the jump reads. (Needs the Piercing synergy to survive its
-      // first hit; a plain bolt is spent on impact.)
+      // first hit; a plain bolt is spent on impact.) b59.155 (device:
+      // "projectiles jumping around the warden"): GATED on the Chaos Jump
+      // apex — ungated this fired on ANY base Seeker+Piercing bolt that
+      // ran dry of targets, so early builds with no apexes had their bolts
+      // teleporting around the boss.
       p.chaosUsed = true;
       const ox = p.x, oy = p.y;
       const a = rand(0, TAU);
@@ -2298,8 +2338,13 @@ export function updateProjectile(p, game, dt) {
         const max = ar.r - p.radius - 2;
         if (d > max) { p.x = ar.x + (dx / d) * max; p.y = ar.y + (dy / d) * max; }
       }
-      spawnParticle(game, ox, oy, p.color, 2, 120, 0.3);
-      spawnParticle(game, p.x, p.y, p.color, 2, 120, 0.3);
+      // b59.155: the leap tell — a faint streak of slow sparks along the
+      // arc (origin → destination) so the 300px blink reads as an
+      // intentional hop, not a glitch. Small, quick, once per bolt.
+      for (let i = 0; i <= 4; i++) {
+        const f = i / 4;
+        spawnParticle(game, ox + (p.x - ox) * f, oy + (p.y - oy) * f, p.color, 2, 40, 0.3);
+      }
     }
   }
   p.x += p.vx * dt;
