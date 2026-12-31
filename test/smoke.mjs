@@ -2999,7 +2999,7 @@ function checkState(g) {
     // b59.144: no fixed rear-arc spot — he spawns behind the heading at the
     // spawn distance and then free-roams (a 1-frame wander is a few px).
     assert(k.x < p.x && Math.hypot(k.x - p.x, k.y - p.y) < 150, 'O: Friend — he spawns behind your heading, at the spawn distance (now free-roaming)');
-    assert(k.maxHp === 60, 'O: Friend — lv1 pool is 60');
+    assert(k.maxHp === 30, 'O: Friend — lv1 pool is 30');
     // He fires his own shots with his own power (your shot damage × the dial).
     const foe = makeEnemy('mote', p.x + 300, p.y + 100, 1);
     foe.hp = 1e9; foe.maxHp = 1e9;
@@ -3012,8 +3012,8 @@ function checkState(g) {
     // Upgrade: the dial grows (HP + damage multiplier per level).
     fr.apply(g); fr.apply(g);
     g.update(1 / 60); // he re-summons? no — he's alive; the dials read fresh
-    assert(g.kinMaxHp() === 120 && Math.abs(g.kinDmgMul() - 1.5) < 1e-9,
-      `O: Friend — lv3 = 120 HP / ×1.5 damage (got ${g.kinMaxHp()}/${g.kinDmgMul()})`);
+    assert(g.kinMaxHp() === 50 && Math.abs(g.kinDmgMul() - 1.5) < 1e-9,
+      `O: Friend — lv3 = 50 HP / ×1.5 damage (got ${g.kinMaxHp()}/${g.kinDmgMul()})`);
     // He takes HALF of everything (the FE fold).
     k.hp = k.maxHp;
     g.damageKin(40, null);

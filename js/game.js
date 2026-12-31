@@ -1655,6 +1655,15 @@ export class Game {
       k.x += vx * wsp * dt;
       k.y += vy * wsp * dt;
     }
+    // Leash wall: he can't step past maxDist. A PROJECTION (like the arena
+    // rim below), not a velocity flip — the old hard leash rule let him
+    // overshoot a frame then snap back the next, which read as vibration at
+    // the edge. Projecting onto the circle holds him without oscillating.
+    const dl = Math.hypot(k.x - p.x, k.y - p.y);
+    if (dl > K.maxDist) {
+      k.x = p.x + (k.x - p.x) / dl * K.maxDist;
+      k.y = p.y + (k.y - p.y) / dl * K.maxDist;
+    }
     // Rule 2: shoot the closest enemy (his own trigger at your rate, his aim,
     // your shot power).
     if (t) {

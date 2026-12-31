@@ -132,14 +132,14 @@ not fun). The fold makes the dash his lifeline.
    value is the DECISION, not the total). He **trails a rear arc ~200px
    behind your heading** and **rides your dash** (a lagging pet: the spring
    zips him across a dash — you dash a gap to save him, or dash away and
-   leave him to the wolves). He flees the nearest enemy inside 90px. He
+   leave him to the wolves). He flees the nearest enemy inside 200px. He
    takes **0.5×** of everything that could hit you (body contact, bolts,
    and every central-hazard path via `threatHit`; dashing phases him
    through). The Warden never aims at him. Shatters on death (burst + the
    shatter SFX — a beat); the game re-pays 80 after 2s — a broke meter
-   keeps him dead. 60+30/lvl HP (lv8 = 270). Render: a simple smiley face
+   keeps him dead. 30+10/lvl HP (lv8 = 100). Render: a simple smiley face
    tinted with the player's current world-skin (player art call: "one of
-   you"), white hurt-flash, dark-ink eyes and smile. Apex: **Sturdy**
+   you"), white hurt-flash; the eyes and smile draw in whichever of dark ink or white contrasts the body (b59.154: dark bodies like abyss read a light face). Apex: **Sturdy**
    (+50% HP) / **Big Mouth** (+50% shot dmg) / **Quick Heart** (−20 drive,
    1s return). The re-roll (⤨) unwinds a held friend — a hand that doesn't
    re-deal him shatters him (the live body is not a stat).

@@ -324,8 +324,8 @@ export const MUTATIONS = [
     // player's own example), the spotlight (Marksman), the area cleaner
     // (Shell Fire).
     id: 'friend', name: 'Friend', icon: '☺', max: 8, tint: '#fbb6f2', hue: 300,
-    desc: 'Spend 80 drive: a friend fires beside you. He is free: he stays within reach, shoots the nearest enemy and runs from danger. Each: +30 friend HP, +25% friend damage.',
-    up: '+30 friend HP, +25% friend damage.',
+    desc: 'Spend 80 drive: a friend fires beside you. He is free: he stays within reach, shoots the nearest enemy and runs from danger. Each: +10 friend HP, +25% friend damage.',
+    up: '+10 friend HP, +25% friend damage.',
     apply: (g) => { g.player.stats.kin += 1; },
     apex: [
       { id: 'taunt', name: 'Taunt Cry', desc: 'Every 30s your friend shouts: all enemies target him for 10s. He takes half damage as usual.', apply: () => {} },

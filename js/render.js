@@ -13,6 +13,12 @@ function hexToRgb(hex) {
   const n = parseInt(h, 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
+// Perceived luminance (0-255) from a hex colour — for light/dark contrast
+// calls (e.g. the friend's face ink on a dark body).
+function luminance(hex) {
+  const [r, g, b] = hexToRgb(hex);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
 function withAlpha(color, a) {
   if (color[0] === '#') {
     const [r, g, b] = hexToRgb(color);
@@ -3610,9 +3616,13 @@ export class Renderer {
         const fc = skp3.body || CFG.palette.player;
         const hurt = kf.hurtT > 0;
         this.glow(fx, fy, fr * 2.2, fc, hurt ? 0.5 : 0.28);
-        ctx.fillStyle = hurt ? '#ffffff' : fc;
+        const bodyCol = hurt ? '#ffffff' : fc;
+        ctx.fillStyle = bodyCol;
         ctx.beginPath(); ctx.arc(fx, fy, fr, 0, TAU); ctx.fill();
-        const ink = '#14141c'; // the face — a dark ink that holds against any skin
+        // The face ink picks the higher-contrast of the dark ink and white
+        // against the body being drawn: a dark body (the abyss/inkwell skins)
+        // needs a light face, a light body a dark one (crossover ~138).
+        const ink = luminance(bodyCol) < 138 ? '#ffffff' : '#14141c';
         ctx.fillStyle = ink;
         ctx.beginPath(); ctx.arc(fx - fr * 0.32, fy - fr * 0.18, Math.max(0.8, fr * 0.13), 0, TAU); ctx.fill();
         ctx.beginPath(); ctx.arc(fx + fr * 0.32, fy - fr * 0.18, Math.max(0.8, fr * 0.13), 0, TAU); ctx.fill();

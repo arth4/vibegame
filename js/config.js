@@ -80,10 +80,10 @@ export const CFG = {
     maxDist: 200,       // b59.144 (player): the LEASH — he roams free but tries to stay within this of you (was the fixed rear-arc gap)
     teleportDist: 600,  // b59.144: 3× maxDist — if he drifts past this, he snaps back to your side
     spawnDist: 100,     // where he appears (behind your heading) at the summon
-    fleeR: 90,          // nearest enemy closer than this: run away
+    fleeR: 200,         // nearest enemy closer than this: run away (was 90; raised on device — too small to read as evasion, the Warden in particular rarely closes to 90 on a trailing friend)
     dmgTaken: 0.5,      // FE fold: everything that could hit you hits him at half
-    hpBase: 60,         // + hpStep per card level (lv8 = 270)
-    hpStep: 30,
+    hpBase: 30,         // + hpStep per card level (lv8 = 100) — base was 60, step was 30 (device: too much health)
+    hpStep: 10,
     dmgBase: 1.0,       // × your shot damage (lv8 = 2.75× — under any real Split stack,
     dmgStep: 0.25,      //   per the FE flag: his value is the decision, not the total)
     spawnInvuln: 1.0,   // a breath of grace at the summon
