@@ -537,6 +537,35 @@ function checkState(g) {
   assert(Math.abs(fA.hp - 90) < 1e-9, 'F: finisher — a full creature takes the plain hit');
   assert(Math.abs(fB.hp - 22.5) < 1e-9, `F: finisher — a wounded creature takes +75% (${fB.hp})`);
   p.stats.finisher = 0;
+  // b59.156 Finisher/Collateral: overkill bounces to the nearest creature
+  // within 200px of the kill (a bounce's own overkill is smaller, so a
+  // chain converges). Measured at glow 10 (OVERDRIVE off).
+  g.apexChosen.finisher = 'collateral';
+  const cKill = makeEnemy('mote', p.x + 400, p.y, 1); cKill.hp = 10; cKill.maxHp = 10;
+  const cNear = makeEnemy('mote', p.x + 500, p.y, 1); cNear.hp = 1000; cNear.maxHp = 1000; // 100px from the kill
+  const cFar = makeEnemy('mote', p.x + 800, p.y, 1); cFar.hp = 1000; cFar.maxHp = 1000; // 400px out
+  g.enemies.length = 0; g.enemies.push(cKill, cNear, cFar);
+  g.damageEnemy(cKill, 25); // 15 overkill
+  assert(cKill.dead, 'F: collateral — the finishing blow kills');
+  assert(Math.abs(cNear.hp - 985) < 1e-9, `F: collateral — the 15 overkill bounces to the nearest creature (${cNear.hp})`);
+  assert(cFar.hp === 1000, 'F: collateral — a creature past 200px is untouched');
+  delete g.apexChosen.finisher;
+  // b59.156 Finisher/Dash on the Kill: finishing a creature below half HP
+  // readies your dash; a full-HP finish does not.
+  g.apexChosen.finisher = 'dashkill';
+  p.dashCd = 1.5;
+  const dk1 = makeEnemy('mote', p.x + 400, p.y, 1); dk1.hp = 40; dk1.maxHp = 100;
+  g.enemies.length = 0; g.enemies.push(dk1);
+  g.damageEnemy(dk1, 100);
+  assert(dk1.dead && p.dashCd === 0, 'F: dash on the kill — a below-half finish readies the dash');
+  p.dashCd = 1.5;
+  const dk2 = makeEnemy('mote', p.x + 400, p.y, 1); dk2.hp = 80; dk2.maxHp = 100;
+  g.enemies.length = 0; g.enemies.push(dk2);
+  g.damageEnemy(dk2, 100);
+  assert(dk2.dead && p.dashCd === 1.5, 'F: dash on the kill — a full-HP finish does not');
+  delete g.apexChosen.finisher;
+  p.dashCd = 0; // leave the dash ready for the flare-dash pins below
+  g.enemies.length = 0;
   // The state changes neither contact nor the gun (the dim gates are gone):
   // a mob hit lands, a Warden hit lands, the gun fires at low glow.
   const hv0 = p.hp;
@@ -579,6 +608,31 @@ function checkState(g) {
   assert(Math.abs(g.glow - 40) < 1, `F: flare dash — burns 20 glow (60 -> ${g.glow.toFixed(0)})`);
   for (let i = 0; i < 20; i++) g.update(dt); // let the dash end
   assert(p.dashBig === false, 'F: flare dash — dashBig clears when the dash ends');
+
+  // b59.156 Flare Dash/Gather: the flare DRAGS the struck creature toward
+  // you — a pull, not a shove (the knockback vector aims at the player).
+  g.apexChosen.flaredash = 'gather';
+  const ga = makeEnemy('mote', p.x + 60, p.y, 1); ga.hp = 1e4; ga.maxHp = 1e4;
+  g.enemies.length = 0; g.enemies.push(ga);
+  p.dashActive = true; p.dashT = 0; p.dashHit = new Set(); p.dashBig = true;
+  p.dashX0 = p.x; p.dashY0 = p.y;
+  g.dashHit();
+  assert(p.dashHit.has(ga), 'F: gather — the flare reaches the creature');
+  assert(ga.kbx < -200 && Math.abs(ga.kby) < 1e-9, `F: gather — the pull aims at the player (kbx=${ga.kbx.toFixed(0)}, kby=${ga.kby.toFixed(0)})`);
+  // b59.156 Flare Dash/The Path: the flare owns the WHOLE LANE from the
+  // dash's origin — a creature on the path past the endpoint circle is
+  // struck; 150px off the path is safe.
+  g.apexChosen.flaredash = 'thepath';
+  const tp1 = makeEnemy('mote', p.x - 120, p.y, 1); tp1.hp = 1e4; tp1.maxHp = 1e4;
+  const tp2 = makeEnemy('mote', p.x - 120, p.y + 150, 1); tp2.hp = 1e4; tp2.maxHp = 1e4;
+  g.enemies.length = 0; g.enemies.push(tp1, tp2);
+  p.dashHit = new Set();
+  p.dashX0 = p.x - 400; p.dashY0 = p.y; // the dash started 400px behind the player
+  g.dashHit();
+  assert(p.dashHit.has(tp1), 'F: the path — a creature on the lane past the endpoint circle is struck');
+  assert(!p.dashHit.has(tp2), 'F: the path — 150px off the lane is safe');
+  p.dashActive = false; p.dashT = 0; p.dashHit = null;
+  delete g.apexChosen.flaredash;
 
   // Hermetic window (QA b42 — Case F flaked ~5%): the deterministic checks
   // below can't survive a stray kill. A director-spawned stray slain by
@@ -765,6 +819,49 @@ function checkState(g) {
   assert(g.kills === kills0 + 1, 'F: scorch — a burn kill credits');
   p.stats.fireRate = CFG.weapon.fireRate;
   p.stats.scorch = 0;
+
+  // b59.156 Scorch/Slow Burn: the burn itself is the slow — a lit creature
+  // crawls at 70% while it burns, and an unlit twin is untouched.
+  // Stand the dash down first: the flare section left input.dash latched
+  // (a held dash fires on ready), and a mid-window dash would move the
+  // player out from under the displacement read.
+  g.input.dash = false; p.dashActive = false; p.dashT = 0;
+  p.stats.dashFlare = 0; p.dashCd = 0;
+  p.stats.scorch = 1;
+  p.stats.fireRate = 0; // hermetic: no auto-fire inside the window
+  for (let i = 0; i < 12 && g.hitstop > 0; i++) g.update(dt); // drain the scorch pin's kill freeze
+  g.apexChosen.scorch = 'slowburn';
+  const sbA = makeEnemy('mote', p.x - 400, p.y, 1); sbA.hp = 1e4; sbA.maxHp = 1e4; sbA.burnT = 2;
+  const sbB = makeEnemy('mote', p.x + 400, p.y, 1); sbB.hp = 1e4; sbB.maxHp = 1e4;
+  g.enemies.length = 0; g.enemies.push(sbA, sbB);
+  g.update(dt); // the burn tick (late in the frame) arms the slow
+  assert((sbA.slowT || 0) > 0 && Math.abs(sbA.slowF - 0.3) < 1e-9, `F: slow burn — a lit creature wears the 30% slow (slowT=${(sbA.slowT || 0).toFixed(2)})`);
+  assert((sbB.slowT || 0) <= 0, 'F: slow burn — an unlit creature is untouched');
+  const a0 = Math.abs(sbA.x - (p.x - 400));
+  const b0 = Math.abs(sbB.x - (p.x + 400));
+  for (let i = 0; i < 60; i++) g.update(dt);
+  const a1 = Math.abs(sbA.x - (p.x - 400)) - a0;
+  const b1 = Math.abs(sbB.x - (p.x + 400)) - b0;
+  assert(a1 > b1 * 0.65 && a1 < b1 * 0.75, `F: slow burn — the lit twin crawls at ~70% (${a1.toFixed(1)} vs ${b1.toFixed(1)})`);
+  delete g.apexChosen.scorch;
+  // b59.156 Scorch/Firewall: a lit enemy is claimed ground — no contact
+  // damage while the burn runs; once the fire is out, the same body bites.
+  g.apexChosen.scorch = 'firewall';
+  const fw = makeEnemy('mote', p.x, p.y, 1); fw.hp = 1e4; fw.maxHp = 1e4; fw.burnT = 2;
+  g.enemies.length = 0; g.enemies.push(fw);
+  const fw0 = p.hp;
+  p.invuln = 0;
+  g.update(dt); // lit: the contact is swallowed
+  assert(p.hp === fw0, 'F: firewall — a lit enemy on your body deals no contact damage');
+  fw.burnT = 0;
+  p.invuln = 0; p.hurtChain = 0; // fresh body: the pain chain doesn't scale the read
+  g.update(dt); // unlit: the same body bites
+  assert(p.hp === fw0 - fw.dmg, `F: firewall — once the fire is out the contact bites again (${fw.dmg})`);
+  p.invuln = 0; p.hurtChain = 0;
+  delete g.apexChosen.scorch;
+  g.enemies.length = 0;
+  p.stats.scorch = 0;
+  p.stats.fireRate = CFG.weapon.fireRate;
 
   // (b59.100: Gilded Feast is RETIRED with its card — the old
   // while-OVERDRIVE kill-refund pins retire with it. Drive Capacitor is
@@ -1040,7 +1137,7 @@ function checkState(g) {
   assert(g.mutCount.scorch === 7, 'I: the apex screen does NOT apply an 8th increment');
   g.chooseApex(0);
   assert(g.mutCount.scorch === 8, 'I: choosing the apex maxes the card at 8');
-  assert(g.apexChosen.scorch === 'inferno', 'I: the chosen apex is recorded');
+  assert(g.apexChosen.scorch === 'slowburn', 'I: the chosen apex is recorded');
   assert(g.mode === 'playing', 'I: the chain resumes after a single pending level');
   for (let r = 0; r < 100; r++)
     assert(!rollOptions(g).some((m) => m.id === 'scorch'), 'I: an apexed card never rolls again');
@@ -2935,26 +3032,26 @@ function checkState(g) {
     g.projectiles.push(s1);
     g.update(dt);
     assert(near.hp > 1e4 - 21.5 && near.hp < 1e4 - 19.5, 'R: long shot — point-blank lands ~flat');
-    const far = makeEnemy('mote', px + 400, py, 1);
+    const far = makeEnemy('mote', px + 700, py, 1); // b59.156: 600px out (the new full-bonus distance)
     far.speed = 0; far.hp = 1e4; far.maxHp = 1e4;
     g.enemies.length = 0; g.enemies.push(far);
-    const s2 = makeProjectile(px + 100, py, 0, p.stats, false); // flies ~287px
+    const s2 = makeProjectile(px + 100, py, 0, p.stats, false); // flies ~600px
     s2.dmg = 20;
     g.projectiles.push(s2);
-    for (let i = 0; i < 60 && !s2.dead; i++) { g.enemies.length = 0; g.enemies.push(far); g.update(dt); }
+    for (let i = 0; i < 90 && !s2.dead; i++) { g.enemies.length = 0; g.enemies.push(far); g.update(dt); }
     assert(s2.dead, 'R: long shot — the far shot lands');
     const farDmg = 1e4 - far.hp;
     assert(farDmg > 30 && farDmg < 45,
-      `R: long shot — a far shot hits far harder (${farDmg.toFixed(1)} vs ~20 flat)`);
+      `R: long shot — a far shot (~600px) hits far harder (${farDmg.toFixed(1)} vs ~20 flat)`);
     // Level 2: the ramp climbs to ×3.
     p.stats.range = 2;
-    const far2 = makeEnemy('mote', px + 400, py, 1);
+    const far2 = makeEnemy('mote', px + 700, py, 1); // b59.156: 600px out
     far2.speed = 0; far2.hp = 1e4; far2.maxHp = 1e4;
     g.enemies.length = 0; g.enemies.push(far2);
     const s3 = makeProjectile(px + 100, py, 0, p.stats, false);
     s3.dmg = 20;
     g.projectiles.push(s3);
-    for (let i = 0; i < 60 && !s3.dead; i++) { g.enemies.length = 0; g.enemies.push(far2); g.update(dt); }
+    for (let i = 0; i < 90 && !s3.dead; i++) { g.enemies.length = 0; g.enemies.push(far2); g.update(dt); }
     const far2Dmg = 1e4 - far2.hp;
     assert(far2Dmg > 50 && far2Dmg < 65, `R: long shot — level 2 climbs to ×3 (${far2Dmg.toFixed(1)})`);
     // b59.150 Long Barrel apex: the round swells as it flies. Travel is
@@ -2967,10 +3064,10 @@ function checkState(g) {
     g.projectiles.push(bb);
     bb.travel = -step; g.update(dt); // → 0px
     assert(Math.abs(bb.radius - bb.baseRadius) < 1e-9, 'R: long barrel — at the muzzle the round is base size');
-    bb.travel = 150 - step; g.update(dt); // → 150px
-    assert(Math.abs(bb.radius - bb.baseRadius * 1.25) < 1e-9, 'R: long barrel — halfway (150px) the round is 25% larger');
-    bb.travel = 400 - step; g.update(dt); // → 400px (past the cap)
-    assert(Math.abs(bb.radius - bb.baseRadius * 1.5) < 1e-9, 'R: long barrel — past 300px the round is capped at 50% larger');
+    bb.travel = 300 - step; g.update(dt); // → 300px
+    assert(Math.abs(bb.radius - bb.baseRadius * 1.25) < 1e-9, 'R: long barrel — halfway (300px) the round is 25% larger');
+    bb.travel = 700 - step; g.update(dt); // → 700px (past the 600px cap)
+    assert(Math.abs(bb.radius - bb.baseRadius * 1.5) < 1e-9, 'R: long barrel — past 600px the round is capped at 50% larger');
     g.apexChosen.range = null;
   }
 

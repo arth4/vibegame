@@ -616,13 +616,20 @@ export class Game {
     // would otherwise freeze forever (gate reads the main, main is full).
     const moltenHot = this.player.hp < this.player.maxHp * 0.25
       || (this.player.echo && this.player.echo.alive && this.player.echo.hp < this.player.echo.maxHp * 0.25);
-    const burnDps = CFG.scorch.dps * (this.apex('scorch') === 'inferno' ? 2 : 1) * this.player.stats.scorch
+    // b59.156: Inferno's 2× is retired with the slot (now Slow Burn).
+    const burnDps = CFG.scorch.dps * this.player.stats.scorch
       + (this.apexChosen.plating === 'molten' && moltenHot ? CFG.scorch.dps : 0);
     // QA b59.31: the Pyre and Spines brands own per-enemy flags — their tick
     // survives OVERDRIVE dropping mid-burn (a global gate would freeze it).
     if (burnDps > 0 || this.apex('thorns') === 'spines' || this.apex('fever') === 'pyre') {
       for (const e of this.enemies) {
         if (e.dead || e.burnT <= 0) continue;
+        // b59.156 Scorch/Slow Burn: the burn itself is the slow — the deck's
+        // slow idiom (slowT/slowF), refreshed every tick while it burns.
+        if (this.apex('scorch') === 'slowburn' && !e.boss) {
+          e.slowT = Math.max(e.slowT || 0, 0.2);
+          e.slowF = Math.max(e.slowF || 0, 0.3);
+        }
         const dps = burnDps + (e.spineBurn ? CFG.scorch.dps : 0) + (e.pyreBrand ? CFG.scorch.dps : 0);
         if (dps <= 0) continue;
         e.burnT -= dt;
@@ -855,6 +862,7 @@ export class Game {
     const chainReady = p.dashChainT > 0 && dashEdge;
     if (inp.dash && (p.dashCd <= 0 || chainReady) && !p.dashActive) {
       p.dashActive = true;
+      p.dashX0 = p.x; p.dashY0 = p.y; // b59.156 Flare Dash/The Path: the lane's origin
       // b59.38 (myth): THE IDOL'S GAZE — DASHING breaks the root (the
       // counter costs the dash you already pay).
       if (p.rootT > 0) p.rootT = 0;
@@ -1226,8 +1234,9 @@ export class Game {
     // the dash is its own tool again; Flare Dash owns the "big dash" lane.)
     // b59.31: max 10 — the flare's reach and damage grow per level.
     const F = CFG.flareDash;
-    // b59.31 Flare Dash/Embers apex: the flare reaches 40px wider.
-    const reach = p.radius + (big ? F.baseReach + (p.stats.dashFlare - 1) * F.reachStep + (this.apex('flaredash') === 'embers' ? 40 : 0) : 18);
+    // b59.156: the Embers +40 reach is retired (the slot is now The Path's lane);
+    // the flare's per-level reach is the base + reachStep.
+    const reach = p.radius + (big ? F.baseReach + (p.stats.dashFlare - 1) * F.reachStep : 18);
     // b59.148 (player): the dash's pushes are all RETIRED — the base
     // body-check (340) with the b59.127 base hit, and the flare's shove
     // (620) the same build (undocumented). The dash is a pure phase: it
@@ -1243,22 +1252,45 @@ export class Game {
     const bodies = [p, p.echo && p.echo.alive ? p.echo : null].filter(Boolean);
     for (const b of bodies) {
       const hits = b === p ? p.dashHit : (b.dashHit || (b.dashHit = new Set()));
+      // b59.156 Flare Dash/The Path: the player's flare owns the WHOLE LANE —
+      // its zone is the capsule from the dash's origin to its current position,
+      // not just the circle around it. (The echo keeps a point zone; its path
+      // is the player's offset a fixed distance away.)
+      const path = this.apex('flaredash') === 'thepath' && big && b === p;
       for (const e of this.enemies) {
         if (e.dead || hits.has(e)) continue;
-        const rr = e.radius + reach;
-        const dx = e.x - b.x, dy = e.y - b.y;
-        if (dx * dx + dy * dy <= rr * rr) {
+        let inZone;
+        if (path) {
+          const sx = p.x - p.dashX0, sy = p.y - p.dashY0;
+          const L2 = sx * sx + sy * sy || 1;
+          const t = Math.max(0, Math.min(1, ((e.x - p.dashX0) * sx + (e.y - p.dashY0) * sy) / L2));
+          const cx = p.dashX0 + t * sx, cy = p.dashY0 + t * sy;
+          const ddx = e.x - cx, ddy = e.y - cy;
+          inZone = ddx * ddx + ddy * ddy <= (e.radius + reach) ** 2;
+        } else {
+          const dx = e.x - b.x, dy = e.y - b.y;
+          inZone = dx * dx + dy * dy <= (e.radius + reach) ** 2;
+        }
+        if (inZone) {
           hits.add(e);
-          // b59.127: the strike, card-owned. The flare's own number, plus
-          // Deadly Edge (the executioner — below-half-HP only) plus Ember
-          // Dash (the lit furnace; b59.51: a wounded body — either one —
-          // lights it).
-          let mul = big ? flareDmg * (this.apex('flaredash') === 'inferno' ? 2 : 1) : 0;
+          // b59.127: the strike, card-owned. The flare's own number (Inferno's
+          // 2× is retired with the slot → Gather), plus Deadly Edge (below-half-HP
+          // only) plus Ember Dash (the lit furnace).
+          let mul = big ? flareDmg : 0;
           if (this.apex('phase') === 'deathedge' && e.hp < e.maxHp * 0.5) mul += 3;
           if (this.apex('furnace') === 'emberdash' && this.bodyLow(0.5)) mul += 2;
           // scales with your weapon, so it never becomes the flat "safe" answer
           if (mul > 0) this.damageEnemy(e, p.stats.damage * mul);
-          if (mul > 0) { e.hitFlash = 1; spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3); }
+          if (mul > 0) {
+            e.hitFlash = 1; spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3);
+            // b59.156 Flare Dash/Gather: the flare DRAGS the struck creature
+            // toward you (a pull, not a shove — knockback toward the player).
+            if (this.apex('flaredash') === 'gather' && !e.boss) {
+              const gdx = p.x - e.x, gdy = p.y - e.y;
+              const gd = Math.hypot(gdx, gdy) || 1;
+              e.kbx += (gdx / gd) * 240; e.kby += (gdy / gd) * 240;
+            }
+          }
         }
       }
     }
@@ -1932,11 +1964,11 @@ export class Game {
         // passive tier — the push lane is Repulsor Rounds' alone.)
         // Scorch (b57): your shots brand the hit — the burn runs 2s, refreshed
         // on every new hit. Bosses don't burn (the Warden's a different fight).
-        // b59.31 Scorch/Smoulder apex: the burn runs twice as long.
+        // (b59.156: Smoulder's 2× duration is retired with the slot → Firewall.)
         // b59.31 Fever/Pyre apex: while OVERDRIVE the shots brand the hit
         // even without the Scorch card (its own tick flag, QA).
         if (!e.boss && (pl.stats.scorch || (this.overdrive && this.apex('fever') === 'pyre'))) {
-          e.burnT = Math.max(e.burnT || 0, CFG.scorch.dur * (this.apex('scorch') === 'smoulder' ? 2 : 1));
+          e.burnT = Math.max(e.burnT || 0, CFG.scorch.dur);
           if (this.apex('fever') === 'pyre' && !pl.stats.scorch) e.pyreBrand = true;
         }
         // b59.31 Repulsor Rounds: a landed shot PUSHES the creature back.
@@ -2320,6 +2352,9 @@ export class Game {
     if (pl.dashActive && !slam) return; // a dash phases BOTH bodies (it moves them together)
     for (const e of this.enemies) {
       if (e.dead || e.contactCd > 0) continue;
+      // b59.156 Scorch/Firewall: a lit enemy is claimed ground — it cannot
+      // hurt any of your bodies on contact while the burn runs.
+      if (this.apex('scorch') === 'firewall' && e.burnT > 0) continue;
       const rr = e.radius + pl.radius;
       // b59.32 Simulacrum: each body has its OWN contact and its OWN
       // i-frames — a swarm closing on the echo only wounds the echo.
@@ -2439,6 +2474,7 @@ export class Game {
       if (e.aegisHp <= 0) e.aegisT = 0; // the ward shatters: the aegis state releases the burst
       dmg *= CFG.warden.acts.aegis.dmgMul;
     }
+    const hpBefore = e.hp; // b59.156: for Collateral's overkill + Dash on the Kill's finish check
     e.hp -= dmg;
     e.hitFlash = 1;
     // (b59.41: the old lifesteal block is GONE — Sap now heals off the
@@ -2494,10 +2530,27 @@ export class Game {
       }
     }
     if (e.hp <= 0) {
-      // b59.31 Finisher/Clean Kill apex: a true kill (the hit that landed
-      // from below 25% HP) is marked for the glow refund in killEnemy.
-      if (e.maxHp > 0 && (e.hp + dmg) / e.maxHp < 0.25) e.trueKill = true;
-      this.killEnemy(e, allowAoe);
+      this.killEnemy(e, allowAoe); // runs first: e.dead is set, so the bounces below can't ping-pong back to it
+      // b59.156 Finisher/Collateral: overkill is your damage that went past
+      // zero — it transfers to the nearest creature within 200px, and can
+      // chain (each bounce's own overkill is smaller, so it converges).
+      if (this.apex('finisher') === 'collateral') {
+        const overkill = -e.hp;
+        if (overkill > 0) {
+          let target = null, best = 200 * 200;
+          for (const o of this.enemies) {
+            if (o.dead || o === e) continue;
+            const dx = o.x - e.x, dy = o.y - e.y;
+            const d2 = dx * dx + dy * dy;
+            if (d2 < best) { best = d2; target = o; }
+          }
+          if (target) this.damageEnemy(target, overkill, false);
+        }
+      }
+      // b59.156 Finisher/Dash on the Kill: finishing a creature that was
+      // already below half vitality readies your dash.
+      if (this.apex('finisher') === 'dashkill' && e.maxHp > 0 && hpBefore / e.maxHp < 0.5)
+        this.player.dashCd = 0;
     }
   }
 
@@ -2523,9 +2576,8 @@ export class Game {
       killGlow = g;
     }
     this.gainGlow(killGlow);
-    // b59.31 Finisher/Clean Kill apex: a true kill (below 25% HP) refunds 2
-    // drive — the executioner's kills feed the meter.
-    if (!e.boss && e.trueKill && this.apex('finisher') === 'mercy') this.gainGlow(2);
+    // (b59.156: the old Clean Kill/mercy drive refund is retired with the
+    // apex — its slot is now Dash on the Kill, handled in damageEnemy.)
     // b59.31 Deadfall (deep): every kill DETONATES — 2× shot in 80px.
     // Chain kills cascade into board-clearing novas; the Warden's own death
     // is the biggest one (the deep speaks right after it).

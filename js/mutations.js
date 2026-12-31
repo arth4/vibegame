@@ -252,9 +252,9 @@ export const MUTATIONS = [
     up: 'Creatures below half HP take +75% more damage.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.finisher += 1; },
     apex: [
-      { id: 'execution', name: 'Execution', desc: 'The wounded take +300% damage from you.', apply: (g) => { g.player.stats.finisher += 4; } },
+      { id: 'collateral', name: 'Collateral', desc: 'Overkill damage bounces to the nearest creature within 200px.', apply: () => {} },
       { id: 'hunger', name: 'Hunger', desc: 'The wounded band widens: creatures below 75% HP.', apply: () => {} },
-      { id: 'mercy', name: 'Clean Kill', desc: 'Killing a creature below 25% HP gains 2 drive.', apply: () => {} },
+      { id: 'dashkill', name: 'Dash on the Kill', desc: 'Killing a creature below half HP readies your dash.', apply: () => {} },
     ],
   },
   {
@@ -262,12 +262,12 @@ export const MUTATIONS = [
     // hits +0.25× per level (CFG.flareDash). b59.96: max 8 — the cost now
     // bottoms out at 13 (20 − 7).
     id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 8, tint: '#b6fbca', hue: 344,
-    desc: 'With 40+ drive: your dash reaches 40px wider and strikes for 4× shot damage. Costs 20 drive (−1 per level).',
+    desc: 'With 40+ drive: your dash travels 40px farther and strikes for 4× shot damage. Costs 20 drive (−1 per level).',
     up: 'Your dash reaches 4px wider, drive cost −1, damage +0.25×.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.dashFlare += 1; },
     apex: [
-      { id: 'inferno', name: 'Inferno', desc: 'Your flare burns twice as hot.', apply: () => {} },
-      { id: 'embers', name: 'Embers', desc: 'Your flare reaches 40px wider.', apply: () => {} },
+      { id: 'gather', name: 'Gather', desc: 'Your flare pulls the creatures it strikes toward you.', apply: () => {} },
+      { id: 'thepath', name: 'The Path', desc: 'Your flare strikes every creature along the dash path.', apply: () => {} },
       { id: 'kindle', name: 'Kindle', desc: 'Every dash is a flare — it costs no drive.', apply: () => {} },
     ],
   },
@@ -296,8 +296,8 @@ export const MUTATIONS = [
     up: "Shots' burn: +4 damage/s.", // b59.102: reads standalone
     apply: (g) => { g.player.stats.scorch += 1; },
     apex: [
-      { id: 'inferno', name: 'Inferno', desc: 'The burn deals double damage.', apply: () => {} },
-      { id: 'smoulder', name: 'Smoulder', desc: 'The burn runs twice as long (4s).', apply: () => {} },
+      { id: 'slowburn', name: 'Slow Burn', desc: 'Burning creatures move 30% slower.', apply: () => {} },
+      { id: 'firewall', name: 'Firewall', desc: 'Burning creatures cannot hurt you on contact.', apply: () => {} },
       { id: 'spread', name: 'Spread Flame', desc: 'A creature that dies while burning passes the brand to 3 nearby.', apply: () => {} },
     ],
   },
@@ -448,13 +448,13 @@ export const MUTATIONS = [
   {
     // b57: kiting is a damage source. b59.31 max 10: +75% scaling per level.
     id: 'range', name: 'Long Shot', icon: '↔', max: 8, tint: '#c9fbf2', hue: 165,
-    desc: 'Shots hit harder the farther they fly (+100% at 300px).',
+    desc: 'Shots hit harder the farther they fly (+100% at 600px).',
     up: 'Far shots gain +75% more bonus damage.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.range += 1; },
     apex: [
       { id: 'sniper', name: 'Sniper', desc: 'Long Shot adds +300% at range.', apply: () => {} },
       { id: 'longfuse', name: 'Long Fuse', desc: 'All your shots live 35% longer.', apply: () => {} },
-      { id: 'longbarrel', name: 'Long Barrel', desc: 'Shots grow the farther they fly: 50% larger at 300px.', apply: () => {} }, // b59.150: replaces Overwatch (the kiting build hits bigger, not faster)
+      { id: 'longbarrel', name: 'Long Barrel', desc: 'Shots grow the farther they fly: 50% larger at 600px.', apply: () => {} }, // b59.150: replaces Overwatch (the kiting build hits bigger, not faster)
     ],
   },
   // --- b59.31 (player): the 10-card expansion -----------------------------

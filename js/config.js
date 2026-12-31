@@ -201,10 +201,12 @@ export const CFG = {
   // duration 1.2s + 0.1s/level.
   slipstream: { speedBase: 1.3, speedStep: 0.02, durBase: 1.2, durStep: 0.1, current: { radius: 100, strength: 160 } }, // b59.147 Wake Current: the last dash's path is a pull line — creatures within `radius` are dragged to the nearest point on it at `strength` px/s (Warden-exempt, live while the wake is)
   // Long Shot (b57, skill): distance is damage — the farther a shot has
-  // flown when it lands, the harder it hits (+100% per level at 300px).
+  // flown when it lands, the harder it hits (+100% per level at 600px).
   // Kiting stops being just survival; it's a damage source.
-  // b59.150 Long Barrel apex: the round swells `grow` over the same 300px.
-  range: { px: 300, grow: 0.5 },
+  // b59.150 Long Barrel apex: the round swells `grow` over the same 600px.
+  // b59.156 (device: 300px was "not very far"): full bonus at the far rim —
+  // a shot must fly ~600px of its 672px max to hit the ceiling.
+  range: { px: 600, grow: 0.5 },
   // b59.31 Kill Momentum: +4% damage per live stack per card level; a stack
   // expires 2s after the last kill; max 10 stacks.
   momentum: { stackDmg: 0.04, maxStacks: 10, decay: 2 },
