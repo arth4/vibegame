@@ -3263,6 +3263,20 @@ export class Renderer {
       ctx.stroke();
       ctx.restore();
     }
+    // b59.148 Emberwake (deep): the burning trail — the dash's path as a
+    // fading ember line (char under an ember core), alive 4s, cooling out
+    // over its last 1.5s. The floor burns where you ran.
+    if (g.dashEmbers) for (const b of g.dashEmbers) {
+      if (!vis(b.x1, b.y1) && !vis(b.x2, b.y2)) continue; // cull in world space
+      const a = Math.min(1, b.t / 1.5);
+      ctx.strokeStyle = withAlpha('#1a120c', 0.6 * a);
+      ctx.lineWidth = Math.max(2, 7 * S);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx(b.x1), sy(b.y1)); ctx.lineTo(sx(b.x2), sy(b.y2)); ctx.stroke();
+      ctx.strokeStyle = withAlpha('#ff8a2a', 0.55 * a);
+      ctx.lineWidth = Math.max(1, 2.5 * S);
+      ctx.stroke();
+    }
 
     // Presence (b59.44, FE fold): the field draws its light. The card was
     // invisible — the only evidence was damage numbers a bit bigger, and a

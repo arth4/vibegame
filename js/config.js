@@ -42,8 +42,11 @@ export const CFG = {
     cooldown: 1.8,
     invuln: 0.18,
     trailEvery: 0.008,
-    // dash damage scales with your weapon (set in game.dashHit), not a flat number
-    knockback: 340,      // initial knockback velocity (px/sec)
+    // b59.148 (player): the dash's pushes are retired — the base body-check
+    // (340) with the b59.127 base hit, and the flare's shove (620) the same
+    // build (undocumented). The dash is a pure phase: it touches nothing
+    // except card-owned strikes. Detonations keep their own numbers
+    // (Nova Step 800, Deadfall 300 — they are blasts, not body-checks).
   },
   // b59.33 (player): Afterstep — the follow-up dash window. A dash leaves this
   // long to dash again (a free second phase). The cooldown runs normally
@@ -1225,6 +1228,7 @@ export const CFG = {
     wadded: { dmgMul: 2 },  // b59.112 Wadded Shot: the salvo fuses — 2× the SUM of its shots' damage, the sum of their sizes
     novaStep: { dmgMul: 6, radius: 200, knockback: 800 }, // Nova Step: the dash detonates
     deadfall: { dmgMul: 2, radius: 80, knockback: 300 },  // Deadfall: kills detonate
+    emberwake: { dur: 4, halfW: 15, dps: 1 },  // b59.148 Emberwake (deep): the burning dash trail — 4s, a halfW band, creatures on the line take dps× shot damage per second (Warden-exempt)
     // b59.127 (player) Deep Slam: the dash's i-frames become a 50/50
     // EXCHANGE — the dashing body takes `share` of body contact, and the
     // creature it touches takes the rest. Shots and zones are untouched

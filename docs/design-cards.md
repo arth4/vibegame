@@ -148,13 +148,15 @@ Warden kill. b59.31 (player): the offer returned at **every 4th Warden
 kill** (4, 8, 12… — the 4, not the 5, against FE's P1 that a normal run
 never met the 5th). b59.116 (player: "move the deep offerings back to just
 at 5, 10 and 15"): the offer now speaks on **descending into depth 5, 10
-and 15** — three fixed, predictable gates (`CFG.deep.offerDepths`;
-`offerEvery` retired). Either way it draws **three of the not-yet-held cards
-+ decline**. Owned cards leave the pool; the three gates of a long run show
-nine of the eleven — the set keeps a secret, and the deep falls silent only
-when all eleven are held. The deep is the run's slow
-meta-curve. The offer is `game.deepOffer` (3 cards), decline is
-the index past the end.
+and 15** — b59.122: it is the WARDEN KILL that speaks, not the descent
+(three fixed, predictable gates, `CFG.deep.offerDepths`; `offerEvery`
+retired). It draws **three of the not-yet-held cards** — and one is
+taken (b59.148, player: the decline slot is gone; the deep's word is a
+commitment, not a tax; out-of-range input is a no-op and the moment
+stands). Owned cards leave the pool; the three gates of a long run show
+nine of the fourteen — the set keeps a secret, and the deep falls silent
+only when all fourteen are held. The deep is the run's slow
+meta-curve. The offer is `game.deepOffer` (3 cards).
 
 - **Wadded Shot ❂** (`crown`, b59.112 — replaces Nova Crown, which replaced
   the pulse; the player cut that lane, and the held b59.101 Cooked Rounds
@@ -298,6 +300,17 @@ the index past the end.
   reroll entry replays OWNERSHIP ONLY (applying it would re-deal a
   different random hand). Position/level/XP/echo survive — only the
   build is rewritten.
+- **Emberwake ≋** (`emberwake`, b59.148, player) — the dash leaves a
+  burning trail: the dash's path (the same segment the Wake Current pulls
+  along) lingers 4 s as a burning line — a DoT on whatever stands in the
+  15 px band (1× shot per second, continuous: a creature on the line for
+  1 s pays 1×; the line dies, the bite stops). The Warden is exempt (the
+  dash-line convention — Faultline, Seismic). Composes with Wake Current
+  (the current drags creatures onto the line the embers burn) and
+  Faultline (both lines run the dash's axis). b59.148, same build: the
+  dash's pushes are retired (the base body-check 340 with the b59.127 base
+  hit; Flare Dash's 620 shove — undocumented, gone with it) — the dash is
+  a pure phase that touches nothing except card-owned strikes.
 
 ### Apex system mechanics
 - Card data: `apex: [ {id, name, icon?, desc, apply, needs?}, ×3 ]` on actives
@@ -316,13 +329,15 @@ the index past the end.
 - The ASCEND screen: permanence said out loud ("final: this card won't be
   offered again"), the deep's dark breath as the beat (`audio 'deep'`), not the
   routine level-up chime.
-- The deep's eleven cards were never in the level-up pool and keep their max-1
-  rule-inversion identity (they are the only rule-inversions left — the pool's
-  old max-1s are max-10 now). b59.31 (player): the offer recurred at every
-  4th Warden kill; b59.116 (player): it speaks at the descent gates —
-  depths 5 / 10 / 15 — three of the not-yet-held cards + decline; b59.32
+- The deep's fourteen cards were never in the level-up pool and keep their
+  max-1 rule-inversion identity (they are the only rule-inversions left — the
+  pool's old max-1s are max-10 now). b59.31 (player): the offer recurred at
+  every 4th Warden kill; b59.116 (player): it speaks at depths 5 / 10 / 15
+  (b59.122: the gate is the WARDEN KILL, not the descent); b59.148 (player):
+  one of the three offered cards is taken — the decline slot is gone; b59.32
   added the tenth (Simulacrum); b59.33 the eleventh (Afterstep); b59.127
-  the twelfth (Deep Slam); b59.131 the thirteenth (The Re-Roll).
+  the twelfth (Deep Slam); b59.131 the thirteenth (The Re-Roll); b59.148 the
+  fourteenth (Emberwake).
 
 ## Part 3 — FE/QA convergence (b59.31)
 

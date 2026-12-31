@@ -81,7 +81,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.147</div>
+      <div class="build-tag">b59.148</div>
     </div>
   </div>
 
@@ -538,10 +538,10 @@ export function createUI(root, game) {
     else if (e.code === 'Digit2') game.chooseApex(1);
     else if (e.code === 'Digit3') game.chooseApex(2);
   });
-  // number keys answer the deep (4 = decline — b59.31: 3 offered cards + decline)
+  // number keys answer the deep (b59.148: 3 offered cards, no decline — one is taken)
   window.addEventListener('keydown', (e) => {
     if (game.mode !== 'deepchoice' || e.repeat) return;
-    const m = /^Digit([1-4])$/.exec(e.code);
+    const m = /^Digit([1-3])$/.exec(e.code);
     if (m) game.chooseDeep(Number(m[1]) - 1);
   });
 
@@ -602,13 +602,13 @@ export function createUI(root, game) {
   // (R48: the re-light beat is gone with the dim — there is no 'dim' event.)
 
   // THE DEEP OFFERS (R37, b59.31 recurring): this moment's 3 cards (drawn
-  // from the ten, not-yet-held only) + a decline slot.
+  // from the not-yet-held only). b59.148 (player): the decline slot is
+  // gone — the deep's word is a commitment, one of the three is taken.
   function showDeepChoice() {
     el.deepcards.innerHTML = '';
-    const all = [...(game.deepOffer || []), { id: 'decline', name: 'Decline', icon: '∅', desc: 'The deep offers nothing. Your build stands.' }];
-    all.forEach((c, i) => {
+    (game.deepOffer || []).forEach((c, i) => {
       const card = document.createElement('button');
-      card.className = 'card' + (c.id === 'decline' ? ' decline' : '');
+      card.className = 'card';
       card.innerHTML = `
         <div class="card-icon">${c.icon}</div>
         <div class="card-name">${c.name}</div>

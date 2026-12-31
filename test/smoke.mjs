@@ -141,6 +141,23 @@ function pickMutation(g) {
   if (g.mode === 'apex') g.chooseApex((Math.random() * 3) | 0); // b59.31
 }
 
+// b59.148 (player): the deep's decline slot is gone — one of the three is
+// taken. The survival bot (Case C) takes the safest card it's offered:
+// its loadout is tuned for the plain build, and a disruptive pick (the
+// re-roll unwrites it, Deep Slam taxes its dashes) would be bot tuning
+// flake, not a game bug. The order is safeties/buffs first; the fallback
+// (nothing safe offered) takes the first slot — deterministic either way.
+const DEEP_SAFE_FIRST = ['wardrum', 'relentless', 'hardlight', 'deaththroes', 'remembered', 'deadfall', 'emberwake', 'novastep', 'afterstep', 'crown', 'simulacrum', 'deepslam', 'reroll'];
+function pickDeepSafe(g) {
+  const offer = g.deepOffer || [];
+  let pick = 0;
+  for (const id of DEEP_SAFE_FIRST) {
+    const i = offer.findIndex((c) => c.id === id);
+    if (i >= 0) { pick = i; break; }
+  }
+  g.chooseDeep(pick);
+}
+
 function checkState(g) {
   assert(finite(g.player.x) && finite(g.player.y), 'player pos finite');
   for (const e of g.enemies) if (!finite(e.x) || !finite(e.y)) { assert(false, 'enemy pos finite'); break; }
@@ -245,11 +262,11 @@ function checkState(g) {
     t += dt;
     if (g.overdrive) odFrames++;
     if (g.mode === 'levelup') { levelTimes.push(t); pickMutation(g); }
-    // THE DEEP OFFERS (R37; b59.116: the descent gates): the survival bot DECLINES —
-    // its loadout is tuned for the plain build, and a blind pick (Crown
-    // swaps the weapon, Hard Light cuts the OD uptime) is bot tuning, not a
-    // game bug. Pick/decline branches are Case J's job.
-    if (g.mode === 'deepchoice') g.chooseDeep(g.deepOffer.length);
+    // THE DEEP OFFERS (R37; b59.116: the descent gates): the survival bot
+    // TAKES ONE (b59.148: decline is gone) — the safest card it's offered
+    // (pickDeepSafe), so its tuned loadout stays tuned; the pick branch
+    // itself is Case J's job.
+    if (g.mode === 'deepchoice') pickDeepSafe(g);
     maxConc = Math.max(maxConc, g.enemies.length);
     maxBeacon = Math.max(maxBeacon, g.streakMult);
     if (g.mode === 'gameover') break;
@@ -260,12 +277,12 @@ function checkState(g) {
   // offer now lands exactly at the window edge: queued, mid-breath, or
   // chained behind fresh clear-XP level-ups when the window ends (the
   // 0.7s breath pauses while pendingLevels > 0). Settle until the world is
-  // truly still: resolve level-ups, let the breath count, decline the offer
-  // when it speaks, repeat.
+  // truly still: resolve level-ups, let the breath count, take the offer
+  // when it speaks (b59.148: one is taken), repeat.
   let guard = 0;
   while (guard++ < 240 && (g.mode === 'levelup' || g.mode === 'deepchoice' || g.deepQueued)) {
     if (g.mode === 'levelup') pickMutation(g);
-    else if (g.mode === 'deepchoice') g.chooseDeep(g.deepOffer.length); // the bot declines (see the loop above)
+    else if (g.mode === 'deepchoice') pickDeepSafe(g); // the bot takes one (see the loop above)
     else g.update(dt); // playing: the breath (deepFadeT) counts down
   }
   for (let i = 0; i < 120; i++) g.update(dt);
@@ -307,8 +324,8 @@ function checkState(g) {
   // (depth) is the gate, the exact pace is a device-pressure question,
   // not a correctness one, so an un-spoken offer is no failure.
   assert(g.depth >= 5, `C: the run reached the deep's gate (depth ${g.depth}, wardens down ${g.wardensDown})`);
-  assert(g.deepChosen === 'declined' || g.deepChosen == null,
-    `C: the deep offer, if it spoke, was answered (bot declines; picks are Case J's) — ${g.deepChosen}`);
+  assert(g.deepChosen == null || DEEP_CARDS.some((c) => c.id === g.deepChosen),
+    `C: the deep offer, if it spoke, was answered (the bot takes one — decline is gone) — ${g.deepChosen}`);
 }
 
 // --- D: glow — light is power (R48: glow 0 is harmless; OVERDRIVE is the bonus)
@@ -1135,14 +1152,20 @@ function checkState(g) {
   assert(g.deepQueued === true, 'J: killing the depth-5 Warden queues the offer');
   for (let i = 0; i < 120 && g.mode !== 'deepchoice'; i++) g.update(dt);
   assert(g.mode === 'deepchoice', `J: the deep speaks after the breath (mode ${g.mode})`);
-  // Decline is a real branch (index 3: 3 offered cards + decline).
-  assert(DEEP_CARDS.length === 13, `J: the deep holds thirteen cards (${DEEP_CARDS.length})`);
+  assert(DEEP_CARDS.length === 14, `J: the deep holds fourteen cards (${DEEP_CARDS.length})`);
   assert(g.deepOffer.length === 3, `J: the offer draws three (${g.deepOffer.map((c) => c.id).join('/')})`);
   // QA BUG 1 guard: every offered slot is a real card (the NaN-shuffle left
   // undefined slots behind once 6+ deep cards were held).
   assert(g.deepOffer.every((c) => c && c.id), 'J: every offered card is defined');
+  // b59.148 (player): the decline slot is GONE — the deep's word is a
+  // commitment, one of the three is taken. Out-of-range input is a no-op
+  // (the moment stands); the bot takes the safest card offered, the same
+  // way it answers Case C.
   g.chooseDeep(3);
-  assert(g.deepChosen === 'declined' && g.mode === 'playing', 'J: the decline is a real branch');
+  assert(g.mode === 'deepchoice' && g.deepChosen == null, 'J: out-of-range is no branch (b59.148: the decline is gone)');
+  pickDeepSafe(g);
+  assert(g.deepChosen != null && DEEP_CARDS.some((c) => c.id === g.deepChosen) && g.mode === 'playing',
+    `J: one of the three is taken (${g.deepChosen})`);
   // A Warden kill at a non-gate depth offers nothing — the deep speaks
   // only when its 5th / 10th / 15th Warden falls.
   g.depth = 6;
@@ -1164,9 +1187,59 @@ function checkState(g) {
     gP.projectiles.push({ x: pP.x, y: pP.y, vx: 0, vy: 0, life: 5, dmg: 1, radius: 4 });
     gP.bombs.push({ x: pP.x, y: pP.y, fuse: 1 });
     gP.dashFaults.push({ x: pP.x, y: pP.y, ang: 0, t: 1, hit: new Set() });
+    gP.dashEmbers.push({ x1: pP.x, y1: pP.y, x2: pP.x + 200, y2: pP.y, t: 1 });
     gP.descendPortal({ theme: 'frost', x: pP.x, y: pP.y });
-    assert(gP.enemies.length === 0 && gP.projectiles.length === 0 && gP.bombs.length === 0 && gP.dashFaults.length === 0,
-      'J: the portal load ends the world — no body, shot, fuse, or fault line carries through');
+    assert(gP.enemies.length === 0 && gP.projectiles.length === 0 && gP.bombs.length === 0 && gP.dashFaults.length === 0 && gP.dashEmbers.length === 0,
+      'J: the portal load ends the world — no body, shot, fuse, fault line, or ember trail carries through');
+  }
+
+  // b59.148 Emberwake (deep): the burning dash trail — the dash's path
+  // lingers 4s as a DoT (1× shot per second on the line), Warden-exempt,
+  // gone after 4s.
+  {
+    const { g: gE } = makeGame();
+    gE.start();
+    const pE = gE.player;
+    pE.maxHp = 1e6; pE.hp = 1e6; pE.xpNext = 1e9;
+    pE.stats.fireRate = 0;
+    gE.glow = 0; // the start-of-run OVERDRIVE would tax the DoT math
+    DEEP_CARDS.find((c) => c.id === 'emberwake').apply(gE);
+    gE.director.timer = 1e9; gE.director.sieged = true;
+    gE.input.up = gE.input.down = gE.input.left = gE.input.right = false;
+    // Let the dash's own burst (and its push) finish first — the test
+    // bodies are placed AFTER the dash, so the push can't drag one off
+    // the line mid-test (the push only fires on dash frames).
+    gE.input.dash = true; gE.update(dt); // the dash starts on this frame
+    for (let i = 0; pE.dashActive && i < 30; i++) gE.update(dt);
+    gE.input.dash = false;
+    assert(gE.dashEmbers.length === 1 && Math.hypot(gE.dashEmbers[0].x2 - gE.dashEmbers[0].x1, gE.dashEmbers[0].y2 - gE.dashEmbers[0].y1) > 10,
+      'J: Emberwake — the dash leaves a burning trail (the dash path)');
+    assert(gE.dashEmbers[0].t > CFG.deep.emberwake.dur - 0.5 && gE.dashEmbers[0].t <= CFG.deep.emberwake.dur,
+      `J: Emberwake — the trail is armed for 4s (t ${gE.dashEmbers[0].t.toFixed(2)})`);
+    const bE = gE.dashEmbers[0];
+    const mxE = (bE.x1 + bE.x2) / 2, myE = (bE.y1 + bE.y2) / 2;
+    let lxE = bE.x2 - bE.x1, lyE = bE.y2 - bE.y1;
+    const llE = Math.hypot(lxE, lyE) || 1; lxE /= llE; lyE /= llE;
+    const nxE = -lyE, nyE = lxE; // the line's unit normal
+    const onLine = makeEnemy('mote', mxE + nxE * 10, myE + nyE * 10, 1); // inside the 15px band
+    onLine.speed = 0; onLine.hp = 1e9; onLine.maxHp = 1e9;
+    const offLine = makeEnemy('mote', mxE - nxE * 60, myE - nyE * 60, 1); // well outside
+    offLine.speed = 0; offLine.hp = 1e9; offLine.maxHp = 1e9;
+    const bossOnLine = makeEnemy('mote', mxE + nxE * 8, myE + nyE * 8, 1);
+    bossOnLine.speed = 0; bossOnLine.boss = true; bossOnLine.hp = 1e9; bossOnLine.maxHp = 1e9;
+    gE.enemies.length = 0; gE.enemies.push(onLine, offLine, bossOnLine);
+    for (let i = 0; i < 60; i++) { gE.enemies.length = 0; gE.enemies.push(onLine, offLine, bossOnLine); gE.update(dt); }
+    const burned = 1e9 - onLine.hp;
+    assert(Math.abs(burned - pE.stats.damage) < pE.stats.damage * 0.1, `J: Emberwake — a creature on the line pays 1× shot per second (${burned.toFixed(1)} vs ${pE.stats.damage})`);
+    assert(offLine.hp === 1e9, 'J: Emberwake — the burn stays on the line (60px out is unscathed)');
+    assert(bossOnLine.hp === 1e9, 'J: Emberwake — the Warden (boss) is exempt from the trail');
+    // Burn it out: the trail ends at 4s, and the embers stop biting with it.
+    let guardE = 0;
+    while (gE.dashEmbers.length && guardE++ < 300) { gE.enemies.length = 0; gE.enemies.push(onLine, offLine, bossOnLine); gE.update(dt); }
+    assert(gE.dashEmbers.length === 0, 'J: Emberwake — the trail burns out (4s, then gone)');
+    const atEnd = 1e9 - onLine.hp;
+    for (let i = 0; i < 30; i++) { gE.enemies.length = 0; gE.enemies.push(onLine, offLine, bossOnLine); gE.update(dt); }
+    assert(1e9 - onLine.hp === atEnd, 'J: Emberwake — the embers stop biting once the line is gone');
   }
 
   // b59.116: the 10th and 15th gates speak again; a taken card leaves the
@@ -1192,7 +1265,8 @@ function checkState(g) {
     assert(g6.mode === 'deepchoice', `J: the 15th Warden kill speaks a third time (mode ${g6.mode})`);
     assert(g6.deepOffer.every((c) => c && c.id), 'J: every offered card is defined (3rd offer)');
     assert(!g6.deepOffer.some((c) => c.id === took), `J: a taken card leaves the pool (${took} not re-offered)`);
-    g6.chooseDeep(3);
+    g6.chooseDeep(0);
+    assert(g6.deepChosen === g6.deepOffer[0].id && g6.mode === 'playing', `J: the third offer is answered (one is taken, ${g6.deepChosen})`);
   }
 
   // The beacon reads deep cards like pool cards: the old pool-only lookup
@@ -2662,6 +2736,11 @@ function checkState(g) {
     const px = p.x, py = p.y;
     p.facing = 0; // the line runs along the dash direction (the +x axis)
     g.glow = 0; // fresh runs START in OVERDRIVE (glow 100) — it would ×1.2 the bite
+    p.stats.fireRate = 0; // b59.148: the pin is about the LINE, not the gun — and the
+      // per-frame projectile clear below can't stop a SAME-FRAME hit (a shot fired
+      // in updateFiring flies and lands in the projectile loop of the very same
+      // update). With the dash push retired, the un-pushed mote sat exactly where
+      // the first post-dash shot could reach it in one frame; the gun is out.
     const dash = () => { p.dashCd = 0; p.dashActive = false; g.input.dash = true; g.update(dt); g.input.dash = false; };
     dash();
     assert(g.dashFaults.length === 1, 'R: faultline — a dashing wave leaves a crack line');
@@ -5592,10 +5671,10 @@ function checkState(g) {
   const mr = CFG.creatures.mote.radius;
   const inDash = (dy) => ({ x: p.x + p.radius + mr + 10, y: p.y + dy }); // 10 < 18: inside the dash's fixed reach
   const touching = (dy) => ({ x: p.x + p.radius + mr - 4, y: p.y + dy }); // overlap: body contact
-  // 1) The base dash no longer strikes: a creature in reach takes no
-  // damage when phased through (the 1.5× base hit is retired), but the
-  // body-check push stays (displacement, not damage) and there is no hit
-  // flash on a body that took nothing.
+  // 1) The base dash is a pure phase: a creature in reach takes no damage
+  // (the 1.5× base hit, b59.127) and is not shoved (the body-check push,
+  // b59.148) when phased through, and there is no hit flash on a body that
+  // took nothing.
   p.stats.thorns = 0.9;
   const e1 = makeEnemy('mote', inDash(0).x, inDash(0).y, 1);
   e1.hp = 1e4; e1.maxHp = 1e4;
@@ -5603,7 +5682,7 @@ function checkState(g) {
   p.dashActive = true; p.dashT = 0; p.dashHit = new Set(); p.dashBig = false;
   g.dashHit();
   assert(e1.hp === 1e4, 'DD: base dash — no contact damage (the 1.5× base hit is retired)');
-  assert(Math.abs(e1.kbx) > 0 || Math.abs(e1.kby) > 0, 'DD: base dash — the body-check push stays');
+  assert(e1.kbx === 0 && e1.kby === 0, 'DD: base dash — pure phase (b59.148: the body-check push is retired)');
   assert(!e1.hitFlash, 'DD: base dash — no hit flash on a body that took nothing');
   p.dashActive = false; p.dashT = 0; p.dashHit = null;
   // 2) The default dash still PHASES: without Deep Slam, body contact never

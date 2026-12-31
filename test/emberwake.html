@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- emberwake.html — dev-only capture harness (sibling of pursuit.html):
+     stages the Emberwake deep card's burning dash trail (b59.148) as a
+     FROZEN mid-action frame at phone scale (390×844, vs=0.361 — the real
+     sim + real Renderer, never a mockup). The Art Critic's input: does the
+     trail read as a burning line (source + reach), is it legible against
+     the ground, does it hold at phone scale?
+
+     Stage: the player (pinned, the dash committed to +x), the ember line
+     running out of the dash, a mote ON the band (mid-burn), a twin just
+     OUT of the band (the band's limit is visible), and the Warden far
+     above for scale. Frozen with the trail at full brightness.
+
+     Usage: serve the repo over http://127.0.0.1 (file:// blocks modules),
+            then msedge --headless --screenshot=<out>.png --window-size=390,844
+            --virtual-time-budget=6000 http://127.0.0.1:PORT/test/emberwake.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>emberwake</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { depthScale, applyWorldTune } from '../js/director.js';
+import { CFG } from '../js/config.js';
+import { DEEP_CARDS } from '../js/mutations.js';
+
+const theme = 'neon', depth = 1;
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+game.depth = depth;
+game.depthScale = depthScale(depth);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+p.hp = 1e9; p.maxHp = 1e9; p.xpNext = 1e9; // the frame is a capture, not a fight
+
+// The deep card, applied the real way (its own apply).
+DEEP_CARDS.find((c) => c.id === 'emberwake').apply(game);
+
+// Staged bodies (pinned every frame; 1e6+ HP survives the live autofire).
+const onLine = makeEnemy('mote', px + 74, py + 8, depth);   // inside the 15px band — burning
+onLine.hp = onLine.maxHp = 1e9; onLine.speed = 0;
+onLine.stageX = onLine.x; onLine.stageY = onLine.y;
+const offLine = makeEnemy('mote', px + 100, py - 48, depth); // just OUT of the band
+offLine.hp = offLine.maxHp = 1e9; offLine.speed = 0;
+offLine.stageX = offLine.x; offLine.stageY = offLine.y;
+const c = CFG.creatures.warden;
+const warden = makeEnemy('warden', px, py - 340, game.depthScale.hp);
+warden.stageX = warden.x; warden.stageY = warden.y;
+warden.speed = c.speed * game.depthScale.speed;
+warden.dmg = c.dmg * game.depthScale.dmg;
+applyWorldTune(warden, game);
+warden.hp = warden.maxHp = 1e6;
+warden.arch = 1; warden.phase = 1; warden.state = 'chase'; warden.stateT = 5; warden.cds = {};
+game.enemies.push(onLine, offLine, warden);
+const keep = new Set([onLine, offLine, warden]);
+
+// Commit the real dash (+x) on frame one, then let the trail run to full
+// brightness (t ≈ dur − 1.5: the fade starts at 1.5, so the line is at
+// alpha 1 — the strongest read of the effect).
+p.facing = 0;
+let dashed = false;
+function runTo(maxFrames) {
+  let simFrames = 0;
+  while (simFrames++ < maxFrames) {
+    for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true; // cull ambient spawns
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+    onLine.x = onLine.stageX; onLine.y = onLine.stageY;
+    offLine.x = offLine.stageX; offLine.y = offLine.stageY;
+    warden.x = warden.stageX; warden.y = warden.stageY;
+    if (!dashed) { p.dashCd = 0; p.dashActive = false; game.input.dash = true; dashed = true; }
+    game.update(1 / 60);
+    game.input.dash = false;
+    if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+    const b = game.dashEmbers[0];
+    if (b && b.t < CFG.deep.emberwake.dur - 1.5 + 0.05) break; // full brightness
+  }
+  return simFrames;
+}
+const simFrames = runTo(300);
+const b = game.dashEmbers[0];
+const burned = Math.round(1e9 - onLine.hp);
+const offHp = Math.round(1e9 - offLine.hp);
+const tag = `emberwake: ${theme} d${depth} — FROZEN after ${simFrames} sim frames; trail t=${b ? b.t.toFixed(2) : '—'}s of ${CFG.deep.emberwake.dur}s; on-line burn ${burned} vs twin ${offHp}`;
+
+let frames = 0;
+function loop() {
+  try {
+    // FROZEN: no sim advance — the last staged frame IS the screenshot.
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = tag;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -157,7 +157,7 @@ export class Game {
     this.deepQueued = false;
     this.deepFadeT = 0;
     this.deepOffer = null;   // b59.31: this moment's 3 cards (from the ten-card deep)
-    this.deepChosen = null; // last card id, or 'declined'
+    this.deepChosen = null; // last deep card id (b59.148: decline is gone — the deep's word is taken)
     this.warDrum = false;   // b59.31: War Drum — recomputed each frame (a Warden is alive)
     this.streak = 0;     // kill streak (the "beacon")
     this.streakT = 0;    // time since last kill
@@ -173,6 +173,7 @@ export class Game {
     this.bombBlast = null; // the newest detonation's expanding ring {x,y,max,t}
     this.arcs = [];       // Chain Arc (b57): the live zap lines, fading in sim time
     this.dashFaults = []; // b59.136 Seismic/Faultline: the crack lines left by a dashing body {x,y,ang,t,hit} (the Gravity Well's corpse wells are retired)
+    this.dashEmbers = []; // b59.148 Emberwake (deep): the burning dash trails {x1,y1,x2,y2,t} — 4s of DoT along the path
     this.shockwave = null; // the Warden's expanding "don't be HERE" ring; null = none (one boss at a time)
     this.cracks = [];    // b59.27 (FE act): the Foundry's floor tears — the stomp's verb (the ring is its delivery)
     this.chillZones = []; // b59.28 (FE act): the Glacier's frost patches — where an ice shard dies, the floor remembers (slow, no damage)
@@ -249,6 +250,7 @@ export class Game {
         ward: 0,       // Ward (b57 rework of Repulsor): stacks (max 2) — a shield absorbs the next hit, then recharges
         scorch: 0,     // Scorch (b57 rework of Breakthrough): stacks (max 2) — shots apply a burn
         wadded: 0,     // Wadded Shot (deep card, b59.112, ex-Nova Crown): 1 = the salvo fuses into one round
+        emberwake: 0,  // Emberwake (deep card, b59.148): 1 = the dash leaves a burning trail (4s DoT)
         remembered: 0, // Remembered (deep card): 1 = shatter, not die (glow is the life bank)
         hardlight: 0,  // Hard Light (deep card): 1 = no decay, kills feed +2
         novaStep: 0,   // Nova Step (deep card, b59.31): 1 = the dash detonates
@@ -669,6 +671,32 @@ export class Game {
       this.dashFaults[i].t -= dt;
       if (this.dashFaults[i].t <= 0) this.dashFaults.splice(i, 1);
     }
+    // b59.148 Emberwake (deep): the burning trail — a DoT, not a crossing
+    // bite: whatever stands on the line takes dps× shot damage PER SECOND
+    // (the tick is continuous, so a creature on the line for 1s pays 1×).
+    // The Warden is exempt (the dash-line convention — Faultline, Seismic).
+    if (this.dashEmbers.length) {
+      const E = CFG.deep.emberwake;
+      const perTick = this.player.stats.damage * E.dps * dt;
+      for (const b of this.dashEmbers) {
+        const ex = b.x2 - b.x1, ey = b.y2 - b.y1;
+        const len = Math.hypot(ex, ey);
+        if (len < 1) continue; // a zero-length dash (rooted) leaves no path
+        const ca = ex / len, sa = ey / len;
+        for (const e of this.enemies) {
+          if (e.dead || e.boss) continue;
+          const dx = e.x - b.x1, dy = e.y - b.y1;
+          const u = dx * ca + dy * sa; // along the line
+          if (u < -e.radius || u > len + e.radius) continue;
+          const v = Math.abs(-sa * dx + ca * dy); // across the band
+          if (v < E.halfW + e.radius) this.damageEnemy(e, perTick, false);
+        }
+      }
+      for (let i = this.dashEmbers.length - 1; i >= 0; i--) {
+        this.dashEmbers[i].t -= dt;
+        if (this.dashEmbers[i].t <= 0) this.dashEmbers.splice(i, 1);
+      }
+    }
     // (b59.28: Parry is retired — player device call: "only the Warden does
     // projectiles, it's not as valuable". Its slot takes Slipstream, a
     // movement-timing card that pays in every fight, not just the boss one.)
@@ -889,6 +917,12 @@ export class Game {
         x2: p.x + p.dashDir.x * p.stats.speed * CFG.dash.speedMul * p.dashT,
         y2: p.y + p.dashDir.y * p.stats.speed * CFG.dash.speedMul * p.dashT,
       };
+      // b59.148 Emberwake (deep): the dash's path BURNS for 4s — the same
+      // segment the Wake Current pulls along (they compose: the current
+      // drags creatures onto the line the embers burn).
+      if (p.stats.emberwake) {
+        this.dashEmbers.push({ x1: p.wakeTrail.x1, y1: p.wakeTrail.y1, x2: p.wakeTrail.x2, y2: p.wakeTrail.y2, t: CFG.deep.emberwake.dur });
+      }
       // b59.112: i-frames last the WHOLE dash (+0.02 keeps the base 0.18s —
       // a longer dash is invincible longer, the card's promise). Rephase
       // apex: the phase LINGERS 0.4s after the dash ends.
@@ -1163,23 +1197,23 @@ export class Game {
   dashHit() {
     const p = this.player;
     if (!p.dashActive || !p.dashHit) return;
-    const big = !!p.dashBig; // Flare Dash: wider reach, much harder hit
+    const big = !!p.dashBig; // Flare Dash: wider reach, its own strike
     // (b57: Wide Cut's while-BRIGHT wider dash is gone with the card rework —
     // the dash is its own tool again; Flare Dash owns the "big dash" lane.)
     // b59.31: max 10 — the flare's reach and damage grow per level.
     const F = CFG.flareDash;
     // b59.31 Flare Dash/Embers apex: the flare reaches 40px wider.
     const reach = p.radius + (big ? F.baseReach + (p.stats.dashFlare - 1) * F.reachStep + (this.apex('flaredash') === 'embers' ? 40 : 0) : 18);
-    const kb = big ? 620 : CFG.dash.knockback;
-    // b59.127 (player): the base 1.5× dash hit is RETIRED — the dash is a
-    // pure phase again; its teeth are card-owned (Flare Dash's flare, Nova
-    // Step's detonation, the Deadly Edge / Ember Dash apexes, and the Deep
-    // Slam deep card). The apexes were multipliers on the retired base, so
-    // they are re-based as their OWN strikes and the card text now says
-    // exactly what the card adds (the b59.124 Long Dash lesson): Deadly
-    // Edge 3× vs below-half-HP (was 1.5×2.5 = 3.75×), Ember Dash 2× while
-    // lit (was 1.5×1.5 = 2.25×). The body-check knockback stays —
-    // displacement, not damage.
+    // b59.148 (player): the dash's pushes are all RETIRED — the base
+    // body-check (340) with the b59.127 base hit, and the flare's shove
+    // (620) the same build (undocumented). The dash is a pure phase: it
+    // touches nothing except its card-owned STRIKES (Flare Dash's flare,
+    // Nova Step's detonation, the Deadly Edge / Ember Dash apexes, and the
+    // Deep Slam deep card). Those strikes were multipliers on the retired
+    // base, so they are re-based as their OWN strikes and the card text now
+    // says exactly what the card adds (the b59.124 Long Dash lesson):
+    // Deadly Edge 3× vs below-half-HP (was 1.5×2.5 = 3.75×), Ember Dash 2×
+    // while lit (was 1.5×1.5 = 2.25×).
     // b59.31 Flare Dash/Inferno apex: the flare burns twice as hot.
     const flareDmg = F.baseDmg + (p.stats.dashFlare - 1) * F.dmgStep;
     const bodies = [p, p.echo && p.echo.alive ? p.echo : null].filter(Boolean);
@@ -1200,9 +1234,6 @@ export class Game {
           if (this.apex('furnace') === 'emberdash' && this.bodyLow(0.5)) mul += 2;
           // scales with your weapon, so it never becomes the flat "safe" answer
           if (mul > 0) this.damageEnemy(e, p.stats.damage * mul);
-          const d = Math.hypot(dx, dy) || 1;
-          e.kbx += (dx / d) * kb;
-          e.kby += (dy / d) * kb;
           if (mul > 0) { e.hitFlash = 1; spawnParticle(this, e.x, e.y, e.color, 3, 220, 0.3); }
         }
       }
@@ -1312,6 +1343,7 @@ export class Game {
     this.projectiles = [];
     this.bombs = [];
     this.dashFaults = []; // b59.136's fault lines are this world's floor too
+    this.dashEmbers = []; // b59.148: the embers die with their world (the b59.139 portal rule)
     // b59.112 (device: "the copy … can't enter the portal"): the descent is
     // a PAIR event — the gate swallows both bodies. The pair straddles the
     // gate centre (the 0.3s flash is the beat that covers the reposition);
@@ -3074,22 +3106,19 @@ export class Game {
     }
   }
 
-  // The deep's offer (R37, b59.31 recurring): this moment's 3 cards +
-  // decline. Picking one reshapes the rest of the run; declining is a real
-  // branch (a forced pick between three bad options is a tax, not a
-  // decision). Owned cards leave the pool for the next offer.
+  // The deep's offer (R37, b59.31 recurring): this moment's 3 cards.
+  // b59.148 (player): the decline slot is GONE — the deep's word is a
+  // commitment; one of the three is taken (the moment is a gift, not a
+  // tax). Owned cards leave the pool for the next offer.
   chooseDeep(i) {
     if (this.mode !== 'deepchoice') return;
-    const c = this.deepOffer && i < this.deepOffer.length ? this.deepOffer[i] : null;
-    if (c) {
-      c.apply(this);
-      this.mutCount[c.id] = 1; // beacon floor + build identity (not in the 20-card pool)
-      this.deepChosen = c.id;
-      this.picks.push({ t: 'd', id: c.id }); // b59.113: the auto-save's replay log
-      this.audio.play('upgrade');
-    } else {
-      this.deepChosen = 'declined';
-    }
+    const c = this.deepOffer && i >= 0 && i < this.deepOffer.length ? this.deepOffer[i] : null;
+    if (!c) return; // out of range: no branch, no state change (the moment stands)
+    c.apply(this);
+    this.mutCount[c.id] = 1; // beacon floor + build identity (not in the 20-card pool)
+    this.deepChosen = c.id;
+    this.picks.push({ t: 'd', id: c.id }); // b59.113: the auto-save's replay log
+    this.audio.play('upgrade');
     this.mode = 'playing';
     this.flash(0.22, '#fff3c4'); // the light comes back
     this.audio.setDim(false); // the theatrical dim bed ends (R48: the deep choice is its only owner — the dim state is gone)

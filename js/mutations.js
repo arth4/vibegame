@@ -260,8 +260,8 @@ export const MUTATIONS = [
     // hits +0.25× per level (CFG.flareDash). b59.96: max 8 — the cost now
     // bottoms out at 13 (20 − 7).
     id: 'flaredash', name: 'Flare Dash', icon: '✸', max: 8, tint: '#b6fbca', hue: 344,
-    desc: 'With 40+ drive: your dash blazes wide and hits for 4× shot damage. Costs 20 drive (−1 per level).',
-    up: 'Your dash hit 4px wider, drive cost −1, damage +0.25×.', // b59.102: reads standalone
+    desc: 'With 40+ drive: your dash reaches 40px wider and strikes for 4× shot damage. Costs 20 drive (−1 per level).',
+    up: 'Your dash reaches 4px wider, drive cost −1, damage +0.25×.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.dashFlare += 1; },
     apex: [
       { id: 'inferno', name: 'Inferno', desc: 'Your flare burns twice as hot.', apply: () => {} },
@@ -792,6 +792,17 @@ export const DEEP_CARDS = [
     id: 'reroll', name: 'The Re-Roll', icon: '⤨', hue: 276, tint: '#e3c4fb',
     desc: 'Your build is unwritten: every mutation you took, apexes too, is undone — the deck re-deals 1.5× as many at random.',
     apply: (g) => g.rerollBuild(),
+  },
+  {
+    // b59.148 (player): the FOURTEENTH deep card. The burning dash trail:
+    // the dash's path lingers 4s as a burning line — a DoT on whatever
+    // stands in it (1× shot per second: decent, not crazy), Warden-exempt
+    // (the dash-line convention). Composes with Wake Current (the current
+    // drags creatures onto the line the embers burn) and Faultline (both
+    // lines run the dash's axis).
+    id: 'emberwake', name: 'Emberwake', icon: '≋', hue: 338, tint: '#cbfbc0',
+    desc: 'Your dash leaves a burning trail (4s): creatures on it take 1× shot damage per second.',
+    apply: (g) => { g.player.stats.emberwake = 1; },
   },
 ];
 
