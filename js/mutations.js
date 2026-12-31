@@ -81,7 +81,12 @@ export const MUTATIONS = [
     ],
   },
   {
-    id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 8, tint: '#effbb6', hue: 124,
+    // b59.152 (player: "Seems like another candidate for becoming a
+    // passive"): a size + damage stat lane — the passive tier (max 5,
+    // no branch). The three apexes (Sledge / Quake / Wall Basher) retire
+    // with the branch; the Quake shove and the husk bonus sim hooks are
+    // cut in game.js (the push lane is Repulsor Rounds' alone now).
+    id: 'oversize', name: 'Heavy Shot', icon: '◉', max: 5, tint: '#effbb6', hue: 124,
     desc: 'Each: shot size +35% of the base size, shot damage +8%.',
     up: 'Each: shot size +35% of the base size, shot damage +8%.',
     apply: (g) => {
@@ -89,17 +94,12 @@ export const MUTATIONS = [
       // b59.133 (player: "the size increase should be +35% of the
       // ORIGINAL base size per level, not a compounding factor"): the
       // radius is derived from the base at the current level (1 +
-      // 0.35×n) — the old `*= 1.35` compounded (8 picks ≈ 9.5× base).
-      // The pick replay (restore/re-roll) is the same formula, so the
-      // rebuild is identical.
+      // 0.35×n). The pick replay (restore/re-roll) is the same formula,
+      // so the rebuild is identical.
       p.stats.projRadius = CFG.weapon.projRadius * (1 + 0.35 * Math.max(1, g.mutCount.oversize || 0));
       p.stats.damage *= 1.08;
     },
-    apex: [
-      { id: 'sledge', name: 'Sledge', desc: '+200% shot damage.', apply: (g) => { g.player.stats.damage *= 3; } },
-      { id: 'quake', name: 'Quake', desc: 'Landed shots push the creature back.', apply: () => {} },
-      { id: 'dense', name: 'Wall Basher', desc: 'Your heavy shots deal +50% damage to husks (the big ones).', apply: () => {} },
-    ],
+    passive: true,
   },
   {
     // b59.31 (player): the cooldown lane moved to the Coolant passive, so
@@ -200,15 +200,17 @@ export const MUTATIONS = [
     passive: true,
   },
   {
-    id: 'crit', name: 'Critical Flash', icon: '✦', max: 8, tint: '#e2fbb6', hue: 160,
+    // b59.153 (player: "Passive"): the crit-CHANCE lane is a stat — the
+    // passive tier (max 5, no branch; the ceiling is now 75%, not the old
+    // 100% at level 7+). The three apexes (Surekill / Focus / Lucky Shot)
+    // retire with the branch; the Lucky Shot sim hook is cut in game.js.
+    // Crit EVENTS still exist (base chance + 2× crit damage) and still feed
+    // the Executioner apexes (Overclock / Reaper / Stun).
+    id: 'crit', name: 'Critical Flash', icon: '✦', max: 5, tint: '#e2fbb6', hue: 160,
     desc: '+15% crit chance (crits deal 200%, chance caps at 100%).',
     up: '+15% crit chance (caps at 100%).',
     apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.15); },
-    apex: [
-      { id: 'surekill', name: 'Surekill', desc: '+30% crit chance.', apply: (g) => { g.player.stats.crit = Math.min(1, g.player.stats.crit + 0.3); } },
-      { id: 'focus', name: 'Focus', desc: 'Crits deal +100% more damage (crit damage +1).', apply: (g) => { g.player.stats.critDmg += 1; } },
-      { id: 'luckyshot', name: 'Lucky Shot', desc: 'A landed crit readies your dash.', apply: () => {} },
-    ],
+    passive: true,
   },
   {
     id: 'seeker', name: 'Seeker Bolt', icon: '➳', max: 8, tint: '#dcfbb6', hue: 178,

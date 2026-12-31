@@ -72,11 +72,20 @@ the classic 0.9 s back exactly.
 | leech | mote heal | ×2 the per-mote heal (0.25 base) | 5 |
 | hoard | XP | +8% (×1.08) | 5 |
 | beam | shot damage | ×1.3 | 5 |
+| oversize | shot size + damage | +35% base size, ×1.08 damage | 5 |
+| crit | crit chance | +15% (ceiling 75% at five) | 5 |
 
 b59.97: the XP lane (Hoard) and the mote-heal lane (Sap) joined the tier,
 their branches cut. b59.151 (player: "This should be a passive card"): Focal
 Beam joined — the damage lane is a pure stat, so Surge / Piercing Light /
-Overcharge retired with the branch.
+Overcharge retired with the branch. b59.152 (player: "another candidate for
+becoming a passive"): Heavy Shot joined the same way — Sledge / Quake /
+Wall Basher retired, and the push lane is Repulsor Rounds' alone (Quake's
+size-scaled shove is gone with it). b59.153 (player: "Passive"): Critical
+Flash joined — Surekill / Focus / Lucky Shot retired; the crit-CHANCE
+ceiling is now 75% (five × 15%) instead of 100%, but crit EVENTS still fire
+(base chance, 2× crit damage) and still feed the Executioner apexes
+(Overclock / Reaper / Stun).
 
 ### The new actives (max 10, 3-way apex)
 
@@ -349,7 +358,8 @@ meta-curve. The offer is `game.deepOffer` (3 cards).
 - `rollOptions` keeps a card in the pool until its count hits its max (max 8
   active / max 5 passive — b59.96: active cap 10 → 8; b59.97: the XP lane
   and the mote-heal lane join the passive tier, 5 → 7 passives; b59.151:
-  Focal Beam joins, 7 → 8). Picking an active at count 7 does
+  Focal Beam joins, 7 → 8; b59.152: Heavy Shot joins, 8 → 9; b59.153:
+  Critical Flash joins, 9 → 10). Picking an active at count 7 does
   **not** apply an 8th increment — it opens the **apex screen**. A passive's
   5th pick just applies.
 - Choosing an apex: `mutCount[id] = 8`, the apex `apply` runs, the choice is

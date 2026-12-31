@@ -1910,14 +1910,10 @@ export class Game {
           p.dead = true;
           break;
         }
-        // b59.31 Critical Flash/Lucky Shot apex: a landed crit readies your dash.
-        if (p.crit && this.apex('crit') === 'luckyshot') pl.dashCd = 0;
-        // b59.31 Heavy Shot/Quake apex: big shots shove the creature back.
-        if (this.apex('oversize') === 'quake' && !e.boss) {
-          const d = Math.hypot(dx, dy) || 1;
-          const q = 50 * (pl.stats.projRadius / 5);
-          e.kbx += (dx / d) * q; e.kby += (dy / d) * q;
-        }
+        // (Critical Flash/Lucky Shot retired b59.153 with the card's move
+        // to the passive tier — the crit→dash chain is gone with it.)
+        // (Heavy Shot/Quake retired b59.152 with the card's move to the
+        // passive tier — the push lane is Repulsor Rounds' alone.)
         // Scorch (b57): your shots brand the hit — the burn runs 2s, refreshed
         // on every new hit. Bosses don't burn (the Warden's a different fight).
         // b59.31 Scorch/Smoulder apex: the burn runs twice as long.
@@ -2348,8 +2344,8 @@ export class Game {
     // applied centrally so shots, dashes, bombs and splashes all ride it.
     if (S.momentum > 0 && this.player.momentumN > 0)
       dmg *= 1 + CFG.momentum.stackDmg * S.momentum * this.player.momentumN;
-    // b59.31 Heavy Shot/Wall Basher apex: heavy shots crack the big ones.
-    if (this.apex('oversize') === 'dense' && e.kind === 'husk') dmg *= 1.5;
+    // (Heavy Shot/Wall Basher retired b59.152 with the card's move to the
+    // passive tier — the +50% husk bonus is gone with the branch.)
     // b59.31 Bloodfurnace: the lower you burn, the hotter you hit — zero at
     // full HP, half-strength at the half line, the full per-level bonus at
     // empty.

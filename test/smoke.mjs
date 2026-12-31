@@ -924,8 +924,8 @@ function checkState(g) {
 }
 
 // --- I: the deck (b59.31, cut b59.97/b59.100/b59.134/b59.136) — 37 cards
-//     (29 active max-8 + 8 passive max-5, b59.151: Focal Beam joins the
-//     passive tier), universal mechanical text, a
+//     (27 active max-8 + 10 passive max-5, b59.151/152/153: Focal Beam +
+//     Heavy Shot + Critical Flash join the passive tier), universal mechanical text, a
 //     3-way APEX branch at the 8th pick, weighted toward owned ---
 {
   const { g } = makeGame();
@@ -955,12 +955,12 @@ function checkState(g) {
   // move speed, HP, mote reach). Max 5, no branch (the cap IS the cut).
   // b59.97 (player): the XP lane (hoard) and the mote-heal lane (leech)
   // join the tier — their branches are cut.
-  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant', 'hoard', 'leech', 'beam']; // b59.151: +Focal Beam
+  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant', 'hoard', 'leech', 'beam', 'oversize', 'crit']; // b59.151: +Focal Beam; b59.152: +Heavy Shot; b59.153: +Critical Flash
   for (const id of PASSIVE) {
     const m = MUTATIONS.find((x) => x.id === id);
     assert(m && m.passive === true && m.max === 5 && m.apex === undefined, `I: ${id} is passive (max 5, no branch)`);
   }
-  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 8 passives (b59.151: +Focal Beam)');
+  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 10 passives (b59.151/152/153: +Focal Beam, +Heavy Shot, +Critical Flash)');
   // Every ACTIVE card runs to level 8 (b59.96: was 10 — the branch is the
   // 8th pick) with universal mechanical text and exactly THREE apexes.
   // Apex ids are unique per card (the sim keys its hooks on them).
@@ -1031,19 +1031,19 @@ function checkState(g) {
   // increment — it opens the branch (b59.96: was count 9 / level 10). The
   // apex pick IS level 8: the card maxes, leaves the pool, and the
   // level-up chain resumes.
-  g.mutCount.crit = 7; // b59.151: beam lost its branch (passive tier) — crit stands in for the apex flow
+  g.mutCount.scorch = 7; // b59.153: crit went passive too — scorch stands in for the apex flow
   g.pendingLevels = 1;
-  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'crit')];
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'scorch')];
   g.mode = 'levelup';
   g.chooseMutation(0);
   assert(g.mode === 'apex', 'I: the 8th pick opens the apex screen (mode "apex")');
-  assert(g.mutCount.crit === 7, 'I: the apex screen does NOT apply an 8th increment');
+  assert(g.mutCount.scorch === 7, 'I: the apex screen does NOT apply an 8th increment');
   g.chooseApex(0);
-  assert(g.mutCount.crit === 8, 'I: choosing the apex maxes the card at 8');
-  assert(g.apexChosen.crit === 'surekill', 'I: the chosen apex is recorded');
+  assert(g.mutCount.scorch === 8, 'I: choosing the apex maxes the card at 8');
+  assert(g.apexChosen.scorch === 'inferno', 'I: the chosen apex is recorded');
   assert(g.mode === 'playing', 'I: the chain resumes after a single pending level');
   for (let r = 0; r < 100; r++)
-    assert(!rollOptions(g).some((m) => m.id === 'crit'), 'I: an apexed card never rolls again');
+    assert(!rollOptions(g).some((m) => m.id === 'scorch'), 'I: an apexed card never rolls again');
   // A second pending level: the apex returns to the level-up screen.
   // b59.96: the branch is the 8th pick (count 7).
   g.mutCount.ward = 7;
@@ -1137,7 +1137,7 @@ function checkState(g) {
       p.stats.dashExtend = 0;
     }
   }
-  console.log(`I deck        | 37 cards (8 passive max-5 + 29 active max-8, 3-way apexes; b59.151: Focal Beam → passive), weighted (${beamRolls}/2000) — all asserted`);
+  console.log(`I deck        | 37 cards (10 passive max-5 + 27 active max-8, 3-way apexes; b59.151/152/153: Focal Beam + Heavy Shot + Critical Flash → passive), weighted (${beamRolls}/2000) — all asserted`);
 }
 
 // --- J: THE DEEP OFFERS (R37; b59.122: the WARDEN KILLS at 5/10/15) ---
