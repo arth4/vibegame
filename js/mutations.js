@@ -26,15 +26,15 @@ import { burst } from './entities.js'; // b59.32: Simulacrum's first-appearance 
 
 export const MUTATIONS = [
   {
-    id: 'beam', name: 'Focal Beam', icon: '✷', max: 8, tint: '#fafbb6', hue: 92,
+    // b59.151 (player: "This should be a passive card"): a pure damage
+    // stat lane — the passive tier (max 5, no branch). The three apexes
+    // (Surge / Piercing Light / Overcharge) retire with the branch; the
+    // Overcharge sim hook is cut in game.js.
+    id: 'beam', name: 'Focal Beam', icon: '✷', max: 5, tint: '#fafbb6', hue: 92,
     desc: '+30% shot damage.',
     up: 'Another +30% shot damage.',
     apply: (g) => { g.player.stats.damage *= 1.3; },
-    apex: [
-      { id: 'surge', name: 'Surge', desc: '+200% shot damage.', apply: (g) => { g.player.stats.damage *= 3; } },
-      { id: 'piercinglight', name: 'Piercing Light', desc: 'Shots pass through +2 creatures.', apply: (g) => { g.player.stats.pierce += 2; } },
-      { id: 'overcharge', name: 'Overcharge', desc: 'While OVERDRIVE: +50% to all damage you deal.', apply: () => {} },
-    ],
+    passive: true,
   },
   {
     // b59.31 (player): the PASSIVE TIER. Pure-stat cards — max 5, no

@@ -69,6 +69,14 @@ the classic 0.9 s back exactly.
 | bulwark | max HP | +25% (+10), heal 25 | 5 |
 | motecall | mote pull | +20px | 5 |
 | coolant | dash cooldown | −10% (of the 1.8 s base) | 5 |
+| leech | mote heal | ×2 the per-mote heal (0.25 base) | 5 |
+| hoard | XP | +8% (×1.08) | 5 |
+| beam | shot damage | ×1.3 | 5 |
+
+b59.97: the XP lane (Hoard) and the mote-heal lane (Sap) joined the tier,
+their branches cut. b59.151 (player: "This should be a passive card"): Focal
+Beam joined — the damage lane is a pure stat, so Surge / Piercing Light /
+Overcharge retired with the branch.
 
 ### The new actives (max 10, 3-way apex)
 
@@ -97,9 +105,10 @@ the classic 0.9 s back exactly.
    Momentum stack, `needs: momentum`). The old cooldown apex (Blur) is gone —
    the lane now lives in the Coolant passive.
 
-The other expansion actives (Executioner, Ablative Plating, Knowledge Hoard,
-Glow Capacitor, Repulsor Rounds, Kill Momentum) are unchanged — see the git
-history of this file for the original ten-card draft.
+The other expansion actives (Executioner, Ablative Plating, Glow Capacitor,
+Repulsor Rounds, Kill Momentum) are unchanged — see the git history of this
+file for the original ten-card draft. (Knowledge Hoard joined the passive
+tier in b59.97.)
 
 ### b59.134 — the committee's batch (player: "Big idea, get the committee")
 
@@ -339,7 +348,8 @@ meta-curve. The offer is `game.deepOffer` (3 cards).
   partner is unowned (it still works if you pick the partner later).
 - `rollOptions` keeps a card in the pool until its count hits its max (max 8
   active / max 5 passive — b59.96: active cap 10 → 8; b59.97: the XP lane
-  and the mote-heal lane join the passive tier, 5 → 7 passives). Picking an active at count 7 does
+  and the mote-heal lane join the passive tier, 5 → 7 passives; b59.151:
+  Focal Beam joins, 7 → 8). Picking an active at count 7 does
   **not** apply an 8th increment — it opens the **apex screen**. A passive's
   5th pick just applies.
 - Choosing an apex: `mutCount[id] = 8`, the apex `apply` runs, the choice is

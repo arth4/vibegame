@@ -910,9 +910,9 @@ function checkState(g) {
   assert(g2.beaconTint() === tint('rapid'), 'H: beacon — the higher stack wins, even if not last picked');
   // Inversion floor (FE R33, b59.31: deep cards only — the pool's old max-1s
   // are max-10 now, so a held 1 is an early pick, not an identity).
-  g2.mutCount.beam = 6; g2.lastMut = 'beam';
+  g2.mutCount.beam = 5; g2.lastMut = 'beam'; // b59.151: beam is a passive now (max 5)
   g2.mutCount.crown = 1;
-  assert(g2.beaconTint() === tint('crown'), 'H: beacon — a held deep card floors the ring under beam-6');
+  assert(g2.beaconTint() === tint('crown'), 'H: beacon — a held deep card floors the ring under beam-5');
   g2.mutCount.remembered = 1;
   assert(g2.beaconTint() === tint('remembered'), 'H: beacon — the coolest held inversion wins');
   delete g2.mutCount.crown; delete g2.mutCount.remembered;
@@ -924,7 +924,8 @@ function checkState(g) {
 }
 
 // --- I: the deck (b59.31, cut b59.97/b59.100/b59.134/b59.136) — 37 cards
-//     (30 active max-8 + 7 passive max-5), universal mechanical text, a
+//     (29 active max-8 + 8 passive max-5, b59.151: Focal Beam joins the
+//     passive tier), universal mechanical text, a
 //     3-way APEX branch at the 8th pick, weighted toward owned ---
 {
   const { g } = makeGame();
@@ -954,12 +955,12 @@ function checkState(g) {
   // move speed, HP, mote reach). Max 5, no branch (the cap IS the cut).
   // b59.97 (player): the XP lane (hoard) and the mote-heal lane (leech)
   // join the tier — their branches are cut.
-  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant', 'hoard', 'leech'];
+  const PASSIVE = ['rapid', 'stride', 'bulwark', 'motecall', 'coolant', 'hoard', 'leech', 'beam']; // b59.151: +Focal Beam
   for (const id of PASSIVE) {
     const m = MUTATIONS.find((x) => x.id === id);
     assert(m && m.passive === true && m.max === 5 && m.apex === undefined, `I: ${id} is passive (max 5, no branch)`);
   }
-  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 7 passives');
+  assert(MUTATIONS.filter((m) => m.passive).length === PASSIVE.length, 'I: exactly 8 passives (b59.151: +Focal Beam)');
   // Every ACTIVE card runs to level 8 (b59.96: was 10 — the branch is the
   // 8th pick) with universal mechanical text and exactly THREE apexes.
   // Apex ids are unique per card (the sim keys its hooks on them).
@@ -999,15 +1000,15 @@ function checkState(g) {
       assert(set[id].name !== baseName(id) && set[id].name.length <= 20, `I: flavor — ${theme}/${id} is actually renamed`);
   }
   // Maxed cards leave the pool — at 8 for actives, at 5 for passives.
-  g.mutCount.beam = 8; // Focal Beam maxed (via its apex)
+  g.mutCount.split = 8; // Split Shot maxed (via its apex)
   for (let r = 0; r < 200; r++)
-    assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: a maxed active never rolls');
-  delete g.mutCount.beam;
+    assert(!rollOptions(g).some((m) => m.id === 'split'), 'I: a maxed active never rolls');
+  delete g.mutCount.split;
   g.mutCount.rapid = 5; // Rapid Pulse maxed (passive tier)
   for (let r = 0; r < 200; r++)
     assert(!rollOptions(g).some((m) => m.id === 'rapid'), 'I: a maxed passive never rolls');
   delete g.mutCount.rapid;
-  // The 1.5x stack weight, measured: with beam owned (1/8), beam lands in
+  // The 1.5x stack weight, measured: with beam owned (1/5, b59.151 passive), beam lands in
   // ~11.8% of 3-draw rolls (weighted, 37-card pool) vs ~7.9% uniform
   // (mean ~158). b59.115 (QA — the gauntlet caught its own flake): the old
   // pin ran the LIVE Math.random against a band whose upper edge was
@@ -1030,19 +1031,19 @@ function checkState(g) {
   // increment — it opens the branch (b59.96: was count 9 / level 10). The
   // apex pick IS level 8: the card maxes, leaves the pool, and the
   // level-up chain resumes.
-  g.mutCount.beam = 7;
+  g.mutCount.crit = 7; // b59.151: beam lost its branch (passive tier) — crit stands in for the apex flow
   g.pendingLevels = 1;
-  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'beam')];
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'crit')];
   g.mode = 'levelup';
   g.chooseMutation(0);
   assert(g.mode === 'apex', 'I: the 8th pick opens the apex screen (mode "apex")');
-  assert(g.mutCount.beam === 7, 'I: the apex screen does NOT apply an 8th increment');
+  assert(g.mutCount.crit === 7, 'I: the apex screen does NOT apply an 8th increment');
   g.chooseApex(0);
-  assert(g.mutCount.beam === 8, 'I: choosing the apex maxes the card at 8');
-  assert(g.apexChosen.beam === 'surge', 'I: the chosen apex is recorded');
+  assert(g.mutCount.crit === 8, 'I: choosing the apex maxes the card at 8');
+  assert(g.apexChosen.crit === 'surekill', 'I: the chosen apex is recorded');
   assert(g.mode === 'playing', 'I: the chain resumes after a single pending level');
   for (let r = 0; r < 100; r++)
-    assert(!rollOptions(g).some((m) => m.id === 'beam'), 'I: an apexed card never rolls again');
+    assert(!rollOptions(g).some((m) => m.id === 'crit'), 'I: an apexed card never rolls again');
   // A second pending level: the apex returns to the level-up screen.
   // b59.96: the branch is the 8th pick (count 7).
   g.mutCount.ward = 7;
@@ -1061,6 +1062,15 @@ function checkState(g) {
   g.mode = 'levelup';
   g.chooseMutation(0);
   assert(g.mode === 'playing' && g.mutCount.rapid === 5, 'I: a passive 5th pick maxes with no branch');
+  // b59.151: Focal Beam IS the passive now — its 5th pick maxes with no
+  // branch (the old apex ceremony is gone with the tier move).
+  g.mutCount.beam = 4;
+  g.pendingLevels = 1;
+  g.levelUpOptions = [MUTATIONS.find((m) => m.id === 'beam')];
+  g.mode = 'levelup';
+  g.chooseMutation(0);
+  assert(g.mode === 'playing' && g.mutCount.beam === 5, 'I: focal beam (b59.151) — the 5th pick maxes with no branch');
+  assert(g.apexChosen.beam === undefined, 'I: focal beam (b59.151) — no apex is ever recorded');
   // The two new actives, headless sanity:
   {
     const p = g.player, dt = 1 / 60;
@@ -1127,7 +1137,7 @@ function checkState(g) {
       p.stats.dashExtend = 0;
     }
   }
-  console.log(`I deck        | 37 cards (7 passive max-5 + 30 active max-8, 3-way apexes; b59.136: −Gravity Well), weighted (${beamRolls}/2000) — all asserted`);
+  console.log(`I deck        | 37 cards (8 passive max-5 + 29 active max-8, 3-way apexes; b59.151: Focal Beam → passive), weighted (${beamRolls}/2000) — all asserted`);
 }
 
 // --- J: THE DEEP OFFERS (R37; b59.122: the WARDEN KILLS at 5/10/15) ---
@@ -5551,13 +5561,14 @@ function checkState(g) {
       if (g9.mode === 'apex') { g9.chooseApex(0); break; } // the 8th pick is the branch
     }
   };
-  pick('beam', 8);   // an apexed card: 7 increments + the branch
+  pick('crit', 8);   // an apexed card: 7 increments + the branch (b59.151: was beam — it went passive)
+  pick('beam', 5);   // a passive stack (b59.151: Focal Beam, the 5th pick just applies)
   pick('rapid', 2);  // a passive stack
   pick('split', 1);  // a plain stat pick
   g9.pendingLevels = 0; g9.mode = 'deepchoice';
   g9.deepOffer = [DEEP_CARDS.find((c) => c.id === 'simulacrum')];
   g9.chooseDeep(0);  // the deep: a rule-inversion with its own apply (the echo)
-  assert(g9.picks.length === 12, `BB: the pick log holds every pick (${g9.picks.length})`);
+  assert(g9.picks.length === 17, `BB: the pick log holds every pick (${g9.picks.length} — b59.151: +beam-5 passive)`);
   // The run's scalars, as a live run that has descended and taken some hits.
   const p9 = g9.player;
   g9.depth = 3; g9.theme = 'frost'; g9.worldPath = ['neon', 'candy', 'frost'];
@@ -5584,8 +5595,10 @@ function checkState(g) {
   const p10 = g10.player;
   assert(p10.maxHp === p9.maxHp && p10.hp === 37 && p10.level === 4 && p10.xp === p9.xp && p10.xpNext === p9.xpNext,
     `BB: the body restores (hp ${p10.hp}/${p10.maxHp}, lv ${p10.level})`);
-  assert(g10.mutCount.beam === 8 && g10.apexChosen.beam === g9.apexChosen.beam,
+  assert(g10.mutCount.crit === 8 && g10.apexChosen.crit === g9.apexChosen.crit,
     'BB: the apexed card restores at max with its chosen branch');
+  assert(g10.mutCount.beam === 5 && g10.apexChosen.beam === undefined,
+    'BB: the passive (beam, b59.151) restores at its max-5 with no branch');
   let statsSame = true;
   for (const k of Object.keys(p9.stats)) if (p10.stats[k] !== p9.stats[k]) { statsSame = false; break; }
   assert(statsSame, 'BB: every stat the replay produces equals the live run');

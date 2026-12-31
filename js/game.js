@@ -2339,9 +2339,9 @@ export class Game {
     // application point, so fire, dash, nova, flare and thorns all wear it.
     if (this.overdrive) {
       dmg *= CFG.glow.overdriveDmgMul;
-      // b59.31 apexes that ride the state: Beam/Overcharge +50%,
-      // Fever/Tempstorm +40% — the state makes the card hit harder.
-      if (this.apex('beam') === 'overcharge') dmg *= 1.5;
+      // b59.31 apexes that ride the state: Fever/Tempstorm +40% — the
+      // state makes the card hit harder. (Beam/Overcharge retired b59.151
+      // with the card's move to the passive tier.)
       if (this.apex('fever') === 'tempstorm') dmg *= 1.4;
     }
     // b59.31 Kill Momentum: every live stack is +4% damage per card level,
