@@ -146,7 +146,7 @@ export const CFG = {
 
   // b57 (device rework): the three BRIGHT-focused cards left the state's
   // shadow for novel mechanics of their own.
-  finisher: { below: 0.5, mul: 0.75 }, // Finisher: +75%/level to creatures below half vitality
+  finisher: { below: 0.5, mul: 0.5 }, // Finisher: +50%/level to creatures below half vitality (b59.157: was +75%; additive in the b59.157 damage pool)
   scorch: { dps: 4, dur: 2 },          // Scorch: shots apply a burn — 4 dps/level for 2s (no boss)
   // b59.124 (player, device: "the staring shield cooldow is too good — start
   // at 1min and improve from there"): the shield starts as a RARE big save —
@@ -1225,9 +1225,8 @@ export const CFG = {
     // body itself and never a HUD channel (b59.33: the HP bar is two RED
     // halves — equally real; the old mint echo bar is gone).
     simulacrum: { offset: 112, tint: '#b8fbc6' },
-    shatters: 3,          // Remembered: shatters per run
-    shatterGlow: 20,      // Remembered: minimum drive to shatter (not die)
-    shatterGap: 4,        // Remembered: seconds of absence
+    shatters: 2,          // Remembered: shatters per run (b59.157 player call: 3 → 2 — two extra lives, shown as two hearts)
+    shatterGap: 4,        // Remembered: seconds of absence (b59.157: the 20-drive floor is gone — the shatter works at any drive)
     wadded: { dmgMul: 2 },  // b59.112 Wadded Shot: the salvo fuses — 2× the SUM of its shots' damage, the sum of their sizes
     novaStep: { dmgMul: 6, radius: 200, knockback: 800 }, // Nova Step: the dash detonates
     deadfall: { dmgMul: 2, radius: 80, knockback: 300 },  // Deadfall: kills detonate
@@ -1236,7 +1235,7 @@ export const CFG = {
     // the attack — halfW 15 → 40 → 21: the corridor is the player's DRAWN
     // diameter (radius 14 × drawScale 1.5 × 2 = 42px). The ribbon draws
     // the band exactly (2× halfW), so the visible fire IS the damage area.
-    emberwake: { dur: 4, halfW: 21, dps: 1 },  // b59.148 Emberwake (deep): the burning dash trail — 4s, a halfW band, creatures on the line take dps× shot damage per second (Warden-exempt)
+    emberwake: { dur: 4, halfW: 42, dps: 1 },  // b59.148 Emberwake (deep): the burning dash trail — 4s, a halfW band (b59.157: 21 → 42, 2× wider), creatures on the line (INCLUDING the Warden, b59.157 player ruling) take dps× shot damage per second
     // b59.127 (player) Deep Slam: the dash's i-frames become a 50/50
     // EXCHANGE — the dashing body takes `share` of body contact, and the
     // creature it touches takes the rest. Shots and zones are untouched

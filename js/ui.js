@@ -19,6 +19,11 @@ export function createUI(root, game) {
       <div class="hpbar">
         <div class="hp-half hpl"><div class="hplfill"></div><span class="hpltext"></span></div>
         <div class="hp-half hpr hidden"><div class="hprfill"></div><span class="hprtext"></span></div>
+       <!-- b59.157 (player): the Remembered card's extra lives, shown as hearts
+            next to the HP bar. Two hearts appear when you take the card; each
+            one disappears as you spend a shatter. Hidden unless you hold it
+            and still have a shatter left. -->
+       <div class="shatter-hearts hidden"></div>
       </div>
       <div class="glowbar"><div class="glowfill"></div><span class="glowtext"></span></div>
       <div class="odtag hidden">OVERDRIVE — +20% damage</div>
@@ -81,7 +86,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.156</div>
+      <div class="build-tag">b59.157</div>
     </div>
   </div>
 
@@ -218,6 +223,8 @@ export function createUI(root, game) {
     highscores: q('#highscores'), scoresEmpty: q('#scores-empty'), scoreRows: q('#score-rows'),
     // b59.113: the in-progress descent's choice + the pause's quit ask.
     continueChoice: q('#continue-choice'), ccSub: q('#cc-sub'), quitConfirm: q('#quit-confirm'),
+    // b59.157: the Remembered card's extra-life hearts (next to the HP bar).
+    shatterHearts: q('.shatter-hearts'),
   };
   // b59.47: the ledger page's open state (it is NOT a game mode — the sim
   // is idle at 'title' behind it; setMode just mirrors the flag).
@@ -336,6 +343,14 @@ export function createUI(root, game) {
       el.hprfill.style.background = ec.hurtT > 0 ? '#ffffff' : '#ff5252';
       el.hprtext.textContent = String(Math.ceil(Math.max(0, ec.hp))); // b59.136: current value only (the bar carries the fraction)
     } else show(el.hpr, false);
+    // b59.157 (player): the Remembered card's extra lives as hearts. Shown only
+    // while you hold the card AND still have a shatter left; each spent shatter
+    // drops a heart. The hearts are the "how many lives left" the shatter's
+    // death frame used to hide (b59.157 also removed the 20-drive floor).
+    if (p.stats.remembered && p.shattersLeft > 0) {
+      el.shatterHearts.textContent = '♥'.repeat(p.shattersLeft);
+      show(el.shatterHearts, true);
+    } else show(el.shatterHearts, false);
     // GLOW bar (R37, R48): the core resource has a readout, and the bar is
     // the meter — gold when OVERDRIVE (60+), plain below. No dim state exists
     // to bind to (R48: the pale dim fill + the DIM/RELIGHTED tags are gone;

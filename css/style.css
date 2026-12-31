@@ -90,6 +90,14 @@ html, body {
   padding: 0 6px; font-size: max(9px, calc(11px * var(--us, 1))); font-weight: 700; letter-spacing: 0.04em;
   color: #fff; text-shadow: 0 1px 2px #000;
 }
+/* b59.157 (player): the Remembered card's extra-life hearts. Mint (the
+   card's tint) so they read as "lives", not HP; they sit under the HP bar
+   and shrink as you spend shatters. */
+.shatter-hearts {
+  min-height: max(10px, calc(14px * var(--us, 1)));
+  font-size: max(11px, calc(15px * var(--us, 1))); letter-spacing: 0.12em; line-height: 1;
+  color: #c6fbc4; text-shadow: 0 0 8px rgba(198, 251, 196, 0.6);
+}
 .hud-sub { display: flex; gap: calc(14px * var(--us, 1)); font-size: max(10px, calc(12px * var(--us, 1))); letter-spacing: 0.08em; color: var(--muted); }
 .hud-sub .lv { color: var(--amber); font-weight: 700; }
 .beacon { font-size: max(10px, calc(12px * var(--us, 1))); font-weight: 700; letter-spacing: 0.18em; color: #ffe9a8; }
@@ -807,5 +815,13 @@ body.touch .touch-only { display: block; }
 .dbg-copy {
   margin-top: 6px; font: 600 11px/1 ui-monospace, monospace; color: #0a0c14;
   background: #7fd7ff; border: none; border-radius: 4px; padding: 6px 12px; cursor: pointer;
+}
+/* b59.157: the debug-only REVIVE on the death screen (full HP + 3s invuln +
+   resume). Same cyan identity as the report; pointer-events opt-in so the
+   tap doesn't fall through to the game (the #ui-root trap, b59.105). */
+.dbg-revive {
+  display: block; margin: 10px auto 0; font: 700 13px/1 ui-monospace, monospace; color: #0a0c14;
+  background: #7fd7ff; border: none; border-radius: 4px; padding: 9px 18px; cursor: pointer;
+  box-shadow: 0 0 14px rgba(95,215,255,0.55); pointer-events: auto;
 }
 

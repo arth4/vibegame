@@ -157,6 +157,31 @@ independent verdict: *beauty and visual identity*.
   when a "cheaper" and a "richer" option both clear the gates, prefer the
   richer one that serves the player's stated vision. Simplicity still governs
   the implementation (clean, testable, no wasted machinery).
+- **Percentages add; "×N" multiplies** — player ruling, b59.157. A card's
+  "+X%" effect (damage, fire rate, move speed, crit chance, cooldown, …)
+  never compounds with another "+X%" on the same stat: +10% then +10% is
+  +20%, i.e. the bonuses sum into one pool applied as `×(1 + Σ)`. Only
+  effects written as a multiple ("2×", "3×") stay multiplicative, and they
+  apply AFTER the additive pool. This is a deck-wide contract across every
+  stat lane, not just damage: the damage pool (overdrive +20%, tempstorm
+  +40%, momentum +4%/stack, bloodfurnace, presence +12%/lvl, tremor,
+  marksman +20%, war drum +50%, breakdown, finisher +50%/lvl, reaper) sums
+  to one `×(1 + bonus)`; fire rate sums (frenzy +25%, wake field +25%,
+  throes +30%, fever +15%/lvl); move speed sums (slipstream +30%/+2%, war
+  drum +25%). Base-stat cards re-derive from the base the same way — a
+  per-level "+X%" is ONE additive contribution, never a `*=`: Focal Beam
+  +30%/lvl and Heavy Shot +8%/lvl sum into one `×(1 + Σ)` on the base damage
+  (`rederiveDamage` in mutations.js reads both levels, so pick order and the
+  restore/re-roll replay land on the same number); Rapid Pulse +5%/lvl on
+  fire rate; Knowledge Hoard +8%/lvl on XP; Swift Stride +6%/lvl on speed;
+  Coolant −10%/lvl on dash cooldown. The "×N" survivors that multiply after
+  the pool: death throes
+  2×, the strike cards (2×/3×/4×), crit 2×, bulldoze 2×, riot 3×, the rink
+  2×. World/hazard slows (chill, the well) and the Warden's own dials are
+  not card bonuses and keep their own math. When a new "+X%" card is
+  added, it must enter its lane's pool, not a new `×` — and a pin in
+  smoke.mjs must assert the additive number so a regression to compounding
+  fails the gate.
 - **Not everything is a glowy blob** — player directive, R42. The neon/ember/
   frost/abyss/inkwell worlds all render as *glowing silhouettes on a dark
   field*, and at a distance that reads as "glowy blobs in another colour".

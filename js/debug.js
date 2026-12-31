@@ -202,6 +202,30 @@ export function createDebugPanel(root, game, tracker) {
     flashTimer = setTimeout(() => { b.textContent = 'COPY REPORT'; }, 1200);
   }
 
+  // b59.157 (player: "in debug mode, give the option to revive from a death
+  // that just happened"): a REVIVE button on the gameover screen (debug
+  // only). Full HP + 3s of invuln + resume — a playtester can see what was
+  // next (the fight, the world) without replaying the run. Shown only on a
+  // real death; a SURFACED run has nothing to revive from. The world state
+  // (enemies, the Warden's HP) is preserved, so the kill is still there to
+  // study.
+  const reviveBtn = document.createElement('button');
+  reviveBtn.className = 'dbg-revive hidden';
+  reviveBtn.textContent = 'REVIVE (debug)';
+  go.appendChild(reviveBtn);
+  reviveBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  reviveBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const p = game.player;
+    p.hp = p.maxHp;
+    p.invuln = 3;
+    p.absentT = 0;
+    game.mode = 'playing'; // the overlay hides on the next frame (ui.js show)
+  });
+  game.on('gameover', (stats) => {
+    reviveBtn.classList.toggle('hidden', !!stats.surfaced);
+  });
+
   // The ops — every one walks the REAL flow (a real descent, a real
   // heartbeat spawn, a real kill), so the numbers the report prints are
   // the numbers the game actually ran.

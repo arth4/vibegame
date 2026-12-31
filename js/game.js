@@ -226,6 +226,7 @@ export class Game {
       trail: [],
       stats: {
         damage: CFG.weapon.damage,
+        damageBase: CFG.weapon.damage, // b59.157: the base Focal Beam / Heavy Shot re-derive damage from (additive +X%/lvl). A test can override this (a strong bot) and the cards scale THAT, not CFG.
         fireRate: CFG.weapon.fireRate,
         projSpeed: CFG.weapon.projSpeed,
         projRadius: CFG.weapon.projRadius,
@@ -686,7 +687,10 @@ export class Game {
     // b59.148 Emberwake (deep): the burning trail — a DoT, not a crossing
     // bite: whatever stands on the line takes dps× shot damage PER SECOND
     // (the tick is continuous, so a creature on the line for 1s pays 1×).
-    // The Warden is exempt (the dash-line convention — Faultline, Seismic).
+    // b59.157 (player: "it should hit the warden"): the Warden is NOT
+    // exempt — the trail is a lingering 4s hazard, not an instantaneous
+    // dash bite, so the boss can stand in the fire it created. (Faultline
+    // and Seismic keep their exemption: they ARE the instant dash hit.)
     if (this.dashEmbers.length) {
       const E = CFG.deep.emberwake;
       const perTick = this.player.stats.damage * E.dps * dt;
@@ -696,7 +700,7 @@ export class Game {
         if (len < 1) continue; // a zero-length dash (rooted) leaves no path
         const ca = ex / len, sa = ey / len;
         for (const e of this.enemies) {
-          if (e.dead || e.boss) continue;
+          if (e.dead) continue;
           const dx = e.x - b.x1, dy = e.y - b.y1;
           const u = dx * ca + dy * sa; // along the line
           if (u < -e.radius || u > len + e.radius) continue;
@@ -949,11 +953,14 @@ export class Game {
         x2: p.x + p.dashDir.x * p.stats.speed * CFG.dash.speedMul * p.dashT,
         y2: p.y + p.dashDir.y * p.stats.speed * CFG.dash.speedMul * p.dashT,
       };
-      // b59.148 Emberwake (deep): the dash's path BURNS for 4s — the same
-      // segment the Wake Current pulls along (they compose: the current
-      // drags creatures onto the line the embers burn).
+      // b59.148 Emberwake (deep): the dash's path BURNS for 4s.
+      // b59.157 (device: "it appears before you dash has finished — make it
+      // appear progressively, like a real trail"): the trail GROWS with the
+      // dash — it starts at zero length at the feet and its far end is the
+      // body, every frame, until the dash ends. (Wake Current's pull line
+      // keeps the full predicted path — it's a field, not the visible trail.)
       if (p.stats.emberwake) {
-        this.dashEmbers.push({ x1: p.wakeTrail.x1, y1: p.wakeTrail.y1, x2: p.wakeTrail.x2, y2: p.wakeTrail.y2, t: CFG.deep.emberwake.dur });
+        this.dashEmbers.push({ x1: p.x, y1: p.y, x2: p.x, y2: p.y, t: CFG.deep.emberwake.dur, growing: true });
       }
       // b59.112: i-frames last the WHOLE dash (+0.02 keeps the base 0.18s —
       // a longer dash is invincible longer, the card's promise). Rephase
@@ -1025,7 +1032,11 @@ export class Game {
       // b59.38 (myth): THE IDOL'S GAZE — rooted: the feet are stone for
       // `rootT` (the dash branch above is unaffected — dash is the break).
       if (p.rootT > 0) sp = 0;
-      sp *= (p.slipT > 0 ? CFG.slipstream.speedBase + (p.stats.slipstream - 1) * CFG.slipstream.speedStep : 1) * this.chillFactor(p) * (this.warDrum ? 1.25 : 1);
+      // b59.157 (player ruling): the +X% speed bonuses ADD — Slipstream's
+      // +30%/+2% per level and War Drum's +25% used to compound (1.3 ×
+      // 1.25 = 1.625; now 1.55). The hazard slows (the Glacier's chill)
+      // and the world's ×N (the rink's 2×) stay multiplicative outside.
+      sp *= (1 + (p.slipT > 0 ? CFG.slipstream.speedBase - 1 + (p.stats.slipstream - 1) * CFG.slipstream.speedStep : 0) + (this.warDrum ? 0.25 : 0)) * this.chillFactor(p);
       // b59.135 (player, device: "the ice floor should also DOUBLE the
       // player's normal movement speed to really make it felt"): the rink
       // is FAST as well as slippery — a 2× top speed you can barely brake.
@@ -1051,6 +1062,18 @@ export class Game {
     p.vy = damp(p.vy, tvy, grip, dt);
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    // b59.157 Emberwake: the trail's far end IS the body — it grows with
+    // the dash, never ahead of it (the "train" is gone). The flag drops on
+    // the frame the burst ends (the body still moves at dash speed that
+    // frame, so the trail reaches the true end).
+    if (p.stats.emberwake && this.dashEmbers.length) {
+      for (const b of this.dashEmbers) {
+        if (b.growing) {
+          b.x2 = p.x; b.y2 = p.y;
+          if (!p.dashActive) b.growing = false;
+        }
+      }
+    }
     // b59.25 (FE act): THE STAR FALLS — the well bends YOU. A weak, slow
     // current, strongest at the star's near side, gone at its radius; the
     // well itself NEVER damages (the room does: drift into the star, a
@@ -1472,16 +1495,18 @@ export class Game {
     this.fireT += dt;
     // Fever: a while-OVERDRIVE bonus — +15% pulse rate per level.
     // b59.31 Momentum/Frenzy apex: at max stacks, +25% fire rate for 3s.
-    const frenzy = p.frenzyT > 0 && this.apexChosen.momentum === 'frenzy' ? 1.25 : 1;
-    // b59.31 fire-rate apexes: Slipstream/Wake Field +25% inside a dash
-    // wake (b59.147: 15 → 25, player). (Long Shot/Overwatch retired
-    // b59.150: the apex slot is Long Barrel.)
+    // b59.31 Slipstream/Wake Field: +25% inside a dash wake (b59.147: 15 → 25, player).
+    // (Long Shot/Overwatch retired b59.150: the apex slot is Long Barrel.)
     // (Rapid Pulse is passive-tier — fire-rate scaling with no branch.
     // b59.100: Gilded Feast/Feast Frenzy is retired with the card.)
-    const wakeRate = p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 1.25 : 1;
     // b59.31 Death Throes (deep): below 10% HP the trigger works +30% faster.
-    const throesRate = p.stats.deathThroes && p.hp > 0 && p.hp < p.maxHp * 0.1 ? 1.3 : 1;
-    const interval = 1 / (p.stats.fireRate * frenzy * wakeRate * throesRate * (this.overdrive ? 1 + 0.15 * p.stats.overdrivePulse : 1));
+    // b59.157 (player ruling): the +X% rate bonuses ADD — Frenzy +25% then
+    // Wake Field +25% is ×1.5, not ×1.25 × ×1.25.
+    const rateBonus = (p.frenzyT > 0 && this.apexChosen.momentum === 'frenzy' ? 0.25 : 0)
+      + (p.slipT > 0 && this.apex('slipstream') === 'wakefield' ? 0.25 : 0)
+      + (p.stats.deathThroes && p.hp > 0 && p.hp < p.maxHp * 0.1 ? 0.3 : 0)
+      + (this.overdrive ? 0.15 * p.stats.overdrivePulse : 0);
+    const interval = 1 / (p.stats.fireRate * (1 + rateBonus));
     let guard = 0;
     while (this.fireT >= interval && guard++ < 4) {
       this.fireT -= interval;
@@ -2395,76 +2420,81 @@ export class Game {
   damageEnemy(e, dmg, allowAoe = true, crit = false) {
     if (e.dead) return;
     const S = this.player.stats;
-    // OVERDRIVE (R48, b57 rename): +20% to everything you deal — the single
-    // application point, so fire, dash, nova, flare and thorns all wear it.
+    // b59.157 (player ruling): the "+X%" damage bonuses ADD to one pool —
+    // +20% then +75% is ×1.95, not ×1.2 × ×1.75. The "×N" effects (Death
+    // Throes 2×, the strike cards' 2×/3×/4×) stay multiplicative and apply
+    // AFTER the pool. The pool is the single application point, so fire,
+    // dash, nova, flare, thorns and arcs all wear it.
+    let bonus = 0;
+    // OVERDRIVE (R48, b57 rename): +20% to everything you deal.
     if (this.overdrive) {
-      dmg *= CFG.glow.overdriveDmgMul;
+      bonus += CFG.glow.overdriveDmgMul - 1;
       // b59.31 apexes that ride the state: Fever/Tempstorm +40% — the
       // state makes the card hit harder. (Beam/Overcharge retired b59.151
       // with the card's move to the passive tier.)
-      if (this.apex('fever') === 'tempstorm') dmg *= 1.4;
+      if (this.apex('fever') === 'tempstorm') bonus += 0.4;
     }
-    // b59.31 Kill Momentum: every live stack is +4% damage per card level,
-    // applied centrally so shots, dashes, bombs and splashes all ride it.
+    // b59.31 Kill Momentum: every live stack is +4% damage per card level.
     if (S.momentum > 0 && this.player.momentumN > 0)
-      dmg *= 1 + CFG.momentum.stackDmg * S.momentum * this.player.momentumN;
+      bonus += CFG.momentum.stackDmg * S.momentum * this.player.momentumN;
     // (Heavy Shot/Wall Basher retired b59.152 with the card's move to the
     // passive tier — the +50% husk bonus is gone with the branch.)
     // b59.31 Bloodfurnace: the lower you burn, the hotter you hit — zero at
     // full HP, half-strength at the half line, the full per-level bonus at
     // empty.
     if (S.furnace > 0 && this.player.hp < this.player.maxHp * 0.5)
-      dmg *= 1 + 0.12 * S.furnace * (1 - this.player.hp / this.player.maxHp);
-    // b59.44 Presence: the proximity field — everything within range takes
-    // +12% per level from you. Applied centrally like every other
-    // "damage you deal" multiplier: shots, dashes, arcs, novas and thorns
-    // all wear it, and it reaches the Warden from level 1 (no card in the
-    // deck special-cases the boss — standing next to it is the price: its
-    // body bites 26 on the 0.6s contact cadence). The field is read from
-    // BOTH bodies: with Simulacrum you are two, and the light stands in
-    // two places.
+      bonus += 0.12 * S.furnace * (1 - this.player.hp / this.player.maxHp);
+    // b59.44 Presence: +12% per level from you, in range. Applied centrally
+    // like every other "damage you deal" bonus: shots, dashes, arcs, novas
+    // and thorns all wear it, and it reaches the Warden from level 1 (no
+    // card in the deck special-cases the boss — standing next to it is the
+    // price: its body bites 26 on the 0.6s contact cadence). The field is
+    // read from BOTH bodies: with Simulacrum you are two, and the light
+    // stands in two places.
     if (S.presence > 0) {
       const pr = CFG.presence.radius + (this.apex('presence') === 'halo' ? CFG.presence.halo - CFG.presence.radius : 0);
       const rr = (pr + e.radius) ** 2;
       let inR = dist2(this.player.x, this.player.y, e.x, e.y) <= rr;
       const ec = this.player.echo;
       if (!inR && ec && ec.alive) inR = dist2(ec.x, ec.y, e.x, e.y) <= rr;
-      if (inR) dmg *= 1 + CFG.presence.step * S.presence;
+      if (inR) bonus += CFG.presence.step * S.presence;
     }
     // b59.31 Seismic/Tremor apex: marked creatures take +10% PER STACK
     // (max 3 wave hits) from you.
-    if ((e.markT || 0) > 0 && this.apex('seismic') === 'tremor') dmg *= 1 + 0.1 * (e.tremorN || 1);
+    if ((e.markT || 0) > 0 && this.apex('seismic') === 'tremor') bonus += 0.1 * (e.tremorN || 1);
     // b59.145 Friend/Marksman: the friend's spotlight — +20% from you for
     // 3s on anything his shot has touched (the mark is set in
     // projectileCollide, the clock in entities.updateEnemy).
-    if ((e.mmT || 0) > 0 && this.apex('friend') === 'marksman') dmg *= 1.2;
+    if ((e.mmT || 0) > 0 && this.apex('friend') === 'marksman') bonus += 0.2;
     // b59.31 deep cards that ride every hit:
-    // War Drum — while a Warden lives, the drums play (flag set per frame).
-    if (this.warDrum) dmg *= 1.5;
+    // War Drum — while a Warden lives, the drums play (flag set per frame):
+    // +50% damage.
+    if (this.warDrum) bonus += 0.5;
     // b59.117 (FE act): THE BREAKDOWN — past the enrage mark the Warden
     // takes growing damage (breakPer10 per 10s over, capped at breakCap):
-    // the fight that drags is the fight that ENDS. Without it the enrage
-    // was a death sentence for a slow build (meaner Warden, no
-    // convergence); with it, the white-hot body reads as breaking down,
-    // not just holding back no more. b59.123: the mirror — the SAME number
-    // scales the damage the Warden deals (entities.js updateWarden), so
-    // this is the player's half of a mutual deathmatch, not a one-way melt.
+    // the fight that drags is the fight that ENDS. b59.123: the mirror —
+    // the SAME number scales the damage the Warden deals (entities.js
+    // updateWarden), so this is the player's half of a mutual deathmatch.
     if (e.boss && e.enraged) {
       const over = (e.fightT || 0) - CFG.warden.enrage.at;
-      if (over > 0) dmg *= Math.min(CFG.warden.enrage.breakCap, 1 + CFG.warden.enrage.breakPer10 * (over / 10));
+      if (over > 0) bonus += Math.min(CFG.warden.enrage.breakCap - 1, CFG.warden.enrage.breakPer10 * (over / 10));
     }
-    // Death Throes — below 10% HP, the endgame spike (b59.51: EITHER body
-    // on its last fumes lights the spike — the pair is one player).
-    if (S.deathThroes && this.bodyLow(0.1)) dmg *= 2;
     // Finisher (b57): the killing blow — creatures below half vitality take
-    // +75% per level. Checked BEFORE the hit lands (wounded, not just-killed).
-    // b59.31 Finisher/Hunger apex: the wounded band widens to 75%.
+    // +50% per level (b59.157: was +75%). Checked BEFORE the hit lands
+    // (wounded, not just-killed). b59.31 Hunger apex: the band widens to 75%.
     const finBelow = this.apex('finisher') === 'hunger' ? 0.75 : CFG.finisher.below;
-    if (S.finisher && e.hp < e.maxHp * finBelow) dmg *= 1 + CFG.finisher.mul * S.finisher;
+    if (S.finisher && e.hp < e.maxHp * finBelow) bonus += CFG.finisher.mul * S.finisher;
     // b59.31 Executioner/Reaper apex: a CRIT applies the Finisher bonus
-    // again — crits on wounded targets become the run's loudest number.
+    // again — the BONUS, not a compound, so a crit on a wounded target is
+    // the pool's biggest single line, not a multiplier squared.
     if (crit && S.finisher && this.apexChosen.executioner === 'reaper' && e.hp < e.maxHp * finBelow)
-      dmg *= 1 + CFG.finisher.mul * S.finisher;
+      bonus += CFG.finisher.mul * S.finisher;
+    dmg *= 1 + bonus;
+    // The "×N" effects stay multiplicative and apply AFTER the pool
+    // (b59.157):
+    // Death Throes — below 10% HP, the endgame 2× spike (b59.51: EITHER
+    // body on its last fumes lights the spike — the pair is one player).
+    if (S.deathThroes && this.bodyLow(0.1)) dmg *= 2;
     // b59.28 (FE act): THE GEODE RAISES THE FACET WARD — while the ward
     // lives, damage taken drops to dmgMul; each hit counts FULL against
     // the ward's own hp, so a focused burst BREAKS it early (the shield
@@ -3035,10 +3065,13 @@ export class Game {
       // revive that fires off an unmanaged meter is a coin flip on the
       // death frame, and the old gate order let it silently preempt
       // Remembered most of the time.
-      if (p.stats.remembered && p.shattersLeft > 0 && this.glow >= CFG.deep.shatterGlow) {
+      if (p.stats.remembered && p.shattersLeft > 0) {
         // Remembered (deep card): you shatter, not die. Burn ALL your glow,
         // be absent 4s (R48: the old "Warden goes blind" note is gone with the dim),
         // re-form at half hp + 3s invuln. Not a re-light: no Fever.
+        // b59.157 (player: "remove the requirements to need drive to not die"):
+        // the 20-drive floor is GONE — the card only ever said "burning all your
+        // drive" (a COST), never a minimum. The shatter works at any drive, even 0.
         p.shattersLeft--;
         p.absentX = p.x; p.absentY = p.y;
         p.absentT = CFG.deep.shatterGap;

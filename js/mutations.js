@@ -24,6 +24,20 @@ import { shuffle } from './util.js';
 import { CFG } from './config.js';
 import { burst } from './entities.js'; // b59.32: Simulacrum's first-appearance beat
 
+// b59.157 (player ruling: percentages add): the BASE damage stat is additive
+// off CFG.weapon.damage. Focal Beam (+30%/lvl) and Heavy Shot (+8%/lvl) both
+// write this stat, so they share ONE re-derive that sums both contributions:
+//   damage = base × (1 + 0.3×beam + 0.08×oversize)
+// Idempotent — each pick recomputes the whole stat from the base + both
+// levels, so pick order and the restore/re-roll replay all land on the same
+// number. (The old code did `damage *= 1.3` / `*= 1.08`, which COMPOUNDED:
+// Focal Beam maxed was ×1.3^5 = ×3.71; now it's ×(1 + 0.3×5) = ×2.5.)
+const rederiveDamage = (g) => {
+  const p = g.player;
+  p.stats.damage = p.stats.damageBase
+    * (1 + 0.3 * (g.mutCount.beam || 0) + 0.08 * (g.mutCount.oversize || 0));
+};
+
 export const MUTATIONS = [
   {
     // b59.151 (player: "This should be a passive card"): a pure damage
@@ -33,7 +47,7 @@ export const MUTATIONS = [
     id: 'beam', name: 'Focal Beam', icon: '✷', max: 5, tint: '#fafbb6', hue: 92,
     desc: '+30% shot damage.',
     up: 'Another +30% shot damage.',
-    apply: (g) => { g.player.stats.damage *= 1.3; },
+    apply: (g) => { rederiveDamage(g); }, // b59.157: additive off the base (was `*= 1.3`)
     passive: true,
   },
   {
@@ -46,7 +60,10 @@ export const MUTATIONS = [
     id: 'rapid', name: 'Rapid Pulse', icon: '≋', max: 5, tint: '#f4fbb6', hue: 108,
     desc: '+5% firing rate.',
     up: '+5% firing rate.',
-    apply: (g) => { g.player.stats.fireRate *= 1.05; }, // b59.98: 1.2 → 1.05 — Fever (+15%/lvl while OVERDRIVE) is now the serious lane
+    // b59.157 (player ruling: percentages add): +5%/level is ADDITIVE off the
+    // base — five levels is ×1.25, not ×1.05^5 = ×1.276. Same from-base model
+    // as Heavy Shot's size (b59.133) and Swift Stride's speed.
+    apply: (g) => { g.player.stats.fireRate = CFG.weapon.fireRate * (1 + 0.05 * Math.max(1, g.mutCount.rapid || 0)); },
     passive: true,
   },
   {
@@ -97,7 +114,7 @@ export const MUTATIONS = [
       // 0.35×n). The pick replay (restore/re-roll) is the same formula,
       // so the rebuild is identical.
       p.stats.projRadius = CFG.weapon.projRadius * (1 + 0.35 * Math.max(1, g.mutCount.oversize || 0));
-      p.stats.damage *= 1.08;
+      rederiveDamage(g); // b59.157: additive off the base (was `*= 1.08`)
     },
     passive: true,
   },
@@ -246,10 +263,10 @@ export const MUTATIONS = [
     ],
   },
   {
-    // b57: the killing blow. Wounded creatures take +75%/level.
+    // b57: the killing blow. b59.157: +50%/level (was +75%), additive in the b59.157 damage pool.
     id: 'finisher', name: 'Finisher', icon: '✂', max: 8, tint: '#b6fbc0', hue: 316,
-    desc: 'Creatures below half HP take +75% damage from you.',
-    up: 'Creatures below half HP take +75% more damage.', // b59.102: reads standalone
+    desc: 'Creatures below half HP take +50% damage from you.',
+    up: 'Creatures below half HP take +50% more damage.', // b59.102: reads standalone
     apply: (g) => { g.player.stats.finisher += 1; },
     apex: [
       { id: 'collateral', name: 'Collateral', desc: 'Overkill damage bounces to the nearest creature within 200px.', apply: () => {} },
@@ -555,7 +572,9 @@ export const MUTATIONS = [
     id: 'hoard', name: 'Knowledge Hoard', icon: '❖', max: 5, tint: '#f6ffd6', hue: 60,
     desc: '+8% XP from all sources.',
     up: '+8% XP.',
-    apply: (g) => { g.player.stats.xpMult *= 1.08; },
+    // b59.157 (player ruling: percentages add): +8%/level is ADDITIVE off the
+    // base (xpMult 1) — five levels is ×1.40, not ×1.08^5 = ×1.469.
+    apply: (g) => { g.player.stats.xpMult = 1 + 0.08 * Math.max(1, g.mutCount.hoard || 0); },
     passive: true,
   },
   {

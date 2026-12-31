@@ -225,7 +225,10 @@ function checkState(g) {
   // are ×2/×3/×5 the b59.41 HP — the depth-5 Warden at 125k is the survival
   // gate: a weak random build stretches the fight long.) 5/5 trials
   // survive to depth 6 within the cap with this.
-  Object.assign(p.stats, { damage: 60, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
+  // damageBase: 60 — b59.157 made Focal Beam / Heavy Shot re-derive damage
+  // from the base additively; without this the bot's strong 60 would be
+  // wiped to CFG.weapon.damage (12) on the first beam/oversize pick.
+  Object.assign(p.stats, { damage: 60, damageBase: 60, fireRate: 4, projCount: 2, pierce: 1, speed: 300, dashCdMax: 0.5 });
   // QA BUG 2 (b59.31): the W5 survival gate flaked ~15% at 600 hp (deaths at
   // wardensDown=4, t≈507-575s — pre-existing, not the deep rework). A skilled
   // player has more headroom than a smoke bot: 900 made the gate robust
@@ -535,7 +538,7 @@ function checkState(g) {
   g.damageEnemy(fA, 10);
   g.damageEnemy(fB, 10);
   assert(Math.abs(fA.hp - 90) < 1e-9, 'F: finisher — a full creature takes the plain hit');
-  assert(Math.abs(fB.hp - 22.5) < 1e-9, `F: finisher — a wounded creature takes +75% (${fB.hp})`);
+  assert(Math.abs(fB.hp - 25) < 1e-9, `F: finisher — a wounded creature takes +50% (${fB.hp})`);
   p.stats.finisher = 0;
   // b59.156 Finisher/Collateral: overkill bounces to the nearest creature
   // within 200px of the kill (a bounce's own overkill is smaller, so a
@@ -565,6 +568,27 @@ function checkState(g) {
   assert(dk2.dead && p.dashCd === 1.5, 'F: dash on the kill — a full-HP finish does not');
   delete g.apexChosen.finisher;
   p.dashCd = 0; // leave the dash ready for the flare-dash pins below
+  g.enemies.length = 0;
+  // b59.157 (player ruling): the "+X%" damage bonuses ADD to one pool —
+  // +20% then +12% then +50% is ×1.82, not ×1.2 × ×1.12 × ×1.5 = ×2.016.
+  g.glow = 100; g.updateGlow(dt); // settle OVERDRIVE on
+  const ad = makeEnemy('mote', p.x + 50, p.y, 1); ad.hp = 40; ad.maxHp = 100; // wounded, in Presence range
+  p.stats.presence = 1; p.stats.finisher = 1;
+  g.enemies.length = 0; g.enemies.push(ad);
+  g.damageEnemy(ad, 10);
+  assert(Math.abs(ad.hp - (40 - 18.2)) < 1e-9,
+    `F: additive pool — OVERDRIVE +20%, Presence +12%, Finisher +50% is ×1.82, not ×2.016 (${ad.hp})`);
+  // "×N" effects stay multiplicative — and apply AFTER the pool:
+  // OVERDRIVE +20% then Death Throes 2× is ×2.4.
+  const hpS = { max: p.maxHp, hp: p.hp };
+  p.stats.deathThroes = 1; p.maxHp = 100; p.hp = 9; // bodyLow(0.1)
+  const at = makeEnemy('mote', p.x + 400, p.y, 1); at.hp = 100; at.maxHp = 100; // full: no finisher; 400px: out of Presence
+  g.enemies.length = 0; g.enemies.push(at);
+  g.damageEnemy(at, 10);
+  assert(Math.abs(at.hp - (100 - 24)) < 1e-9, `F: ×N after the pool — +20% then 2× is ×2.4 (${at.hp})`);
+  p.stats.deathThroes = 0; p.maxHp = hpS.max; p.hp = hpS.hp;
+  p.stats.presence = 0; p.stats.finisher = 0;
+  g.glow = 10;
   g.enemies.length = 0;
   // The state changes neither contact nor the gun (the dim gates are gone):
   // a mob hit lands, a Warden hit lands, the gun fires at low glow.
@@ -896,9 +920,45 @@ function checkState(g) {
   };
   const sb = fireWindow(10, 600);   // not overdrive: base 2.4/s -> ~24 shots
   const sB = fireWindow(100, 600);  // OVERDRIVE: 2.4 x 1.3 -> ~31 shots
+  // b59.157 (player ruling): the "+X%" FIRE RATE bonuses ADD too —
+  // Frenzy +25% and Wake Field +25% is ×1.5, not ×1.25 × ×1.25 = ×1.5625.
+  // (Before the audio restore — the counting stub must be live. 20s windows:
+  // ~46 baseline shots, so ±1 shot is ~2% and the 6% compounding gap resolves.)
+  const sb2 = fireWindow(10, 1200); // 20s baseline
+  p.frenzyT = 20; g.apexChosen.momentum = 'frenzy';
+  p.slipT = 20; g.apexChosen.slipstream = 'wakefield';
+  const sF = fireWindow(10, 1200);
+  p.frenzyT = 0; p.slipT = 0; g.apexChosen.momentum = null; g.apexChosen.slipstream = null;
   g.audio = oldAudio;
   assert(sB > sb && Math.abs(sB / sb - 1.3) < 0.15,
     `F: fever — while OVERDRIVE the pulse runs 1.3x faster (${sB} vs ${sb} shots in 10s)`);
+  assert(Math.abs(sF / sb2 - 1.5) < 0.03,
+    `F: additive rate — Frenzy +25% and Wake Field +25% is ×1.5, not ×1.5625 (${sF} vs ${sb2} shots in 20s)`);
+
+  // b59.157: the "+X%" MOVE SPEED bonuses ADD too — Slipstream's +30% and
+  // War Drum's +25% is ×1.55, not ×1.3 × ×1.25 = ×1.625.
+  {
+    const { g: gs } = makeGame();
+    gs.start();
+    const ps = gs.player;
+    ps.maxHp = 1e6; ps.hp = 1e6; ps.xpNext = 1e9;
+    gs.glow = 0; // no OVERDRIVE in the run
+    gs.director.timer = 1e9; gs.director.sieged = true;
+    ps.stats.warDrum = 1;
+    ps.stats.slipstream = 1;
+    const wd = makeEnemy('warden', ps.x + 700, ps.y, 1);
+    wd.hp = 1e9; wd.maxHp = 1e9; wd.speed = 0;
+    gs.enemies.length = 0; gs.enemies.push(wd);
+    gs.update(dt); // the warDrum flag arms off the boss
+    ps.slipT = 10; // the wake is live
+    const base = ps.stats.speed;
+    gs.input.right = true;
+    for (let i = 0; i < 30; i++) { wd.x = ps.x + 700; wd.y = ps.y; gs.update(dt); } // 0.5s: the damp has converged
+    const v = ps.vx;
+    gs.input.right = false;
+    assert(v > base * 1.5 && v < base * 1.6,
+      `F: additive speed — Slipstream +30% and War Drum +25% is ×1.55, not ×1.625 (${v.toFixed(0)} vs base ${base})`);
+  }
 
   // b59.134 (player: "Once per run revive mutation seems weird and
   // conflicts with revive depth card, remove"): Second Wind is RETIRED —
@@ -916,6 +976,24 @@ function checkState(g) {
     for (let n = 1; n <= 3; n++) { gF2.mutCount.oversize = n; os.apply(gF2); }
     assert(Math.abs(pF.stats.projRadius - base * (1 + 0.35 * 3)) < 1e-9,
       `F: b59.133 — Heavy Shot size is LINEAR off the base (lv3: ×${(pF.stats.projRadius / base).toFixed(2)}, not the compounding ×${Math.pow(1.35, 3).toFixed(2)})`);
+  }
+  // b59.157 (player ruling: percentages add): the base DAMAGE stat is
+  // additive off the base — Focal Beam +30%/lvl and Heavy Shot +8%/lvl SUM,
+  // they don't compound. 2×Focal + 2×Heavy is ×(1 + 0.3·2 + 0.08·2) = ×1.76,
+  // not the compounding ×1.3² ×1.08² = ×1.971. (The re-derive reads BOTH
+  // levels, so pick order can't skew it.)
+  {
+    const { g: gFd } = makeGame();
+    gFd.start();
+    const pd = gFd.player;
+    pd.stats.fireRate = 0; // hermetic: no auto-fire
+    const beam = MUTATIONS.find((c) => c.id === 'beam');
+    const oversize = MUTATIONS.find((c) => c.id === 'oversize');
+    for (let n = 0; n < 2; n++) { gFd.mutCount.beam = n + 1; beam.apply(gFd); }
+    for (let n = 0; n < 2; n++) { gFd.mutCount.oversize = n + 1; oversize.apply(gFd); }
+    const want = CFG.weapon.damage * (1 + 0.3 * 2 + 0.08 * 2);
+    assert(Math.abs(pd.stats.damage - want) < 1e-9,
+      `F: b59.157 — base damage is additive (2×Focal + 2×Heavy = ×${(want / CFG.weapon.damage).toFixed(2)}, not the compounding ×${(Math.pow(1.3, 2) * Math.pow(1.08, 2)).toFixed(3)}) (${pd.stats.damage})`);
   }
   checkState(g);
   console.log('F novel cards| finisher, flare dash, overload, presence, ward, scorch, feast, fever — all asserted (b59.134: last light retired)');
@@ -1159,6 +1237,27 @@ function checkState(g) {
   g.mode = 'levelup';
   g.chooseMutation(0);
   assert(g.mode === 'playing' && g.mutCount.rapid === 5, 'I: a passive 5th pick maxes with no branch');
+  // b59.157 (player ruling: percentages add): Rapid Pulse's +5%/level is
+  // ADDITIVE off the base — maxed (5) is ×1.25, not the compounding
+  // ×1.05^5 = ×1.276. (The 5th pick re-derives from the base, so the
+  // directly-set count=4 above can't skew it.)
+  assert(Math.abs(g.player.stats.fireRate - CFG.weapon.fireRate * 1.25) < 1e-9,
+    `I: rapid pulse (b59.157) — +5%/lvl is additive, maxed is x1.25 not x${Math.pow(1.05, 5).toFixed(3)} (${g.player.stats.fireRate})`);
+  // b59.157: Knowledge Hoard's +8%/level is ADDITIVE off the base (xpMult 1)
+  // — maxed (5) is ×1.40, not the compounding ×1.08^5 = ×1.469.
+  {
+    const { g: gx } = makeGame();
+    gx.start();
+    const px = gx.player;
+    px.stats.fireRate = 0; // hermetic: no auto-fire
+    const hoardCard = MUTATIONS.find((m) => m.id === 'hoard');
+    for (let i = 0; i < 5; i++) {
+      gx.pendingLevels = 1; gx.levelUpOptions = [hoardCard]; gx.mode = 'levelup';
+      gx.chooseMutation(0);
+    }
+    assert(Math.abs(px.stats.xpMult - 1.4) < 1e-9,
+      `I: knowledge hoard (b59.157) — +8%/lvl is additive, maxed is x1.40 not x${Math.pow(1.08, 5).toFixed(3)} (${px.stats.xpMult})`);
+  }
   // b59.151: Focal Beam IS the passive now — its 5th pick maxes with no
   // branch (the old apex ceremony is gone with the tier move).
   g.mutCount.beam = 4;
@@ -1301,8 +1400,8 @@ function checkState(g) {
   }
 
   // b59.148 Emberwake (deep): the burning dash trail — the dash's path
-  // lingers 4s as a DoT (1× shot per second on the line), Warden-exempt,
-  // gone after 4s.
+  // lingers 4s as a DoT (1× shot per second on the line, INCLUDING the
+  // Warden — b59.157 player ruling: "it should hit the warden"), gone after 4s.
   {
     const { g: gE } = makeGame();
     gE.start();
@@ -1317,6 +1416,15 @@ function checkState(g) {
     // bodies are placed AFTER the dash, so the push can't drag one off
     // the line mid-test (the push only fires on dash frames).
     gE.input.dash = true; gE.update(dt); // the dash starts on this frame
+    // b59.157 (device: "it appears before you dash has finished — make it
+    // appear progressively, like a real trail"): mid-dash the trail's end
+    // is the BODY, not the predicted endpoint — it grows, it doesn't lead.
+    for (let i = 0; i < 3 && pE.dashActive; i++) gE.update(dt);
+    const bG = gE.dashEmbers[0];
+    const grown = Math.hypot(bG.x2 - bG.x1, bG.y2 - bG.y1);
+    const fullG = pE.stats.speed * CFG.dash.speedMul * CFG.dash.time;
+    assert(grown < fullG * 0.7 && Math.hypot(bG.x2 - pE.x, bG.y2 - pE.y) <= 20,
+      `J: Emberwake — the trail grows with the dash (${grown.toFixed(0)} of ${fullG.toFixed(0)}px, the end tracks the body)`);
     for (let i = 0; pE.dashActive && i < 30; i++) gE.update(dt);
     gE.input.dash = false;
     assert(gE.dashEmbers.length === 1 && Math.hypot(gE.dashEmbers[0].x2 - gE.dashEmbers[0].x1, gE.dashEmbers[0].y2 - gE.dashEmbers[0].y1) > 10,
@@ -1328,9 +1436,9 @@ function checkState(g) {
     let lxE = bE.x2 - bE.x1, lyE = bE.y2 - bE.y1;
     const llE = Math.hypot(lxE, lyE) || 1; lxE /= llE; lyE /= llE;
     const nxE = -lyE, nyE = lxE; // the line's unit normal
-    const onLine = makeEnemy('mote', mxE + nxE * 10, myE + nyE * 10, 1); // inside the 42px band (b59.149: halfW 21 = the player's drawn diameter)
+    const onLine = makeEnemy('mote', mxE + nxE * 10, myE + nyE * 10, 1); // inside the 84px band (b59.157: halfW 42 = 2× the player's drawn diameter)
     onLine.speed = 0; onLine.hp = 1e9; onLine.maxHp = 1e9;
-    const offLine = makeEnemy('mote', mxE - nxE * 60, myE - nyE * 60, 1); // well outside
+    const offLine = makeEnemy('mote', mxE - nxE * 100, myE - nyE * 100, 1); // well outside (b59.157: the band doubled)
     offLine.speed = 0; offLine.hp = 1e9; offLine.maxHp = 1e9;
     const bossOnLine = makeEnemy('mote', mxE + nxE * 8, myE + nyE * 8, 1);
     bossOnLine.speed = 0; bossOnLine.boss = true; bossOnLine.hp = 1e9; bossOnLine.maxHp = 1e9;
@@ -1338,8 +1446,11 @@ function checkState(g) {
     for (let i = 0; i < 60; i++) { gE.enemies.length = 0; gE.enemies.push(onLine, offLine, bossOnLine); gE.update(dt); }
     const burned = 1e9 - onLine.hp;
     assert(Math.abs(burned - pE.stats.damage) < pE.stats.damage * 0.1, `J: Emberwake — a creature on the line pays 1× shot per second (${burned.toFixed(1)} vs ${pE.stats.damage})`);
-    assert(offLine.hp === 1e9, 'J: Emberwake — the burn stays on the line (60px out is unscathed)');
-    assert(bossOnLine.hp === 1e9, 'J: Emberwake — the Warden (boss) is exempt from the trail');
+    assert(offLine.hp === 1e9, 'J: Emberwake — the burn stays on the line (100px out is unscathed)');
+    // b59.157 (player: "it should hit the warden"): the Warden is NOT exempt
+    // — the trail is a lingering hazard, the boss burns like anything else.
+    assert(Math.abs((1e9 - bossOnLine.hp) - pE.stats.damage) < pE.stats.damage * 0.1,
+      `J: Emberwake — the Warden (boss) burns for 1× shot per second (${(1e9 - bossOnLine.hp).toFixed(1)} vs ${pE.stats.damage})`);
     // Burn it out: the trail ends at 4s, and the embers stop biting with it.
     let guardE = 0;
     while (gE.dashEmbers.length && guardE++ < 300) { gE.enemies.length = 0; gE.enemies.push(onLine, offLine, bossOnLine); gE.update(dt); }
@@ -1417,18 +1528,38 @@ function checkState(g) {
     p.stats.wadded = 0;
   }
   // Remembered: shatter, not die — burn all glow, be absent, re-form at half.
-  p.stats.remembered = 1; p.shattersLeft = 3;
-  p.absentT = 0; g.glow = 60; p.invuln = 0; p.hp = 1;
-  g.damagePlayer(5, null);
-  assert(g.mode === 'playing' && p.absentT > 3.5, 'J: remembered — death at 20+ glow shatters, not dies');
-  assert(g.glow === 0 && p.shattersLeft === 2, 'J: remembered — the shatter burns all glow, costs one of three');
-  for (let i = 0; i < 300 && p.absentT > 0; i++) g.update(dt); // the 4s of absence (world runs on)
-  assert(p.absentT === 0 && p.hp === Math.ceil(p.maxHp * 0.5), 'J: remembered — re-forms at half hp');
-  assert(p.invuln > 2.5, 'J: remembered — 3s of invulnerability out of the shatter');
-  // The gate: under 20 glow, death is still death.
-  p.shattersLeft = 1; p.invuln = 0; g.glow = 10; p.hp = 1;
-  g.damagePlayer(5, null);
-  assert(g.mode === 'gameover', 'J: remembered — under 20 glow, death is still death');
+  // b59.157 QA: HERMETIC — a fresh game. The shared Case J game's prior
+  // subtests left non-deterministic state (a leftover Ward / velocity) that
+  // occasionally blocked the death frame, flaking the shatter ~5%. A clean
+  // game isolates the mechanic under test.
+  {
+    const { g: gR } = makeGame();
+    gR.start();
+    const pR = gR.player;
+    // b59.157 (player): the card now grants TWO shatters (3 → 2), shown as two
+    // hearts next to the HP bar. Provision the same count the card would.
+    assert(CFG.deep.shatters === 2, 'J: remembered — the card grants two shatters (b59.157 player call)');
+    pR.stats.remembered = 1; pR.shattersLeft = CFG.deep.shatters;
+    pR.absentT = 0; gR.glow = 60; pR.invuln = 0; pR.hp = 1;
+    gR.damagePlayer(5, null);
+    assert(gR.mode === 'playing' && pR.absentT > 3.5, 'J: remembered — death shatters, not dies');
+    assert(gR.glow === 0 && pR.shattersLeft === CFG.deep.shatters - 1, 'J: remembered — the shatter burns all glow, costs one shatter');
+    for (let i = 0; i < 300 && pR.absentT > 0; i++) gR.update(dt); // the 4s of absence (world runs on)
+    assert(pR.absentT === 0 && pR.hp === Math.ceil(pR.maxHp * 0.5), 'J: remembered — re-forms at half hp');
+    assert(pR.invuln > 2.5, 'J: remembered — 3s of invulnerability out of the shatter');
+    // b59.157 (player: "remove the requirements to need drive to not die"): the
+    // 20-drive floor is GONE — the card only ever said "burning all your drive"
+    // (a cost), never a minimum. Under 20 glow it STILL shatters, burning the
+    // low glow. The real death gate is now purely "no shatters left".
+    pR.shattersLeft = 1; pR.invuln = 0; gR.glow = 10; pR.hp = 1;
+    gR.damagePlayer(5, null);
+    assert(gR.mode === 'playing' && pR.absentT > 3.5 && gR.glow === 0 && pR.shattersLeft === 0,
+      'J: remembered — no drive floor (b59.157): under 20 glow it still shatters, burning the low glow');
+    for (let i = 0; i < 300 && pR.absentT > 0; i++) gR.update(dt); // re-form
+    pR.invuln = 0; pR.hp = 1; gR.glow = 60; // full drive, but no shatters left
+    gR.damagePlayer(5, null);
+    assert(gR.mode === 'gameover', 'J: remembered — with no shatters left, death is death (even at full drive)');
+  }
 
   // Hard Light: the inverse of case D's starve — no decay, kills feed +2.
   const { g: g4 } = makeGame();
@@ -3960,6 +4091,7 @@ function checkState(g) {
     // the earlier blocks' furniture doesn't hunt into this test
     recentre();
     for (const e of g.enemies) e.dead = true;
+    g.enemyProjectiles = []; // b59.157 (QA flake): a stray Warden projectile (e.g. a spore blob) left in flight by an earlier sub-block can land on the standing player and fake a bite — the lift must test the ghost alone
     g.cracks = []; g.shockwave = null;
     p.invuln = 0; p.hurtChain = 0;
     // 1. the aim-lock + the telegraph lead: the stomp point snapshots at
@@ -3979,6 +4111,14 @@ function checkState(g) {
     let guard = 0;
     while (w.state === 'stompLift' && guard++ < 120) {
       assert(g.cracks.length === 0, 'S: no crack before impact — the ghost is draw-only, nothing can burn');
+      // b59.157 (QA flake): the lift loop is a live ~2s sim. Cull the ambient
+      // field AND any in-flight Warden projectiles every frame, so the only
+      // furniture that can reach the standing player is the stomp Warden itself
+      // (which stays ≥250px off its own locked point). A stray mote or a spore
+      // blob left over from an earlier sub-block would otherwise fake a bite
+      // and flake `p.hp === hpLift`. The stomp Warden is the boss — keep it.
+      for (const e of g.enemies) if (!e.boss) e.dead = true;
+      for (const pp of g.enemyProjectiles) pp.dead = true;
       g.update(1 / 60);
     }
     assert(w.stompX === px0 && w.stompY === py0, 'S: the stomp point locks at windup start — it never re-centers');
