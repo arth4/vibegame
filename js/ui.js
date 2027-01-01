@@ -6,6 +6,7 @@ import { fmtTime } from './util.js';
 import { CFG } from './config.js';
 import { DEEP_CARDS, MUTATIONS } from './mutations.js';
 import { cardFlavor, placeName } from './flavor.js';
+import { TITLES } from './scores.js';
 
 export function createUI(root, game) {
   root.innerHTML = `
@@ -86,7 +87,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.166</div>
+      <div class="build-tag">b59.167</div>
     </div>
   </div>
 
@@ -658,6 +659,10 @@ export function createUI(root, game) {
       if (e.title) {
         const t = document.createElement('span');
         t.className = 'sc-title';
+        // b59.167 (player, on the b59.166 frames: "No only the reaper should
+        // be red, the other 2 titles stay yellow"): the summit title wears
+        // the amber→red fade; Dweller/Master keep their yellow.
+        if (e.title === TITLES[0].name) t.classList.add('reaper');
         t.textContent = e.title + ' ';
         name.appendChild(t);
       }

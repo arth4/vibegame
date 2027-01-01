@@ -721,11 +721,13 @@ body.touch .touch-only { display: block; }
   display: table-cell; text-align: right; color: var(--ink); font-weight: 700;
   padding: calc(2.5px * var(--us, 1)) calc(12px * var(--us, 1)) calc(2.5px * var(--us, 1)) 0;
 }
-/* b59.166 (player: "the reaper one [should] fade to red after appearing
-   in yellow like the others and all show in red in the highscore list"):
-   a title opens amber and fades to red — the row is rebuilt on every page
-   open, so the fade plays each time; the resting colour is red. */
-.scorelist-rows .sc-name .sc-title {
+/* b59.166 → b59.167 (player, on the b59.166 frames: "No only the reaper
+   should be red, the other 2 titles stay yellow"): only the summit title
+   (Depths Reaper) fades amber→red and rests red — the row is rebuilt on
+   every page open, so the fade plays each time. Dweller/Master keep the
+   plain yellow. */
+.scorelist-rows .sc-name .sc-title { color: var(--amber); }
+.scorelist-rows .sc-name .sc-title.reaper {
   color: var(--red);
   animation: scTitleRed 1.8s ease-out both;
 }

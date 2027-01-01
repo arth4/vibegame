@@ -39,15 +39,15 @@ ui.updateScores([
 ui.openScores();
 
 function frame() {
-  const t = document.querySelector('.sc-title');
-  if (mode === 'final') { // the RESTING colour: the animation removed, the
-    document.querySelectorAll('.sc-title').forEach((el) => { el.style.animation = 'none'; });
+  const titles = [...document.querySelectorAll('.sc-title')];
+  if (mode === 'final') { // the RESTING colours: the animation removed, the
+    titles.forEach((el) => { el.style.animation = 'none'; });
   }
-  const col = t ? getComputedStyle(t).color : 'none';
-  const done = mode === 'final' ? true : (mode === 'rest' ? col === RED : (col !== AMBER && col !== RED));
+  const cols = titles.map((t) => `${t.textContent.trim()}=${getComputedStyle(t).color}`);
+  const reaperCol = titles.length ? getComputedStyle(titles[0]).color : 'none';
+  const done = mode === 'final' ? true : (mode === 'rest' ? reaperCol === RED : (reaperCol !== AMBER && reaperCol !== RED));
   if (done) {
-    document.getElementById('tag').textContent =
-      `scores: ${mode} — sc-title color=${col} (fade 1.8s amber->red, resting red)`;
+    document.getElementById('tag').textContent = `scores: ${mode} — ${cols.join(' ')}`;
     return; // freeze: the last drawn frame is the screenshot
   }
   requestAnimationFrame(frame);
