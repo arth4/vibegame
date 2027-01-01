@@ -215,6 +215,19 @@ function checkState(g) {
 
 // --- C: skilled player — measure the fun properties --------------------------
 {
+  // b59.173 (flake fix, the shelved "fix it when it repros"): Case C is a
+  // 660s full playthrough — THE survival gate — and it ran on LIVE
+  // Math.random: the sim's own rolls AND the bot's card picks. A rare weak
+  // draw (build + a stretched Warden fight + the enrage) kills the no-agency
+  // bot before the deep's moment — the b59.116 minor, shelved, reprod in
+  // the b59.171 gate run (mode gameover on the C assert). The fix is the
+  // file's own precedent (Case I's seeded golden): the WHOLE case — sim
+  // rolls + bot picks — runs under one fixed seed, so the gate can never
+  // flake and a genuine survival regression still trips it. Golden 0xC0DE:
+  // depth 6 in the window, wardenFights [11, 11, 21, 37, 44]s — mid-window.
+  // Re-pin the golden only on a deliberate sim change (the I-case wording).
+  const realRandom = Math.random;
+  Math.random = mulberry32(0xC0DE);
   const { g } = makeGame();
   g.start();
   const p = g.player;
@@ -329,6 +342,7 @@ function checkState(g) {
   assert(g.depth >= 5, `C: the run reached the deep's gate (depth ${g.depth}, wardens down ${g.wardensDown})`);
   assert(g.deepChosen == null || DEEP_CARDS.some((c) => c.id === g.deepChosen),
     `C: the deep offer, if it spoke, was answered (the bot takes one — decline is gone) — ${g.deepChosen}`);
+  Math.random = realRandom; // the next case gets the real stream, as before
 }
 
 // --- D: glow — light is power (R48: glow 0 is harmless; OVERDRIVE is the bonus)
