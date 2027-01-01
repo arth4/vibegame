@@ -456,8 +456,24 @@ function checkState(g) {
   let guard2 = 0;
   while (!g.shockwave && guard2++ < 10) g.update(dt);
   assert(!!g.shockwave, 'E: the second ring fires (recast for the death test)');
+  // b59.168 (device: "Some warden attacks still continue after it has
+  // died"): the release quiets the room too — stage the boss's LIVE teeth
+  // (its own shots, boss-flagged) and a hot crack from an EARLIER stomp,
+  // plus one swarm shot that must survive.
+  const orb = makeEProj(w.x, w.y, 0, { speed: 150, dmg: 1, radius: 7, life: 6, color: '#ff8a8a', boss: true, pursuit: true });
+  const bolt = makeEProj(w.x, w.y, 1, { speed: 120, dmg: 1, radius: 7, life: 3, color: '#ff8a8a', boss: true });
+  const swarmShot = makeEProj(w.x, w.y, 2, { speed: 100, dmg: 1, radius: 7, life: 3, color: '#8dff9a' }); // a spitter's — not the boss's
+  g.enemyProjectiles.push(orb, bolt, swarmShot);
+  const jag = [{ t: -300, o: 0 }, { t: 0, o: 40 }, { t: 300, o: 0 }];
+  g.addCrack(w.x - 260, w.y, 0, jag, false, { life: 8, saws: { dmg: 10 } });
+  const crack = g.cracks[g.cracks.length - 1];
+  assert(crack.saws !== null && crack.age < crack.life, 'E: b59.168 — the staged crack is a live rail (saw-hosting, still hot) before the kill');
   g.damageEnemy(w, 1e9);
   assert(g.shockwave === null, 'E: b59.162 — the fired ring dies with the boss (device: "Stop shockwave on warden kill")');
+  assert(!g.enemyProjectiles.includes(orb) && !g.enemyProjectiles.includes(bolt),
+    'E: b59.168 — the boss\'s own teeth die with the boss (its shots leave the room)');
+  assert(g.enemyProjectiles.includes(swarmShot), 'E: b59.168 — the swarm\'s shots are not the boss\' (they keep flying)');
+  assert(crack.age >= crack.life, `E: b59.168 — the hot crack seals on the boss death (age ${crack.age} ≥ life ${crack.life} — no saws, no burn)`);
   // b59.27 (player, device): the 1→2 cliff — the batch steps 1→2→3→4
   // (was 1→3→4), so the descent can at most DOUBLE the batch, never
   // triple it. b59.30 (player, device): the per-level rate step is

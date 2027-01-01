@@ -2663,7 +2663,23 @@ export class Game {
     // b59.162 (device: "Stop shockwave on warden kill"): the expanding ring
     // is a game-level field — it outlived its caster and kept biting after
     // the kill. The ring dies with the Warden.
-    if (e.boss) this.shockwave = null;
+    // b59.168 (device: "Some warden attacks still continue after it has
+    // died"): the boss's MOVES end with the boss. clearField (the boss
+    // block below) dissolves the field, but two live threats outlived the
+    // body:
+    if (e.boss) {
+      this.shockwave = null;
+      // (1) the boss's OWN teeth — spores, pursuit orbs, shards, bolts —
+      // run to their life (up to 6s of hunting after the kill); the teeth
+      // leave with the fang. Swarm shots are not boss-flagged and keep
+      // flying (they have their own casters).
+      this.enemyProjectiles = this.enemyProjectiles.filter((pr) => !pr.boss);
+      // (2) hot cracks from EARLIER stomps/seams keep their saws spitting
+      // and their burn live; the dying boss's own stomp already seals short
+      // (addCrack killed=true) — seal the rest: no author is left to keep
+      // the floor hot (free spectacle, no free hazard).
+      if (this.cracks) for (const c of this.cracks) c.age = Math.max(c.age, c.life, c.cool || 0);
+    }
     this.kills++;
     this.streak++;
     this.streakT = 0;
