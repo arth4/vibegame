@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- stunshot.html — dev-only capture harness (sibling of pursuit.html):
+     proves the b59.162 crit-stun apex REACHES the Warden and the stun
+     indicator (the three yellow sparks over the head) is ON SCREEN.
+     Goes through the REAL code path: the player's autofire at a 100%
+     crit roll (the crit is rolled at spawn, makeProjectile) with the
+     Executioner/Stun apex chosen — no hand-set stunT. The frame freezes
+     the moment the sim's own crit lands and stuns the Warden; the last
+     drawn frame is the screenshot.
+
+     Usage: serve over http (file:// blocks ES modules), then
+     msedge --headless --screenshot=<out>.png --window-size=390,844
+       --force-device-scale-factor=2 --virtual-time-budget=8000
+       http://127.0.0.1:<port>/test/stunshot.html?theme=neon&depth=10 -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>stunshot</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { depthScale, applyWorldTune } from '../js/director.js';
+import { CFG } from '../js/config.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'neon';
+const depth = parseInt(params.get('depth') || '10', 10);
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+game.depth = depth;
+game.depthScale = depthScale(depth);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+p.hp = 1e9; p.maxHp = 1e9; // the frame is a capture, not a fight
+// THE REAL PATH — same rig as the smoke E2 pin:
+p.stats.damage = 0;   // the stun is the frame — the damage must not kill
+p.stats.crit = 1;     // every shot is a crit (the roll is at spawn)
+game.apexChosen.executioner = 'stun';
+
+const c = CFG.creatures.warden;
+const warden = makeEnemy('warden', px, py - 240, game.depthScale.hp);
+warden.stageX = warden.x; warden.stageY = warden.y;
+warden.speed = c.speed * game.depthScale.speed;
+warden.dmg = c.dmg * game.depthScale.dmg;
+applyWorldTune(warden, game);
+warden.hp = warden.maxHp = 1e9; // survive the autofire
+warden.arch = Math.min(3, Math.ceil(depth / 3));
+warden.phase = 0;
+game.enemies.push(warden);
+
+const keep = new Set([warden]);
+
+// Pre-run the REAL sim SYNCHRONOUSLY until the freeze condition: the
+// sim's own autofire crit has landed and stunned the Warden (stunT > 0).
+// New headless Edge screenshots at page settle — stage BEFORE the first
+// draw (the roster/pursuit pattern).
+function runTo(freezeTest, maxFrames) {
+  let simFrames = 0;
+  while (simFrames++ < maxFrames) {
+    for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
+    p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+    warden.x = warden.stageX; warden.y = warden.stageY; // the body is pinned; the AI runs for real
+    game.update(1 / 60);
+    if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+    if (freezeTest()) break;
+  }
+  return simFrames;
+}
+const simFrames = runTo(() => (warden.stunT || 0) > 0, 600);
+const st = (warden.stunT || 0).toFixed(3);
+const cd = (warden.stunCdT || 0).toFixed(2);
+const tag = `stunshot: ${theme} d${depth} — FROZEN at sim frame ${simFrames} — warden.stunT=${st} stunCdT=${cd} (stunImmunity ${CFG.warden.stunImmunity})`;
+
+function loop() {
+  try {
+    // FROZEN: no sim advance — the last staged frame IS the screenshot.
+    renderer.draw(1 / 60);
+    const f = ++frames;
+    document.getElementById('tag').textContent = tag;
+    if (f < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop): ' + err.message;
+  }
+}
+let frames = 0;
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

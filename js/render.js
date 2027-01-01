@@ -5621,6 +5621,7 @@ export class Renderer {
       // the object while hitFlash is live, plus the desktop HP bar.
       const pop = 1 + (e.hitFlash > 0 ? 0.15 * e.hitFlash : 0);
       this.drawObjectSwarm(e, x, y, S, color, r * S * pop);
+      if (e.stunT > 0) this.drawStunSparks(e, x, y, S, r); // b59.162: the stun read survives the early return (the QA F3 pattern)
       this.drawHpBar(e, x, y, S, color, r * S);
       return;
     }
@@ -6645,7 +6646,29 @@ export class Renderer {
       ctx.globalAlpha = 1;
     }
 
+    // b59.162 (player: "there should be some stun indicator"): the universal
+    // stun read — three yellow sparks circling over the head while the stun
+    // lives (drawn last, over the halo, so it reads on every skin).
+    if (e.stunT > 0) this.drawStunSparks(e, x, y, S, r);
     this.drawHpBar(e, x, y, S, color, r * S);
+  }
+
+  // b59.162: the stun read itself — the classic "dizzy" motif, three sparks
+  // on a flat orbit over the crown. Scaled to the body (the Warden's orbit
+  // and sparks run bigger than a mote's). Fast fade-out at the release so
+  // the moment of the drop reads.
+  drawStunSparks(e, x, y, S, r) {
+    const ctx = this.ctx;
+    const k = e.kind === 'warden' ? 1.7 : 1;
+    const t = this.bgTime * 9;
+    const oy = (r + 12 * k) * S;
+    ctx.fillStyle = withAlpha('#ffe95c', Math.min(1, e.stunT / 0.1) * 0.95);
+    for (let i = 0; i < 3; i++) {
+      const a = t + (i / 3) * TAU;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * r * 0.75 * S, y - oy + Math.sin(a) * r * 0.25 * S, Math.max(1.5, 3 * S * k), 0, TAU);
+      ctx.fill();
+    }
   }
 
   // HP bar (desktop only — the 360px phone play has no room; the object

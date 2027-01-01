@@ -2071,7 +2071,14 @@ export class Game {
           }
         }
         // b59.31 Executioner/Stun apex: a crit pins the target for a beat.
-        if (p.crit && this.apexChosen.executioner === 'stun' && !e.boss) e.stunT = 0.3;
+        // b59.162 (player: "it should stun the warden"): the stun now
+        // REACHES the Warden — with the boss's own passive: it can only be
+        // stunned once every 5s (CFG.warden.stunImmunity). e.stunCdT ticks
+        // in updateEnemy (entities.js) and is set only when a stun lands.
+        if (p.crit && this.apexChosen.executioner === 'stun' && (!e.boss || (e.stunCdT || 0) <= 0)) {
+          e.stunT = 0.3;
+          if (e.boss) e.stunCdT = CFG.warden.stunImmunity;
+        }
         p.hit.add(e);
         if (p.pierceLedger) {
           // b59.146 Piercing/Deep Cut: the line deepens — each creature the
@@ -2653,6 +2660,10 @@ export class Game {
   killEnemy(e, allowAoe = true) {
     if (e.dead) return;
     e.dead = true;
+    // b59.162 (device: "Stop shockwave on warden kill"): the expanding ring
+    // is a game-level field — it outlived its caster and kept biting after
+    // the kill. The ring dies with the Warden.
+    if (e.boss) this.shockwave = null;
     this.kills++;
     this.streak++;
     this.streakT = 0;

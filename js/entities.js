@@ -83,6 +83,10 @@ export function updateEnemy(e, game, dt) {
   // clock is the tell (render reads e.fadeT; a mote at 0.6s is 15% visible,
   // a mote at 0 is solid).
   if (e.fadeT > 0) e.fadeT = Math.max(0, e.fadeT - dt);
+  // b59.162: the Warden's anti-stun window (CFG.warden.stunImmunity, 5s)
+  // ticks here — BEFORE the stun return, so the full window is owed even
+  // while the body is pinned.
+  if (e.stunCdT > 0) e.stunCdT = Math.max(0, e.stunCdT - dt);
   // b59.31 Executioner/Stun apex: a crit pins the creature in place (its
   // knockback lunge still decays; its AI simply doesn't run).
   if (e.stunT > 0) { e.stunT -= dt; return; }
@@ -748,13 +752,14 @@ function updateWarden(e, game, dt, ang) {
         }
         else if (k === 'field') {
           // b59.37: THE CAVE SETS THE FLOOR — a 0.6s press, then the
-          // zones come. b59.99 (player: "shouldn't all appear at once...
-          // same duration but stagger their appearance, and a max
-          // distance from the player so they're not on the other side of
-          // the arena"): zones now APPEAR one at a time, 0.45s apart
-          // (nearest first — the triage order is the appearance order),
-          // each with the SAME 1.0s pie fuse, and none spawn more than
-          // ~220px from where you stand. Fairness unchanged: a zone is
+          // zones come one at a time, 0.45s apart, each with the SAME
+          // 1.0s pie fuse. b59.99: none spawn on the far side of the
+          // arena. b59.162: the positions rolled HERE are only the
+          // appear-order seeds — every zone RE-LOCKS at its own
+          // appearance, around where the player IS then (the run-off-
+          // the-press hole: a field locked at the press painted the
+          // floor around where you USED to stand — device: "the field
+          // often spawns nowhere me"). Fairness unchanged: a zone is
           // never on the floor before its own 1.0s countdown.
           const fd = CFG.warden.acts.field;
           const ac = game.arena ? { x: game.arena.x, y: game.arena.y, r: game.arena.r } : { x: e.x, y: e.y, r: 550 };
@@ -1712,7 +1717,19 @@ function updateWarden(e, game, dt, ang) {
       if (z.popT > 0) { z.popT -= dt; continue; }
       if (!z.shown) {
         z.appear -= dt;
-        if (z.appear <= 0) z.shown = true; // on the floor: its 1.0s fuse is live
+        if (z.appear <= 0) {
+          // b59.162: the RE-LOCK — place the zone around where the player
+          // IS at its appearance, not where they were at the press (the
+          // run-off-the-press hole, see the cast comment). Same spread +
+          // arena clamp as the cast. Kiting in a line, the cave paves the
+          // trail you just ran — the read the verb was always reaching for.
+          let tries = 0;
+          do {
+            const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * fd.maxSpawn;
+            z.x = p.x + Math.cos(a) * rr; z.y = p.y + Math.sin(a) * rr;
+          } while (tries++ < 8 && game.arena && Math.hypot(z.x - game.arena.x, z.y - game.arena.y) > game.arena.r * 0.8);
+          z.shown = true; // on the floor: its 1.0s fuse is live
+        }
         continue;
       }
       z.t -= dt;

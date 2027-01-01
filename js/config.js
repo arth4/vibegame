@@ -1069,6 +1069,7 @@ export const CFG = {
     // signatures 8-10s), but the gaps between them are shorter, so the
     // fight presses harder without changing any single move's cadence.
     rest: { min: 1.1, max: 1.9 },
+    stunImmunity: 5, // b59.162 (player: "can't be stunned more than once every 5 seconds"): the Warden's anti-stun passive — the crit-stun apex (game.js) lands at most once per window; e.stunCdT ticks in entities.updateEnemy
     cooldowns: {
       charge: 2.5, radial: 3.5, shock: 4.5, summon: 4.5, // b59.67: the A3 phase ghost is retired (player: "remove that, it's not good") — its 3.5s cooldown goes with it
       sweep: 6.0, field: 7.0, echo: 5.0,

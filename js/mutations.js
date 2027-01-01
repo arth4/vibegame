@@ -361,7 +361,7 @@ export const MUTATIONS = [
     // the ring (Lunar Pull), the doubled ring (Binary Moons), the wide
     // ring (Far Orbit).
     id: 'moons', name: 'Moons', icon: '☾', max: 8, tint: '#b6d9ff', hue: 210,
-    desc: 'Each: a moon circles you and hits enemies it touches (one shot of damage).',
+    desc: 'A moon circles you and hits enemies it touches (one shot of damage).', // b59.162 (player): the "Each:" prefix is cut
     up: '+1 moon.',
     apply: (g) => { g.player.stats.moons += 1; },
     apex: [

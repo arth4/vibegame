@@ -432,23 +432,32 @@ function checkState(g) {
     `E: the sweep is sized to the far rim (max ${g.shockwave.max.toFixed(0)} = dist-to-centre + arena.r — it always reaches the edge of the room)`);
   // The player stands 120px out: the ring's hit band (r ± 26) crosses them.
   const expect = CFG.warden.shockwave.dmg * g.depthScale.dmg;
-  // Kill the boss mid-ring: the wave is a world hazard and must survive its caster.
-  if (g.shockwave) g.damageEnemy(w, 1e9);
-  assert(!!g.shockwave, 'E: a fired ring survives its boss dying');
   const hp0 = p.hp;
   // b59.69: the sweep crosses the WHOLE room now (it is 5s+ of live sim), so
   // the test runs live only to the CROSSING — the ring (230 px/s) passes the
-  // player 120px out in ~0.5s — and asserts the exact number there.
+  // player 120px out in ~0.5s — and asserts the exact number there. The
+  // boss is pinned in place for this window (its chase would close the 120px
+  // gap and its contact would tax the exact-hit assert).
+  const wx0 = w.x, wy0 = w.y;
   let frames = 0;
-  while (g.shockwave && (hp0 - p.hp) < expect - 0.1 && frames++ < 120) g.update(dt);
+  while (g.shockwave && (hp0 - p.hp) < expect - 0.1 && frames++ < 120) { g.update(dt); w.x = wx0; w.y = wy0; }
   // depthScale is depth-only now (b59.41) — the tolerance just guards rounding
   assert(Math.abs((hp0 - p.hp) - expect) < 0.1, `E: one crossing = exactly one hit (${(hp0 - p.hp).toFixed(2)} vs ${expect.toFixed(2)})`);
   // The expiry is pure math (r > max): fast-forward the sweep to its far-rim
-  // edge instead of live-running the room-cross (the boss is dead — the
-  // refill would walk into the exact-number assert above).
+  // edge instead of live-running the room-cross (the boss is still alive —
+  // b59.162: the ring no longer outlives its caster; the death test is next).
   g.shockwave.r = g.shockwave.max - 1;
   g.update(dt);
   assert(g.shockwave === null, 'E: the ring expires after r > max — the sweep ends at the far rim');
+  // b59.162 (device: "Stop shockwave on warden kill"): the ring dies WITH
+  // its caster. Cast a second ring, kill the Warden mid-sweep — the field
+  // must be gone, not a hazard orphaned from its boss.
+  w.state = 'shockwave'; w.stateT = 0.05;
+  let guard2 = 0;
+  while (!g.shockwave && guard2++ < 10) g.update(dt);
+  assert(!!g.shockwave, 'E: the second ring fires (recast for the death test)');
+  g.damageEnemy(w, 1e9);
+  assert(g.shockwave === null, 'E: b59.162 — the fired ring dies with the boss (device: "Stop shockwave on warden kill")');
   // b59.27 (player, device): the 1→2 cliff — the batch steps 1→2→3→4
   // (was 1→3→4), so the descent can at most DOUBLE the batch, never
   // triple it. b59.30 (player, device): the per-level rate step is
@@ -511,7 +520,47 @@ function checkState(g) {
     assert(w2.restT <= 0, 'E: the shift breath expires (restT back to 0)');
   }
   checkState(g);
-  console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, survived the boss, expired`);
+  console.log(`E shockwave| fired, hit once for ${expect.toFixed(1)}, expired at the far rim, dies with the boss`);
+}
+
+// --- E2: b59.162 — the crit-stun apex reaches the Warden, with the boss's
+//       5s anti-stun passive (player: "it should stun the warden... it can't
+//       be stunned more than once every 5 seconds"). Drives the REAL path:
+//       autofire with a 100% crit roll (the crit is rolled at spawn), the
+//       Executioner/Stun apex chosen, one staged Warden. -------------------
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  p.maxHp = 1e6; p.hp = 1e6; p.xpNext = 1e9;
+  p.stats.damage = 0;   // the stun is the test — the damage must not kill
+  p.stats.crit = 1;     // every shot is a crit (the roll is at spawn)
+  g.apexChosen.executioner = 'stun';
+  const w = makeEnemy('warden', p.x + 120, p.y, 1);
+  w.maxHp = 1e9; w.hp = 1e9;
+  g.enemies.push(w);
+  const dt = 1 / 60;
+  let guard = 0;
+  while ((w.stunT || 0) <= 0 && guard++ < 300) g.update(dt); // the autofire crit lands
+  assert((w.stunT || 0) > 0, `E2: b59.162 — a crit STUNS the Warden (${(w.stunT || 0).toFixed(2)}s left)`);
+  assert(w.stunCdT > CFG.warden.stunImmunity - 0.1, `E2: the boss's 5s anti-stun window is owed from the hit (${w.stunCdT.toFixed(2)}s)`);
+  // the first stun releases; the window OUTLIVES the stun and eats every
+  // further crit (the autofire keeps landing — each one bounces)
+  let guard2 = 0;
+  while ((w.stunT || 0) > 0 && guard2++ < 100) g.update(dt);
+  assert((w.stunT || 0) <= 0, 'E2: the first stun releases');
+  let guard3 = 0;
+  while (guard3++ < 60) g.update(dt); // 1.0s of bouncing crits
+  assert((w.stunT || 0) <= 0 && w.stunCdT > 0, `E2: crits in the window don't re-stun (window ${w.stunCdT.toFixed(2)}s left)`);
+  // the window runs out in real sim (5s from the hit — the stun + release +
+  // the 1.0s above are already inside it); the next crit lands again and
+  // re-arms the window
+  let guard4 = 0;
+  while ((w.stunT || 0) <= 0 && guard4++ < 1500) g.update(dt);
+  assert((w.stunT || 0) > 0, `E2: b59.162 — after the 5s the Warden stuns again (${(w.stunT || 0).toFixed(2)}s left)`);
+  assert(w.stunCdT > CFG.warden.stunImmunity - 1, `E2: the re-stun re-arms the window (${w.stunCdT.toFixed(2)}s)`);
+  checkState(g);
+  console.log('E2 crit stun  | the Executioner/Stun apex reaches the Warden — once per 5s, the window is owed from the hit, the re-stun re-arms — all asserted');
 }
 
 // --- F: the novel cards (R29 + R36) — forced-state checks for the new mechanics ---
@@ -1140,6 +1189,7 @@ function checkState(g) {
   // 8th pick) with universal mechanical text and exactly THREE apexes.
   // Apex ids are unique per card (the sim keys its hooks on them).
   assert(MUTATIONS.every((m) => typeof m.desc === 'string' && m.desc.length > 0), 'I: every card carries universal desc');
+  assert(!MUTATIONS.find((m) => m.id === 'moons').desc.startsWith('Each:'), 'I: b59.162 — the Moons desc no longer leads with "Each:" (player: the Dune Moons prefix is cut)');
   assert(MUTATIONS.every((m) => (typeof m.up === 'string' && m.up.length > 0) || typeof m.up === 'function'), 'I: every card carries universal up');
   // b59.130 (player): Chain Arc's up is LEVEL-AWARE — "+1 hop" appears
   // only on the levels the hop actually lands (4 and 7), never as
@@ -4851,20 +4901,45 @@ function checkState(g) {
     // b59.99 fairness: at the floor's first tick, NOTHING is marked yet —
     // the first zone has a full 1.0s before it even appears
     assert(w.fieldZones.every((z) => !z.shown), 'W: b59.99 — no zone is on the floor before its own appearance (fairness)');
-    // the player stands in the NEAREST zone (first to appear) — it pops on them
-    p.x = ax + 120; p.y = ay;
-    const hp0 = p.hp;
+    // b59.162: the RUN-OFF-THE-PRESS — the player bolts across the 1.0s
+    // gap before the first zone appears; the field must RE-LOCK to where
+    // they bolted, not stay painted around the old spot
+    p.x = ax + 500; p.y = ay;
     let guard2 = 0;
-    while (!w.fieldZones[0].popped && guard2++ < 200) { ster(); g.update(1 / 60); }
-    assert(Math.abs((hp0 - p.hp) - w.dmg * fdc.dmgMul) < 1, `W: the first zone (nearest) popped on the player — the appearance order is the triage order (${(hp0 - p.hp).toFixed(1)})`);
-    // a player who triaged is owed nothing by the remaining pops
-    // (b59.99: the zones are bigger, so actually walk out of the cluster)
+    while (!w.fieldZones[0].shown && guard2++ < 200) { ster(); g.update(1 / 60); }
+    assert(w.fieldZones[0].shown, 'W: b59.162 — the first zone appeared on the floor');
+    const z0d = Math.hypot(w.fieldZones[0].x - p.x, w.fieldZones[0].y - p.y);
+    assert(z0d <= fdc.maxSpawn + 1, `W: b59.162 — zone 1 re-locked to the player's CURRENT position (${z0d.toFixed(0)}px from the live player, spread ${fdc.maxSpawn})`);
+    // the pop still bites: stand on the re-locked zone, eat the exact hit
+    p.x = w.fieldZones[0].x; p.y = w.fieldZones[0].y;
+    const hp0 = p.hp;
+    let guard3 = 0;
+    while (!w.fieldZones[0].popped && guard3++ < 200) { ster(); g.update(1 / 60); }
+    assert(Math.abs((hp0 - p.hp) - w.dmg * fdc.dmgMul) < 1, `W: the re-locked zone popped on the player who stood in it (${(hp0 - p.hp).toFixed(1)})`);
+    // a player who keeps triaging — stepping clear of ANY armed zone
+    // before its 1.0s fuse (the answer the verb is built for: 240px to
+    // clear at 290px/s is 0.83s < 1.0s) — is owed nothing by the floor
     p.x = ax - 500; p.y = ay;
     const hp1 = p.hp;
-    let guard3 = 0;
-    while (w.state === 'field' && guard3++ < 320) { ster(); g.update(1 / 60); }
+    let guard4 = 0;
+    while (w.state === 'field' && guard4++ < 400) {
+      ster(); g.update(1 / 60);
+      if (w.state !== 'field') break; // the last tick ended the state (zones nulled)
+      for (let pass = 0; pass < 4; pass++) { // clear every armed zone (a step may land in another)
+        let moved = false;
+        for (const z of w.fieldZones) {
+          if (!z.shown || z.popped) continue;
+          if (Math.hypot(p.x - z.x, p.y - z.y) < fdc.r + p.radius + 10) {
+            const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy) || 1;
+            p.x = z.x + (dx / d) * 300; p.y = z.y + (dy / d) * 300; // 300 > 240 + 14: clear
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+    }
     assert(w.state === 'chase' && w.fieldZones === null, `W: the field clears (no relic) — ${w.state}`);
-    assert(p.hp === hp1, 'W: the remaining pops owed nothing to a player who triaged');
+    assert(p.hp === hp1, 'W: the remaining pops owed nothing to a player who triaged (b59.162: triage = leave each fresh zone before its fuse)');
     assert(w.cds && w.cds.field > 0, `W: the field sat down its cooldown (${w.cds.field.toFixed(1)}s)`);
   }
 
