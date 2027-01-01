@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- surface.html — the b59.170 SURFACE scene frame (AGENTS.md: shoot the
+     frame, don't reason about it). Stages the NEW surface landscape (sky +
+     sun + field) with the run's bodies walking into the light, REAL sim +
+     REAL Renderer at phone scale (390×844, vs=0.361).
+
+     Usage:  msedge --headless --screenshot=<out>.png --window-size=390,844
+             --virtual-time-budget=8000
+             http://127.0.0.1:8123/test/surface.html?theme=neon&t=3.5&friend=1&echo=1
+
+     ?theme   the LAST world's skin the bodies wear (their final form)
+     ?t       the surfacing timeline second (0.45 mid-bloom, 2.2 mid-walk,
+              3.5 the freeze — end of walk)
+     ?friend  1 = the friend walks (the card was taken)
+     ?echo    1 = the echo walks (it's alive) -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>surface</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'neon';
+const t = parseFloat(params.get('t') || '3.5');
+const hasFriend = params.get('friend') === '1';
+const hasEcho = params.get('echo') === '1';
+
+const audio = new Proxy({}, { get: (tgt, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;                 // the LAST world — the bodies' final form
+game.surfaced = false;
+game.mode = 'surfacing';            // route the renderer down the surface pass
+game.surfacing = { t, frozen: t >= 3.5, hasFriend, hasEcho };
+
+document.getElementById('tag').textContent =
+  `surface: ${theme} t=${t} f=${hasFriend ? 1 : 0} e=${hasEcho ? 1 : 0}`;
+
+let frames = 0;
+function loop() {
+  try {
+    // Pin the timeline (a still frame at ?t) and draw it. The sim is idle in
+    // 'surfacing'; only the renderer advances. The last drawn frame is the shot.
+    game.surfacing.t = t;
+    renderer.draw(1 / 60);
+    frames++;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

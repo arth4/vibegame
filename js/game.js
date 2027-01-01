@@ -444,6 +444,20 @@ export class Game {
       this.motes = this.motes.filter((m) => !m.dead);
       return;
     }
+    if (this.mode === 'surfacing') {
+      // b59.170: the surface walk — advance the cinematic timeline (render.js
+      // reads g.surfacing.t and draws the new landscape). The run's TIME stays
+      // frozen (the record ends when you walk out, not when the clip ends). At
+      // the walk's end the scene freezes (frozen → the render's bg clock stops),
+      // and after a short hold the run ends: finalizeSurface emits the SAME
+      // gameover payload as before, and the name screen loads over the freeze.
+      // No skip (player ruling) — the length is the only knob.
+      const s = this.surfacing, SF = CFG.surface;
+      s.t += dt;
+      if (s.t >= SF.bloom + SF.walk) s.frozen = true;
+      if (s.t >= SF.bloom + SF.walk + SF.hold) this.finalizeSurface();
+      return;
+    }
     if (this.mode !== 'playing') return;
 
     this.time += dt;
@@ -3188,18 +3202,38 @@ export class Game {
   // upward, not a body falling: warm-white flash, rising chime, and the
   // route gains its last entry — The Surface.
   surface() {
-    if (this.mode === 'gameover') return;
+    if (this.mode === 'gameover' || this.mode === 'surfacing') return;
     for (const m of this.motes) if (!m.dead) this.gainXp(m.value); // unclaimed light follows you, as at every gate
     this.motes = [];
     this.worldPath.push('surface'); // the route ends where it ends
     this.portals = [];
     this.arena = null;
-    this.mode = 'gameover';
-    burst(this, this.player.x, this.player.y, '#fff3c4', 44, 340, 1.2);
+    // b59.170 (player: "make going through the surface portal momentous, not
+    // straight to the name screen"): the surface is a WORLD the player walks
+    // OUT of, not a screen. mode='surfacing' runs the cinematic (render.js
+    // drawSurfaceScene — a new landscape, the bodies walking into the sun in
+    // their final form); the run only ends (finalizeSurface → the gameover
+    // emit) after the walk freezes. The warm flash below IS the bloom.
+    this.mode = 'surfacing';
+    this.surfacing = {
+      t: 0,
+      frozen: false,
+      hasFriend: (this.player.stats.kin || 0) > 0, // the friend walks if the card was taken — dead or not
+      hasEcho: !!(this.player.echo && this.player.echo.alive), // the echo walks if it's still up
+    };
     this.addShake(10);
     this.flash(0.6, '#fff3c4'); // warm white — the death flash stays red and reserved
     this.audio.stopMusic();
     this.audio.play('surface');
+  }
+
+  // b59.170: the end of the surface walk — the run is over, the name screen
+  // loads over the frozen landscape. Emits the SAME gameover payload the old
+  // surface() did (main.js owns the title/record/ceremony off it).
+  finalizeSurface() {
+    if (this.mode !== 'surfacing') return;
+    this.mode = 'gameover';
+    this.surfaced = true;
     this.emit('gameover', {
       depthTime: this.depthTime, kills: this.kills, // b59.125: score retired — depth + time are the record
       time: this.time, level: this.player.level, depth: this.depth,

@@ -87,7 +87,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.169</div>
+      <div class="build-tag">b59.170</div>
     </div>
   </div>
 
@@ -504,6 +504,10 @@ export function createUI(root, game) {
   // gone; the headline is the run's TIME, and the best line reads the
   // ledger's top row (depth + its time-to-reach).
   function showGameOver(stats, newBest, top, info) {
+    // b59.170: a surfaced run loads the name screen OVER the frozen surface
+    // landscape (the canvas holds the walk's last frame behind this overlay) —
+    // so its wash is a warm translucent veil, not the dark tomb a death wears.
+    el.gameover.classList.toggle('surfaced', !!stats.surfaced);
     // b59.103: a surfaced run ends the same screen — but the moment is a
     // door opening upward, not a body falling (the sim's flash + chime
     // carry the tone; the text carries the read).

@@ -283,6 +283,19 @@ export const CFG = {
     },
   },
 
+  // b59.170: THE SURFACE (the finale's new world). A dedicated cinematic the
+  // player walks through before the run ends: a warm BLOOM (the reveal), a
+  // long-lens WALK (the figures start big and close and shrink by perspective
+  // to dots, then vanish into the light), a short HOLD on the frozen empty
+  // landscape, and then the name screen loads over the freeze. Shared by
+  // game.js (the sim timeline) and render.js (the scene) so the two never
+  // drift. NO skip (player ruling) — the length is the only knob.
+  surface: {
+    bloom: 0.9,   // s, the warm-white reveal fades into the scene
+    walk: 2.6,    // s, the long-lens walk into the sun (freeze at bloom+walk)
+    hold: 1.0,    // s, the frozen empty landscape held before the name screen
+  },
+
   // World themes (R39): every depth is a different world — pure surface
   // reskin (player, enemies, Warden, projectiles, motes, background); the
   // simulation underneath is byte-identical. Depth 1 is always 'neon' (the

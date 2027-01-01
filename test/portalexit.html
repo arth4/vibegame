@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- portalexit.html — the b59.170 EXIT portal frame (B): the surface portal
+     is the one gate that isn't a descent — warm light from ABOVE. Stages a
+     fully-grown surface portal in a REAL arena, REAL Renderer at phone scale.
+     Usage: msedge --headless --screenshot=... --window-size=390,844
+              --virtual-time-budget=6000
+              http://127.0.0.1:8123/test/portalexit.html?theme=foundry -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>portalexit</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => { const t = document.getElementById('tag'); if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno; });
+window.addEventListener('unhandledrejection', (e) => { const t = document.getElementById('tag'); if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason); });
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'foundry';
+
+const audio = new Proxy({}, { get: (tgt, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+
+const p = game.player;
+// Stage a fully-grown surface portal a little above the player (the way out).
+game.portals.length = 0;
+game.portals.push({ x: p.x, y: p.y - 120, t: 10, theme: 'surface' });
+for (const e of game.enemies) e.dead = true; // no mobs: the frame is the gate
+
+document.getElementById('tag').textContent = `portalexit: ${theme}`;
+
+let frames = 0;
+function loop() {
+  try {
+    game.update(1 / 60);
+    p.x = p.x; p.y = p.y; p.vx = 0; p.vy = 0;
+    game.portals[0].x = p.x; game.portals[0].y = p.y - 120; // keep it staged
+    if (game.mode !== 'playing') game.mode = 'playing';
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = `portalexit: ${theme} — f${frames}`;
+    if (frames < 240) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

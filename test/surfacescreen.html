@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- surfacescreen.html — the b59.170 "name screen over the freeze" frame:
+     the REAL gameover DOM (real ui.js markup + style.css) loaded over the
+     FROZEN surface landscape (real Renderer holding the walk's last frame).
+     ?friend / ?echo control the companions; the wash is the surfaced warm veil.
+     Usage: msedge --headless --screenshot=... --window-size=390,844
+              --virtual-time-budget=8000
+              http://127.0.0.1:8123/test/surfacescreen.html?theme=neon -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #05060a; }
+  #game { position: absolute; left: 0; top: 0; }
+  #tag { position: absolute; left: 6px; top: 6px; z-index: 9999; font: 12px/1.2 monospace; color: #fff; background: rgba(0,0,0,.5); padding: 2px 6px; }
+</style>
+</head>
+<body>
+<canvas id="game" width="390" height="844"></canvas>
+<div id="ui-root" style="position:absolute;left:0;top:0;width:390px;height:844px;"></div>
+<div id="tag"></div>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { createUI } from '../js/ui.js';
+import { CFG } from '../js/config.js';
+
+const params = new URLSearchParams(location.search);
+const theme = params.get('theme') || 'neon';
+const hasFriend = params.get('friend') === '1';
+const hasEcho = params.get('echo') === '1';
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const g = new Game({ audio, input: { pause: false, mute: true, start: false, move: null, dash: false } });
+const canvas = document.getElementById('game');
+const renderer = new Renderer(canvas, g);
+renderer.resize();
+renderer.dpr = 1; renderer.canvas.width = 390; renderer.canvas.height = 844;
+renderer.canvas.style.width = '390px'; renderer.canvas.style.height = '844px';
+renderer.vs = Math.min(1, Math.min(390, 844) / 1080); renderer.ss = Math.max(renderer.vs, 0.3);
+g.setCamera(390, 844, renderer.vs);
+g.start();
+g.theme = theme;
+// The run has ended: the frozen surface landscape holds behind the name screen.
+const freezeT = CFG.surface.bloom + CFG.surface.walk;
+g.mode = 'gameover';
+g.surfaced = true;
+g.surfacing = { t: freezeT, frozen: true, hasFriend, hasEcho };
+
+const ui = createUI(document.getElementById('ui-root'), g);
+ui.showGameOver({
+  depthTime: 2400, kills: 512, time: 2400, level: 34, depth: 20,
+  cause: 'surfaced', surfaced: true,
+  path: ['neon', 'ember', 'candy', 'frost', 'inkwell', 'foundry', 'surface'],
+}, false, null, { lastName: 'Arthu', owed: false });
+ui.setMode();
+
+document.getElementById('tag').textContent = `surfacescreen: ${theme} f=${hasFriend ? 1 : 0} e=${hasEcho ? 1 : 0}`;
+
+let frames = 0;
+function loop() {
+  renderer.draw(1 / 60); // the frozen meadow (surfaceT is fixed → still frame)
+  frames++;
+  document.getElementById('tag').textContent = `surfacescreen: ${theme} — f${frames}`;
+  if (frames < 60) requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

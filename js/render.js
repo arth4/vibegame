@@ -2,7 +2,7 @@
 // it with an additive "light in the dark" look. Visual identity per
 // docs/art-direction.md: warm = you, cool = danger, white = pain.
 
-import { TAU, rand } from './util.js';
+import { TAU, rand, clamp } from './util.js';
 import { CFG } from './config.js';
 import { placeName } from './flavor.js';
 
@@ -2891,11 +2891,26 @@ export class Renderer {
     const g = this.game;
     const ctx = this.ctx;
     const W = g.viewW, H = g.viewH;
-    this.bgTime += dt;
+    // b59.170: the surface freeze — once the walk ends the frame is a still
+    // image (the name screen loads over it), so the background clock stops
+    // too: nothing breathes, pulses or drifts after the freeze.
+    const surfFreeze = (g.mode === 'surfacing' && g.surfacing && g.surfacing.frozen)
+      || (g.mode === 'gameover' && g.surfaced);
+    if (!surfFreeze) this.bgTime += dt;
     // The world you're in (R39); neon = the reference skin (R48: shape {} =
-    // every default geometry except the Warden swap).
+    // every default geometry except the Warden swap). On the surface the
+    // skin stays the LAST world's — the bodies walk out in their final form.
     this.skin = SKINS[g.theme] || NEON_SKIN;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    // b59.170: THE SURFACE — a new, pleasant world outside the depths. A
+    // dedicated cinematic pass (sky + sun + field + the bodies walking in),
+    // drawn INSTEAD of the arena. It runs while mode==='surfacing' and keeps
+    // holding the frozen frame behind the game-over DOM once the run ends.
+    if (g.mode === 'surfacing' || (g.mode === 'gameover' && g.surfaced)) {
+      this.drawSurfaceScene(g, W, H);
+      return;
+    }
 
     // b59.33 (PLAYER CALL): with Simulacrum the screen centers on the
     // MIDPOINT of the pair — the middle of the gap — not on one body. The two
@@ -3799,6 +3814,182 @@ export class Renderer {
     // charge line) still marks the attack where it happens.
   }
 
+  // b59.170: THE SURFACE — the world outside the depths. A new, pleasant
+  // landscape (its own sky, sun and field — NO depth asset is reused), with
+  // the run's bodies walking into the low sun in their final form. Driven
+  // entirely by g.surfacing.t (the sim timeline), so the freeze is exact:
+  // stop advancing t and the frame is still. The name screen loads over it.
+  drawSurfaceScene(g, W, H) {
+    const ctx = this.ctx;
+    const S = this.ss;
+    const st = g.surfacing || { t: 0, hasFriend: false, hasEcho: false };
+    const t = st.t;
+    // Timeline (CFG.surface, shared with the sim): bloom → walk → freeze.
+    const BLOOM = CFG.surface.bloom, WALK = CFG.surface.walk;
+    const walkT = clamp((t - BLOOM) / WALK, 0, 1);
+    const horizonY = H * 0.36;
+    const h = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+
+    // ---- SKY (dawn, calm) ---------------------------------------------
+    const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+    sky.addColorStop(0, '#86b6dd');      // a quiet pale blue up top
+    sky.addColorStop(0.5, '#f4cfa6');    // soft peach mid
+    sky.addColorStop(1, '#ffedc8');      // warm cream at the horizon
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, horizonY + 2);
+
+    // ---- SUN (the big warm light you walk toward) ---------------------
+    const sunX = W * 0.5, sunY = horizonY - H * 0.05, sunR = W * 0.20;
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR * 3.6);
+    halo.addColorStop(0, 'rgba(255,246,220,0.95)');
+    halo.addColorStop(0.3, 'rgba(255,230,175,0.55)');
+    halo.addColorStop(1, 'rgba(255,224,160,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    const sun = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
+    sun.addColorStop(0, '#fffef8');
+    sun.addColorStop(0.7, '#fff3d2');
+    sun.addColorStop(1, '#ffe3a6');
+    ctx.fillStyle = sun;
+    ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, TAU); ctx.fill();
+
+    // ---- DRIFTING CLOUDS (soft, slow, alive while the walk runs) ------
+    for (let i = 0; i < 4; i++) {
+      const baseY = horizonY * (0.24 + 0.15 * i) + h(i + 9) * 22;
+      const drift = ((t * (6 + i * 2) + h(i) * 500) % (W + 240)) - 120;
+      const cw = 72 + h(i + 3) * 62;
+      const ca = 0.5 + 0.3 * h(i + 5);
+      ctx.fillStyle = `rgba(255,248,238,${ca})`;
+      ctx.beginPath();
+      ctx.ellipse(drift, baseY, cw, cw * 0.34, 0, 0, TAU);
+      ctx.ellipse(drift + cw * 0.5, baseY + 6, cw * 0.6, cw * 0.26, 0, 0, TAU);
+      ctx.ellipse(drift - cw * 0.5, baseY + 8, cw * 0.55, cw * 0.24, 0, 0, TAU);
+      ctx.fill();
+    }
+
+    // ---- DISTANT HILLS (hazy, the sun sets behind them) ---------------
+    const hills = [
+      { cx: W * 0.18, w: W * 0.62, hp: H * 0.10, c: 'rgba(214,196,150,0.55)' },
+      { cx: W * 0.85, w: W * 0.7, hp: H * 0.13, c: 'rgba(196,180,140,0.6)' },
+      { cx: W * 0.5, w: W * 1.05, hp: H * 0.07, c: 'rgba(224,206,158,0.5)' },
+    ];
+    for (const hl of hills) {
+      ctx.fillStyle = hl.c;
+      ctx.beginPath();
+      ctx.ellipse(hl.cx, horizonY + 4, hl.w / 2, hl.hp, 0, Math.PI, TAU);
+      ctx.fill();
+    }
+
+    // ---- FIELD (the meadow you walk out onto) -------------------------
+    const field = ctx.createLinearGradient(0, horizonY, 0, H);
+    field.addColorStop(0, '#f2e0b0');    // sunlit gold near the horizon
+    field.addColorStop(0.3, '#c3da8c');  // fresh meadow
+    field.addColorStop(1, '#8cbe68');    // deeper green toward the camera
+    ctx.fillStyle = field;
+    ctx.fillRect(0, horizonY, W, H - horizonY);
+    // the sunlit PATH — a bright band converging from the near field up to
+    // the sun. It is the eye's arrow: from your feet, to the light.
+    const wTop = W * 0.09, wBot = W * 0.6;
+    const path = ctx.createLinearGradient(0, horizonY, 0, H);
+    path.addColorStop(0, 'rgba(255,244,200,0.7)');
+    path.addColorStop(1, 'rgba(255,240,190,0.12)');
+    ctx.fillStyle = path;
+    ctx.beginPath();
+    ctx.moveTo(sunX - wTop / 2, horizonY);
+    ctx.lineTo(sunX + wTop / 2, horizonY);
+    ctx.lineTo(W / 2 + wBot / 2, H);
+    ctx.lineTo(W / 2 - wBot / 2, H);
+    ctx.closePath(); ctx.fill();
+    // soft warm light pools (very low alpha — a painted field, not stickers)
+    ctx.globalAlpha = 0.1;
+    for (let i = 0; i < 6; i++) {
+      const fy = horizonY + (H - horizonY) * (0.2 + 0.72 * h(i + 20));
+      const fx = h(i + 40) * W;
+      const fr = (50 + h(i + 60) * 100) * (0.5 + 0.5 * (fy - horizonY) / (H - horizonY));
+      ctx.fillStyle = i % 2 ? '#fff3c8' : '#79a856';
+      ctx.beginPath(); ctx.ellipse(fx, fy, fr, fr * 0.4, 0, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // flowers — scattered by hash, denser + bigger near the camera (the
+    // perspective that says "this is ground you stand on"), white + gold.
+    for (let i = 0; i < 190; i++) {
+      const v = h(i + 7);                // depth 0..1 (1 = near camera)
+      const fy = horizonY + Math.pow(v, 1.6) * (H - horizonY);
+      const fx = h(i + 33) * W;
+      const s = (0.8 + 3.0 * v) * S;
+      const r = h(i + 77);
+      ctx.fillStyle = r > 0.72 ? 'rgba(255,224,150,0.9)' : (r > 0.4 ? 'rgba(255,255,255,0.85)' : 'rgba(255,196,206,0.7)');
+      ctx.beginPath(); ctx.arc(fx, fy, s, 0, TAU); ctx.fill();
+    }
+    // a warm haze band melts the horizon seam
+    const hz = ctx.createLinearGradient(0, horizonY - 26, 0, horizonY + 40);
+    hz.addColorStop(0, 'rgba(255,238,200,0)');
+    hz.addColorStop(0.5, 'rgba(255,240,205,0.5)');
+    hz.addColorStop(1, 'rgba(255,240,205,0)');
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, horizonY - 26, W, 66);
+
+    // ---- THE WALK (bodies in their final form) ------------------------
+    // A long lens (player ruling): they start BIG and close — the camera just
+    // behind them — and walk the whole field toward the sun, shrinking by
+    // true perspective (size ∝ distance to the horizon) until they are dots,
+    // then fade out of sight. The freeze is the empty landscape: you walked
+    // them off, into the light.
+    const startPY = H * 0.90, endPY = horizonY + H * 0.006, startScale = 2.8;
+    const persp = (fy) => {
+      const d = Math.max(0.001, fy - horizonY);      // near = big, far = small
+      const sc = startScale * d / (startPY - horizonY);
+      const al = clamp((sc - 0.10) / (0.45 - 0.10), 0, 1); // fade as they vanish
+      return { sc, al };
+    };
+    const py = startPY + (endPY - startPY) * walkT;
+    const px = W * 0.5;
+    const idX = (x) => x, idY = (y) => y;            // stage coords are screen
+    const p0 = persp(py);
+    const off = 34 * p0.sc, lag = 10 * p0.sc;        // side-by-side, one step back
+    const figure = (fx, fy, kind, p) => {
+      const pr = persp(fy);
+      if (pr.al <= 0) return;                          // gone — the freeze
+      ctx.save();
+      ctx.globalAlpha = pr.al;
+      ctx.translate(fx, fy); ctx.scale(pr.sc, pr.sc); ctx.translate(-fx, -fy);
+      // soft contact shadow seats the body in the field (and lifts a pale
+      // body off a pale ground without adding a halo).
+      ctx.fillStyle = 'rgba(70,90,45,0.24)';
+      ctx.beginPath(); ctx.ellipse(fx, fy + 15 * S * 0.7, 15 * S * 1.15, 15 * S * 0.4, 0, 0, TAU); ctx.fill();
+      if (kind === 'friend') {
+        const skp3 = this.skin.player || {};
+        const fr = Math.max(2, (CFG.kin.radius || 30) * (CFG.player.drawScale || 1) * S * 0.9);
+        const fc = skp3.body || CFG.palette.player;
+        this.glow(fx, fy, fr * 2.2, fc, 0.28);
+        ctx.fillStyle = fc;
+        ctx.beginPath(); ctx.arc(fx, fy, fr, 0, TAU); ctx.fill();
+        const ink = luminance(fc) < 138 ? '#ffffff' : '#14141c';
+        ctx.fillStyle = ink;
+        ctx.beginPath(); ctx.arc(fx - fr * 0.32, fy - fr * 0.18, Math.max(0.8, fr * 0.13), 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx + fr * 0.32, fy - fr * 0.18, Math.max(0.8, fr * 0.13), 0, TAU); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, fr * 0.12);
+        ctx.beginPath(); ctx.arc(fx, fy + fr * 0.08, fr * 0.42, 0.25 * Math.PI, 0.75 * Math.PI); ctx.stroke();
+      } else {
+        this.drawPlayer({ ...g.player, x: fx, y: fy, trail: [] }, idX, idY, 0, 1, false);
+      }
+      ctx.restore();
+    };
+    // companions first (behind), the player last (the subject, in front)
+    if (st.hasEcho) figure(px - off, py - lag, 'echo', g.player);
+    if (st.hasFriend) figure(px + off, py - lag, 'friend', g.player);
+    figure(px, py, 'player', g.player);
+
+    // ---- BLOOM (the warm reveal that fades into the scene) ------------
+    const bloomA = clamp(1 - t / BLOOM, 0, 1);
+    if (bloomA > 0) {
+      ctx.fillStyle = `rgba(255,248,226,${(bloomA * 0.96).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
   // THE DESCENT portal (R41 Art spec, probe-verified): the fourth universal
   // legibility cue — THE DESCENT. Theme-neutral cool white in every world.
   //   1. opening disc — source-over: it OCCLUDES the ground (a hole of
@@ -3821,9 +4012,39 @@ export class Renderer {
     // b59.103 FE: the finale gate wears the same door, but its LABEL is
     // warm — the eye links gate → warm-white flash → end screen.
     const nameCol = p.theme === 'surface' ? '#fff3c4' : col;
+    // b59.170 (B): the surface portal is the ONE gate that isn't a descent —
+    // it is WARM light from ABOVE (the way out is up), not the cool-white
+    // downward gate every other world wears.
+    const isSurface = p.theme === 'surface';
+    const gateCol = isSurface ? '#ffe6a0' : col;
+    const haloCol = isSurface ? '#ffe0a0' : V.halo;
     const pObj = ((this.skin.shape || {}).portal || {}).object;
     const isObj = this.skin.material === 'object';
-    if (isObj && pObj) {
+    if (isSurface) {
+      // The EXIT: a warm opening with a beam of light rising off the top of
+      // the screen — light FROM ABOVE, breathing. The visual tell stands on
+      // its own (no audio reliance); the player reads "the way out is up"
+      // before they walk in.
+      const beamPulse = 0.85 + 0.15 * Math.sin(this.bgTime * V.breath);
+      const beam = ctx.createLinearGradient(0, py, 0, py - R * 6);
+      beam.addColorStop(0, withAlpha(gateCol, 0.55 * gr * beamPulse));
+      beam.addColorStop(1, withAlpha(gateCol, 0));
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(px - R * 0.72, py);
+      ctx.lineTo(px + R * 0.72, py);
+      ctx.lineTo(px + R * 1.6, py - R * 6);
+      ctx.lineTo(px - R * 1.6, py - R * 6);
+      ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, R * 1.5);
+      grad.addColorStop(0, withAlpha('#fffdf5', V.discA * 1.15 * gr));
+      grad.addColorStop(0.4, withAlpha(gateCol, V.discA * 0.85 * gr));
+      grad.addColorStop(1, withAlpha(gateCol, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(px, py, R * 1.5, 0, TAU); ctx.fill();
+    } else if (isObj && pObj) {
       // R42 fold (FE: "the white-hot blob — the last blob in the game"):
       // the moment frame's white orb was THIS disc. In the solid worlds the
       // gate wears the world's form — a flat object, not a hole of white
@@ -3842,17 +4063,17 @@ export class Renderer {
     // pre-ss radius (CFG.portal.r, not the screen-space R). Object worlds:
     // a TIGHT rim, not a halo — the solid gate is the read (R42 fold).
     const haloMul = isObj ? 0.45 : 1, haloRMul = isObj ? 0.65 : 1;
-    this.glow(px, py, CFG.portal.r * V.haloR * haloRMul * (1 + 0.12 * Math.sin(this.bgTime * V.breath)), V.halo, V.haloA * haloMul * gr);
+    this.glow(px, py, CFG.portal.r * V.haloR * haloRMul * (1 + 0.12 * Math.sin(this.bgTime * V.breath)), haloCol, V.haloA * haloMul * gr);
     // 3. counter-rotating arcs (thick, bright)
     const spin = this.bgTime * V.spin;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = withAlpha(col, 0.9 * gr);
+    ctx.strokeStyle = withAlpha(gateCol, 0.9 * gr);
     ctx.lineWidth = Math.max(2, V.ringW * S);
     ctx.beginPath(); ctx.arc(px, py, R, spin, spin + 4.4); ctx.stroke();
-    ctx.strokeStyle = withAlpha(col, 0.8 * gr);
+    ctx.strokeStyle = withAlpha(gateCol, 0.8 * gr);
     ctx.beginPath(); ctx.arc(px, py, R * 0.82, -spin * V.spin2, -spin * V.spin2 + 3.6); ctx.stroke();
     // 4. tick ring: 8 marks just outside the gate
-    ctx.strokeStyle = withAlpha(col, 0.7 * gr);
+    ctx.strokeStyle = withAlpha(gateCol, 0.7 * gr);
     ctx.lineWidth = Math.max(1, 3 * S);
     for (let i = 0; i < 8; i++) {
       const a = spin * 0.5 + (i / 8) * TAU;
@@ -3867,11 +4088,11 @@ export class Renderer {
     const openT = p.t - V.grow;
     if (openT >= 0 && openT < V.openFlash.life) {
       const k = 1 - openT / V.openFlash.life;
-      if (isObj) {
+      if (isObj && !isSurface) {
         ctx.strokeStyle = withAlpha(col, 0.55 * k);
         ctx.lineWidth = Math.max(1, (2 + 5 * k) * S);
         ctx.beginPath(); ctx.arc(px, py, R * (1.05 + openT * 2), 0, TAU); ctx.stroke();
-      } else this.glow(px, py, CFG.portal.r * V.openFlash.r * (1 + openT * 2), col, V.openFlash.a * k);
+      } else this.glow(px, py, CFG.portal.r * V.openFlash.r * (1 + openT * 2), gateCol, V.openFlash.a * k);
     }
     const m = V.edge.m;
     // The world's name (R57 player call): the forked descent is a CHOICE —

@@ -215,6 +215,14 @@ body.touch #pause-btn { display: flex; }
    too-tall overlay scrolls from the top instead of clipping it. */
 .overlay > :first-child { margin-top: auto; }
 .overlay > :last-child { margin-bottom: auto; }
+/* b59.170: the surfaced run's name screen loads OVER the frozen surface
+   landscape (the canvas holds the walk's last frame behind this overlay) —
+   a warm translucent veil, not the dark tomb a death wears. Centred high
+   (at the sun) so the meadow + light show through, while the lower wash keeps
+   the name box legible. The light text stays readable over it. */
+#gameover.surfaced {
+  background: radial-gradient(ellipse at 50% 28%, rgba(74,56,24,0.30) 0%, rgba(24,17,9,0.68) 100%);
+}
 /* b59.122 (device: "the deep offer cards spawn at the top of the screen,
    not the middle"): the centering trick above failed on ONE overlay —
    deepchoice's first child is the ABSOLUTELY-POSITIONED .deep-veil, which
