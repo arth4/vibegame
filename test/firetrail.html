@@ -115,7 +115,7 @@ const cull = () => { for (const e of game.enemies) if (e !== w && !e.dead) e.dea
 
 let t = 0, nextDash = 0, simFrames = 0, wFired = false;
 const full = CFG.dash.time * (1 + p.stats.dashExtend); // the max dash duration
-const freezeT = scene === 'late' ? 5.45 : scene === 'dead' ? 4.85 : 3.7;
+const freezeT = scene === 'late' ? 5.45 : scene === 'dead' ? 4.85 : scene === 'wide' ? 5.6 : 3.7;
 while (simFrames < 1200) {
   simFrames++;
   cull();
@@ -159,9 +159,22 @@ while (simFrames < 1200) {
 // Clean the frame: autofire clatter off-stage (there are no enemies, but
 // the aim can still spit).
 game.projectiles.length = 0;
+// ?scene=wide — zoom the camera out (dev-only; the real camera never
+// zooms) so the WHOLE four-dash scene fits one frame: every ring, every
+// band, both dead-bomb spots, the live bombs.
+if (scene === 'wide') {
+  renderer.vs *= 0.42; // 0.361 → ~0.15: the 1255px spread (origin ring edge → player) spans ~190px
+  // THE S=ss CONTRACT (render 2919): sprite/ring/band widths scale by
+  // ss = max(vs, 0.3). Zooming vs alone would leave them at phone scale —
+  // the 30px band would swallow the 32px ring. Track ss down with the
+  // zoom (dev-only; on a real phone vs > 0.3 and the floor never kicks in).
+  renderer.ss = renderer.vs;
+  game.setCamera(VW, VH, renderer.vs);
+}
 const bands = game.dashEmbers.length;
 const tag = `firetrail [${scene}]: neon d1 — FROZEN after ${simFrames} sim frames @t=${t.toFixed(2)}; bands alive=${bands} t=[${game.dashEmbers.map((b) => b.t.toFixed(1)).join(', ')}]; bombs live=${game.bombs.length} fuses=[${game.bombs.map((b) => b.fuse.toFixed(1)).join(', ')}]; dashT=${p.dashT.toFixed(2)}/${full.toFixed(2)}; warden=${w ? w.state + '/' + (w.charge !== undefined ? w.charge.toFixed(2) : '—') : 'none'}; player @(${ (p.x - px).toFixed(0)}, ${(p.y - py).toFixed(0)})`;
 
+window.__bombdbg = [];
 let frames = 0;
 function loop() {
   try {
@@ -193,6 +206,10 @@ function loop() {
     }
     frames++;
     document.getElementById('tag').textContent = tag;
+    if (window.__bombdbg) {
+      document.getElementById('tag').textContent +=
+        ' || STATE:' + JSON.stringify(window.__bombdbg.slice(-1));
+    }
     if (frames < 60) requestAnimationFrame(loop);
   } catch (err) {
     document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;

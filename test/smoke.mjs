@@ -2892,6 +2892,17 @@ function checkState(g) {
     const L0 = Math.hypot(bd.x2 - bd.x1, bd.y2 - bd.y1);
     assert(g.bombs.length === 1 && g.bombs[0].band === bd,
       'T: blast eats trail — the bomb is tied to its own dash\'s band');
+    // b59.160 root-cause pin: the blink phase must be a REAL number from
+    // the first tick. Un-initialised, `b.phase += …` yields NaN, and the
+    // render's withAlpha(…) emits rgba(…,NaN) — an invalid colour the
+    // canvas SILENTLY REFUSES: the assignment never happens and the ring
+    // strokes with the last strokeStyle left on the canvas (the enemy's
+    // attack line — white line → white ring, red line → red ring; off
+    // the band's gradient → the ring "culled" everywhere but the trail).
+    for (let i = 0; i < 5; i++) g.update(dt);
+    assert(g.bombs.length === 1 && Number.isFinite(g.bombs[0].phase),
+      'T: the bomb\'s blink phase is finite from tick one (a NaN phase poisons the ring\'s strokeStyle)');
+    for (let i = 0; i < 5; i++) g.update(dt); // spend the extra ticks before the eat loop
     const bx = g.bombs[0].x, by = g.bombs[0].y;
     for (let i = 0; i < 240 && g.bombs.length; i++) {
       p.x = bx; p.y = by; // pin the player (the swarm would chase)

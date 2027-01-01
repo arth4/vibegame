@@ -20,6 +20,16 @@ function luminance(hex) {
   return 0.299 * r + 0.587 * g + 0.114 * b;
 }
 function withAlpha(color, a) {
+  // b59.160 (the REAL root of the "bomb ring changes colour with distant
+  // enemy attacks" report): an invalid `a` (NaN — the bomb's un-initialised
+  // `phase` blinked it for two years) produced "rgba(…,NaN)", which the
+  // canvas SILENTLY REFUSES — the style assignment never happens and the
+  // stroke wears the LAST strokeStyle left on the canvas by whatever drew
+  // before (a white flash line, a red charge line — colour travels through
+  // ctx state, not space). Only NaN/Infinity is un-representable: finite
+  // out-of-range values keep their old behaviour (the CSS parser clamps
+  // them), so this guard changes nothing except the poison case.
+  if (!Number.isFinite(a)) a = 0;
   if (color[0] === '#') {
     const [r, g, b] = hexToRgb(color);
     return `rgba(${r},${g},${b},${a})`;
@@ -3486,21 +3496,37 @@ export class Renderer {
       const fm = b.fuseMax || CFG.dashBomb.fuse;
       const frac = Math.min(1, Math.max(0, 1 - b.fuse / fm)); // 0 fresh → 1 about to blow
       const blink = 0.5 + 0.5 * Math.sin(b.phase);
-      // the live radius: the dashed "this floor is live" ring. b59.159
-      // (device, four sightings across neon + desert): at 1.5px / 16–28%
-      // alpha the ring was invisible on the dark floor and only VISIBLE
-      // where a bright thing sat under it — the Warden's halo, its lunge
-      // line, the player's own fire trail — and there it wore that thing's
-      // colour ("the previous bomb's circle remains where it overlapped
-      // something"; "the line is drawn in another colour"; "a bit of the
-      // flame trail in the shape of a bomb ring"). The bomb already draws
-      // AFTER the enemies (3355 < 3483), so it is topmost — the failure
-      // was presence, not order: the faint stroke masked nothing. The ring
-      // now carries the flare ring's pale-cream "this is yours" colour at
-      // an alpha that holds its own identity against the red code AND the
-      // ember band, and reads as its own circle on the dark floor.
-      ctx.strokeStyle = withAlpha('#fff3c4', 0.38 + 0.14 * blink);
-      ctx.lineWidth = 2.5;
+      // the live radius: the dashed "this floor is live" ring. b59.160 —
+      // THE REAL BUG under the b59.157 "lingering circle" report: this
+      // stroke's alpha computed NaN (b.phase never initialised → the first
+      // `b.phase += …` in the sim poisoned it), so withAlpha emitted
+      // rgba(255,243,196,NaN) — an INVALID colour the canvas silently
+      // REFUSES: the strokeStyle assignment never happened and the ring
+      // wore the LAST strokeStyle left on the canvas by whatever drew
+      // before in the frame. That one leak is every device sighting:
+      // leftover = the band's gradient → the ring "culled" everywhere but
+      // over the flame trail; leftover = a solid attack line → "the enemy
+      // draws a white line and the bomb draws white, a red line and the
+      // bomb draws red — the attack nowhere near the bomb" (colour
+      // travels through ctx state, not space). The fuse ring below never
+      // broke (its alpha comes from fuse, not phase) — the one line of the
+      // two the player always saw. Fixed at the source (game.js: phase: 0
+      // at creation) + the withAlpha non-finite clamp; the sim's phase is
+      // finite from tick one and pinned in smoke. With the leak gone the
+      // ring's OWN style finally reaches the canvas, so it keeps its
+      // original faint-amber spec (the b59.159 cream recolor was a
+      // symptom-chase on a style the canvas was refusing and is reverted)
+      // — and since the attacks draw BEFORE it, it rides over them and
+      // holds its amber at the crossings.
+      const ringStyle = withAlpha('#ffb648', 0.16 + 0.12 * blink);
+      ctx.strokeStyle = ringStyle;
+      // DEV-ONLY state audit (harness sets window.__bombdbg): read the
+      // canvas BACK after the assignment — a refused (invalid) style
+      // returns the PREVIOUS draw's strokeStyle, the leak made visible.
+      if (window.__bombdbg) {
+        window.__bombdbg.push({ set: ringStyle, got: ctx.strokeStyle, ga: ctx.globalAlpha, gco: ctx.globalCompositeOperation });
+      }
+      ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 7]);
       ctx.beginPath(); ctx.arc(bx2, by2, b.radius * S, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
@@ -3538,8 +3564,12 @@ export class Renderer {
       ctx.strokeStyle = withAlpha('#ffcf7a', (1 - k) * 0.8);
       ctx.lineWidth = Math.max(2, 12 * (1 - k) * S);
       ctx.beginPath(); ctx.arc(bbx, bby, Math.max(1, k * bb.max * S), 0, TAU); ctx.stroke();
-      ctx.fillStyle = withAlpha('#fff3c4', (1 - k) * 0.22);
-      ctx.beginPath(); ctx.arc(bbx, bby, Math.max(1, k * bb.max * 0.8 * S), 0, TAU); ctx.fill();
+      // b59.160 (device: "an indicator that should have disappeared has
+      // remained"): the additive fill disc read as a lingering ORB on the
+      // dead bomb's spot — the expanding ring is the blast, the fill drops
+      // to a whisper so the pop reads as a ring, not a leftover indicator.
+      ctx.fillStyle = withAlpha('#fff3c4', (1 - k) * 0.10);
+      ctx.beginPath(); ctx.arc(bbx, bby, Math.max(1, k * bb.max * 0.6 * S), 0, TAU); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
     }
     // Chain Arc (b57): the zap lines, 0.16s of gold from shot to shot.

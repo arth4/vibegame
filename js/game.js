@@ -993,6 +993,24 @@ export class Game {
           if (this.bombs.length >= D.maxLive) this.bombs.shift(); // the oldest burns out
           this.bombs.push({
             x, y, fuse, fuseMax: fuse, // fuseMax: the render's countdown (R59)
+            // b59.160 (the REAL bug under the b59.157 "lingering circle"
+            // report — device: "the enemy's white attack line, then the
+            // bomb ring draws white; the red line, then the ring draws
+            // red — the attack is nowhere near the bomb"): phase was never
+            // initialised, so the first update tick's `b.phase += …`
+            // produced NaN. NaN made the render's withAlpha(…) emit
+            // "rgba(255,243,196,NaN)" — an INVALID colour, which the
+            // canvas silently IGNORES: the assignment never happens and
+            // the ring strokes with whatever strokeStyle the LAST stroke
+            // anywhere in the frame left on the canvas (the Warden's red
+            // charge, a white flash line, the band's gradient — the
+            // colour travels through ctx state, not through space).
+            // Dark/transparent leftovers = the ring "culled" everywhere
+            // except over bright things; bright leftovers = the ring
+            // "lingering" in the enemy's colour. The fuse ring was immune
+            // (its alpha comes from fuse, not phase) — the one ring that
+            // always showed.
+            phase: 0,
             radius: D.radius + (n - 1) * D.radiusStep + (AB === 'artillery' ? 100 : 0),
             dmg: D.dmg + (n - 1) * D.dmgStep + (AB === 'artillery' ? 200 : 0),
             kb: D.knockback * (AB === 'shrapnel' ? 2 : 1),
