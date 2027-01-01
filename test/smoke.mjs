@@ -4588,6 +4588,17 @@ function checkState(g) {
   for (let d = 1; d <= 8; d++)
     assert(wardenHp(d) === HP123[d - 1], `V: the Warden HP staircase — d${d} is ${wardenHp(d)} (want ${HP123[d - 1]})`);
   assert(Math.abs(wardenHp(9) - HP123[7] * CFG.warden.hpGrowth) < 1, 'V: d9 continues the ×1.2 growth from d8 (b59.141: was ×1.15; b59.137 was ×1.1)');
+  // b59.163 (player, device on the run-58:23 report: "10 and 11 could have
+  // had 2x health, by 17 it was better but maybe 1.5x"): the MEAT TAPER —
+  // d10-11 ×2, straight taper to 1.5× at d17, the cap holds to d20. d1-9
+  // stay byte-identical (the loop + d9 line above cover them).
+  const MEAT = { 10: 2.0, 11: 2.0, 12: 1.92, 13: 1.83, 14: 1.75, 15: 1.67, 16: 1.58, 17: 1.5, 18: 1.5, 19: 1.5, 20: 1.5 };
+  for (const [d, m] of Object.entries(MEAT)) {
+    const base = HP123[7] * Math.pow(CFG.warden.hpGrowth, d - 8);
+    assert(Math.abs(wardenHp(+d) - base * m) < 1, `V: b59.163 — d${d} is the base ${base.toFixed(0)} × ${m} = ${(base * m).toFixed(0)} (got ${wardenHp(+d).toFixed(0)})`);
+  }
+  for (let d = 1; d < 20; d++)
+    assert(wardenHp(d + 1) > wardenHp(d), `V: b59.163 — the whole curve still rises (d${d} → d${d + 1} dips)`);
   assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.45 && CFG.warden.enrage.speedMul === 1.15 && CFG.warden.enrage.dmgMul === undefined,
     `V: the enrage dials (70s mark / ×0.45 rest + ×1.15 chase — the b59.124 tempo surge — / the flat dmgMul step is retired, damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
@@ -5523,8 +5534,8 @@ function checkState(g) {
   const d8 = CFG.warden.hpEarly[7];
   assert(CFG.warden.hpEarly.length === 8 && wardenHp(1) === 5000 && wardenHp(2) === 10000 && wardenHp(8) === d8,
     `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — the b59.116 staircase)`);
-  assert(Math.abs(wardenHp(9) - d8 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d8 * Math.pow(CFG.warden.hpGrowth, 2)) < 1,
-    `Y: depth 9+ continues the ×${CFG.warden.hpGrowth} growth from the d8 value (d9 ${wardenHp(9).toFixed(0)}, d10 ${wardenHp(10).toFixed(0)})`);
+  assert(Math.abs(wardenHp(9) - d8 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d8 * Math.pow(CFG.warden.hpGrowth, 2) * 2) < 1,
+    `Y: depth 9+ continues the ×${CFG.warden.hpGrowth} growth from the d8 value (d9 ${wardenHp(9).toFixed(0)}; d10 ${wardenHp(10).toFixed(0)} — ×2 from the b59.163 meat taper, pinned per-depth in Case V)`);
   assert(wardenHp(2) > wardenHp(1) && wardenHp(3) > wardenHp(2) && wardenHp(4) > wardenHp(3) && wardenHp(5) > wardenHp(4), 'Y: the whole HP curve rises — the late game doesn\'t dip');
 
   // 2) The cadence: the rest between attacks is shorter (~-30%) — the

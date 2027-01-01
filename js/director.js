@@ -305,11 +305,21 @@ export function wardenPhasePlan(depth) {
 // from the d4 value. The whole curve rises; the late game doesn't dip.
 // (The c.hp base is the table's d1.) Exported so smoke tests the REAL
 // derivation, the way wardenPhasePlan is tested.
+// b59.163 (player, device on the run-58:23 report: "I felt 10 and 11
+// could have had 2x health, by 17 it was better but maybe 1.5x"): the
+// MEAT TAPER — d10-11 run 2× the base curve, a straight taper lands
+// 1.5× at d17, the cap holds through the d20 finale (the 80s enrage +
+// breakdown keeps a long finale a deathmatch, not a slog). d1-d9 are
+// byte-identical (validated through the b59.116→b59.141 device rounds;
+// the b59.15 d1-2 contract and the d8 anchor stand). Explicit table,
+// no formula drift — the smoke pins the per-depth values (Case V).
+const WARDEN_MEAT = { 10: 2.0, 11: 2.0, 12: 1.92, 13: 1.83, 14: 1.75, 15: 1.67, 16: 1.58, 17: 1.5, 18: 1.5, 19: 1.5, 20: 1.5 };
 export function wardenHp(depth) {
   const HE = CFG.warden.hpEarly;
-  return depth <= HE.length
+  const base = depth <= HE.length
     ? HE[depth - 1]
     : HE[HE.length - 1] * Math.pow(CFG.warden.hpGrowth, depth - HE.length);
+  return base * (WARDEN_MEAT[depth] || 1);
 }
 
 function spawnWarden(game) {
