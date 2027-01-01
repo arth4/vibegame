@@ -235,7 +235,7 @@ export class Game {
         speed: CFG.player.speed,
         magnet: CFG.xp.magnetBase,
         presence: 0,    // Presence (b59.44, replaces Burrow): stacks — creatures in range take +12%/level from you
-        moteHeal: 0,   // b59.41 Sap (rework of lifesteal): HP healed per mote collected
+        hpMoteLvl: 0,  // b59.169 Sap rework: the red-mote level (0 = the card isn't held — no red motes at all)
         crit: 0,
         critDmg: 2,
         dashCdMax: CFG.dash.cooldown,
@@ -1234,8 +1234,14 @@ export class Game {
   // no branch), so the Thirst / Blood Debt apex scaling is cut; b59.93
   // already cut the ×worth scale. Returns 0 when the card isn't built
   // (the common case: no work per mote).
-  moteHealValue() {
-    return this.player.stats.moteHeal || 0;
+  // b59.169 Sap rework: the red mote's two dials, derived from the level —
+  // chance 0 (no card) / 10 / 15 / 20 / 25 / 30%, heal 1..5 HP.
+  hpMoteChance() {
+    const l = this.player.stats.hpMoteLvl || 0;
+    return l > 0 ? 0.05 * (l + 1) : 0;
+  }
+  hpMoteHeal() {
+    return this.player.stats.hpMoteLvl || 0;
   }
   flare() {
     const F = CFG.glow.flare;
@@ -3238,6 +3244,7 @@ export class Game {
     const a = rand(0, TAU);
     const r = rand(0, 10);
     const m = { x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r, vx: rand(-20, 20), vy: rand(-20, 20), value: xp, radius: 6, color: CFG.palette.mote, bob: rand(0, TAU) }; // R59.4 (device): "the motes are too small" — 4 → 6
+    if (chance(this.hpMoteChance())) m.hp = 1; // b59.169: the red health mote (no card = no chance)
     this.motes.push(m);
   }
 

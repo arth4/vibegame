@@ -2557,19 +2557,18 @@ export function updateMote(m, game, dt) {
     m.dead = true;
     game.gainXp(m.value);
     game.gainGlow(CFG.glow.gainMote); // eating light feeds the glow
-    // b59.41 Sap: the mote is also MEND — the light you walk to is the
-    // light that knits you (the lifesteal rework: heal off the light, not
-    // off the damage). A tiny green tick marks the heal when it lands.
-    // b59.93 (player: "the hp for mote mutation was supposed to be per
-    // mote irrespective of its value"): the b59.42 ×worth scale is CUT —
-    // every mote mends for the same flat amount, whatever it carries.
-    const mh = game.moteHealValue();
+    // b59.169 (player rework): the RED MOTE — it knits on pickup (the
+    // level's HP, whatever the mote's worth) and its XP already landed
+    // (the gainXp above ran the value). A plain mote never knits.
     // b59.51 (player): the body that EATS is the body that MENDS — the
     // echo's light knits the echo (dE is Infinity when the echo is down).
-    const hb = (ec && dE < dP) ? ec : p;
-    if (mh > 0 && hb.hp > 0 && hb.hp < hb.maxHp) {
-      hb.hp = Math.min(hb.maxHp, hb.hp + mh);
-      spawnParticle(game, hb.x, hb.y, '#7dffa8', 2, 40, 0.35);
+    if (m.hp) {
+      const mh = game.hpMoteHeal();
+      const hb = (ec && dE < dP) ? ec : p;
+      if (mh > 0 && hb.hp > 0 && hb.hp < hb.maxHp) {
+        hb.hp = Math.min(hb.maxHp, hb.hp + mh);
+        spawnParticle(game, hb.x, hb.y, '#ff8a8a', 3, 50, 0.4); // the red tick marks the knit
+      }
     }
     spawnParticle(game, m.x, m.y, m.color, 1, 30, 0.3);
     // Motes still collect during THE DEEP OFFERS (pending level-ups queue

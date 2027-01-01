@@ -239,7 +239,7 @@ function checkState(g) {
   // ×0.45 rest, ×1.15 chase) can
   // kill the no-agency bot inside the gate. 1200 closes it with the case's
   // own story (the bot carries durability, not positioning).
-  p.maxHp = 1200; p.hp = 1200; p.stats.moteHeal = 4; // b59.124: the Sap curve is now 0.25×2^(lvl−1) — level 4 = 2 HP/mote (the same sustain the old flat-1 bot carried at level 2) // b59.44: flat regen is gone (Slow Mending retired) — the bot carries Sap, the sustain card a real player would
+  p.maxHp = 1200; p.hp = 1200; p.stats.hpMoteLvl = 5; // b59.169: the bot carries Sap at max — the red-mote top tier (30% of kills drop a 5-HP red mote)
 
   let bossSpawnAt = -1;
   const fights = [];
@@ -5919,45 +5919,43 @@ function checkState(g) {
     g.time = t0;
   }
 
-  // --- sap: the lifesteal rework — heal OFF THE LIGHT --------------------
-  // (device: "the powerup that gives you lifesteal is way too powerful")
+  // --- sap: b59.169 rework — the RED MOTE (kills roll for one; it knits
+  //     and pays its XP; plain motes never knit) ---------------------------
   {
     assert(!('lifesteal' in p.stats), 'Y: sap — the lifesteal stat is gone from the sim');
     const sap = MUTATIONS.find((m) => m.id === 'leech');
-    assert(sap && /mote/i.test(sap.desc), 'Y: sap — the card is the light-mender now (mote text, no lifesteal)');
-    p.stats.moteHeal = 0;
-    sap.apply(g);
-    assert(p.stats.moteHeal === 0.25, 'Y: sap — level 1: +0.25 HP per collected mote (b59.124)');
-    sap.apply(g);
-    assert(p.stats.moteHeal === 0.5, 'Y: sap — each upgrade DOUBLES the heal (0.25 → 0.5)');
-    // no card: a mote feeds XP + glow, nothing else
+    assert(sap && /red/i.test(sap.desc), 'Y: sap — the card is the red-mote drop now (mote text, no lifesteal)');
+    // The dials (player's curve): no card = no chance; L1 10% / 1 HP; each
+    // level +5% / +1 HP; the cap at L5 is 30% / 5 HP.
+    p.stats.hpMoteLvl = 0;
+    assert(g.hpMoteChance() === 0 && g.hpMoteHeal() === 0, 'Y: sap — before the card: no chance of a red mote, no heal');
+    for (let lvl = 1; lvl <= 5; lvl++) {
+      p.stats.hpMoteLvl = lvl;
+      assert(Math.abs(g.hpMoteChance() - 0.05 * (lvl + 1)) < 1e-9 && g.hpMoteHeal() === lvl,
+        `Y: sap — level ${lvl}: ${(5 * (lvl + 1))}% chance, ${lvl} HP per red mote (b59.169)`);
+    }
+    // The card applies per pick (the level IS the dial — replay-safe).
+    p.stats.hpMoteLvl = 0;
+    sap.apply(g); sap.apply(g);
+    assert(p.stats.hpMoteLvl === 2, 'Y: sap — two picks = level 2 (15% / 2 HP)');
+    // The red mote knits on pickup — the level's HP, whatever its worth —
+    // and its XP still lands (gainXp runs the value on the same pickup).
     gx();
-    p.stats.moteHeal = 0;
     p.hp = 500;
-    g.motes.push(makeMote(p.x, p.y, 1));
-    const hp0 = p.hp;
+    g.motes.length = 0;
+    const rm = makeMote(p.x, p.y, 8); rm.hp = 1;
+    g.motes.push(rm);
+    const xp0 = p.xp, hp0 = p.hp;
     step();
-    assert(p.hp === hp0, 'Y: sap — without the card a mote heals nothing');
-    // the card: each collected mote mends (b59.124: three levels = 0.25×2² = 1)
-    p.stats.moteHeal = 1;
+    assert(Math.abs((p.hp - hp0) - 2) < 1e-9, `Y: sap — a red mote knits ${p.stats.hpMoteLvl} HP (level 2 — an 8-worth mote is not worth 8× the heal)`);
+    assert(p.xp === xp0 + 8, 'Y: sap — the red mote still pays its XP (8-worth = 8)');
+    // A plain mote never knits — the red mote is the heal.
     p.hp = 500;
+    g.motes.length = 0;
     g.motes.push(makeMote(p.x, p.y, 1));
     const hp1 = p.hp;
     step();
-    assert(Math.abs((p.hp - hp1) - 1) < 1e-9, `Y: sap — three levels (0.25 × 2²) mend ${(p.hp - hp1).toFixed(2)} HP per mote`);
-    // (b59.97: Sap is passive, max 5, no branch — the Thirst / Blood Debt
-    // apex pins retire with the branch; the flat per-mote heal below is
-    // the whole card.)
-    // b59.93 (player: "per mote irrespective of its value"): the b59.42
-    // ×worth scale is CUT — an 8-worth mote mends for the SAME flat amount
-    // as a 1-worth mote.
-    p.stats.moteHeal = 1; // three levels (0.25 × 2²) — the same heal the subcase above
-    p.hp = 500;
-    g.motes.length = 0;
-    g.motes.push(makeMote(p.x, p.y, 8));
-    const hp4 = p.hp;
-    step();
-    assert(Math.abs((p.hp - hp4) - 1) < 0.5, `Y: sap/flat — three levels mend ${(p.hp - hp4).toFixed(2)} HP per mote, value-independent (an 8-worth mote is not worth 8× the heal)`);
+    assert(p.hp === hp1, 'Y: sap — a plain mote heals nothing (only the red one knits)');
   }
 
   // --- b59.42: ONE mote per kill, carrying the full worth ---------------

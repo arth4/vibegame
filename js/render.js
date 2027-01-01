@@ -3055,17 +3055,26 @@ export class Renderer {
           }
         }
       } else {
+        // b59.169 (player: "the same as current motes but red, make sure
+        // visible on all background colours"): the RED MOTE wears the
+        // world's own pickup shape in the campaign's red, with a white-hot
+        // heart — the red alone sits in the hazard/danger channel the HP
+        // bar owns, so the heart lifts it off every ground (ember's ember,
+        // candy's dots, the neon glow). The standing ring (the R56 dot-ground
+        // rule) rides along wherever the world already needs one.
+        const redMote = !!m.hp;
         if (pk.object) {
           // B42 solid pickup: a warm "want" OBJECT + a whisper of rim light
           // (a solid world may borrow a little glow — never a halo). A
           // solid object is smaller than a glow halo for the same radius,
           // so ×1.8 keeps the "want" target at the glow worlds' visual size
           // (probe: without it candy's pickup failed the +40 floor, 35.5).
-          const col = this.skin.mote || '#b6ff9e';
+          const col = redMote ? '#ff5252' : (this.skin.mote || '#b6ff9e');
           const r = Math.max(m.radius * S * 1.8, 2.2);            // CSS px (probe-verified)
           this.glow(x, y, (r * 2.2) / S, col, 0.15);             // rim light (glow scales by S internally)
           this.drawPickupObject(ctx, x, y, r, pk, col);
-          if (pk.ring) { // R56 AC fold: in candy (confetti) and starlight (starfield) the GROUND is a field of dots at pickup size and colour — the staged pickup can't escape it by hue or size. A standing ring (the background is dots/stars, never a ring) makes the "want" target legible in one breath. Same radius as the relight ring so the two read as one grammar.
+          if (redMote) this.core(x, y, Math.max(r * 0.4, 1.2), '#ffffff'); // the white-hot heart
+          if (redMote || pk.ring) { // R56 AC fold: in candy (confetti) and starlight (starfield) the GROUND is a field of dots at pickup size and colour — the staged pickup can't escape it by hue or size. A standing ring (the background is dots/stars, never a ring) makes the "want" target legible in one breath. Same radius as the relight ring so the two read as one grammar. b59.169: the red mote wears it there too.
             const pulse = 0.55 + 0.45 * Math.sin(this.bgTime * 3 + m.bob);
             ctx.globalCompositeOperation = 'lighter';
             ctx.strokeStyle = withAlpha(mixHex(col, '#ffffff', 0.5), 0.42 * pulse);
@@ -3074,7 +3083,8 @@ export class Renderer {
             ctx.globalCompositeOperation = 'source-over';
           }
         } else {
-          this.glow(x, y, m.radius * 3 * pickHalo, moteC, 0.3);
+          const col = redMote ? '#ff5252' : moteC;
+          this.glow(x, y, m.radius * 3 * pickHalo, col, 0.3);
           // R59.17 (device, the clarification): "I didn't want a bigger halo
           // or light, I wanted the actual mote bigger." The mote IS the solid
           // core. The core now tracks the mote's REAL radius (m.radius) as a
@@ -3084,7 +3094,20 @@ export class Renderer {
           // ~unchanged (6×0.35 = 2.1px); neon sets a big coreFrac so the dot
           // reads as a MOTE, not a spark. The halo stays at pickHalo baseline
           // — light is not the fix.
-          this.core(x, y, m.radius * (pk.coreFrac ?? 0.35), moteC);
+          const coreR = m.radius * (pk.coreFrac ?? 0.35);
+          this.core(x, y, redMote ? coreR * 1.5 : coreR, col);
+          if (redMote) {
+            this.core(x, y, Math.max(coreR * 0.6, 1.7), '#ffffff'); // the white-hot heart (EMBER-verified: sub-pixel hearts wash out on the orange ground)
+            // the standing ring — the R56 dot-ground legibility rule, worn
+            // on EVERY ground: a white rim reads on ember's orange, neon's
+            // glow and candy's dots alike (the mote's red alone doesn't).
+            const pulse = 0.7 + 0.3 * Math.sin(this.bgTime * 3 + m.bob);
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = withAlpha('#ffffff', 0.55 * pulse);
+            ctx.lineWidth = Math.max(1, 1.3 * S);
+            ctx.beginPath(); ctx.arc(x, y, (m.radius + 6) * S, 0, TAU); ctx.stroke();
+            ctx.globalCompositeOperation = 'source-over';
+          }
         }
       }
     }

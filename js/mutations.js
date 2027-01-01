@@ -196,24 +196,22 @@ export const MUTATIONS = [
   },
   {
     // b59.41 (device: "the powerup that gives you lifesteal is way too
-    // powerful"): the damage-heal was a damage amplifier wearing a heal
-    // costume — every hit dealt was a hit recovered, and crits/finishers
-    // multiplied the drain. Now it heals OFF THE LIGHT: +1 HP per mote
-    // collected (+1 per level). Motes are the game's movement economy —
-    // the card pays for the same walking the run already demands, and a
-    // shot that misses heals nothing.
-    // b59.124 (player, device: "HP from motes too good — make first card
-    // 0.25HP per mote then make each upgrade double it"): the heal curve
-    // is 0.25 → 0.5 → 1 → 2 → 4 HP/mote across the five levels (a big
-    // L1 nerf, roughly the old top end at max).
+    // powerful"): the damage-heal retired for heal OFF THE LIGHT.
+    // b59.169 (player: "rework the health mote mutation to something like
+    // +10% chance to spawn health motes that give health and xp... before
+    // card no chance, first upgrade is 10% and health motes give 1hp, then
+    // each upgrade +5% chance and +1 hp"): Sap is now the RED MOTE — kills
+    // roll for one (no card = no chance; L1 10% / 1 HP; each level +5% /
+    // +1 HP; max 30% / 5 HP). The red mote knits on pickup AND still pays
+    // its XP — the same shape as the motes you know, red with a white-hot
+    // heart (render.js). The b59.41/b59.124 flat-heal-per-mote curve
+    // (0.25 → 4) retires with it.
     id: 'leech', name: 'Sap', icon: '⌬', max: 5, tint: '#d0fbb6', hue: 214,
-    desc: 'Motes you collect heal you: +0.25 HP each.', // b59.93: flat per mote (the b59.42 "by the mote's worth" scale is cut)
-    up: 'Doubles the heal per mote.', // b59.102: reads standalone
-    apply: (g) => { const s = g.player.stats; s.moteHeal = s.moteHeal > 0 ? s.moteHeal * 2 : 0.25; },
+    desc: 'Kills may drop a red health mote: +10% chance. It restores 1 HP and its XP.',
+    up: '+5% chance, +1 HP per red mote.',
+    apply: (g) => { const s = g.player.stats; s.hpMoteLvl = (s.hpMoteLvl || 0) + 1; },
     // b59.97 (player: "same for the hp more mutation" — confirmed: Sap):
-    // the mote-heal lane joins the PASSIVE TIER (max 5, no branch). The
-    // three apexes (Drain / Thirst / Blood Debt) retire with the branch;
-    // their sim hooks are cut in game.js.
+    // the mote-heal lane stays in the PASSIVE TIER (max 5, no branch).
     passive: true,
   },
   {
