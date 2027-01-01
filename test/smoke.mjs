@@ -6369,6 +6369,35 @@ function checkState(g) {
   console.log('SS b59.128 siege rate wall | one-shot trigger at 55%, 6s of 2× one-kind pours, cap sacred — all asserted');
 }
 
+// --- LG: b59.172 the debug +LV is a REAL level ---------------------------
+// The debug door's grant must be the WHOLE level step — level++, the xpNext
+// curve, the queued pick — not a bare pendingLevels bump (device: the pick
+// screen opened but the level never moved, so the per-level card ticks and
+// the tracker's LEVELS table stayed frozen too).
+{
+  const { g } = makeGame();
+  g.start();
+  const p = g.player;
+  const lv0 = p.level, next0 = p.xpNext;
+  g.grantLevel(); // the debug +LV door's own path
+  assert(p.level === lv0 + 1, `LG: grantLevel() is a REAL level (L${lv0} → L${p.level})`);
+  assert(p.xpNext === Math.floor(next0 + Math.max(CFG.xp.minStep, next0 * (CFG.xp.growth - 1))),
+    `LG: grantLevel() advances the xpNext curve (b59.116: ${next0} → ${p.xpNext})`);
+  assert(g.pendingLevels === 1, 'LG: grantLevel() queues the card pick');
+  // the XP-earned level takes the SAME step (checkLevel's loop body is the call)
+  const { g: g3 } = makeGame();
+  g3.start();
+  const p3 = g3.player;
+  const lv1 = p3.level, next1 = p3.xpNext;
+  p3.xp = p3.xpNext + 5; // exactly one level's overflow, +5 carried
+  g3.checkLevel();
+  assert(p3.level === lv1 + 1, 'LG: an XP-earned level moves the level (same step)');
+  assert(p3.xpNext === Math.floor(next1 + Math.max(CFG.xp.minStep, next1 * (CFG.xp.growth - 1))), 'LG: an XP-earned level advances the curve (same step)');
+  assert(p3.xp === 5, 'LG: the level cost is the OLD xpNext (5 carried over, unchanged)');
+  assert(g3.pendingLevels === 1, 'LG: an XP-earned level queues the pick (same step)');
+  console.log('LG b59.172 | the debug +LV is a real level (level + curve + pick, XP path identical) — all asserted');
+}
+
 // --- SF: b59.170 THE SURFACE — the finale walk ---------------------------
 // Surfacing is a WORLD the player walks OUT of, not a screen. surface() must
 // NOT end the run: it starts mode='surfacing' (the cinematic), freezes at the

@@ -3286,13 +3286,7 @@ export class Game {
     const p = this.player;
     while (p.xp >= p.xpNext && this.pendingLevels < 40) {
       p.xp -= p.xpNext;
-      p.level++;
-      // b59.116 (player): the increment is FLOORED at minStep (2) — the
-      // pure exponential's early steps (0.6 … 1.9 through L14) snowballed
-      // the build ahead of the Warden HP staircase. Iterative form:
-      // xpNext grows by max(minStep, xpNext × (growth − 1)) each level.
-      p.xpNext = Math.floor(p.xpNext + Math.max(CFG.xp.minStep, p.xpNext * (CFG.xp.growth - 1)));
-      this.pendingLevels++;
+      this.grantLevel();
       // (b59.31's Hoard apexes — Compound / Echo — are cut with the branch,
       // b59.97: Hoard is passive, max 5, no split.)
     }
@@ -3303,6 +3297,23 @@ export class Game {
       this.audio.play('levelup');
       this.emit('levelup', this.levelUpOptions);
     }
+  }
+
+  // One REAL level step: the level number, the xpNext curve, and the queued
+  // card pick — the whole thing, or the step is a lie. checkLevel's XP loop
+  // calls this per overflow; the debug +LV door calls it directly (b59.172,
+  // device: "the debug level up lets me pick cards but doesn't increment my
+  // level" — the old door only queued the pick, so the HUD number, the
+  // per-level card ticks and the tracker's LEVELS table never moved).
+  grantLevel() {
+    const p = this.player;
+    p.level++;
+    // b59.116 (player): the increment is FLOORED at minStep (2) — the
+    // pure exponential's early steps (0.6 … 1.9 through L14) snowballed
+    // the build ahead of the Warden HP staircase. Iterative form:
+    // xpNext grows by max(minStep, xpNext × (growth − 1)) each level.
+    p.xpNext = Math.floor(p.xpNext + Math.max(CFG.xp.minStep, p.xpNext * (CFG.xp.growth - 1)));
+    this.pendingLevels++;
   }
 
   // Build identity (1.1): the beacon ring tints toward the dominant stack —

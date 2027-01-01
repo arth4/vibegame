@@ -231,8 +231,11 @@ export function createDebugPanel(root, game, tracker) {
   // the numbers the game actually ran.
   const ops = {
     resume: () => game.togglePause(),
-    lv1: () => { game.pendingLevels += 1; },
-    lv5: () => { game.pendingLevels += 5; },
+    // b59.172 (device: the debug level-up let you PICK a card but the level
+    // never incremented): a grant is a REAL level step — level++, the xpNext
+    // curve, the queued pick — not a bare pendingLevels bump.
+    lv1: () => game.grantLevel(),
+    lv5: () => { for (let i = 0; i < 5; i++) game.grantLevel(); },
     spawn: () => {
       // The heartbeat's own door: on the next update tick the director
       // crosses CFG.depth.every and spawns the Warden through its real
