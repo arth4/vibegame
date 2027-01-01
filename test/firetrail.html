@@ -1,0 +1,204 @@
+<!doctype html>
+<!-- firetrail.html — dev-only capture harness (sibling of bombcircle.html):
+     re-stages the b59.158 playtest report — "the player bomb/flare circle
+     ... doesn't erase properly when used with the ember trail + dodge at
+     the same time (render bug)" — the way the player described it:
+     EMBERWAKE (the deep card that leaves the fire trail) + the dash BOMB +
+     the mutation that takes the dash to max distance (Long Dash, maxed),
+     and MULTIPLE dashes. NO Warden. A plain theme (neon).
+
+     Stage: the player dashes at 45° four times (real cooldowns). Each dash
+     leaves a bomb at its origin AND lays the burning ember band along the
+     dash path — so every live bomb ring sits on the band that radiates out
+     of it. Frozen mid-dash at phone scale (390×844, vs=0.361 — the real
+     sim + real Renderer, never a mockup).
+
+     ?scene=early — mid 3rd dash (t≈3.75): two live bombs (one about to
+                  blow), band 1 visibly fading out, bands 2+3 at full burn
+     ?scene=late  — mid 4th dash (t≈5.6): two later live bombs, band 2
+                  nearly gone, bands 3+4 at full burn
+     ?scene=dead  — the moment AFTER a bomb has blown (blast ring still
+                  expanding), camera moved onto the dead bomb's spot: the
+                  player-reported "a bomb indicator that should have
+                  disappeared has remained, coloured in the ember colours"
+
+     Usage: serve the repo over http://127.0.0.1 (file:// blocks modules),
+            then msedge --headless --screenshot=<out>.png --window-size=390,844
+            http://127.0.0.1:PORT/test/firetrail.html?scene=early -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>firetrail</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { depthScale } from '../js/director.js';
+import { CFG } from '../js/config.js';
+import { MUTATIONS, DEEP_CARDS } from '../js/mutations.js';
+
+const scene = (new URLSearchParams(location.search).get('scene')) || 'early';
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = 'neon';
+game.depth = 1;
+game.depthScale = depthScale(1);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+game.arena.r = 1500; // the four max dashes must fit the room
+p.hp = 1e9; p.maxHp = 1e9; p.xpNext = 1e9; // the frame is a capture, not a fight
+
+// The build, applied the real way (the cards' own apply):
+DEEP_CARDS.find((c) => c.id === 'emberwake').apply(game); // the fire trail
+MUTATIONS.find((c) => c.id === 'dashbomb').apply(game);   // the dash leaves the bomb
+const longDash = MUTATIONS.find((c) => c.id === 'phase'); // Long Dash, MAXED
+for (let i = 0; i < longDash.max; i++) longDash.apply(game);
+p.facing = -Math.PI / 4; // every dash commits to the upper-right at 45°
+
+// ?scene=redt / redc: the Warden's REAL lunge — telegraph (the red DASHED
+// line that tracks you) and charge (the red line) — with the Warden, bomb 1
+// and the player all on the same 45° diagonal, so the red line runs
+// straight through the bomb's yellow dashed circle. The Warden is
+// "somewhere else": its own attack, its own corner of the arena.
+const withWarden = scene === 'redt' || scene === 'redc' || scene === 'redfar';
+// The Warden sits 170px from the first bomb, on the same 45° diagonal as the
+// dash: the telegraph (156px, tracking the player) then runs THROUGH the
+// bomb's ring. redfar locks holdAng pointing AWAY — the real Vector-Split
+// field — so the red line is clearly "elsewhere" (control).
+const w = withWarden ? makeEnemy('warden', px - 120, py + 120, 1) : null;
+if (w) {
+  w.maxHp = 1e9; w.hp = 1e9; w.state = 'chase'; w.stateT = 999;
+  if (scene === 'redfar') w.holdAng = Math.PI * 0.75; // away: down-left
+  game.enemies.push(w);
+}
+
+const cull = () => { for (const e of game.enemies) if (e !== w && !e.dead) e.dead = true; };
+
+let t = 0, nextDash = 0, simFrames = 0, wFired = false;
+const full = CFG.dash.time * (1 + p.stats.dashExtend); // the max dash duration
+const freezeT = scene === 'late' ? 5.45 : scene === 'dead' ? 4.85 : 3.7;
+while (simFrames < 1200) {
+  simFrames++;
+  cull();
+  if (w) {
+    // park until the forced cast (no walk, no self-rolled verb)
+    if (w.state === 'chase') { w.x = px - 120; w.y = py + 120; w.stateT = 999; }
+    // the real lunge dispatch: telegraph (the red dashed line), then the
+    // real code hands it to the charge on its own
+    if (!wFired && t >= 0.5) { w.state = 'telegraph'; w.stateT = 0.7; wFired = true; }
+  }
+  // multiple dashes at the real cooldown: t = 0, 1.8, 3.6, 5.4
+  if (t >= nextDash && p.dashCd <= 0 && !p.dashActive) {
+    input.dash = true; nextDash += CFG.dash.cooldown;
+  }
+  game.update(1 / 60);
+  input.dash = false;
+  t += 1 / 60;
+  if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+  if (scene === 'dead') {
+    // the second bomb blows at t=4.8 — freeze with its blast ring still
+    // expanding, then aim the frozen camera onto that dead bomb's spot
+    const bb = game.bombBlast;
+    if (bb && bb.t > 0.06 && bb.t < 0.3) { p.x = bb.x; p.y = bb.y; break; }
+    continue;
+  }
+  if (scene === 'redt' || scene === 'redfar') {
+    // mid-telegraph: redt — the red DASHED line crossing the bomb's yellow
+    // ring; redfar — the same line locked AWAY (the ring must stay yellow)
+    if (w.state === 'telegraph' && t > 0.85) break;
+    continue;
+  }
+  if (scene === 'redc') {
+    // mid-charge: the red LINE crossing the bomb's ring
+    if (w.state === 'charge' && t > 1.3) break;
+    continue;
+  }
+  // freeze ~0.12s into the target dash: the band is growing, the bombs live
+  if (t >= freezeT && p.dashActive && p.dashT < full - 0.12) break;
+}
+
+// Clean the frame: autofire clatter off-stage (there are no enemies, but
+// the aim can still spit).
+game.projectiles.length = 0;
+const bands = game.dashEmbers.length;
+const tag = `firetrail [${scene}]: neon d1 — FROZEN after ${simFrames} sim frames @t=${t.toFixed(2)}; bands alive=${bands} t=[${game.dashEmbers.map((b) => b.t.toFixed(1)).join(', ')}]; bombs live=${game.bombs.length} fuses=[${game.bombs.map((b) => b.fuse.toFixed(1)).join(', ')}]; dashT=${p.dashT.toFixed(2)}/${full.toFixed(2)}; warden=${w ? w.state + '/' + (w.charge !== undefined ? w.charge.toFixed(2) : '—') : 'none'}; player @(${ (p.x - px).toFixed(0)}, ${(p.y - py).toFixed(0)})`;
+
+let frames = 0;
+function loop() {
+  try {
+    // FROZEN: no sim advance — the last staged frame IS the screenshot.
+    renderer.draw(1 / 60);
+    // DEBUG overlay: where the code actually puts the ring / Warden / band
+    if (location.hash === '#dbg') {
+      const c = renderer.ctx, vs = renderer.vs;
+      const camX = game.player.x + (renderer.simCam || 0), camY = game.player.y;
+      const SX = (wx) => (wx - camX) * vs + 195, SY = (wy) => (wy - camY) * vs + 422;
+      for (const b of game.bombs) {
+        c.strokeStyle = '#00ff00'; c.lineWidth = 1; c.setLineDash([4, 4]);
+        c.beginPath(); c.arc(SX(b.x), SY(b.y), b.radius * vs, 0, Math.PI * 2); c.stroke();
+        c.setLineDash([]);
+        c.fillStyle = '#00ff00'; c.font = '10px monospace';
+        c.fillText(`BOMB r=${b.radius} fuse=${b.fuse.toFixed(1)}`, SX(b.x) + 8, SY(b.y) - 10);
+      }
+      if (w) {
+        c.fillStyle = '#00ffff'; c.font = '10px monospace';
+        c.beginPath(); c.arc(SX(w.x), SY(w.y), 3, 0, Math.PI * 2); c.fill();
+        c.fillText(`WARDEN ${w.state}`, SX(w.x) + 8, SY(w.y) + 16);
+      }
+      game.dashEmbers.forEach((b, i) => {
+        c.strokeStyle = '#ffff00'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(SX(b.x1), SY(b.y1)); c.lineTo(SX(b.x2), SY(b.y2)); c.stroke();
+        c.fillStyle = '#ffff00'; c.font = '10px monospace';
+        c.fillText(`band${i} t=${b.t.toFixed(1)}`, SX(b.x1) + 6, SY(b.y1) - 8);
+      });
+    }
+    frames++;
+    document.getElementById('tag').textContent = tag;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

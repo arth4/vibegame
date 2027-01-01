@@ -3486,14 +3486,21 @@ export class Renderer {
       const fm = b.fuseMax || CFG.dashBomb.fuse;
       const frac = Math.min(1, Math.max(0, 1 - b.fuse / fm)); // 0 fresh → 1 about to blow
       const blink = 0.5 + 0.5 * Math.sin(b.phase);
-      // the live radius: the faint dashed ring. b59.158 (device: "the bomb
-      // circle goes red when other things draw circles"): the ring used to
-      // sit at 0.08–0.18 alpha, so the Warden's red shockwave (a 10px band
-      // at up to 0.8 alpha) showed straight through and the player's own
-      // ring READ as red where they crossed. Faint stays, but present
-      // enough to hold its amber against a red wave on top of it.
-      ctx.strokeStyle = withAlpha('#ffb648', 0.16 + 0.12 * blink);
-      ctx.lineWidth = 1.5;
+      // the live radius: the dashed "this floor is live" ring. b59.159
+      // (device, four sightings across neon + desert): at 1.5px / 16–28%
+      // alpha the ring was invisible on the dark floor and only VISIBLE
+      // where a bright thing sat under it — the Warden's halo, its lunge
+      // line, the player's own fire trail — and there it wore that thing's
+      // colour ("the previous bomb's circle remains where it overlapped
+      // something"; "the line is drawn in another colour"; "a bit of the
+      // flame trail in the shape of a bomb ring"). The bomb already draws
+      // AFTER the enemies (3355 < 3483), so it is topmost — the failure
+      // was presence, not order: the faint stroke masked nothing. The ring
+      // now carries the flare ring's pale-cream "this is yours" colour at
+      // an alpha that holds its own identity against the red code AND the
+      // ember band, and reads as its own circle on the dark floor.
+      ctx.strokeStyle = withAlpha('#fff3c4', 0.38 + 0.14 * blink);
+      ctx.lineWidth = 2.5;
       ctx.setLineDash([5, 7]);
       ctx.beginPath(); ctx.arc(bx2, by2, b.radius * S, 0, TAU); ctx.stroke();
       ctx.setLineDash([]);

@@ -2866,6 +2866,59 @@ function checkState(g) {
       `R: delayed fuse — the live cap holds (${g.bombs.length}/${CFG.dashBomb.maxLive})`);
   }
 
+  // --- b59.159: the blast eats its own trail --------------------------------
+  // Device: "a bomb indicator that should have disappeared has remained,
+  // coloured in the ember colours" — the Emberwake band and the dash bomb
+  // are born at the SAME coordinates, and the band outlives the fuse, so a
+  // white-hot trail head lingered on the dead bomb's spot. Contract: on
+  // detonation the band's start advances along the path by the blast radius
+  // (a stub shorter than a readable cap is removed entirely).
+  {
+    const { g } = makeGame();
+    g.start();
+    const p = g.player;
+    p.maxHp = 1e6; p.hp = 1e6; p.stats.damage = 0; p.xpNext = 1e9;
+    p.stats.fireRate = 0;
+    g.glow = 0;
+    g.director.timer = 1e9; g.director.sieged = true; // hermetic: no spawns, no autofire
+    p.stats.dashBomb = 1;
+    DEEP_CARDS.find((c) => c.id === 'emberwake').apply(g);
+    g.input.up = g.input.down = g.input.left = g.input.right = false;
+    const px = p.x, py = p.y;
+    g.input.dash = true; g.update(dt); g.input.dash = false;
+    for (let i = 0; p.dashActive && i < 30; i++) g.update(dt); // let the band grow out
+    const bd = g.dashEmbers[0];
+    const x1_0 = bd.x1, y1_0 = bd.y1;
+    const L0 = Math.hypot(bd.x2 - bd.x1, bd.y2 - bd.y1);
+    assert(g.bombs.length === 1 && g.bombs[0].band === bd,
+      'T: blast eats trail — the bomb is tied to its own dash\'s band');
+    const bx = g.bombs[0].x, by = g.bombs[0].y;
+    for (let i = 0; i < 240 && g.bombs.length; i++) {
+      p.x = bx; p.y = by; // pin the player (the swarm would chase)
+      g.glow = 0;
+      g.update(dt);
+    }
+    assert(g.bombs.length === 0, 'T: blast eats trail — the bomb itself is gone');
+    const ddx = bd.x2 - x1_0, ddy = bd.y2 - y1_0;
+    const eat = Math.min(CFG.dashBomb.radius, L0 - 24);
+    const ex = x1_0 + (ddx / L0) * eat, ey = y1_0 + (ddy / L0) * eat;
+    assert(Math.abs(bd.x1 - ex) < 0.01 && Math.abs(bd.y1 - ey) < 0.01,
+      `T: blast eats trail — the head advances ${eat.toFixed(0)}px along the path (no ember orb on the dead bomb's spot)`);
+    // the short-band edge: a stub under the readable cap is removed, not
+    // left as a glowing dot
+    g.input.dash = true; p.dashCd = 0; p.dashActive = false;
+    g.update(dt); g.input.dash = false;
+    for (let i = 0; p.dashActive && i < 30; i++) g.update(dt);
+    const bd2 = g.dashEmbers[g.dashEmbers.length - 1];
+    bd2.x2 = bd2.x1 + 10; bd2.y2 = bd2.y1; // stub: 10px band
+    for (let i = 0; i < 240 && g.bombs.length; i++) {
+      p.x = g.bombs[0].x; p.y = g.bombs[0].y;
+      g.glow = 0;
+      g.update(dt);
+    }
+    assert(!g.dashEmbers.includes(bd2), 'T: blast eats trail — a stub band is removed, not left as a dot');
+  }
+
   // --- Chain Arc: a landed shot leaps to the nearest OTHER creature for
   //     half the shot's damage; out-of-range stays untouched. L2 hops again.
   {

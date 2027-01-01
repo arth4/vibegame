@@ -999,6 +999,15 @@ export class Game {
           });
         };
         bomb(p.x, p.y);
+        // b59.159 (device: "an indicator that should have disappeared has
+        // remained, coloured in the ember colours"): the bomb and
+        // Emberwake's trail are born at the SAME spot (the dash origin),
+        // and the trail outlives the fuse — after the blast, the band's
+        // white-hot head sat on the dead bomb's spot. Tie them so the
+        // detonation can eat the trail's head (see detonateBomb). The echo
+        // bomb (pushed next) carries no band — there is no trail there.
+        const eb = this.dashEmbers[this.dashEmbers.length - 1];
+        if (eb) this.bombs[this.bombs.length - 1].band = eb;
         // b59.51 (player): the echo dashes too — the floor it WAS is live too.
         if (p.echo && p.echo.alive) bomb(p.echo.x, p.echo.y);
       }
@@ -2345,6 +2354,25 @@ export class Game {
     this.audio.play('bomb');
     this.addShake(7);
     this.bombBlast = { x: b.x, y: b.y, max: b.radius, t: 0 };
+    // b59.159: the blast eats its own trail at the epicentre — the band
+    // head (born on the bomb's spot) is consumed along the path out to
+    // the blast radius, so no ember orb lingers where the bomb was. A
+    // stub shorter than a readable cap is gone entirely. (The DoT pass
+    // recomputes the length each frame, so the burned segment stops
+    // burning too.)
+    if (b.band) {
+      const bd = b.band;
+      const dx = bd.x2 - bd.x1, dy = bd.y2 - bd.y1;
+      const L = Math.hypot(dx, dy);
+      if (L > 24) {
+        const eat = Math.min(b.radius, L - 24);
+        bd.x1 += (dx / L) * eat; bd.y1 += (dy / L) * eat;
+      }
+      if (Math.hypot(bd.x2 - bd.x1, bd.y2 - bd.y1) < 24) {
+        const i = this.dashEmbers.indexOf(bd);
+        if (i >= 0) this.dashEmbers.splice(i, 1);
+      }
+    }
     for (let i = 0; i < 14; i++) {
       const a = (i / 14) * TAU;
       spawnParticle(this, b.x, b.y, '#ffb648', 3, b.radius / 0.35, 0.4, a, 0.05);
