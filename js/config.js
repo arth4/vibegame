@@ -290,9 +290,20 @@ export const CFG = {
   // landscape, and then the name screen loads over the freeze. Shared by
   // game.js (the sim timeline) and render.js (the scene) so the two never
   // drift. NO skip (player ruling) — the length is the only knob.
+  // b59.174 (player, after watching the b59.170 finale on the device):
+  // "more length — hold the white screen 4s, then fade to the surface scene
+  // with nice music playing. After 4s the characters spawn, and their walk
+  // to the sunset takes 5s." The full ceremony, in order: WHITE (4s of
+  // white at the threshold) → FADE (2s into the landscape; the surface's
+  // own music swells in on the same 2s) → the field stands EMPTY for the
+  // rest of the spawn beat → the figures SPAWN and the long-lens WALK
+  // (5s) runs → freeze → HOLD → the name screen over the freeze.
+  // spawn is measured FROM THE FADE's start (the player's own sequence).
   surface: {
-    bloom: 0.9,   // s, the warm-white reveal fades into the scene
-    walk: 2.6,    // s, the long-lens walk into the sun (freeze at bloom+walk)
+    white: 4,     // s, the white screen held at the threshold
+    fade: 2,      // s, white → the surface scene (the music's fade-in matches)
+    spawn: 4,     // s, from the fade's start, the field is empty before the figures spawn
+    walk: 5,      // s, the long-lens walk into the sun (freeze at white+spawn+walk)
     hold: 1.0,    // s, the frozen empty landscape held before the name screen
   },
 

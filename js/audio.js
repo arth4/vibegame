@@ -64,6 +64,14 @@ export const MUSIC_THEMES = {
   swamp:     { root: 58.27,  scale: [0, 2, 3, 5, 7, 9, 10],      third: 'm',  pad: 'sine',     pluck: 'sine',     bpm: 64, bright: 340, swing: 0.3, walk: [-1, -1, 1, -2], pluckDur: 1.5, echo: 0.6, oct: 3 }, // Bb1 dorian: lazy sludge, the lowest slowest notes — b59.72: same masking fix as ocean/abyss (×2 sat in the bass's band; ×3 a fifth above it)
   crystal:   { root: 87.31,  scale: [0, 2, 4, 6, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 72, bright: 720, walk: [2, 1, 2, -1], pluckDur: 1.2, echo: 0.8, oct: 4 }, // F2 lydian: high shimmer, the longest echo
   mecha:     { root: 36.71,  scale: [0, 3, 5, 7, 10],            third: 'm',  pad: 'triangle', pluck: 'square',   bpm: 82, bright: 420, walk: [1, 2, -2, 1], pluckDur: 0.6, echo: 0 }, // D1: the foundry's iron stamped — dry, no cavern
+  // b59.174 (player: "fade to surface scene with nice music playing"): the
+  // FINALE is not a world — it is the OUTSIDE. C major (the warmest key in
+  // the set's usage), bell sine plucks at a slow 60, the longest echo
+  // family (open air, no cavern), a RISING walk (the way out is up).
+  // oct 3: the melody base (G3, 196 Hz) sits a fifth above the bass pluck
+  // (root×2, C3, 130.8) — the register contract — and clears the 150 Hz
+  // phone floor for sine plucks (pinned in smoke Case P).
+  surface:   { root: 65.41,  scale: [0, 2, 4, 5, 7, 9, 11],      third: 'M',  pad: 'sine',     pluck: 'sine',     bpm: 60, bright: 620, walk: [1, 2, -1, 2], pluckDur: 1.4, echo: 0.7, oct: 3 },
 };
 
 // Intensity tiers: how the 16-step bar is filled. calm ≈ 1 pluck/bar

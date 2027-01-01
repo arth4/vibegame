@@ -13,7 +13,7 @@ import {
 import { makeDirector, directorUpdate, depthScale, depthEnv, swarmScale } from './director.js';
 import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
-const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
+const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setTheme() {}, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
 
 // beaconTint reads every held card for build identity — the deep's ten are
 // rule-inversions too and must telegraph like the pool's (looked up once, not
@@ -445,17 +445,27 @@ export class Game {
       return;
     }
     if (this.mode === 'surfacing') {
-      // b59.170: the surface walk — advance the cinematic timeline (render.js
-      // reads g.surfacing.t and draws the new landscape). The run's TIME stays
-      // frozen (the record ends when you walk out, not when the clip ends). At
-      // the walk's end the scene freezes (frozen → the render's bg clock stops),
-      // and after a short hold the run ends: finalizeSurface emits the SAME
-      // gameover payload as before, and the name screen loads over the freeze.
-      // No skip (player ruling) — the length is the only knob.
+      // b59.170/b59.174: the surface ceremony — advance the cinematic
+      // timeline (render.js reads g.surfacing.t and draws the landscape):
+      // WHITE hold → FADE (the surface's own music swells in on the same
+      // 2s — the bed's built-in fade-in) → empty field → SPAWN → WALK. The
+      // run's TIME stays frozen (the record ends when you walk out). At the
+      // walk's end the scene freezes (frozen → the render's bg clock stops),
+      // and after the hold the run ends: finalizeSurface emits the SAME
+      // gameover payload as before, the name screen loads over the freeze,
+      // and the music keeps playing under it. No skip (player ruling) —
+      // the length is the only knob.
       const s = this.surfacing, SF = CFG.surface;
+      const walkEnd = SF.white + SF.spawn + SF.walk;
       s.t += dt;
-      if (s.t >= SF.bloom + SF.walk) s.frozen = true;
-      if (s.t >= SF.bloom + SF.walk + SF.hold) this.finalizeSurface();
+      if (!s.music && s.t >= SF.white) {
+        s.music = true;
+        this.audio.setTheme('surface');
+        this.audio.setIntensity(0); // the calm tier — a dawn, not a fight
+        this.audio.startMusic();
+      }
+      if (s.t >= walkEnd) s.frozen = true;
+      if (s.t >= walkEnd + SF.hold) this.finalizeSurface();
       return;
     }
     if (this.mode !== 'playing') return;
@@ -3218,6 +3228,7 @@ export class Game {
     this.surfacing = {
       t: 0,
       frozen: false,
+      music: false, // b59.174: set when the surface theme swells in at the fade
       hasFriend: (this.player.stats.kin || 0) > 0, // the friend walks if the card was taken — dead or not
       hasEcho: !!(this.player.echo && this.player.echo.alive), // the echo walks if it's still up
     };

@@ -1,16 +1,18 @@
 <!doctype html>
-<!-- surface.html — the b59.170 SURFACE scene frame (AGENTS.md: shoot the
-     frame, don't reason about it). Stages the NEW surface landscape (sky +
-     sun + field) with the run's bodies walking into the light, REAL sim +
-     REAL Renderer at phone scale (390×844, vs=0.361).
+<!-- surface.html — the b59.170/174 SURFACE scene frame (AGENTS.md: shoot
+     the frame, don't reason about it). Stages the NEW surface landscape
+     (sky + sun + field) with the run's bodies walking into the light,
+     REAL sim + REAL Renderer at phone scale (390x844, vs=0.361).
 
      Usage:  msedge --headless --screenshot=<out>.png --window-size=390,844
              --virtual-time-budget=8000
-             http://127.0.0.1:8123/test/surface.html?theme=neon&t=3.5&friend=1&echo=1
+             http://127.0.0.1:8123/test/surface.html?theme=neon&t=10.5&friend=1&echo=1
 
      ?theme   the LAST world's skin the bodies wear (their final form)
-     ?t       the surfacing timeline second (0.45 mid-bloom, 2.2 mid-walk,
-              3.5 the freeze — end of walk)
+     ?t       the ceremony timeline second (b59.174): 2 = the white hold,
+              5 = mid-fade, 7.5 = the empty field, 8.5 = just spawned,
+              10.5 = mid-walk, 12.5 = far (dots), 13 = the freeze (the
+              empty landscape the name screen loads over)
      ?friend  1 = the friend walks (the card was taken)
      ?echo    1 = the echo walks (it's alive) -->
 <html>
@@ -40,10 +42,11 @@ window.addEventListener('unhandledrejection', (e) => {
 <script type="module">
 import { Game } from '../js/game.js';
 import { Renderer } from '../js/render.js';
+import { CFG } from '../js/config.js';
 
 const params = new URLSearchParams(location.search);
 const theme = params.get('theme') || 'neon';
-const t = parseFloat(params.get('t') || '3.5');
+const t = parseFloat(params.get('t') || '10.5');
 const hasFriend = params.get('friend') === '1';
 const hasEcho = params.get('echo') === '1';
 
@@ -67,7 +70,8 @@ if (game.mode !== 'playing') game.start();
 game.theme = theme;                 // the LAST world — the bodies' final form
 game.surfaced = false;
 game.mode = 'surfacing';            // route the renderer down the surface pass
-game.surfacing = { t, frozen: t >= 3.5, hasFriend, hasEcho };
+const freezeT = CFG.surface.white + CFG.surface.spawn + CFG.surface.walk;
+game.surfacing = { t, frozen: t >= freezeT, hasFriend, hasEcho };
 
 document.getElementById('tag').textContent =
   `surface: ${theme} t=${t} f=${hasFriend ? 1 : 0} e=${hasEcho ? 1 : 0}`;

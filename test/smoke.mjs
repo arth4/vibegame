@@ -2226,7 +2226,7 @@ function checkState(g) {
   while (g.mode !== 'surfacing' && g.portals.length && guardL0++ < 240) { p.x = g.portals[0].x; p.y = g.portals[0].y; g.update(dt); }
   assert(g.mode === 'surfacing', `L: the finale gate opens the SURFACE WALK, not the end screen (mode ${g.mode})`);
   let guardL = 0;
-  while (g.mode === 'surfacing' && guardL++ < 400) g.update(dt);
+  while (g.mode === 'surfacing' && guardL++ < 1200) g.update(dt); // b59.174: the ceremony is 14s (840 frames) — the old 400 predated the white hold
   assert(g.mode === 'gameover', `L: the walk ends the run, after the surface walk (mode ${g.mode})`);
   assert(surfaced && surfaced.surfaced === true && surfaced.cause === 'surfaced', 'L: the end screen is a SURFACING, not a death');
   assert(surfaced && surfaced.path[surfaced.path.length - 1] === 'surface', 'L: the route ends on The Surface');
@@ -6100,7 +6100,7 @@ function checkState(g) {
   // b59.170: the surface is a WALK — run it to the end (the gameover event
   // fires at the walk's end) before the report can read the result.
   let guard2 = 0;
-  while (g2.mode === 'surfacing' && guard2++ < 400) { g2.update(dt); tr2.tick(); }
+  while (g2.mode === 'surfacing' && guard2++ < 1200) { g2.update(dt); tr2.tick(); } // b59.174: the ceremony is 14s (840 frames) — the old 400 predated the white hold
   const r2 = tr2.report();
   assert(r2.includes('result: SURFACED'), 'AA: the finale run reads SURFACED (never "died")');
   assert(r2.includes('The Surface'), 'AA: the route line ends on The Surface');
@@ -6412,12 +6412,15 @@ function checkState(g) {
   console.log('LG b59.172 | the debug +LV is a real level (level + curve + pick, XP path identical) — all asserted');
 }
 
-// --- SF: b59.170 THE SURFACE — the finale walk ---------------------------
+// --- SF: b59.170/174 THE SURFACE — the finale ceremony -------------------
 // Surfacing is a WORLD the player walks OUT of, not a screen. surface() must
-// NOT end the run: it starts mode='surfacing' (the cinematic), freezes at the
-// walk's end, and only then emits the SAME gameover payload as before. The
-// friend walks if the card was taken (dead or not); the echo walks if it's
-// alive. The run's TIME is frozen for the whole clip.
+// NOT end the run: it starts mode='surfacing' (the cinematic), runs the
+// b59.174 ceremony (WHITE 4s → FADE 2s with the surface music swelling in →
+// the field empty until SPAWN → the 5s WALK), freezes at the walk's end, and
+// only then emits the SAME gameover payload as before. The friend walks if
+// the card was taken (dead or not); the echo walks if it's alive. The run's
+// TIME is frozen for the whole clip. Every boundary is pinned at fixed dt
+// (the zero-margin clock): the crossing frame must be EXACT.
 {
   const { g, ev } = makeGame();
   g.start();
@@ -6426,23 +6429,36 @@ function checkState(g) {
   g.player.echo = { alive: true };        // the echo is still up
   const t0 = g.time;
   g.surface();
-  assert(g.mode === 'surfacing', 'SF: surface() starts the walk (mode=surfacing), it does NOT end the run');
+  const SF = CFG.surface;
+  const dt = 1 / 60;
+  const spawnAt = SF.white + SF.spawn;
+  const walkEnd = spawnAt + SF.walk;
+  const finalT = walkEnd + SF.hold;
+  assert(g.mode === 'surfacing', 'SF: surface() starts the ceremony (mode=surfacing), it does NOT end the run');
   assert(ev.gameover === null, 'SF: the gameover payload is NOT emitted until the walk ends');
   assert(g.surfacing && g.surfacing.hasFriend === true, 'SF: the friend walks (the card was taken)');
   assert(g.surfacing.hasEcho === true, 'SF: the echo walks (it is alive)');
-  // advance to just past the walk end → the scene freezes but the run isn't over
-  const dt = 1 / 60;
+  assert(g.surfacing.music === false, 'SF: at the threshold the music has not started (the white is silent but for the chime)');
+  // 1) the WHITE hold → at t ≥ white the surface music starts (the fade's frame)
   let guard = 0;
-  const walkEnd = CFG.surface.bloom + CFG.surface.walk;
-  while (g.surfacing.t < walkEnd && guard++ < 2000) g.update(dt);
-  assert(g.surfacing.frozen === true, 'SF: the walk ends → the scene freezes');
-  assert(g.mode === 'surfacing', 'SF: still walking (the hold) — not gameover yet');
+  while (g.surfacing.t < SF.white && guard++ < 3000) g.update(dt);
+  assert(g.surfacing.music === true, 'SF: the surface music starts as the white fades (at t ≥ white)');
+  assert(g.surfacing.t - SF.white < dt, 'SF: the music crossed the fade boundary on the exact frame (no early start)');
+  assert(g.surfacing.frozen === false, 'SF: mid-ceremony — not frozen yet');
+  // 2) the empty field → the figures spawn at white+spawn (the render's gate)
+  while (g.surfacing.t < spawnAt && guard++ < 3000) g.update(dt);
+  assert(g.surfacing.t - spawnAt < dt, 'SF: the spawn beat crossed on the exact frame (zero-margin)');
+  assert(g.surfacing.frozen === false, 'SF: the walk has just started — not frozen yet');
+  // 3) the WALK → the scene freezes at exactly walkEnd
+  while (g.surfacing.t < walkEnd && guard++ < 3000) g.update(dt);
+  assert(g.surfacing.frozen === true, 'SF: the walk ends → the scene freezes (at t ≥ walkEnd)');
+  assert(g.surfacing.t - walkEnd < dt, 'SF: the freeze crossed on the exact frame (zero-margin)');
+  assert(g.mode === 'surfacing', 'SF: the hold — still surfacing, not gameover yet');
   assert(Math.abs(g.time - t0) < 1e-6, `SF: the run's TIME is frozen for the whole clip (stays ${t0})`);
-  // advance past the hold → the run ends, the SAME gameover payload as before
-  const final = CFG.surface.bloom + CFG.surface.walk + CFG.surface.hold;
-  guard = 0;
-  while (g.mode === 'surfacing' && guard++ < 2000) g.update(dt);
+  // 4) the HOLD → the run ends at exactly walkEnd+hold, SAME payload as before
+  while (g.mode === 'surfacing' && guard++ < 3000) g.update(dt);
   assert(g.mode === 'gameover', 'SF: after the hold the run ends (mode=gameover)');
+  assert(g.surfacing.t - finalT < dt, 'SF: the finalize crossed on the exact frame (zero-margin)');
   assert(g.surfaced === true, 'SF: the run is marked surfaced');
   assert(ev.gameover && ev.gameover.surfaced === true && ev.gameover.cause === 'surfaced', 'SF: the gameover payload carries surfaced:true / cause=surfaced');
   assert(ev.gameover.depth === 20, 'SF: the surfaced run records its depth');
@@ -6451,7 +6467,7 @@ function checkState(g) {
   g2.start();
   g2.surface();
   assert(g2.surfacing.hasFriend === false && g2.surfacing.hasEcho === false, 'SF: no card + no echo → the walk is solo');
-  console.log('SF b59.170 the surface | walk (not a screen), friend/echo flags, time frozen, same gameover payload — all asserted');
+  console.log(`SF b59.174 the surface ceremony | white ${SF.white} → fade ${SF.fade} (music in) → spawn ${SF.spawn} → walk ${SF.walk} → hold ${SF.hold} (total ${finalT}s) — boundaries exact, friend/echo flags, time frozen, same gameover payload — all asserted`);
 }
 
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);

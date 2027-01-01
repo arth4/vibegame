@@ -3824,9 +3824,15 @@ export class Renderer {
     const S = this.ss;
     const st = g.surfacing || { t: 0, hasFriend: false, hasEcho: false };
     const t = st.t;
-    // Timeline (CFG.surface, shared with the sim): bloom → walk → freeze.
-    const BLOOM = CFG.surface.bloom, WALK = CFG.surface.walk;
-    const walkT = clamp((t - BLOOM) / WALK, 0, 1);
+    // Timeline (CFG.surface, shared with the sim). b59.174 — the full
+    // ceremony: WHITE (4s held at the threshold) → FADE (2s into the
+    // landscape; the music swells in on the same 2s) → the field stands
+    // EMPTY for the rest of the spawn beat → SPAWN (the figures) → the
+    // long-lens WALK (5s) → freeze. spawn is measured from the fade's start.
+    const WHITE = CFG.surface.white, FADE = CFG.surface.fade, SPAWN = CFG.surface.spawn, WALK = CFG.surface.walk;
+    const spawnAt = WHITE + SPAWN;
+    const walkT = t < spawnAt ? 0 : clamp((t - spawnAt) / WALK, 0, 1);
+    const walkStarted = t >= spawnAt;
     const horizonY = H * 0.36;
     const h = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
@@ -3977,15 +3983,23 @@ export class Renderer {
       }
       ctx.restore();
     };
-    // companions first (behind), the player last (the subject, in front)
-    if (st.hasEcho) figure(px - off, py - lag, 'echo', g.player);
-    if (st.hasFriend) figure(px + off, py - lag, 'friend', g.player);
-    figure(px, py, 'player', g.player);
+    // companions first (behind), the player last (the subject, in front) —
+    // only once the spawn beat is up; before it the field is empty
+    // (b59.174: "after 4 seconds the characters spawn").
+    if (walkStarted) {
+      if (st.hasEcho) figure(px - off, py - lag, 'echo', g.player);
+      if (st.hasFriend) figure(px + off, py - lag, 'friend', g.player);
+      figure(px, py, 'player', g.player);
+    }
 
-    // ---- BLOOM (the warm reveal that fades into the scene) ------------
-    const bloomA = clamp(1 - t / BLOOM, 0, 1);
-    if (bloomA > 0) {
-      ctx.fillStyle = `rgba(255,248,226,${(bloomA * 0.96).toFixed(3)})`;
+    // ---- THE WHITE HOLD + FADE (b59.174: the threshold) ----------------
+    // Four seconds of white at the portal's threshold (the player's own
+    // sequence), then a 2s fade into the landscape — the same 2s the
+    // surface music takes to swell in, so the scene and the score arrive
+    // together. Warm white, continuous with the portal's #fff3c4 flash.
+    const veilA = t < WHITE ? 1 : clamp(1 - (t - WHITE) / FADE, 0, 1);
+    if (veilA > 0) {
+      ctx.fillStyle = `rgba(255,250,240,${veilA.toFixed(3)})`;
       ctx.fillRect(0, 0, W, H);
     }
   }
