@@ -5018,8 +5018,8 @@ function checkState(g) {
     while (!w.fieldZones[0].popped && guard3++ < 200) { ster(); g.update(1 / 60); }
     assert(Math.abs((hp0 - p.hp) - w.dmg * fdc.dmgMul) < 1, `W: the re-locked zone popped on the player who stood in it (${(hp0 - p.hp).toFixed(1)})`);
     // a player who keeps triaging — stepping clear of ANY armed zone
-    // before its 1.0s fuse (the answer the verb is built for: 240px to
-    // clear at 290px/s is 0.83s < 1.0s) — is owed nothing by the floor
+    // before its fuse (b59.175: 2.5s now; even at the old 1.0s, 240px to
+    // clear at 290px/s was 0.83s) — is owed nothing by the floor
     p.x = ax - 500; p.y = ay;
     const hp1 = p.hp;
     let guard4 = 0;
