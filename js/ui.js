@@ -86,7 +86,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.165</div>
+      <div class="build-tag">b59.166</div>
     </div>
   </div>
 
@@ -676,7 +676,7 @@ export function createUI(root, game) {
 
   // --- b59.47: the title ceremony -------------------------------------------
   // The player's script, on the beats they set: the screen goes dark,
-  // "In recognition of your brave venture through {N} depth", 3s,
+  // "In recognition of your brave venture through {N} depths", 3s,
   // "we award you the title of", 4s, the title. A moment with a door:
   // CONTINUE appears after the reveal (b59.108), the auto-advance is the
   // safety net. main.js drives tick() each frame and pays the voice
@@ -691,7 +691,7 @@ export function createUI(root, game) {
   let cer = null;
   function startCeremony({ n, title, name }, hooks) {
     cer = { t0: performance.now(), hooks, shownL2: false, shownTitle: false, shownBtn: false, done: false };
-    el.cerL1.textContent = `In recognition of your brave venture through ${n} depth`;
+    el.cerL1.textContent = `In recognition of your brave venture through ${n} depths`; // b59.166 (player): "depths"
     el.cerL2.textContent = 'we award you the title of';
     el.cerTitle.textContent = `${title} ${name}`;
     el.cerL1.classList.remove('on');

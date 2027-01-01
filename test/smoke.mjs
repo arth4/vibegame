@@ -3378,6 +3378,20 @@ function checkState(g) {
     g.glow = 10;
     for (let i = 0; i < 150; i++) g.update(1 / 60);
     assert(!p.kin.alive, 'O: Friend — no bill, no friend (the cost is real)');
+    // b59.166 (player: "does it try to spend the drive anyway and waste
+    // them without summoning?"): the bill is charged ONLY on the spawn —
+    // a failed attempt (meter can't pay) spends nothing. glow at 79 (one
+    // short of the 80 cost), the friend dead from the block above: the
+    // 2s re-summon fires, fails quietly, and the meter loses ONLY the
+    // lawful decay (G.decay × time — nothing else spends it here: the
+    // kill-glow is parked at line 3333, Flare Dash is parked below, and
+    // the 79 < 80 cost makes the bill unpayable).
+    const dfSave = p.stats.dashFlare; p.stats.dashFlare = 0;
+    g.glow = 79;
+    for (let i = 0; i < 130; i++) g.update(1 / 60); // ≥ the 2s re-summon window
+    const floor = 79 - CFG.glow.decay * (130 / 60) - 0.01;
+    assert(g.glow >= floor && !p.kin.alive, `O: Friend — a failed attempt spends NO drive (glow ${g.glow.toFixed(1)}; decay-only floor ${floor.toFixed(1)}, friend not summoned)`);
+    p.stats.dashFlare = dfSave;
     // The re-roll (b59.131): the friend is a LIVE BODY, not a stat — a
     // hand that doesn't re-deal him unwinds him (no ghost firing without
     // the card); a hand that does keeps him.
@@ -4078,9 +4092,11 @@ function checkState(g) {
       assert(p.x < px2 - 0.5, `S: the well covers the FULL ARENA — a far-rim stand still drags toward the star (${(p.x - px2).toFixed(2)}px)`);
       g.arena = arenaSave;
     }
-    // the WITNESS: the room leans too — a mote past the star and a stray
-    // Warden shot flying away from it both bend toward the well
-    // (magnet parked for the block: the test is about the well, not XP)
+    // the WITNESS: the room leans too — a mote past the star drifts toward
+    // the well (magnet parked for the block: the test is about the well,
+    // not XP). b59.166 (player, device: "it shouldn't suck the wardens own
+    // projectiles or attacks"): the Warden's OWN shot is the counter-witness
+    // now — it flies straight; the well must not drag its caster's teeth.
     const magnetSave = p.stats.magnet; p.stats.magnet = 0;
     const m = makeMote(w.x + 130, p.y, 1);
     m.vx = 0; m.vy = 0; m.locked = false;
@@ -4089,7 +4105,7 @@ function checkState(g) {
     g.enemyProjectiles.push(sp);
     g.update(1 / 60);
     assert(m.vx < 0, `S: the room is WITNESSED — the mote leans toward the star (vx ${m.vx.toFixed(2)})`);
-    assert(sp.vx < 150, `S: the stray shot bends into the well (vx ${sp.vx.toFixed(1)} < 150)`);
+    assert(sp.vx === 150, `S: b59.166 — the Warden's own shot is NOT sucked (vx ${sp.vx.toFixed(1)}, still 150)`);
     p.stats.magnet = magnetSave;
     // the implosion: the hold runs out, the star snaps back, the fight exhales
     guard = 0;

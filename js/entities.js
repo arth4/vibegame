@@ -2477,19 +2477,12 @@ export function updateEProj(p, game, dt) {
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.life -= dt;
-  // b59.25 (FE): THE STAR FALLS — the well bends the room's stray shots
-  // too, so the pull is WITNESSED by everything in the frame.
-  const w = game.wellSource;
-  if (w) {
-    const R = game.arena ? game.arena.r * 2 : CFG.warden.acts.well.radius; // b59.139: the well spans the room
-    const dx = w.x - p.x, dy = w.y - p.y;
-    const d = Math.hypot(dx, dy);
-    if (d > 1 && d < R) {
-      const f = CFG.warden.acts.well.projForce * (1 - 0.6 * (d / R)) * (w.wellAmt || 0); // b59.139: flattened falloff
-      p.vx += (dx / d) * f * dt;
-      p.vy += (dy / d) * f * dt;
-    }
-  }
+  // b59.166 (player, device on the space Warden: "it shouldn't suck the
+  // wardens own projectiles or attacks"): the well does NOT bend the
+  // Warden's own shots — a gravity well that drags its caster's teeth
+  // back into itself read as the star eating its own attacks. The pull is
+  // still witnessed: by the player (game.js) and the un-locked motes
+  // (updateMote below), which is the witness the b59.25 design asked for.
 }
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!-- b59.166 capture harness: the REAL high-score page (real ui.js markup,
+     real style.css, real Game) with a seeded ledger — the title's
+     amber→red fade, at phone scale. ?at=ms freezes the tag at that age. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390, initial-scale=1">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  html, body { margin: 0; padding: 0; background: #05060a; }
+  #game { position: absolute; left: 0; top: 0; }
+  #tag { position: absolute; left: 6px; top: 6px; z-index: 9999;
+         font: 12px/1.2 monospace; color: #67e8f9; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="game" width="390" height="844"></canvas>
+<div id="ui-root" style="position:absolute;left:0;top:0;width:390px;height:844px;"></div>
+<div id="tag"></div>
+<script type="module">
+import { Game } from '../js/game.js';
+import { createUI } from '../js/ui.js';
+
+// ?mode=mid freezes while the fade is interpolating (amber→red in flight);
+// ?mode=rest freezes once the animation has landed on the resting red.
+// (Polls the REAL computed colour — the compositor clock, not the rAF
+// virtual-time clock, which jumps under --virtual-time-budget.)
+const mode = new URLSearchParams(location.search).get('mode') || 'rest';
+const AMBER = 'rgb(255, 211, 106)', RED = 'rgb(255, 82, 82)';
+const g = new Game();
+const ui = createUI(document.getElementById('ui-root'), g);
+ui.updateScores([
+  { name: 'Arthu', title: 'Depths Reaper',   depth: 21, time: 3483, ts: Date.now() },
+  { name: 'Nyx',   title: 'Depths Master',   depth: 16, time: 2600, ts: Date.now() },
+  { name: 'Orr',   title: 'Depths Dweller',  depth: 11, time: 1830, ts: Date.now() },
+  { name: 'Vex',   title: null,              depth: 7,  time: 912,  ts: 0 },
+]);
+ui.openScores();
+
+function frame() {
+  const t = document.querySelector('.sc-title');
+  if (mode === 'final') { // the RESTING colour: the animation removed, the
+    document.querySelectorAll('.sc-title').forEach((el) => { el.style.animation = 'none'; });
+  }
+  const col = t ? getComputedStyle(t).color : 'none';
+  const done = mode === 'final' ? true : (mode === 'rest' ? col === RED : (col !== AMBER && col !== RED));
+  if (done) {
+    document.getElementById('tag').textContent =
+      `scores: ${mode} — sc-title color=${col} (fade 1.8s amber->red, resting red)`;
+    return; // freeze: the last drawn frame is the screenshot
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
