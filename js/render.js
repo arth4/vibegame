@@ -6038,7 +6038,7 @@ export class Renderer {
               }
               continue;
             }
-            const frac = Math.max(0, Math.min(1, 1 - d.t / sw.fuse)); // 1→0 as the fuse burns
+            const frac = Math.max(0, Math.min(1, 1 - d.t / (d.fuse || sw.fuse))); // 1→0 as the fuse burns (b59.161: chain discs run chainFuse — the pie must match)
             ctx.fillStyle = withAlpha('#ff5252', (0.07 + 0.10 * (1 - frac)) * ph);
             ctx.beginPath(); ctx.arc(zx, zy, zr, 0, TAU); ctx.fill();
             ctx.strokeStyle = withAlpha('#ff5252', (0.40 + 0.30 * (1 - frac)) * ph);

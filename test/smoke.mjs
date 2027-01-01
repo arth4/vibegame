@@ -4687,7 +4687,10 @@ function checkState(g) {
 {
   const swc = CFG.warden.acts.sweep, fdc = CFG.warden.acts.field, ecc = CFG.warden.acts.echo;
   assert(swc && fdc && ecc, 'W: the base pool grew three zone verbs (drop / field / echo)');
-  assert(fdc.r === 184, 'W: b59.99 — the field zones doubled in AREA (65 → 130 → 184); the floor is the enemy');
+  assert(fdc.r === 240, 'W: b59.161 — the field zones grew 184 → 240 (device: "too small"); the floor is the enemy');
+  assert(fdc.maxSpawn === 450, 'W: b59.161 — the field spread widened 220 → 450 (device: "too clustered")');
+  assert(swc.sizeMul === 0.55, 'W: b59.161 — the single sweep disc keeps its size (device: "fine size at the start when it\'s just one")');
+  assert(swc.chainFuse > swc.fuse, 'W: b59.161 — the phase-3 chain detonates SLOWER (chainFuse 3.0 > fuse 2.0): a full cross of a chain disc is 2.74s at top speed — the old 2.0s made the wall un-crossable');
   assert(CFG.warden.rest.min > 0 && CFG.warden.rest.min < CFG.warden.rest.max, `W: the rest dial is one knob (CFG.warden.rest ${CFG.warden.rest.min}–${CFG.warden.rest.max}s × tempo)`);
   assert(CFG.warden.cooldowns.sweep > CFG.warden.cooldowns.charge && CFG.warden.cooldowns.field >= CFG.warden.cooldowns.sweep,
     'W: the cooldown dial — the big zones sit out the pool longer than the core verbs');

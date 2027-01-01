@@ -730,7 +730,9 @@ function updateWarden(e, game, dt, ang) {
           const n = e.phase >= sw.nPhase ? sw.n : 1;
           e.drops = [];
           for (let i = 0; i < n; i++) {
-            e.drops.push({ x: wtx, y: wty, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul });
+            // b59.161: the chain discs (n > 1) run the longer chainFuse —
+            // the wall has to be crossable (see the config note).
+            e.drops.push({ x: wtx, y: wty, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul, fuse: n > 1 ? sw.chainFuse : sw.fuse });
           }
           // b59.131: the standing-still fallback line of the chain —
           // Warden→player, locked at the cast (the chain walks PAST the
@@ -741,7 +743,7 @@ function updateWarden(e, game, dt, ang) {
           e.dropsSpawned = 0;
           e.dropT = 0; // the first lands immediately, under the feet
           e.state = 'sweepDrop';
-          e.stateT = (n - 1) * sw.stagger + sw.fuse + sw.flash + 0.05;
+          e.stateT = (n - 1) * sw.stagger + (n > 1 ? sw.chainFuse : sw.fuse) + sw.flash + 0.05;
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'field') {
@@ -1661,7 +1663,7 @@ function updateWarden(e, game, dt, ang) {
       if (!d.live) continue;
       if (d.done) { d.popT -= dt; continue; }
       d.t += dt;
-      if (d.t >= sw.fuse) {
+      if (d.t >= (d.fuse || sw.fuse)) {
         // the beat: it burns white and goes off. One hit, with the
         // i-frame and dash grammar every other verb holds.
         d.done = true;
