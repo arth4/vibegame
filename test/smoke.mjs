@@ -6078,6 +6078,7 @@ function checkState(g) {
   p.level = 3;
   tr.tick();
   assert(tr.data.levels.length === 2 && tr.data.levels[0].lv === 2 && tr.data.levels[1].lv === 3, `AA: two level-ups recorded (got ${tr.data.levels.length})`);
+  assert(tr.report().includes('LV2 ') && tr.report().includes('LV3 '), 'AA: b59.177 — the mid-run report carries the log tables (COPY LOG copies what the run has so far, not just "(run in progress)")');
   // A real Warden fight: the heartbeat's own door spawns it, a big hit kills it.
   g.depthTimer = CFG.depth.every - 0.01;
   g.update(dt);

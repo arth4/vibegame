@@ -87,11 +87,19 @@ export function buildReport(d) {
   const f = fmtTime;
   const L = [];
   L.push('DEEP DIMENSIONS — RUN REPORT');
-  if (!d.started || !d.final) { L.push('(run in progress)'); return L.join('\n'); }
+  if (!d.started) { L.push('(no run yet)'); return L.join('\n'); }
+  // b59.177 (player): the tables ARE the log — they exist mid-run too (the
+  // pause menu's COPY LOG grabs them to the clipboard without showing them).
+  // Only the run summary needs the gameover payload; the LEVELS / WARDENS /
+  // WORLDS blocks print whatever the tracker has collected so far.
   const s = d.final;
-  L.push(`run ${f(s.time)} · kills ${s.kills} · level ${s.level} · depth ${s.depth} (reached in ${f(s.depthTime)})`); // b59.125: the score is gone
-  L.push(`result: ${s.surfaced ? 'SURFACED' : 'died' + (s.cause ? ` (${s.cause})` : '')}`);
-  L.push(`route: ${(s.path || []).map(placeName).join('  →  ')}`);
+  if (s) {
+    L.push(`run ${f(s.time)} · kills ${s.kills} · level ${s.level} · depth ${s.depth} (reached in ${f(s.depthTime)})`); // b59.125: the score is gone
+    L.push(`result: ${s.surfaced ? 'SURFACED' : 'died' + (s.cause ? ` (${s.cause})` : '')}`);
+    L.push(`route: ${(s.path || []).map(placeName).join('  →  ')}`);
+  } else {
+    L.push('(run in progress)');
+  }
   L.push('');
   L.push('LEVELS (run time reached)');
   if (!d.levels.length) L.push('(no level-ups)');
@@ -163,6 +171,7 @@ export function createDebugPanel(root, game, tracker) {
       <button data-op="hp">FULL HP</button>
       <button data-op="die">DIE</button>
       <button data-op="surface">SURFACE</button>
+      <button data-op="copylog" title="copy the current run report to the clipboard (not shown)">COPY LOG</button>
     </div>`;
   // Before the fullscreen button (the overlay's last child).
   const fsBtn = root.querySelector('#fs-btn-pause');
@@ -256,7 +265,32 @@ export function createDebugPanel(root, game, tracker) {
     hp: () => { game.player.hp = game.player.maxHp; },
     die: () => { game.die('debug'); }, // b59.141: report the force-quit as 'debug', not the stale last-cause
     surface: () => { game.surface(); },
+    // b59.177 (player): copy the CURRENT log to the clipboard WITHOUT
+    // showing it — the mid-run snapshot (levels so far, the Warden fights,
+    // the world spans) from the pause menu. The end screen keeps its
+    // visible REPORT; this is the grab-and-go version. Same clipboard
+    // pattern (writeText, select-all fallback) as the end-screen button.
+    copylog: async () => {
+      const b = panel.querySelector('[data-op="copylog"]');
+      const txt = tracker.report();
+      try {
+        await navigator.clipboard.writeText(txt);
+        logFlash(b, 'COPIED');
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); logFlash(b, 'COPIED'); } catch (e2) { logFlash(b, 'SELECT + COPY'); }
+        ta.remove();
+      }
+    },
   };
+  let logFlashTimer = null;
+  function logFlash(b, msg) {
+    b.textContent = msg;
+    clearTimeout(logFlashTimer);
+    logFlashTimer = setTimeout(() => { b.textContent = 'COPY LOG'; }, 1200);
+  }
   // The PAUSED overlay is "tap ANYWHERE to resume" (ui.js's click handler
   // on #pause) — a debug tap must NOT resume the run: stop both phases.
   panel.addEventListener('pointerdown', (e) => {
