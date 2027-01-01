@@ -1072,10 +1072,10 @@ function updateWarden(e, game, dt, ang) {
         e.sunset = false;
         e.pools = e.pools || [];
         e.pools.push({
-          x: e.x, y: e.y, r: su.poolR, r0: su.poolR, growTo: su.poolR,
-          growT: 0, growT0: 0, life: su.life, tick: su.tick, tickT: 0,
+          x: e.x, y: e.y, r: su.poolR, r0: su.poolR, growTo: su.poolR * su.growMul,
+          growT: su.growDur, growT0: su.growDur, life: su.life, tick: su.tick, tickT: 0,
           dmgMul: su.dmgMul, cause: 'sunsets', kind: 'molten',
-        });
+        }); // b59.158 (player): the pool GROWS from poolR to poolR×growMul (3×) over growDur (5s) — the pools pass lerps r over that clock, so it swells into a real expanding hazard, then sets
         game.audio.play('sunsetPool'); // b59.114 (audit, FE): the molten pool FORMS — a brief sizzling splat (the fight's exhale; the pool then ticks quietly)
       }
       // b59.28 (FE act): THE EMBER SUN RUSHES — the lunge line lands as a
@@ -1459,26 +1459,34 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       const st = CFG.warden.acts.strike;
       const pl = game.player;
-      const dx = pl.x - e.strikeX, dy = pl.y - e.strikeY;
-      const nx = -Math.sin(e.strikeAng), ny = Math.cos(e.strikeAng); // the line's normal
-      if (Math.abs(dx * nx + dy * ny) < pl.radius + st.width / 2 && pl.invuln <= 0 && !pl.dashActive) {
-        // b59.32: the point of the channel under you chooses the body.
-        const t = dx * Math.cos(e.strikeAng) + dy * Math.sin(e.strikeAng);
-        game.threatHit(e.strikeX + Math.cos(e.strikeAng) * t, e.strikeY + Math.sin(e.strikeAng) * t, e.dmg * st.dmgMul, null, true, 'strike'); // rides the Warden's tier dmg
-      }
-      { // b59.156: the channel reaches the friend — point-to-line distance on his own radius
-        const k = pl.kin;
-        if (k && k.alive) {
-          const kdx = k.x - e.strikeX, kdy = k.y - e.strikeY;
-          if (Math.abs(kdx * nx + kdy * ny) < k.radius + st.width / 2) game.damageKin(e.dmg * st.dmgMul, null);
+      // b59.158 (player, device: "should do two lines, the second at 90°"):
+      // the Tempest now CALLS THE WEATHER twice — a cross of two perpendicular
+      // bolts. Each is the same tier-dmg channel; the i-frames (player) and the
+      // friend's own i-frames mean a body at the crossing pays once, not twice.
+      const angs = [e.strikeAng, e.strikeAng + Math.PI / 2];
+      for (const ang of angs) {
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const nx = -sa, ny = ca; // this bolt's normal
+        const dx = pl.x - e.strikeX, dy = pl.y - e.strikeY;
+        if (Math.abs(dx * nx + dy * ny) < pl.radius + st.width / 2 && pl.invuln <= 0 && !pl.dashActive) {
+          // b59.32: the point of the channel under you chooses the body.
+          const t = dx * ca + dy * sa;
+          game.threatHit(e.strikeX + ca * t, e.strikeY + sa * t, e.dmg * st.dmgMul, null, true, 'strike'); // rides the Warden's tier dmg
+        }
+        { // b59.156: the channel reaches the friend — point-to-line distance on his own radius
+          const k = pl.kin;
+          if (k && k.alive) {
+            const kdx = k.x - e.strikeX, kdy = k.y - e.strikeY;
+            if (Math.abs(kdx * nx + kdy * ny) < k.radius + st.width / 2) game.damageKin(e.dmg * st.dmgMul, null);
+          }
+        }
+        for (let i = -6; i <= 6; i++) { // the bolt's afterglow down this channel
+          spawnParticle(game, e.strikeX + ca * i * 70, e.strikeY + sa * i * 70, '#dff4ff', 2, 70, 0.4);
         }
       }
       game.audio.play('shockwave');
       game.addShake(10);
-      game.strikeFX = { x: e.strikeX, y: e.strikeY, ang: e.strikeAng, t: 0.18, seed: rand(0, 1e6) }; // R59.20 FE fold: the impact is LIGHTNING (white-blue), not red
-      for (let i = -6; i <= 6; i++) { // the bolt's afterglow down the channel
-        spawnParticle(game, e.strikeX + Math.cos(e.strikeAng) * i * 70, e.strikeY + Math.sin(e.strikeAng) * i * 70, '#dff4ff', 2, 70, 0.4);
-      }
+      game.strikeFX = { x: e.strikeX, y: e.strikeY, angs, t: 0.18, seed: rand(0, 1e6) }; // R59.20 FE fold: the impact is LIGHTNING (white-blue), not red; b59.158: both bolts
       e.state = 'chase';
       e.stateT = restInterval(tempo);
     }
@@ -2069,7 +2077,14 @@ function updateWarden(e, game, dt, ang) {
       const ai = Math.atan2(ac.y - p.y, ac.x - p.x); // player→centre: the "kitchen" side
       const x0 = ac.x + Math.cos(ai) * ac.r, y0 = ac.y + Math.sin(ai) * ac.r;
       const dl = Math.hypot(p.x - x0, p.y - y0) || 1;
-      e.forkA = { x0, y0, dx: (p.x - x0) / dl, dy: (p.y - y0) / dl, len: dl + ac.r + 40 };
+      const ddx = (p.x - x0) / dl, ddy = (p.y - y0) / dl; // spawn→player, unit
+      // b59.158 (device: "it despawns like halfway"): the old len was
+      // `dl + arenaR`, which only reaches the far rim when the player sits at
+      // the centre — near the spawn side it stopped at the middle. The fork now
+      // runs the FULL rim-to-rim chord: for a ray starting ON the circle and
+      // pointing inward, the far rim is at distance -2·(P0−C)·d. +40 clears it.
+      const chord = -2 * ((x0 - ac.x) * ddx + (y0 - ac.y) * ddy);
+      e.forkA = { x0, y0, dx: ddx, dy: ddy, len: chord + 40 };
       e.forkT = 0;           // distance traveled along the lane
       e.forkX = x0; e.forkY = y0;
       e.forkHits = 0; e.forkHit = false; e.forkStopped = false;

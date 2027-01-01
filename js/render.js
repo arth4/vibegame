@@ -3430,23 +3430,26 @@ export class Renderer {
       const k = Math.max(0, fx.t) / 0.18;
       let sd = (Math.floor(fx.seed * 1e6) % 2147483647) || 1;
       const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      const ca = Math.cos(fx.ang), sa = Math.sin(fx.ang);
       const Lw = Math.hypot(W, H) / (2 * vs) + 300; // corner to corner
-      const N = 22, pts = [];
-      for (let i = 0; i < N; i++) {
-        const f = i / (N - 1) - 0.5;
-        const off = (i === 0 || i === N - 1) ? 0 : (rnd() - 0.5) * 46; // inside the 46-wide band
-        pts.push([sx(fx.x + ca * f * 2 * Lw - sa * off), sy(fx.y + sa * f * 2 * Lw + ca * off)]);
+      const angs = fx.angs || [fx.ang]; // b59.158: the cross of two perpendicular bolts
+      for (const fang of angs) {
+        const ca = Math.cos(fang), sa = Math.sin(fang);
+        const N = 22, pts = [];
+        for (let i = 0; i < N; i++) {
+          const f = i / (N - 1) - 0.5;
+          const off = (i === 0 || i === N - 1) ? 0 : (rnd() - 0.5) * 46; // inside the 46-wide band
+          pts.push([sx(fx.x + ca * f * 2 * Lw - sa * off), sy(fx.y + sa * f * 2 * Lw + ca * off)]);
+        }
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = withAlpha('#7fd4ff', 0.5 * k);
+        ctx.lineWidth = Math.max(2, 10 * S);
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < N; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.stroke();
+        ctx.strokeStyle = withAlpha('#eaf6ff', 0.9 * k);
+        ctx.lineWidth = Math.max(1, 3 * S);
+        ctx.stroke();
       }
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = withAlpha('#7fd4ff', 0.5 * k);
-      ctx.lineWidth = Math.max(2, 10 * S);
-      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < N; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.stroke();
-      ctx.strokeStyle = withAlpha('#eaf6ff', 0.9 * k);
-      ctx.lineWidth = Math.max(1, 3 * S);
-      ctx.stroke();
       ctx.fillStyle = withAlpha('#dff4ff', 0.7 * k);
       ctx.beginPath(); ctx.arc(sx(fx.x), sy(fx.y), 39 * S * (0.6 + 0.4 * k), 0, TAU); ctx.fill();
       ctx.globalCompositeOperation = 'source-over';
@@ -3483,8 +3486,13 @@ export class Renderer {
       const fm = b.fuseMax || CFG.dashBomb.fuse;
       const frac = Math.min(1, Math.max(0, 1 - b.fuse / fm)); // 0 fresh → 1 about to blow
       const blink = 0.5 + 0.5 * Math.sin(b.phase);
-      // the live radius: the faint dashed ring
-      ctx.strokeStyle = withAlpha('#ffb648', 0.08 + 0.10 * blink);
+      // the live radius: the faint dashed ring. b59.158 (device: "the bomb
+      // circle goes red when other things draw circles"): the ring used to
+      // sit at 0.08–0.18 alpha, so the Warden's red shockwave (a 10px band
+      // at up to 0.8 alpha) showed straight through and the player's own
+      // ring READ as red where they crossed. Faint stays, but present
+      // enough to hold its amber against a red wave on top of it.
+      ctx.strokeStyle = withAlpha('#ffb648', 0.16 + 0.12 * blink);
       ctx.lineWidth = 1.5;
       ctx.setLineDash([5, 7]);
       ctx.beginPath(); ctx.arc(bx2, by2, b.radius * S, 0, TAU); ctx.stroke();

@@ -1575,7 +1575,14 @@ export class Game {
     if (s.pierce > 0) {
       pr.pierceLedger = true;
       pr.hitN = new Map();
-      pr.homing = s.seeker > 0;
+      // b59.158 (player, device: "the fan shot homing now? It shouldn't"): the
+      // homing-piercing-missile synergy (b59.146) is the SINGLE main shot — the
+      // Seeker card builds one focused homing bolt. But with Split (a FAN,
+      // projCount > 1) the whole spread was curving, which read wrong. So the
+      // base shot(s) only home when there's exactly one of them (the classic
+      // main shot); a fan stays a straight spray. The dedicated seeker bolts
+      // (fireSalvo, set with seeker:true) are the homing ones regardless.
+      pr.homing = s.seeker > 0 && s.projCount === 1;
     }
   }
   trySummonKin() {
@@ -1709,10 +1716,23 @@ export class Game {
       vx = (k.x - t.x) / (d || 1); vy = (k.y - t.y) / (d || 1);
       wsp = sp;
     } else {
-      // Free roam: a slow, meandering drift (he's a live companion, not a pin).
+      // Free roam (no enemies near): a slow meander that HOVERS around the
+      // player instead of drift-walking to the hard leash edge. The pure
+      // random-walk had no restoring force, so it parked him ON the edge where
+      // the meander's jitter read as vibration (b59.158 player, device: "walks
+      // to the edge of the range then vibrates when no enemies nearby"). A soft
+      // pull back to a home ring (half the leash) keeps him idling near you.
       if (k.wanderA === undefined) k.wanderA = rand(0, TAU);
-      k.wanderA += rand(-1, 1) * 2.5 * dt;
-      vx = Math.cos(k.wanderA); vy = Math.sin(k.wanderA);
+      k.wanderA += rand(-1, 1) * 2.0 * dt;
+      let mvx = Math.cos(k.wanderA), mvy = Math.sin(k.wanderA);
+      const home = K.maxDist * 0.5; // comfortable idle ring
+      if (distP > home) { // too wide — blend the meander back toward you (f → 1 at the edge)
+        const f = Math.min(1, (distP - home) / (K.maxDist - home));
+        mvx = mvx * (1 - f) + (p.x - k.x) / (distP || 1) * f;
+        mvy = mvy * (1 - f) + (p.y - k.y) / (distP || 1) * f;
+      }
+      const ml = Math.hypot(mvx, mvy) || 1;
+      vx = mvx / ml; vy = mvy / ml;
       wsp = sp * 0.4;
     }
     if (vx || vy) {

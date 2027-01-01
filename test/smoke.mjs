@@ -3832,14 +3832,28 @@ function checkState(g) {
     assert(w.state === 'chase', `S: the strike lands and returns to the hunt (${w.state})`);
     const dmg = hp0 - p.hp;
     assert(Math.abs(dmg - w.dmg * CFG.warden.acts.strike.dmgMul) < 1, `S: on the channel — the strike rides the Warden's tier dmg (${dmg.toFixed(1)})`);
-    // off the line: safe (the player crossed during the windup)
+    // off the cross: safe (the player crossed both bolts during the windup —
+    // b59.158: the Tempest fires TWO perpendicular bolts, so "off" means off
+    // BOTH lines, not just the first)
     p.invuln = 0;
-    p.y = p.y + 200; // the line runs along the old y
+    p.x = p.x + 200; p.y = p.y + 200; // off the horizontal AND the 90° bolt
     const hp1 = p.hp;
     w.state = 'strike'; w.stateT = 0.05;
     guard = 0;
-    while (w.state === 'strike' && guard++ < 10) g.update(1 / 60); // the bolt lands OFF the line
-    assert(p.hp === hp1, 'S: off the channel — crossed, safe');
+    while (w.state === 'strike' && guard++ < 10) g.update(1 / 60); // the cross lands OFF the player
+    assert(p.hp === hp1, 'S: off the cross — crossed both bolts, safe');
+    // b59.158 (player: "should do two lines, the second at 90°"): a body on
+    // ONLY the second bolt (off the first) still pays — the cross is real,
+    // not a redraw of the first line.
+    p.invuln = 0; p.hurtChain = 0;
+    w.strikeX = p.x; w.strikeY = p.y; w.strikeAng = 0; // first bolt: horizontal
+    p.y = p.y - 300; // on the 90° bolt (x = strikeX), 300 off the horizontal
+    const hp1b = p.hp;
+    w.state = 'strike'; w.stateT = 0.05;
+    guard = 0;
+    while (w.state === 'strike' && guard++ < 10) g.update(1 / 60);
+    const dmg1b = hp1b - p.hp;
+    assert(Math.abs(dmg1b - w.dmg * CFG.warden.acts.strike.dmgMul) < 1, `S: second bolt at 90° — on it alone still lands (${dmg1b.toFixed(1)})`);
     // QA gap fold: the math is rotation-invariant and the band is INFINITE —
     // a vertical line lands at the same damage, and being far down the line
     // is no escape (the only outs are crossing, i-frames, or dash).
@@ -5177,8 +5191,8 @@ function checkState(g) {
   {
     gx();
     const fk = CFG.warden.acts.fork;
-    assert(fk.cast === 0.5 && fk.speed === 220 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 136 && fk.half === 34,
-      'X: fork — the dials (0.5s stop, 220px/s crossing, 3-shot stop, 1.3× tine, tine comb 136±34 = the drawn red span)');
+    assert(fk.cast === 0.5 && fk.speed === 330 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 136 && fk.half === 136,
+      'X: fork — the dials (0.5s stop, 330px/s crossing (b59.158: 1.5×), 3-shot stop, 1.3× tine, tine comb 136±136 = the drawn red span (b59.158: 4× wider))');
     assert(Math.abs(CFG.warden.cooldowns.fork - 8.0) < 1e-9, 'X: fork — the 8.0s heartbeat (the phase-1 signature)');
     // the real dispatch: the roll can take the ready fork at phase 1
     const w = boss(px + 300, py, 1);
@@ -5205,9 +5219,10 @@ function checkState(g) {
     assert(w.forkA && Math.abs(w.forkT - (d0 + 30 * fk.speed / 60)) < 1.5, `X: fork — it crosses on its own clock at ${fk.speed}px/s while the fight runs on`);
     assert(Math.hypot(w.forkX - (f.x0 + f.dx * w.forkT), w.forkY - (f.y0 + f.dy * w.forkT)) < 1e-6, 'X: fork — the body rides the locked lane');
     // the tines: one hit per crossing, 1.3× — the bite is the drawn comb
-    // (b59.114's 1:1, re-based: the red zone is 136±34 ahead of the body)
+    // (b59.114's 1:1, re-based b59.158: the red zone is 136±136 ahead of
+    // the body — 0..272 — so "behind the tines" is BEHIND the body now)
     p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0;
-    p.x = w.forkX + f.dx * 30; p.y = w.forkY + f.dy * 30; // on the steel, behind the tines
+    p.x = w.forkX + f.dx * -140; p.y = w.forkY + f.dy * -140; // on the handle, behind the body
     const hpSteel = p.hp;
     for (let i = 0; i < 10; i++) step();
     assert(!w.forkHit && p.hp === hpSteel, 'X: fork — the steel behind the tines does not bite (the hazard is the drawn red comb)');
@@ -5217,7 +5232,7 @@ function checkState(g) {
     while (!w.forkHit && guard++ < 90) step();
     assert(w.forkHit && Math.abs((hp0 - p.hp) - w.dmg * fk.dmgMul) < 1, `X: fork — the tines land once (1.3× = ${(hp0 - p.hp).toFixed(1)})`);
     const hp1 = p.hp;
-    p.x = w.forkX + f.dx * 200; p.y = w.forkY + f.dy * 200; // step off the lane
+    p.x = w.forkX + f.dx * 400; p.y = w.forkY + f.dy * 400; // step off the lane (the comb ends at 272 + 136 reach)
     for (let i = 0; i < 30; i++) step();
     assert(p.hp === hp1, 'X: fork — one tine hit per crossing (the pass is one threat)');
     // the whiff: it crosses the WHOLE arena and is GONE (no scrape, no

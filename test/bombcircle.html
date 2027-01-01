@@ -1,0 +1,154 @@
+<!doctype html>
+<!-- bombcircle.html — dev-only capture harness (sibling of emberwake.html):
+     stages the b59.158 playtest report — "the player bomb/flare circle:
+     goes red when other things draw circles (Warden attacks), doesn't
+     erase properly when used with the ember trail + dodge at the same
+     time (render bug)" — as a FROZEN mid-action frame at phone scale
+     (390×844, vs=0.361 — the real sim + real Renderer, never a mockup).
+
+     Stage: the player dashing (dodge) with the emberwake burning trail,
+     the dash BOMB burning mid-fuse (its live-radius ring is the "player
+     circle"), the FLARE ring blooming on the player, and the Warden's
+     red shockwave ring (the "other thing that draws circles") crossing
+     the bomb's ring — the exact overlap the device reported.
+
+     Usage: serve the repo over http://127.0.0.1 (file:// blocks modules),
+            then msedge --headless --screenshot=<out>.png --window-size=390,844
+            http://127.0.0.1:PORT/test/bombcircle.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>bombcircle</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { depthScale } from '../js/director.js';
+import { CFG } from '../js/config.js';
+import { DEEP_CARDS } from '../js/mutations.js';
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = 'neon';
+game.depth = 1;
+game.depthScale = depthScale(1);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+p.hp = 1e9; p.maxHp = 1e9; p.xpNext = 1e9; // the frame is a capture, not a fight
+
+// Every element on screen is armed the REAL way:
+DEEP_CARDS.find((c) => c.id === 'emberwake').apply(game); // the burning dash trail
+p.stats.dashBomb = 1;                                     // the dash leaves the bomb
+p.facing = 0; // the dash (dodge) commits to +x, away from the Warden
+
+const cull = () => { for (const e of game.enemies) if (e.kind !== 'warden' && !e.dead) e.dead = true; };
+
+// ?scene=cross — the red shockwave crossing the bomb's live-radius ring
+//                (the "goes red when other things draw circles" report)
+// ?scene=blast  — the detonation ring expanding over the ember band
+//                (the "doesn't erase properly with ember trail + dodge" report)
+const scene = (new URLSearchParams(location.search).get('scene')) || 'cross';
+
+let dashed = false, wShot = false, flared = false, warden = null;
+const wx0 = px - 260, wy0 = py - 140; // the Warden, upper-left of the bomb
+let simFrames = 0;
+while (simFrames < 900) {
+  simFrames++;
+  cull();
+  const b = game.bombs[0];
+  if (!dashed) { p.dashCd = 0; p.dashActive = false; input.dash = true; dashed = true; }
+  game.update(1 / 60);
+  input.dash = false;
+  if (game.mode !== 'playing') game.mode = 'playing'; // no level-up pause
+  if (scene === 'blast') {
+    // the real detonation: the fuse burns out, updateBombs splices the
+    // charge and detonateBomb fires the blast ring. Freeze mid-bloom.
+    if (game.bombBlast && game.bombBlast.t >= 0.16) break;
+    continue;
+  }
+  if (!b) continue;
+  // The Warden CALLS THE SHOCKWAVE through its real state — it fires one
+  // frame after this, ~1.07s before the freeze so its ring lands ON the
+  // bomb's live-radius circle at the captured moment.
+  if (!wShot && b.fuse <= 2.57) {
+    warden = makeEnemy('warden', wx0, wy0, 1);
+    warden.maxHp = 1e9; warden.hp = 1e9;
+    warden.state = 'shockwave'; warden.stateT = 0.01;
+    game.enemies.push(warden);
+    wShot = true;
+  }
+  // after the real fire: park the Warden (no walk, no second verb)
+  if (warden && game.shockwave) {
+    warden.x = wx0; warden.y = wy0; warden.speed = 0;
+    warden.state = 'chase'; warden.stateT = 999;
+  }
+  // the flare lands 0.18s before the freeze (ring mid-bloom, still < 0.3)
+  if (!flared && b.fuse <= 1.53) { game.flare(); flared = true; }
+  // freeze: wave crossing the bomb ring, flare mid-bloom, fuse ~55% burned
+  if (flared && game.shockwave && b.fuse <= 1.35) break;
+}
+
+// Clean the frame: autofire clatter off-stage, the dash ghost trail off
+// (the ember band IS the trail), the flare's full-screen flash off (a
+// cream wash would paper over the circle the frame exists to judge).
+const b = game.bombs[0], sw = game.shockwave, band = game.dashEmbers[0];
+game.projectiles.length = 0;
+p.trail.length = 0;
+game.flashA = 0;
+const blast = game.bombBlast;
+const tag = `bombcircle [${scene}]: neon d1 — FROZEN after ${simFrames} sim frames; bomb fuse=${b ? b.fuse.toFixed(2) : '—'}s r=${b ? b.radius : '—'}; blast t=${blast ? blast.t.toFixed(2) : '—'}s; shockwave r=${sw ? sw.r.toFixed(0) : '—'}/${sw ? sw.max : '—'}; flareRing=${game.flareRing.toFixed(2)}s; band t=${band ? band.t.toFixed(2) : '—'}s of ${CFG.deep.emberwake.dur}s; player @( ${ (p.x - px).toFixed(0)}, ${(p.y - py).toFixed(0)} ) from bomb`;
+
+let frames = 0;
+function loop() {
+  try {
+    // FROZEN: no sim advance — the last staged frame IS the screenshot.
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = tag;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
