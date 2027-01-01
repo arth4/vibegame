@@ -5824,7 +5824,8 @@ export class Renderer {
       // ghost floor is gone — the body is fully GONE within the first half
       // of the vanish; for the rest, the burrowing light alone moves.
       if (e.state === 'cloak') {
-        const cv = CFG.warden.acts.cloak.vanish;
+        const cl0 = CFG.warden.acts.cloak;
+        const cv = cl0.vanish + (cl0.holdFreeze || 0); // b59.176: the TOTAL clock (chase + frozen read)
         const cvt = 1 - Math.max(0, e.stateT) / cv; // 0 at start → 1 at end
         ph = cvt < 0.5 ? 0.5 * (1 - cvt * 2) : 0;
       }
@@ -6481,7 +6482,7 @@ export class Renderer {
         // THE CLOAK — the fade-out: a void ripple where the Deep One
         // was (the body itself fades in the draw above).
         const cl = CFG.warden.acts.cloak;
-        const u = 1 - Math.max(0, e.stateT) / cl.vanish;
+        const u = 1 - Math.max(0, e.stateT) / (cl.vanish + (cl.holdFreeze || 0)); // b59.176: the total clock (the ripple + swell run the full 1.3s)
         ctx.strokeStyle = withAlpha('#7a86a8', (0.5 * (1 - u)) * ph);
         ctx.lineWidth = Math.max(1, 2.5 * S);
         ctx.beginPath(); ctx.arc(x, y, r * (1 + 1.6 * u) * S, 0, TAU); ctx.stroke();
@@ -6654,19 +6655,6 @@ export class Renderer {
         }
         ctx.restore();
       }
-      if (e.forkGroove) {
-        // b59.85: the crumb-scraped groove — a dark band along the lane
-        // the fork traveled (scraped down to the bare wood under the
-        // cloth), fading on its own clock. The whiff's consequence: even
-        // a perfect dodge marks the floor.
-        const gv = e.forkGroove;
-        const a = Math.max(0, Math.min(1, gv.life / CFG.warden.acts.fork.grooveLife)) * 0.45 * ph;
-        ctx.strokeStyle = withAlpha('#160b04', a);
-        ctx.lineWidth = Math.max(2, 12 * S);
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(sx(gv.x0), sy(gv.y0)); ctx.lineTo(sx(gv.x1), sy(gv.y1)); ctx.stroke();
-        ctx.lineCap = 'butt';
-      }
       if (e.chalkR > 0 && (e.state === 'chalkMark' || e.state === 'chalkShrink')) {
         // THE CHALK CIRCLE — b59.131 (player, device: "unremarkable,
         // just looks like another AoE"): the circle is SCRIBBLED, not
@@ -6775,7 +6763,6 @@ export class Renderer {
           const st = CFG.warden.acts.strike;
           const swT = 1 - Math.max(0, e.stateT) / st.windup; // 0 → 1 as it charges
           const tx = x + (e.strikeX - e.x) * S, ty = y + (e.strikeY - e.y) * S;
-          const ca = Math.cos(e.strikeAng), sa = Math.sin(e.strikeAng);
           // QA b59.20 fold: a constant 1500 left the tip visible mid-air on
           // ≥1440p windows — cover the view half-diagonal + the player's
           // windup displacement (~232 units), so the band always runs
@@ -6806,33 +6793,41 @@ export class Renderer {
           ctx.moveTo(tx - cr, ty); ctx.lineTo(tx + cr, ty);
           ctx.moveTo(tx, ty - cr); ctx.lineTo(tx, ty + cr);
           ctx.stroke();
-          // the channel: the wide RED band — visible from frame one, charging
-          ctx.strokeStyle = withAlpha('#ff5252', (CFG.warden.tellFloor + 0.30 * swT + 0.20 * ch) * ph); // b59.114: reads the shared frame-1 floor (was the 0.35 literal — same value, one source now)
-          ctx.lineWidth = Math.max(2, st.width * S);
-          ctx.beginPath();
-          ctx.moveTo(tx - ca * L, ty - sa * L);
-          ctx.lineTo(tx + ca * L, ty + sa * L);
-          ctx.stroke();
-          // the lethal boundary edges at the band's limits (seam grammar)
-          const nx = -sa, ny = ca, hw = (st.width / 2) * S;
-          ctx.strokeStyle = withAlpha('#ff9090', (0.55 + 0.35 * pulse) * ph);
-          ctx.lineWidth = Math.max(1, 2 * S);
-          ctx.beginPath();
-          ctx.moveTo(tx - ca * L + nx * hw, ty - sa * L + ny * hw);
-          ctx.lineTo(tx + ca * L + nx * hw, ty + sa * L + ny * hw);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(tx - ca * L - nx * hw, ty - sa * L - ny * hw);
-          ctx.lineTo(tx + ca * L - nx * hw, ty + sa * L - ny * hw);
-          ctx.stroke();
-          // the white-hot core in the final 0.3s (the sky is about to break)
-          if (ch > 0) {
-            ctx.strokeStyle = withAlpha('#ffffff', (0.40 + 0.50 * ch) * ph);
-            ctx.lineWidth = Math.max(1.5, 3 * S);
+          // b59.176 (player, device: "the 90° is not indicated before
+          // hand"): BOTH bolts telegraph — b59.158's cross hits as two
+          // perpendicular channels, but the windup drew only the first.
+          // Same band, seam edges and white-hot core, per angle; the marked
+          // spot above stays single (it's the crossing, not a bolt).
+          for (const ang of [e.strikeAng, e.strikeAng + Math.PI / 2]) {
+            const ca = Math.cos(ang), sa = Math.sin(ang);
+            // the channel: the wide RED band — visible from frame one, charging
+            ctx.strokeStyle = withAlpha('#ff5252', (CFG.warden.tellFloor + 0.30 * swT + 0.20 * ch) * ph); // b59.114: reads the shared frame-1 floor (was the 0.35 literal — same value, one source now)
+            ctx.lineWidth = Math.max(2, st.width * S);
             ctx.beginPath();
             ctx.moveTo(tx - ca * L, ty - sa * L);
             ctx.lineTo(tx + ca * L, ty + sa * L);
             ctx.stroke();
+            // the lethal boundary edges at the band's limits (seam grammar)
+            const nx = -sa, ny = ca, hw = (st.width / 2) * S;
+            ctx.strokeStyle = withAlpha('#ff9090', (0.55 + 0.35 * pulse) * ph);
+            ctx.lineWidth = Math.max(1, 2 * S);
+            ctx.beginPath();
+            ctx.moveTo(tx - ca * L + nx * hw, ty - sa * L + ny * hw);
+            ctx.lineTo(tx + ca * L + nx * hw, ty + sa * L + ny * hw);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(tx - ca * L - nx * hw, ty - sa * L - ny * hw);
+            ctx.lineTo(tx + ca * L - nx * hw, ty + sa * L - ny * hw);
+            ctx.stroke();
+            // the white-hot core in the final 0.3s (the sky is about to break)
+            if (ch > 0) {
+              ctx.strokeStyle = withAlpha('#ffffff', (0.40 + 0.50 * ch) * ph);
+              ctx.lineWidth = Math.max(1.5, 3 * S);
+              ctx.beginPath();
+              ctx.moveTo(tx - ca * L, ty - sa * L);
+              ctx.lineTo(tx + ca * L, ty + sa * L);
+              ctx.stroke();
+            }
           }
         }
         const pp = this.game.player;

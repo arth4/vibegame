@@ -401,6 +401,7 @@ body.touch .hint-keys { display: none; }
    the HUD's LV readout and the card icon — level = amber everywhere, so
    the badge reads as a label, not a word in the sentence. */
 .lvbadge { white-space: nowrap; font-size: max(8px, calc(10px * var(--us, 1))); color: var(--amber); font-weight: 700; border: 1px solid rgba(255,211,106,0.45); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
+.passive-tag { white-space: nowrap; font-size: max(8px, calc(10px * var(--us, 1))); color: #9fd4e8; font-weight: 700; border: 1px solid rgba(159,212,232,0.45); border-radius: 8px; padding: 1px 5px; margin-left: 6px; letter-spacing: 0.05em; }
 /* b59.31 FE: an apex whose partner card you don't own — dimmed and tagged,
    a dependency trap becomes an informed choice. */
 .card-dim { opacity: 0.55; }

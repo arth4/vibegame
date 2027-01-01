@@ -5327,7 +5327,7 @@ function checkState(g) {
     assert(w3.state === 'cloak', `X: b59.64 — the abyss signature can lead the fight (forced to cloak: ${w3.state})`);
     assert(Math.abs(w3.cloakX - (px - 400)) < 30 && Math.abs(w3.cloakY - py) < 30,
       `X: b59.64 — the mark starts where it vanished (${w3.cloakX?.toFixed(0)},${w3.cloakY?.toFixed(0)} vs the vanish at ${px - 400})`);
-    run(w3, 'cloak', Math.ceil(cl.vanish * 60) + 4); // the reader stands still
+    run(w3, 'cloak', Math.ceil((cl.vanish + cl.holdFreeze) * 60) + 4); // the reader stands still (b59.176: + the frozen read)
     assert(Math.abs(w3.x - (px + cl.gap)) < 100 && Math.abs(w3.y - py) < 100,
       `X: b59.64 — standing still, the pursuit settles behind the player (${w3.x.toFixed(0)} vs ideal ${px + cl.gap})`);
     gx();
@@ -5336,9 +5336,23 @@ function checkState(g) {
     w4.state = 'chase'; w4.stateT = 0; w4.cds = {};
     forceVerb(w4, 'cloak');
     p.x = px + 300; // the reader RUNS during the vanish
-    run(w4, 'cloak', Math.ceil(cl.vanish * 60) + 4);
+    run(w4, 'cloak', Math.ceil((cl.vanish + cl.holdFreeze) * 60) + 4);
     assert(w4.x > px + cl.gap + 50 && w4.x < px + 300 + cl.gap,
       `X: b59.64 — running, the mark CHASES: ${w4.x.toFixed(0)} is past the old fixed mark (${px + cl.gap}) but lags the live ideal (${px + 300 + cl.gap})`);
+    // b59.176 (player, device: "pause the indicator 0.5s before it emerges
+    // and have it come out THERE"): in the last holdFreeze the mark is
+    // FROZEN — the landing spot is locked for the final readable beat.
+    gx();
+    p.invuln = 1;
+    const w5 = boss(px - 400, py, 1);
+    w5.state = 'chase'; w5.stateT = 0; w5.cds = {};
+    forceVerb(w5, 'cloak');
+    run(w5, 'cloak', Math.ceil(cl.vanish * 60) + 2); // the chase phase is over: inside the freeze
+    const fx0 = w5.cloakX, fy0 = w5.cloakY;
+    p.x = px + 900; // the reader bolts — a live chase would swing hard
+    for (let i = 0; i < 10; i++) step();
+    assert(Math.abs(w5.cloakX - fx0) < 0.01 && Math.abs(w5.cloakY - fy0) < 0.01,
+      `X: b59.176 — the mark is FROZEN in the last ${cl.holdFreeze}s (the reader bolts to ${px + 900}, the light does not follow)`);
   }
 
   // --- inkwell: THE BLEED — the blot lands and SLOWSLY SPREADS --------
@@ -5453,7 +5467,7 @@ function checkState(g) {
     w.speed = 0; w.stateT = 999; w.x = px - 899; w.y = py;
     const f = w.forkA;
     assert(Math.abs(Math.hypot(f.x0 - p.x, f.y0 - p.y) - 900) < 1, 'X: fork — it surfaces ON the rim (the kitchen side)');
-    assert(Math.abs(f.len - (Math.hypot(p.x - f.x0, p.y - f.y0) + 940)) < 2, 'X: fork — the lane runs through the player and OUT the far rim (the full crossing)');
+    assert(Math.abs(f.len - (2 * 900 + 40 + fk.tail)) < 2, 'X: fork — the lane is the FULL diameter through the player, plus the margin AND the handle tail (b59.176: the whole fork clears the rim before it vanishes)');
     const Wf = wardenVerbPool(g, w);
     assert(Wf.fork === undefined, 'X: fork — in flight, the fork sits out the pool (its 8s runs from the despawn)');
     // the crossing: its own clock, at 220px/s, riding the locked lane
@@ -5479,12 +5493,11 @@ function checkState(g) {
     for (let i = 0; i < 30; i++) step();
     assert(p.hp === hp1, 'X: fork — one tine hit per crossing (the pass is one threat)');
     // the whiff: it crosses the WHOLE arena and is GONE (no scrape, no
-    // retract) — the groove is laid on the lane, the 8s starts at despawn
+    // retract, no groove — b59.176), the 8s starts at despawn
     w.forkT = w.forkA.len - 2; // just short of the far rim
     let guard2 = 0;
     while (w.forkA && guard2++ < 30) step();
-    assert(w.forkA === null && !!w.forkGroove, 'X: fork — rim to rim and GONE (the lane is clear)');
-    assert(Math.abs(w.forkGroove.life - fk.grooveLife) < 0.2, 'X: fork — the groove is laid on the lane it traveled');
+    assert(w.forkA === null && !w.forkGroove, 'X: fork — rim to rim and GONE (b59.176: no black groove line left on the cloth)');
     assert(w.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the despawn');
     // the counter: three shots stop it dead mid-crossing
     gx();
@@ -5504,7 +5517,7 @@ function checkState(g) {
     assert(w2.forkHits === 3 && w2.forkStopped, 'X: fork — three stop it dead mid-crossing');
     let guard5 = 0;
     while (w2.forkA && guard5++ < 10) step();
-    assert(w2.forkA === null && !!w2.forkGroove, 'X: fork — the stop despawns it: the groove runs to where it stopped');
+    assert(w2.forkA === null && !w2.forkGroove, 'X: fork — the stop despawns it (b59.176: nothing left behind)');
     assert(w2.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the stop-despawn too');
     g.arena = null;
   }

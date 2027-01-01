@@ -1748,10 +1748,13 @@ export class Game {
     const K = CFG.kin;
     // b59.144 (player: "he should NOT be just stuck to the player"): the
     // friend is FREE — no fixed rear-arc spot. He roams on his own, bound by
-    // three rules: (1) the LEASH — try to stay within maxDist of you (a hard
-    // cap: flee can't break it); (2) shoot the closest enemy; (3) run from
-    // the closest enemy. A player dash carries him along (same direction,
-    // same surge); past teleportDist (3× maxDist) he snaps back to your side.
+    // three rules: (1) RUN FROM the closest enemy — FLEE FIRST (b59.176: the
+    // leash used to outrank it, so at the leash edge — where a trailing
+    // friend usually is — the "come back" rule won every frame and he walked
+    // in place; the projection wall below is the hard cap flee can't break);
+    // (2) the LEASH — try to stay within maxDist of you; (3) shoot the
+    // closest enemy. A player dash carries him along (same direction, same
+    // surge); past teleportDist (3× maxDist) he snaps back to your side.
     const dxP = k.x - p.x, dyP = k.y - p.y;
     const distP = Math.hypot(dxP, dyP);
     const t = this.nearestTarget(k.x, k.y);
@@ -1763,14 +1766,19 @@ export class Game {
       k.y += p.dashDir.y * ds * dt;
     }
     let vx = 0, vy = 0, wsp = 0;
-    if (distP > K.maxDist) {
-      // Rule 1 (the leash): too far — come back, full speed.
-      vx = (p.x - k.x) / (distP || 1); vy = (p.y - k.y) / (distP || 1);
-      wsp = sp;
-    } else if (t && Math.hypot(t.x - k.x, t.y - k.y) < K.fleeR) {
-      // Rule 3: a body on him, he runs (but stays inside the leash).
+    // b59.176 (player, device: "friend doesn't seem to be running from the
+    // Warden"): flee now outranks the leash, and against the Warden his read
+    // radius DOUBLES — the big one is the one he should visibly run from.
+    const warden = t && t.kind === 'warden';
+    const fleeR = warden ? K.fleeR * 2 : K.fleeR;
+    if (t && Math.hypot(t.x - k.x, t.y - k.y) < fleeR) {
+      // a body on him, he runs (the leash wall below still caps the distance).
       const d = Math.hypot(t.x - k.x, t.y - k.y);
       vx = (k.x - t.x) / (d || 1); vy = (k.y - t.y) / (d || 1);
+      wsp = sp;
+    } else if (distP > K.maxDist) {
+      // the leash: too far — come back, full speed.
+      vx = (p.x - k.x) / (distP || 1); vy = (p.y - k.y) / (distP || 1);
       wsp = sp;
     } else {
       // Free roam (no enemies near): a slow meander that HOVERS around the

@@ -511,17 +511,14 @@ function updateWarden(e, game, dt, ang) {
     }
     game.kinDisc(hx, hy, fk.half, e.dmg * fk.dmgMul, null); // b59.156: the fork's head reaches the friend on his own radius
     if (e.forkStopped || e.forkT >= f.len) {
+      // b59.176 (player, device: "still drawing black line after"): the
+      // crumb-scraped groove is CUT — the crossing leaves nothing behind.
       game.audio.play('forkClatter');
       game.addShake(6);
-      e.forkGroove = { x0: f.x0, y0: f.y0, x1: e.forkX, y1: e.forkY, life: fk.grooveLife };
       e.forkA = null; e.forkX = 0; e.forkY = 0;
       e.cds = e.cds || {};
       e.cds.fork = CFG.warden.cooldowns.fork;
     }
-  }
-  if (e.forkGroove) {
-    e.forkGroove.life -= dt;
-    if (e.forkGroove.life <= 0) e.forkGroove = null;
   }
 
   if (e.state === 'enter') {
@@ -889,7 +886,7 @@ function updateWarden(e, game, dt, ang) {
           // (render.js draws e.cloakX/Y + e.cloakTrail).
           const cl = CFG.warden.acts.cloak;
           e.state = 'cloak';
-          e.stateT = cl.vanish;
+          e.stateT = cl.vanish + (cl.holdFreeze || 0); // b59.176: the chase + the 0.5s FROZEN read
           e.cloakX = e.x; e.cloakY = e.y; // the light starts where it vanished
           e.cloakTrail = [];
           game.audio.play('phase');
@@ -1915,7 +1912,12 @@ function updateWarden(e, game, dt, ang) {
     // it reappears at the mark and stings. The fallback (no mark — forced
     // state in tests) keeps the old live-behind-the-player resolution.
     const cl = CFG.warden.acts.cloak;
-    if (e.cloakX !== undefined) {
+    // b59.176 (player, device: "pause the indicator 0.5s before it emerges
+    // and have it come out THERE"): during the last holdFreeze the mark
+    // STOPS chasing — the landing spot is locked for a readable beat, and
+    // the surface below resolves at the frozen mark. The lure light freezes
+    // with it in the render (its size swell keeps the countdown honest).
+    if (e.cloakX !== undefined && e.stateT > (cl.holdFreeze || 0)) {
       const cdx = e.x - wtx, cdy = e.y - wty;
       const cd = Math.hypot(cdx, cdy) || 1;
       const ix = wtx - (cdx / cd) * cl.gap, iy = wty - (cdy / cd) * cl.gap;
@@ -2103,12 +2105,15 @@ function updateWarden(e, game, dt, ang) {
       // the centre — near the spawn side it stopped at the middle. The fork now
       // runs the FULL rim-to-rim chord: for a ray starting ON the circle and
       // pointing inward, the far rim is at distance -2·(P0−C)·d. +40 clears it.
+      // b59.176 (device: "the fork is supposed to cross the full arena"):
+      // +fk.tail on top — the despawn waits until the WHOLE fork (handle
+      // included) has cleared the far rim, not just the body centre.
       const chord = -2 * ((x0 - ac.x) * ddx + (y0 - ac.y) * ddy);
-      e.forkA = { x0, y0, dx: ddx, dy: ddy, len: chord + 40 };
+      const fk2 = CFG.warden.acts.fork;
+      e.forkA = { x0, y0, dx: ddx, dy: ddy, len: chord + 40 + fk2.tail };
       e.forkT = 0;           // distance traveled along the lane
       e.forkX = x0; e.forkY = y0;
       e.forkHits = 0; e.forkHit = false; e.forkStopped = false;
-      e.forkGroove = null;
       game.audio.play('forkSlide');
       e.state = 'chase';
       e.stateT = restInterval(tempo, e.restMul); // attack on while it crosses

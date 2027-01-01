@@ -87,7 +87,7 @@ export function createUI(root, game) {
            hardcoded at b59.67 through b59.68-b59.90 — every build after
            it was a lying tag. Bump it to the build number on EVERY ship
            (it is the device's stale-build check; a stale tag hides it). -->
-      <div class="build-tag">b59.175</div>
+      <div class="build-tag">b59.176</div>
     </div>
   </div>
 
@@ -463,7 +463,7 @@ export function createUI(root, game) {
       card.className = 'card';
       card.innerHTML = `
         <div class="card-icon">${m.icon}</div>
-        <div class="card-name">${fl ? fl.name : m.name}${taken && isFinite(m.max) ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
+        <div class="card-name">${fl ? fl.name : m.name}${m.passive ? ' <span class="passive-tag">PASSIVE</span>' : ''}${taken && isFinite(m.max) ? ` <span class="lvbadge">LV ${taken + 1}</span>` : ''}</div>
         <div class="card-desc">${desc}</div>
         <div class="card-key">${i + 1}</div>`;
       card.addEventListener('click', () => game.chooseMutation(i));
