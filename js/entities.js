@@ -3,6 +3,7 @@
 
 import { TAU, rand, chance, dist, angleTo, damp, clamp } from './util.js';
 import { CFG } from './config.js';
+import { swarmScale } from './director.js'; // b59.165: the swarm meat (runtime use only — the ESM cycle is safe)
 
 // ---------------------------------------------------------------------------
 // Enemies
@@ -1209,7 +1210,7 @@ function updateWarden(e, game, dt, ang) {
         if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
         const a = (i / st.n) * TAU + rand(-0.5, 0.5);
         const rr = rand(90, 170);
-        const s = makeEnemy('husk', e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, game.depthScale.hp);
+        const s = makeEnemy('husk', e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr, swarmScale(game.depth)); // b59.165
         s.speed = hc.speed * game.depthScale.speed * st.speedMul; // ⅓ — the sentinel SHUFFLES
         s.dmg = hc.dmg * game.depthScale.dmg * st.dmgMul;
         s.radius = hc.radius * st.scale;                          // giant vs the mob
@@ -1279,7 +1280,7 @@ function updateWarden(e, game, dt, ang) {
         ex = e.x + Math.cos(a) * rr; ey = e.y + Math.sin(a) * rr;
         ox = Math.cos(a); oy = Math.sin(a); // scatter away from the Warden
       }
-      const me = makeEnemy(kind, ex, ey, game.depthScale.hp);
+      const me = makeEnemy(kind, ex, ey, swarmScale(game.depth)); // b59.165
       me.speed = base * rand(0.55, 1.5);              // varied speed → they disperse (the kind's own base: husks stay slow)
       me.kbx = ox * rand(90, 210); me.kby = oy * rand(90, 210); // outward burst (decays)
       // b59.28 (FE acts): the deep's motes CONDENSE out of a shimmer
@@ -1306,7 +1307,7 @@ function updateWarden(e, game, dt, ang) {
       const base = CFG.creatures.mote.speed;
       for (const bp of e.bloomPts) {
         if (game.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
-        const me = makeEnemy('mote', bp.x, bp.y, game.depthScale.hp);
+        const me = makeEnemy('mote', bp.x, bp.y, swarmScale(game.depth)); // b59.165
         me.speed = base * rand(0.55, 1.5);
         me.kbx = bp.ox * rand(90, 210); me.kby = bp.oy * rand(90, 210);
         spawnParticle(game, bp.x, bp.y, '#9dff70', 4, 90, 0.4); // the sprout pop
@@ -2010,11 +2011,11 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       const ns = CFG.warden.acts.nest;
       if (game.enemies.length < CFG.spawn.maxConcurrent) {
-        const ns_ = makeEnemy('husk', e.nestX, e.nestY, game.depthScale.hp);
+        const ns_ = makeEnemy('husk', e.nestX, e.nestY, swarmScale(game.depth)); // b59.165
         ns_.speed = 0;                 // the nest does not walk
         ns_.dmg = 0;                   // it does not bite — it HATCHES
         ns_.radius = ns.nestR;
-        ns_.hp = CFG.creatures.husk.hp * game.depthScale.hp * (ns.nestHp / CFG.creatures.husk.hp);
+        ns_.hp = CFG.creatures.husk.hp * swarmScale(game.depth) * (ns.nestHp / CFG.creatures.husk.hp); // b59.165: the nest rides the meat
         ns_.maxHp = ns_.hp;
         ns_.kbx = 0; ns_.kby = 0;
         ns_.nest = true;
@@ -2048,7 +2049,7 @@ function updateWarden(e, game, dt, ang) {
       if (e.nestRef) {
         for (let i = 0; i < ns.hatchN && game.enemies.length < CFG.spawn.maxConcurrent; i++) {
           const a = rand(0, TAU), rr = rand(30, 60);
-          const m = makeEnemy('mote', e.nestRef.x + Math.cos(a) * rr, e.nestRef.y + Math.sin(a) * rr, game.depthScale.hp);
+          const m = makeEnemy('mote', e.nestRef.x + Math.cos(a) * rr, e.nestRef.y + Math.sin(a) * rr, swarmScale(game.depth)); // b59.165
           m.kbx = Math.cos(a) * rand(60, 120); m.kby = Math.sin(a) * rand(60, 120);
           game.enemies.push(m);
         }

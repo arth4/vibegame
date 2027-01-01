@@ -10,7 +10,7 @@ import {
   updateEnemy, makeEnemy, makeProjectile, updateProjectile,
   updateEProj, updateMote, updateParticle, burst, spawnParticle,
 } from './entities.js';
-import { makeDirector, directorUpdate, depthScale, depthEnv } from './director.js';
+import { makeDirector, directorUpdate, depthScale, depthEnv, swarmScale } from './director.js';
 import { rollOptions, applyMutation, MUTATIONS, DEEP_CARDS } from './mutations.js';
 
 const NOOP = { play() {}, startCrackHiss() { return () => {}; }, setIntensity() {}, setPressure() {}, setDensity() {}, setDim() {}, setWell() {}, setBall() {}, startMusic() {}, stopMusic() {}, muted: false };
@@ -796,7 +796,7 @@ export class Game {
         this.kinDisc(p.x, p.y, sp.burstR, p.dmg, null); // b59.156: the puff's blast reaches the friend on his own radius
         for (let i = 0; i < sp.darts; i++) {
           if (this.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
-          const d = makeEnemy('dart', p.x, p.y, this.depthScale.hp);
+          const d = makeEnemy('dart', p.x, p.y, swarmScale(this.depth)); // b59.165
           const a = rand(0, TAU);
           d.kbx = Math.cos(a) * rand(120, 200); d.kby = Math.sin(a) * rand(120, 200);
           this.enemies.push(d);
@@ -2731,7 +2731,7 @@ export class Game {
       const f = CFG.warden.acts.fission;
       for (let i = 0; i < f.n; i++) {
         if (this.enemies.length >= CFG.spawn.maxConcurrent) break; // the cap is the cap
-        const d = makeEnemy('mote', e.x + rand(-14, 14), e.y + rand(-14, 14), this.depthScale.hp);
+        const d = makeEnemy('mote', e.x + rand(-14, 14), e.y + rand(-14, 14), swarmScale(this.depth)); // b59.165
         d.hp = d.hp * f.hpMul; d.maxHp = d.maxHp * f.hpMul;
         d.kbx = rand(-70, 70); d.kby = rand(-70, 70);
         this.enemies.push(d);

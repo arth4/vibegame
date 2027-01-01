@@ -15,7 +15,7 @@
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
 import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, spawnEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs, restInterval } from '../js/entities.js';
-import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, wardenPressure, directorUpdate, depthEnv, applyWorldTune } from '../js/director.js';
+import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, wardenPressure, swarmScale, directorUpdate, depthEnv, applyWorldTune } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
@@ -4618,6 +4618,24 @@ function checkState(g) {
     const r = restInterval(1.0, 0.7);
     assert(r >= 1.1 * 0.7 - 1e-9 && r <= 1.9 * 0.7 + 1e-9, `V: b59.164 — restInterval at ×0.7 stays in the 0.77–1.33 band (${r.toFixed(3)})`);
   }
+  // b59.165 (player, on the same run-58:23 read: "the base enemies also
+  // have too weak" → the presented taper → "I like the shape, but I think
+  // it should be stronger boost"): the SWARM MEAT — every non-boss body
+  // runs d10-11 ×2.5, straight taper to a ×2.0 hold at d17-20, applied to
+  // the spawn scale (swarmScale = depthScale.hp × meat). d1-9 byte-identical.
+  const SM = { 10: 2.5, 11: 2.5, 12: 2.43, 13: 2.36, 14: 2.29, 15: 2.21, 16: 2.14, 17: 2.0, 18: 2.0, 19: 2.0, 20: 2.0 };
+  for (let d = 1; d <= 9; d++)
+    assert(Math.abs(swarmScale(d) - depthScale(d).hp) < 1e-9, `V: b59.165 — d${d} stands byte-identical (the b59.36 swarm ladder)`);
+  for (const [d, m] of Object.entries(SM))
+    assert(Math.abs(swarmScale(+d) - depthScale(+d).hp * m) < 1e-9, `V: b59.165 — d${d} swarm scale is ${depthScale(+d).hp}× × ${m} = ${swarmScale(+d).toFixed(2)}×`);
+  let sm = 2.51;
+  for (let d = 10; d <= 20; d++) {
+    assert(swarmScale(d) / depthScale(d).hp <= sm, `V: b59.165 — the swarm meat only tapers down (d${d})`);
+    sm = swarmScale(d) / depthScale(d).hp;
+  }
+  for (const [k, base] of Object.entries({ mote: 16, dart: 9, spitter: 32, husk: 85 }))
+    assert(Math.abs(CFG.creatures[k].hp - base) < 1e-9 && Math.abs(swarmScale(10) * base - base * depthScale(10).hp * 2.5) < 1e-9,
+      `V: b59.165 — ${k} (base ${base}) runs ${(base * depthScale(10).hp * 2.5).toFixed(0)} HP at d10`);
   assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.45 && CFG.warden.enrage.speedMul === 1.15 && CFG.warden.enrage.dmgMul === undefined,
     `V: the enrage dials (70s mark / ×0.45 rest + ×1.15 chase — the b59.124 tempo surge — / the flat dmgMul step is retired, damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):

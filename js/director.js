@@ -260,7 +260,7 @@ function spawnOne(game, d, kind) {
   if (d.warmup > 0) d.warmup--;
   const x = game.player.x + Math.cos(a) * r;
   const y = game.player.y + Math.sin(a) * r;
-  const e = makeEnemy(kind, x, y, game.depthScale.hp);
+  const e = makeEnemy(kind, x, y, swarmScale(game.depth)); // b59.165: the swarm meat
   e.speed = c.speed * game.depthScale.speed;
   e.dmg = c.dmg * game.depthScale.dmg;
   applyWorldTune(e, game);
@@ -325,6 +325,17 @@ const WARDEN_MEAT = { 10: 2.0, 11: 2.0, 12: 1.92, 13: 1.83, 14: 1.75, 15: 1.67, 
 const WARDEN_PRESSURE = { 10: { rest: 1.00, speed: 1.000 }, 11: { rest: 0.97, speed: 1.015 }, 12: { rest: 0.94, speed: 1.030 }, 13: { rest: 0.91, speed: 1.045 }, 14: { rest: 0.88, speed: 1.060 }, 15: { rest: 0.85, speed: 1.075 }, 16: { rest: 0.82, speed: 1.090 }, 17: { rest: 0.79, speed: 1.105 }, 18: { rest: 0.76, speed: 1.120 }, 19: { rest: 0.73, speed: 1.135 }, 20: { rest: 0.70, speed: 1.150 } };
 export function wardenPressure(depth) {
   return WARDEN_PRESSURE[depth] || { rest: 1, speed: 1 };
+}
+// b59.165 (player, on the same run-58:23 read: "the base enemies also have
+// too weak" → the presented taper → "I like the shape, but I think it
+// should be stronger boost"): the SWARM MEAT — every non-boss body runs
+// the same shape as WARDEN_MEAT, hotter: d10-11 ×2.5, straight taper to
+// a ×2.0 hold at d17-20. Applied at the swarm's spawn scale (so the
+// Warden's own curve, the nest's tuned mass, and the fission child's
+// ×hpMul all ride on top of it, unchanged). d1-9 byte-identical.
+const SWARM_MEAT = { 10: 2.5, 11: 2.5, 12: 2.43, 13: 2.36, 14: 2.29, 15: 2.21, 16: 2.14, 17: 2.0, 18: 2.0, 19: 2.0, 20: 2.0 };
+export function swarmScale(depth) {
+  return depthScale(depth).hp * (SWARM_MEAT[depth] || 1);
 }
 export function wardenHp(depth) {
   const HE = CFG.warden.hpEarly;
