@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- wake.html — the b59.171 wake-current crash repro: forces the EXACT state
+     that threw `g is not defined` in drawPlayer (Slipstream/Wake-Current apex
+     + a live dash wake: wakeTrail set, slipT > 0) and renders the REAL
+     Renderer at phone scale. If it draws without ERR, the scope fix holds.
+     Usage: msedge --headless --screenshot=... --window-size=390,844
+              --virtual-time-budget=6000 http://127.0.0.1:8123/test/wake.html -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>wake</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1; renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080); renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+
+const p = game.player;
+// Force the EXACT crash state: Slipstream apex = Wake Current, a live wake.
+game.apexChosen.slipstream = 'wakecurrent';
+p.stats.slipstream = 3;
+p.slipT = 1.0;
+p.wakeTrail = { x1: p.x - 40, y1: p.y - 10, x2: p.x + 40, y2: p.y + 10 };
+p.vx = 200; p.vy = 0; // moving, so the slip wake also draws
+
+document.getElementById('tag').textContent = 'wake: armed';
+
+let frames = 0;
+function loop() {
+  try {
+    game.update(1 / 60);
+    // keep the wake live across frames (the sim would decay slipT)
+    p.slipT = 1.0;
+    p.wakeTrail = { x1: p.x - 40, y1: p.y - 10, x2: p.x + 40, y2: p.y + 10 };
+    if (game.mode !== 'playing') game.mode = 'playing';
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = `wake: OK — drew ${frames} frames (wakecurrent + live wake)`;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -5148,7 +5148,7 @@ export class Renderer {
     // b59.147 Slipstream/Wake Current: the last dash's path is the CURRENT
     // — a fading wake line (the pull's visible source; frame-1 readable).
     // It lives as long as the wake and fades out over its final 1.2s.
-    if (p.wakeTrail && p.slipT > 0 && g.apexChosen.slipstream === 'wakecurrent') {
+    if (p.wakeTrail && p.slipT > 0 && this.game.apexChosen.slipstream === 'wakecurrent') { // b59.171 (device crash): `g` was draw()'s local, not in drawPlayer's scope — the b59.147 wake ref only threw once a Slipstream/Wake-Current player had a live dash wake (the && short-circuited otherwise)
       const tr = p.wakeTrail;
       const a = Math.min(1, p.slipT / 1.2) * 0.5 * ga;
       ctx.strokeStyle = withAlpha('#c8f4fb', a);
