@@ -217,9 +217,9 @@ function moveToward(e, p, speed, dt, aOverride) {
 // The old scattered 1.4/1.5/1.6/1.8/2.0 taste ranges were unified here —
 // the designed specials keep their own numbers (the overclock's 0.6
 // "the frenzy opens hot", the entrance beat, the defensive fallback).
-function restInterval(tempo) {
+export function restInterval(tempo, restMul = 1) {
   const rs = CFG.warden.rest;
-  return rand(rs.min, rs.max) * tempo;
+  return rand(rs.min, rs.max) * tempo * restMul; // b59.164: the d10-20 pressure ramp (e.restMul, set at spawn)
 }
 
 // ---------------------------------------------------------------------------
@@ -525,7 +525,7 @@ function updateWarden(e, game, dt, ang) {
 
   if (e.state === 'enter') {
     moveToward(e, wtp, e.speed * rest * wMoonSlow, dt);
-    if (dist(e.x, e.y, wtp.x, wtp.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
+    if (dist(e.x, e.y, wtp.x, wtp.y) < 360 || e.stateT < 0) { e.state = 'chase'; e.stateT = restInterval(tempo, e.restMul); }
     return;
   }
 
@@ -1111,7 +1111,7 @@ function updateWarden(e, game, dt, ang) {
         return;
       }
       e.stillLunge = false;
-      e.state = 'chase'; e.stateT = restInterval(tempo);
+      e.state = 'chase'; e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1128,7 +1128,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
       return;
     }
     if (actAvailable(game, e, 'radial', 'splash')) {
@@ -1139,7 +1139,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
       return;
     }
     if (actAvailable(game, e, 'radial', 'vortex')) {
@@ -1173,7 +1173,7 @@ function updateWarden(e, game, dt, ang) {
     game.audio.play('boss');
     game.addShake(8);
     e.state = 'chase';
-    e.stateT = restInterval(tempo);
+    e.stateT = restInterval(tempo, e.restMul);
     return;
   }
 
@@ -1194,7 +1194,7 @@ function updateWarden(e, game, dt, ang) {
         spawnEProj(game, e.x, e.y, a, { speed: v.speed, dmg: e.dmg, radius: v.radius, life: 2.6, color: '#ff8a8a', boss: true });
       }
     }
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo, e.restMul); }
     return;
   }
 
@@ -1220,7 +1220,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
       return;
     }
     if (actAvailable(game, e, 'summon', 'bloom')) {
@@ -1293,7 +1293,7 @@ function updateWarden(e, game, dt, ang) {
     }
     game.audio.play('boss');
     e.state = 'chase';
-    e.stateT = restInterval(tempo);
+    e.stateT = restInterval(tempo, e.restMul);
     return;
   }
 
@@ -1315,7 +1315,7 @@ function updateWarden(e, game, dt, ang) {
       e.bloomPts = null;
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1345,7 +1345,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.meteors = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1368,7 +1368,7 @@ function updateWarden(e, game, dt, ang) {
     // (render reads e.state); it throws nothing. Free shots land on the
     // cooling mass — the release beat of the pressure.
     moveToward(e, p, e.speed * 0.5 * rest, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo, e.restMul); }
     return;
   }
 
@@ -1385,7 +1385,7 @@ function updateWarden(e, game, dt, ang) {
       });
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1430,7 +1430,7 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('boss');
       game.addShake(8);
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1451,7 +1451,7 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1495,7 +1495,7 @@ function updateWarden(e, game, dt, ang) {
       game.addShake(10);
       game.strikeFX = { x: e.strikeX, y: e.strikeY, angs, t: 0.18, seed: rand(0, 1e6) }; // R59.20 FE fold: the impact is LIGHTNING (white-blue), not red; b59.158: both bolts
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1534,7 +1534,7 @@ function updateWarden(e, game, dt, ang) {
       e.cds = e.cds || {};
       e.cds.well = CFG.warden.cooldowns.well || 9.0;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1568,7 +1568,7 @@ function updateWarden(e, game, dt, ang) {
     e.angle = a + Math.PI / 2; // face along the lap
     if (e.stateT <= 0) {
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1615,7 +1615,7 @@ function updateWarden(e, game, dt, ang) {
     // nothing (the saws are the crack's — placed on their own cadence,
     // b59.78).
     moveToward(e, p, e.speed * 0.3 * rest, dt);
-    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo); }
+    if (e.stateT <= 0) { e.state = 'chase'; e.stateT = restInterval(tempo, e.restMul); }
     return;
   }
 
@@ -1687,7 +1687,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.drops = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1748,7 +1748,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.fieldZones = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1778,7 +1778,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.echoZones = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1819,7 +1819,7 @@ function updateWarden(e, game, dt, ang) {
       game.audio.play('shockwave');
       game.addShake(6);
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1849,7 +1849,7 @@ function updateWarden(e, game, dt, ang) {
     }
     if (e.stateT <= 0) {
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1884,7 +1884,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.unravelPhants = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1946,7 +1946,7 @@ function updateWarden(e, game, dt, ang) {
       }
       game.audio.play('shockwave');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1967,7 +1967,7 @@ function updateWarden(e, game, dt, ang) {
       game.addShake(5);
       game.audio.play('bleedLand'); // b59.114 (audit, FE): the landing is the signature's first beat — a soft heavy slop (it was silent)
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -1999,7 +1999,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.pinballs = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -2038,7 +2038,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.nestRef && e.nestRef.dead) { // the player broke it: the move ends
       e.nestRef = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
       return;
     }
     e.hatchT -= dt;
@@ -2059,7 +2059,7 @@ function updateWarden(e, game, dt, ang) {
     if (e.stateT <= 0) {
       e.nestRef = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -2078,7 +2078,7 @@ function updateWarden(e, game, dt, ang) {
       spawnEProj(game, e.x, e.y, e.gazeAng, { speed: gz.boltSpeed, dmg: e.dmg * gz.dmgMul, radius: gz.boltR, life: gzd / gz.boltSpeed + 0.15, color: e.color, boss: true, gaze: true });
       game.audio.play('boss');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -2110,7 +2110,7 @@ function updateWarden(e, game, dt, ang) {
       e.forkGroove = null;
       game.audio.play('forkSlide');
       e.state = 'chase';
-      e.stateT = restInterval(tempo); // attack on while it crosses
+      e.stateT = restInterval(tempo, e.restMul); // attack on while it crosses
     }
     return;
   }
@@ -2142,7 +2142,7 @@ function updateWarden(e, game, dt, ang) {
       spawnParticle(game, e.chalkX, e.chalkY, '#f4f6ff', 12, 120, 0.4);
       game.audio.play('shockwave');
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -2189,7 +2189,7 @@ function updateWarden(e, game, dt, ang) {
     }
     if (e.stateT <= 0) {
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }
@@ -2204,7 +2204,7 @@ function updateWarden(e, game, dt, ang) {
       if (e.carrierCell.infect > 0) e.carrierCell.infect -= dt;
       if (e.carrierCell.dead) { // defused by the player: no burst
         e.state = 'chase';
-        e.stateT = restInterval(tempo);
+        e.stateT = restInterval(tempo, e.restMul);
         return;
       }
     }
@@ -2228,7 +2228,7 @@ function updateWarden(e, game, dt, ang) {
       }
       e.carrierCell = null;
       e.state = 'chase';
-      e.stateT = restInterval(tempo);
+      e.stateT = restInterval(tempo, e.restMul);
     }
     return;
   }

@@ -314,6 +314,18 @@ export function wardenPhasePlan(depth) {
 // the b59.15 d1-2 contract and the d8 anchor stand). Explicit table,
 // no formula drift — the smoke pins the per-depth values (Case V).
 const WARDEN_MEAT = { 10: 2.0, 11: 2.0, 12: 1.92, 13: 1.83, 14: 1.75, 15: 1.67, 16: 1.58, 17: 1.5, 18: 1.5, 19: 1.5, 20: 1.5 };
+// b59.164 (player: "make wardens more dangerous by scaling their time
+// between attacks and move speed, d10 to d20" → "Let's try that"): the
+// PRESSURE RAMP — the inter-verb rest tightens ×1.0 → ×0.70 and the
+// Warden's base speed climbs ×1.0 → ×1.15 (d20: 120 × 2.14 × 1.15 ≈
+// 295 = the player's 290 walk — standing still stops being an option
+// at the top of the campaign). The phase tiers + enrage still stack off
+// the boosted base (the "stats step off the BASE" contract); per-verb
+// cooldowns are untouched (the b59.41 ruling). d1-9 byte-identical.
+const WARDEN_PRESSURE = { 10: { rest: 1.00, speed: 1.000 }, 11: { rest: 0.97, speed: 1.015 }, 12: { rest: 0.94, speed: 1.030 }, 13: { rest: 0.91, speed: 1.045 }, 14: { rest: 0.88, speed: 1.060 }, 15: { rest: 0.85, speed: 1.075 }, 16: { rest: 0.82, speed: 1.090 }, 17: { rest: 0.79, speed: 1.105 }, 18: { rest: 0.76, speed: 1.120 }, 19: { rest: 0.73, speed: 1.135 }, 20: { rest: 0.70, speed: 1.150 } };
+export function wardenPressure(depth) {
+  return WARDEN_PRESSURE[depth] || { rest: 1, speed: 1 };
+}
 export function wardenHp(depth) {
   const HE = CFG.warden.hpEarly;
   const base = depth <= HE.length
@@ -331,7 +343,9 @@ function spawnWarden(game) {
   e.arch = Math.min(3, Math.ceil(game.depth / 3)); // A1 d1-3, A2 d4-6, A3 d7+ — each archetype adds one verb (FE variety)
   e.hp = wardenHp(game.depth); // b59.41: the table + continued growth (see wardenHp)
   e.maxHp = e.hp;
-  e.speed = c.speed * game.depthScale.speed;
+  const pr = wardenPressure(game.depth); // b59.164: the d10-20 pressure ramp
+  e.speed = c.speed * game.depthScale.speed * pr.speed;
+  e.restMul = pr.rest; // the inter-verb rest dial (restInterval, entities.js)
   e.dmg = c.dmg * game.depthScale.dmg;
   applyWorldTune(e, game); // the ocean's Warden is THE GREAT WHITE — bigger + slower
   // R59.19: the PHASE SPINE. How many HP bands this Warden has (deeper =

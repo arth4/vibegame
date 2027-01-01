@@ -14,8 +14,8 @@
 // Run:  "<node>" test/smoke.mjs
 import { Game } from '../js/game.js';
 import { CFG } from '../js/config.js';
-import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, spawnEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs } from '../js/entities.js';
-import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, directorUpdate, depthEnv, applyWorldTune } from '../js/director.js';
+import { makeEnemy, makeMote, makeProjectile, makeEProj, updateEProj, spawnEProj, actAvailable, stompAngle, wardenVerbPool, wardenSignature, wardenActs, restInterval } from '../js/entities.js';
+import { wardenPhasePlan, spawnBatch, depthScale, wardenHp, wardenPressure, directorUpdate, depthEnv, applyWorldTune } from '../js/director.js';
 import { WARDEN_NOUN } from '../js/game.js';
 import { MUTATIONS, DEEP_CARDS, rollOptions } from '../js/mutations.js';
 import { CARD_FLAVOR, placeName } from '../js/flavor.js';
@@ -4599,6 +4599,25 @@ function checkState(g) {
   }
   for (let d = 1; d < 20; d++)
     assert(wardenHp(d + 1) > wardenHp(d), `V: b59.163 — the whole curve still rises (d${d} → d${d + 1} dips)`);
+  // b59.164 (player: "make wardens more dangerous by scaling their time
+  // between attacks and move speed, d10 to d20"): the PRESSURE RAMP.
+  const p9 = wardenPressure(9), p10 = wardenPressure(10), p20 = wardenPressure(20);
+  assert(p9.rest === 1 && p9.speed === 1 && p10.rest === 1 && p10.speed === 1,
+    'V: b59.164 — d1-9 stand, d10 is the ramp origin (×1/×1)');
+  assert(p20.rest === 0.70 && p20.speed === 1.15, `V: b59.164 — d20 lands rest ×${p20.rest} / speed ×${p20.speed}`);
+  let lr = 1.01, ls = 0.99;
+  for (let d = 10; d <= 20; d++) {
+    const pr = wardenPressure(d);
+    assert(pr.rest <= lr, `V: b59.164 — the rest ramp only tightens (d${d} ${pr.rest} > ${lr})`);
+    assert(pr.speed >= ls, `V: b59.164 — the speed ramp only climbs (d${d} ${pr.speed} < ${ls})`);
+    lr = pr.rest; ls = pr.speed;
+  }
+  const d20w = CFG.creatures.warden.speed * depthScale(20).speed * wardenPressure(20).speed;
+  assert(d20w > 290 && d20w < 300, `V: b59.164 — the d20 Warden chases at ${d20w.toFixed(1)} px/s — at/over the player's 290 walk`);
+  for (let i = 0; i < 50; i++) { // restInterval wears the ramp (exported for this pin)
+    const r = restInterval(1.0, 0.7);
+    assert(r >= 1.1 * 0.7 - 1e-9 && r <= 1.9 * 0.7 + 1e-9, `V: b59.164 — restInterval at ×0.7 stays in the 0.77–1.33 band (${r.toFixed(3)})`);
+  }
   assert(CFG.warden.enrage.at === 70 && CFG.warden.enrage.restMul === 0.45 && CFG.warden.enrage.speedMul === 1.15 && CFG.warden.enrage.dmgMul === undefined,
     `V: the enrage dials (70s mark / ×0.45 rest + ×1.15 chase — the b59.124 tempo surge — / the flat dmgMul step is retired, damage mirrors the breakdown)`);
   // b59.116 (player: "move the deep offerings back to just at 5, 10 and 15"):
