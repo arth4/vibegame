@@ -4072,6 +4072,13 @@ function checkState(g) {
       applyWorldTune(mob, gT);
       assert(Math.abs(mob.radius - CFG.creatures.mote.radius * (CFG.themes.worlds[th].tune.scale || 1)) < 1e-6,
         `S: ${th} — the swarm keeps its tuned size (rScale is the boss's own mass, not the world's)`);
+      // b60.3 (player): the world scale keeps the Warden's MASS and PACE,
+      // not its health — the meat is the depth table alone. The swarm keeps
+      // the full "bigger + tougher + slower" identity.
+      assert(bw.hp === CFG.creatures.warden.hp && bw.maxHp === CFG.creatures.warden.hp,
+        `S: ${th} — the Warden's meat is depth-only (hp unscaled by the world's ${CFG.themes.worlds[th].tune.scale || 1}× scale)`);
+      assert(Math.abs(mob.hp - CFG.creatures.mote.hp * (CFG.themes.worlds[th].tune.scale || 1)) < 1e-6,
+        `S: ${th} — the swarm keeps its tuned toughness (hp × scale)`);
     }
     // the original symptom, closed: the candy Warden's two-body reach now
     // crosses the 112px echo offset — the copy is no longer geometry-safe.
@@ -4645,13 +4652,18 @@ function checkState(g) {
   // had 2x health, by 17 it was better but maybe 1.5x"): the MEAT TAPER —
   // d10-11 ×2, straight taper to 1.5× at d17, the cap holds to d20. d1-9
   // stay byte-identical (the loop + d9 line above cover them).
-  const MEAT = { 10: 2.0, 11: 2.0, 12: 1.92, 13: 1.83, 14: 1.75, 15: 1.67, 16: 1.58, 17: 1.5, 18: 1.5, 19: 1.5, 20: 1.5 };
+  // b60.3 (player, on the 139:15 surfaced run's fight table: d10-20 at
+  // 3:43-14:30, "aim for under 4 minutes, d1-9 were fine"): the bump
+  // becomes a shape — ×1.40 (d10-11) tapering to ×0.53 (d19-20). Two small
+  // dips are BY DESIGN (d11→12 −1.4%, d18→19 −6.5%): the target is a flat
+  // fight-time band, not a rising curve.
+  const MEAT = { 10: 1.40, 11: 1.40, 12: 1.15, 13: 1.01, 14: 0.96, 15: 0.84, 16: 0.79, 17: 0.75, 18: 0.68, 19: 0.53, 20: 0.53 };
   for (const [d, m] of Object.entries(MEAT)) {
     const base = HP123[7] * Math.pow(CFG.warden.hpGrowth, d - 8);
-    assert(Math.abs(wardenHp(+d) - base * m) < 1, `V: b59.163 — d${d} is the base ${base.toFixed(0)} × ${m} = ${(base * m).toFixed(0)} (got ${wardenHp(+d).toFixed(0)})`);
+    assert(Math.abs(wardenHp(+d) - base * m) < 1, `V: b60.3 — d${d} is the base ${base.toFixed(0)} × ${m} = ${(base * m).toFixed(0)} (got ${wardenHp(+d).toFixed(0)})`);
   }
   for (let d = 1; d < 20; d++)
-    assert(wardenHp(d + 1) > wardenHp(d), `V: b59.163 — the whole curve still rises (d${d} → d${d + 1} dips)`);
+    assert(wardenHp(d + 1) > wardenHp(d) * 0.9, `V: b60.3 — no collapse (d${d} → d${d + 1} fell more than 10%)`);
   // b59.164 (player: "make wardens more dangerous by scaling their time
   // between attacks and move speed, d10 to d20"): the PRESSURE RAMP.
   const p9 = wardenPressure(9), p10 = wardenPressure(10), p20 = wardenPressure(20);
@@ -5661,8 +5673,8 @@ function checkState(g) {
   const d8 = CFG.warden.hpEarly[7];
   assert(CFG.warden.hpEarly.length === 8 && wardenHp(1) === 5000 && wardenHp(2) === 10000 && wardenHp(8) === d8,
     `Y: the early gates are events, not footnotes (${CFG.warden.hpEarly.join(' / ')} — the b59.116 staircase)`);
-  assert(Math.abs(wardenHp(9) - d8 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d8 * Math.pow(CFG.warden.hpGrowth, 2) * 2) < 1,
-    `Y: depth 9+ continues the ×${CFG.warden.hpGrowth} growth from the d8 value (d9 ${wardenHp(9).toFixed(0)}; d10 ${wardenHp(10).toFixed(0)} — ×2 from the b59.163 meat taper, pinned per-depth in Case V)`);
+  assert(Math.abs(wardenHp(9) - d8 * CFG.warden.hpGrowth) < 1 && Math.abs(wardenHp(10) - d8 * Math.pow(CFG.warden.hpGrowth, 2) * 1.40) < 1,
+    `Y: depth 9+ continues the ×${CFG.warden.hpGrowth} growth from the d8 value (d9 ${wardenHp(9).toFixed(0)}; d10 ${wardenHp(10).toFixed(0)} — ×1.40 from the b60.3 meat shape, pinned per-depth in Case V)`);
   assert(wardenHp(2) > wardenHp(1) && wardenHp(3) > wardenHp(2) && wardenHp(4) > wardenHp(3) && wardenHp(5) > wardenHp(4), 'Y: the whole HP curve rises — the late game doesn\'t dip');
 
   // 2) The cadence: the rest between attacks is shorter (~-30%) — the

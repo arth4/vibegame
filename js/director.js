@@ -241,17 +241,24 @@ function worldTune(game) {
 // b59.140 (player: "match hitbox to draw (1:1)"): `rScale` is the boss's
 // VISIBLE mass — the drawn body scale moved from the render into the sim,
 // so the contact radius IS the drawn body (the 1:1 campaign rule, enforced
-// by construction: both read the same number). Radius only — HP and speed
-// untouched, so the fight's tuned numbers stand. Exported so Case S pins
-// the audit table (candy 1.3 / space 1.5 / desert 2.16 / numbers 2.0 /
+// by construction: both read the same number). Radius and speed only — the
+// fight's tuned numbers stand. Exported so Case S pins the audit table
+// (candy 1.3 / space 1.5 / desert 2.16 / numbers 2.0 /
 // swamp 1.6 — the spindly stork hugs its body, not its extent / mecha 1.15).
+// b60.3 (player, on the 139:15 surfaced run's Warden fight table: d19 14:30,
+// d20 9:27, the d10-20 band at 3:43-10:49 — "under 4 minutes" is the target):
+// the world scale keeps its MASS (radius) and its PACE (speed) for the
+// Warden, but its HP is GONE — the Warden's meat is the depth table alone
+// (wardenHp). The big-world Wardens are the same size, the same speed, the
+// same damage — just not also tougher. The swarm keeps hp × scale (the
+// "bigger + tougher + slower" world identity is a swarm property, not a
+// boss property).
 export function applyWorldTune(e, game) {
   const tun = worldTune(game);
   const s = tun.scale;
   if (s !== 1) {
     e.radius *= s;
-    e.hp *= s;
-    e.maxHp *= s;
+    if (!e.boss) { e.hp *= s; e.maxHp *= s; } // b60.3: the Warden's meat is depth-only
     e.speed /= s; // bigger, slower
   }
   // The boss only — spawnOne applies this to EVERY creature in the world;
@@ -321,7 +328,19 @@ export function wardenPhasePlan(depth) {
 // byte-identical (validated through the b59.116→b59.141 device rounds;
 // the b59.15 d1-2 contract and the d8 anchor stand). Explicit table,
 // no formula drift — the smoke pins the per-depth values (Case V).
-const WARDEN_MEAT = { 10: 2.0, 11: 2.0, 12: 1.92, 13: 1.83, 14: 1.75, 15: 1.67, 16: 1.58, 17: 1.5, 18: 1.5, 19: 1.5, 20: 1.5 };
+// b60.3 (player, on the 139:15 surfaced run — the per-depth fight table:
+// d10 5:06 … d19 14:30, d20 9:27; ruling: "remove the theme scale from HP,
+// aim for under 4 minutes, d1-9 were fine"): the meat bump is a SHAPE —
+// the old ×2.0 cliff at d10 (on top of the ×1.2 continuation AND the theme
+// scale) is what made d10 jump from the d9's 2:54 to 4:51 and d19 run
+// 14:30. The new table tapers ×1.40 (d10-11) down to ×0.53 (d19-20): the
+// net late-game HP growth is ×1.2 × (taper ≈ 0.95/depth) ≈ ×1.15/depth,
+// under the build's ~×1.2-1.4/depth Warden-DPS growth, so the d10-20
+// fights land in the 2:30-3:30 band (estimates from the run's own data,
+// see R60.3). d1-9 byte-identical. Two small dips are BY DESIGN (d11→12
+// −1.4%, d18→19 −6.5%): the target is a flat fight-time band, not a rising
+// one — Case V pins "no dip beyond 10%" instead of strict rise.
+const WARDEN_MEAT = { 10: 1.40, 11: 1.40, 12: 1.15, 13: 1.01, 14: 0.96, 15: 0.84, 16: 0.79, 17: 0.75, 18: 0.68, 19: 0.53, 20: 0.53 };
 // b59.164 (player: "make wardens more dangerous by scaling their time
 // between attacks and move speed, d10 to d20" → "Let's try that"): the
 // PRESSURE RAMP — the inter-verb rest tightens ×1.0 → ×0.70 and the
