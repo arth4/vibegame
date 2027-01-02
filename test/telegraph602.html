@@ -1,0 +1,167 @@
+<!doctype html>
+<!-- telegraph602.html — dev-only capture harness (sibling of verbs179.html):
+     the b60.2 device finding — "the sweep/field indicators sometimes
+     despawn before the attack has happened ... maybe if the warden goes
+     off screen". One frozen frame: THE CAVE DROPS mid-fuse, the disc
+     under the player (screen centre), the Warden's body pinned PAST the
+     cull box (the arena rim is beyond the view by design — the arena is
+     1.5× the view's reach). Without the boss cull exemption the disc
+     would vanish from the draw pass while the sim keeps the fuse running.
+
+     Usage:  msedge --headless --screenshot=<out>.png --window-size=390,844
+              --virtual-time-budget=8000
+              http://127.0.0.1:8123/test/telegraph602.html
+
+     The tag reports the Warden's SCREEN position (proof it is off-screen)
+     and a PIXEL PROBE on the pie-arc: a 5×5 box at the arc's midpoint
+     (bright #ffe9b0 at 0.85 alpha — the read that must survive). warm>0
+     = the telegraph is on screen. The stage is synchronous (the
+     pursuit/roster/verbs179 pattern): the real cast fields, the real
+     sweepDrop handler runs the fuse, then the rAF loop only draws the
+     frozen state. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>telegraph602</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy } from '../js/entities.js';
+import { depthScale, applyWorldTune } from '../js/director.js';
+import { CFG } from '../js/config.js';
+
+const TAU = Math.PI * 2;
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = 'neon';
+game.depth = 1;
+game.depthScale = depthScale(1);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+p.hp = 1e9; p.maxHp = 1e9;
+
+const c = CFG.creatures.warden;
+const warden = makeEnemy('warden', px, py - 1600, game.depthScale.hp); // past the cull box (margin ≈ 1259 world px)
+warden.stageX = warden.x; warden.stageY = warden.y;
+warden.speed = c.speed * game.depthScale.speed;
+warden.dmg = c.dmg * game.depthScale.dmg;
+applyWorldTune(warden, game);
+warden.hp = warden.maxHp = 1e6;
+warden.arch = 1;
+warden.phase = 1;
+warden.cds = {};
+game.enemies.push(warden);
+const keep = new Set([warden]);
+
+// THE CAVE DROPS — the real cast fields (the dispatch in entities.js):
+// the first disc lands under the player's feet with the pie-clock fuse.
+const sw = CFG.warden.acts.sweep;
+const ac = game.arena;
+warden.drops = [{ x: p.x, y: p.y, t: 0, live: false, done: false, popT: 0, hit: false, size: ac.r * sw.sizeMul, fuse: sw.fuse }];
+warden.dropsSpawned = 0;
+warden.dropT = 0; // the first lands immediately, under the feet
+warden.state = 'sweepDrop';
+warden.stateT = sw.fuse + sw.flash + 0.05;
+
+let simFrames = 0;
+const d0 = warden.drops[0];
+while (simFrames++ < 400) {
+  for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
+  p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+  warden.x = warden.stageX; warden.y = warden.stageY;
+  game.shake = 0;
+  game.update(1 / 60);
+  if (game.mode !== 'playing') game.mode = 'playing';
+  if (d0.live && d0.t >= 0.45) break; // mid-fuse
+}
+const frac = 1 - d0.t / d0.fuse;
+const wardenSy = (warden.y - py) * renderer.vs + VH / 2; // the Warden's screen Y (camX/camY = the pinned player)
+
+// The pixel probe runs SYNCHRONOUSLY after the first frozen draw (the
+// headless snapshot lands whenever it lands — the tag must already carry
+// the verdict): the pie-arc's midpoint (bright #ffe9b0, 0.85 alpha,
+// radius zr*0.78 around the disc centre = screen centre).
+function pinAll() {
+  p.x = px; p.y = py; p.vx = 0; p.vy = 0;
+  warden.x = warden.stageX; warden.y = warden.stageY;
+  game.shake = 0;
+}
+pinAll();
+renderer.draw(1 / 60);
+let probe = 'probe failed';
+try {
+  const S = renderer.ss;
+  const zr = d0.size / 2 * S;
+  const a = -Math.PI / 2 + TAU * frac / 2;
+  const ax = VW / 2 + zr * 0.78 * Math.cos(a);
+  const ay = VH / 2 + zr * 0.78 * Math.sin(a);
+  const img = renderer.ctx.getImageData(Math.max(0, ax - 2) | 0, Math.max(0, ay - 2) | 0, 5, 5).data;
+  let warm = 0; let best = 0;
+  for (let i = 0; i < img.length; i += 4) {
+    const r = img[i], b = img[i + 2];
+    if (r > 150 && r - b > 40) warm++;
+    best = Math.max(best, img[i]);
+  }
+  probe = `arcProbe @(${ax.toFixed(0)},${ay.toFixed(0)} r=${(zr * 0.78).toFixed(0)}px) warm=${warm}/25 maxR=${best}`;
+} catch (err) {
+  probe = 'probe ERR: ' + err.message;
+}
+const tag = `telegraph602: sweep mid-fuse ${game.theme} — FROZEN after ${simFrames} sim frames; ` +
+  `t=${d0.t.toFixed(2)}/${d0.fuse} frac=${frac.toFixed(2)} wardenScreenY=${wardenSy.toFixed(0)} (view 0..${VH}, cull margin ≈1259 world px, pinned 1600) — ${probe}`;
+document.getElementById('tag').textContent = tag;
+
+// FROZEN: keep drawing the staged state; the last frame is the screenshot.
+let frames = 0;
+function loop() {
+  try {
+    pinAll();
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = tag;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

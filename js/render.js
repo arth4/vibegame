@@ -3424,7 +3424,17 @@ export class Renderer {
       }
     }
 
-    for (const e of g.enemies) { if (vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
+    // b60.2 (device: "the sweep/field indicators sometimes despawn before
+    // the attack has happened ... maybe if the warden goes off screen"):
+    // the boss's telegraphs (drops, seams, field zones, the fork, the
+    // charge/thrust lines) are drawn INSIDE drawEnemy — culling on the
+    // Warden's own position made every one of them vanish while its body
+    // was past the far arena rim (the rim is BEYOND the view, by design:
+    // the arena is 1.5× the view's reach), while the sim kept the attack
+    // running — the disc detonated off the read. The boss (at most one)
+    // is never culled: its body is one silhouette the canvas clips for
+    // free, and every telegraph draws at its real world spot.
+    for (const e of g.enemies) { if (e.boss || vis(e.x, e.y)) this.drawEnemy(e, sx(e.x), sy(e.y), sx, sy); }
     // b59.52 (device: "the white circle contracted around it but didn't
     // seem to do anything") + b59.53 (player: the freeze must bite the
     // PLAYER, and the floor turns slippery): every non-boss body wears an
