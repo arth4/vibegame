@@ -1,0 +1,194 @@
+<!doctype html>
+<!-- verbs179.html — dev-only capture harness for the b59.179 Warden fixes
+     (sibling of pursuit.html): one frozen mid-action frame per verb, REAL
+     sim + REAL Renderer at phone scale (390×844, dpr 1, vs 0.361).
+
+     Usage:  msedge --headless --screenshot=<out>.png --window-size=390,844
+              --virtual-time-budget=8000
+              http://127.0.0.1:8123/test/verbs179.html?verb=stomp   (foundry d2 — the L crack + the blades)
+              http://127.0.0.1:8123/test/verbs179.html?verb=fork    (pantry d7 — the huge fork head mid-crossing)
+              http://127.0.0.1:8123/test/verbs179.html?verb=bleed   (inkwell d8 — the pre-ink stain, mid-tell)
+
+     The frame is STAGED SYNCHRONOUSLY before the first draw (the headless
+     screenshot lands at page settle, not at the virtual-time budget — the
+     pursuit/roster pattern): pre-run the real sim until the freeze
+     condition, then the rAF loop only draws the frozen state. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>verbs179</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  #game { position: absolute; top: 0; left: 0; width: 390px; height: 844px; }
+  #tag { position: absolute; left: 8px; top: 8px; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; background: rgba(0,0,0,.55); padding: 4px 8px; border-radius: 6px; z-index: 9; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tag"></div>
+<script>
+window.addEventListener('error', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR: ' + (e.message || 'load failure') + ' @ ' + ((e.filename || '?').split('/').pop()) + ':' + e.lineno;
+});
+window.addEventListener('unhandledrejection', (e) => {
+  const t = document.getElementById('tag');
+  if (t) t.textContent = 'ERR(reject): ' + (e.reason && e.reason.message || e.reason);
+});
+</script>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer } from '../js/render.js';
+import { makeEnemy, stompAngle } from '../js/entities.js';
+import { depthScale, applyWorldTune } from '../js/director.js';
+import { CFG } from '../js/config.js';
+
+const params = new URLSearchParams(location.search);
+const verb = params.get('verb') || 'stomp';
+const SCENE = {
+  stomp: { theme: 'mecha', depth: 2 }, // the Foundry's theme key
+  fork:  { theme: 'pantry', depth: 7 },
+  bleed: { theme: 'inkwell', depth: 8 },
+}[verb];
+if (!SCENE) { document.getElementById('tag').textContent = 'ERR: verb must be stomp|fork|bleed'; throw new Error('bad verb'); }
+const { theme, depth } = SCENE;
+
+const audio = new Proxy({}, { get: (t, k) => (k === 'muted' ? true : () => {}) });
+const input = { pause: false, mute: false, start: false, move: null, dash: false };
+
+const canvas = document.getElementById('game');
+const game = new Game({ audio, input });
+const renderer = new Renderer(canvas, game);
+renderer.resize();
+const VW = 390, VH = 844;
+renderer.dpr = 1;
+renderer.canvas.width = VW; renderer.canvas.height = VH;
+renderer.canvas.style.width = VW + 'px'; renderer.canvas.style.height = VH + 'px';
+renderer.vs = Math.min(1, Math.min(VW, VH) / 1080);
+renderer.ss = Math.max(renderer.vs, 0.3);
+game.setCamera(VW, VH, renderer.vs);
+game.holdOnStart = false;
+game.start();
+if (game.mode !== 'playing') game.start();
+game.theme = theme;
+game.depth = depth;
+game.depthScale = depthScale(depth);
+game.openArena();
+
+const p = game.player;
+const px = p.x, py = p.y;
+game.arena.x = px; game.arena.y = py;
+p.hp = 1e9; p.maxHp = 1e9;
+
+const c = CFG.creatures.warden;
+const warden = makeEnemy('warden', px, py - 340, game.depthScale.hp);
+warden.stageX = warden.x; warden.stageY = warden.y;
+warden.speed = c.speed * game.depthScale.speed;
+warden.dmg = c.dmg * game.depthScale.dmg;
+applyWorldTune(warden, game);
+warden.hp = warden.maxHp = 1e6;
+warden.arch = Math.min(3, Math.ceil(depth / 3));
+warden.phase = 1;
+warden.cds = {};
+game.enemies.push(warden);
+const keep = new Set([warden]);
+
+let px0 = px, py0 = py; // the player's pin (the stomp repins it off the corner)
+function runTo(freezeTest, maxFrames) {
+  let simFrames = 0;
+  while (simFrames++ < maxFrames) {
+    for (const e of game.enemies) if (!e.dead && !keep.has(e)) e.dead = true;
+    p.x = px0; p.y = py0; p.vx = 0; p.vy = 0;
+    warden.x = warden.stageX; warden.y = warden.stageY;
+    game.update(1 / 60);
+    if (game.mode !== 'playing') game.mode = 'playing';
+    if (freezeTest()) break;
+  }
+  return simFrames;
+}
+
+let tag;
+if (verb === 'stomp') {
+  // THE FOUNDRY SLAMS — the real cast fields (the stomp dispatch in
+  // entities.js): the point locks on the player's spot, the L's two legs
+  // are generated ONCE here, exactly as the dispatch does.
+  const s = CFG.warden.acts.stomp;
+  warden.stageX = px + 360; warden.stageY = py - 120;
+  warden.x = warden.stageX; warden.y = warden.stageY;
+  warden.state = 'stompLift'; warden.stateT = s.lift;
+  warden.stompX = px; warden.stompY = py;
+  warden.stompAng = stompAngle(game);
+  warden.stompAng2 = warden.stompAng + Math.PI / 2 + 0.2; // the torn corner, fixed for the shot
+  warden.stompJag = game.crackJag(0, 2 * game.spawnRadius);
+  warden.stompJag2 = game.crackJag(0, 2 * game.spawnRadius);
+  // the corner is the player's spot — after the landing the reader stands
+  // CLEAR of the corner, between the legs' open side, so the frame shows
+  // the player, the L, the blades and the Warden at once.
+  px0 = px - 240; py0 = py + 40;
+  const simFrames = runTo(() => {
+    const cr = game.cracks[0];
+    return cr && cr.saws && cr.saws.length >= 2; // two blades on the rail
+  }, 400);
+  tag = `verbs179: stomp ${theme} d${depth} — FROZEN after ${simFrames} sim frames; ` +
+    `rail u=${game.cracks[0] && game.cracks[0].sawT1.toFixed(0)} (legA ${game.cracks[0] && game.cracks[0].sawLenA.toFixed(0)}) ` +
+    `saws=${game.cracks[0] && game.cracks[0].saws.length}`;
+  warden.stageX = warden.x; warden.stageY = warden.y; // hold the aftermath pose
+} else if (verb === 'fork') {
+  // THE FORK — the real cast: the Warden stops (the 0.5s read), the steel
+  // surfaces at the rim on the kitchen side, and crosses tines-first.
+  const fk = CFG.warden.acts.fork;
+  warden.state = 'forkCast'; warden.stateT = fk.cast;
+  const simFrames = runTo(() => warden.forkA && warden.forkT > 0.42 * warden.forkA.len, 300);
+  // stand the reader beside the lane, mid-room, clear of the head
+  const f = warden.forkA;
+  if (f) {
+    const mx = f.x0 + f.dx * warden.forkT, my = f.y0 + f.dy * warden.forkT;
+    px0 = mx - f.dy * 260; py0 = my + f.dx * 260; // 260px to the side of the head
+  }
+  tag = `verbs179: fork ${theme} d${depth} — FROZEN after ${simFrames} sim frames; ` +
+    `forkT=${warden.forkA && warden.forkT.toFixed(0)}/${warden.forkA && warden.forkA.len.toFixed(0)}`;
+} else {
+  // THE BLEED — mid-tell: the stain is forming on the paper at the locked
+  // point (the pool's own size and colours), the Warden behind.
+  const bl = CFG.warden.acts.bleed;
+  warden.stageX = px + 140; warden.stageY = py - 300;
+  warden.x = warden.stageX; warden.y = warden.stageY;
+  warden.state = 'bleed'; warden.stateT = bl.tele * 0.55; // mid-tell
+  warden.bleedX = px + 120; warden.bleedY = py + 180; // the lock: ahead of the reader
+  warden.bleedWob = [];
+  for (let i = 0; i < 14; i++) warden.bleedWob.push(1 + (Math.random() - 0.5) * 0.34);
+  // two frames only — the tell is 0.7s and the frame must hold MID-TELL
+  // (a longer pre-run would land the pool and lose the stain)
+  const simFrames = runTo(() => false, 2);
+  tag = `verbs179: bleed ${theme} d${depth} — FROZEN after ${simFrames} sim frames; ` +
+    `stateT=${warden.stateT.toFixed(2)}/${bl.tele}`;
+}
+document.getElementById('tag').textContent = tag;
+
+let frames = 0;
+function loop() {
+  try {
+    // FROZEN: no sim advance — the last staged frame IS the screenshot.
+    // (The Warden's state machine would walk into the next verb's windup;
+    // hold the pose, keep the player pinned.)
+    p.x = px0; p.y = py0; p.vx = 0; p.vy = 0;
+    warden.x = warden.stageX; warden.y = warden.stageY;
+    if (verb === 'fork' && warden.forkA) {
+      // the steel keeps its frozen lane point (no sim advance)
+      const f = warden.forkA;
+      warden.forkX = f.x0 + f.dx * warden.forkT;
+      warden.forkY = f.y0 + f.dy * warden.forkT;
+    }
+    renderer.draw(1 / 60);
+    frames++;
+    document.getElementById('tag').textContent = tag;
+    if (frames < 60) requestAnimationFrame(loop);
+  } catch (err) {
+    document.getElementById('tag').textContent = 'ERR(loop@' + frames + '): ' + err.message;
+  }
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

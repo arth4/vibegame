@@ -2978,6 +2978,9 @@ export class Renderer {
       const stompB = g.enemies.find((e) => e.boss && e.state === 'stompLift');
       if (stompB) {
         this.drawCrack(stompB.stompX, stompB.stompY, stompB.stompAng, stompB.stompJag, sx, sy, 0, true, clip);
+        // b59.179: the ghost is the WHOLE L from frame one (both legs —
+        // the fairness invariant covers the second arm too).
+        if (stompB.stompJag2) this.drawCrack(stompB.stompX, stompB.stompY, stompB.stompAng2, stompB.stompJag2, sx, sy, 0, true, clip);
         // b59.78 (device: "the foundry warden skill is badly telegraphed"):
         // the ghost was a DARK fracture on a dark floor — invisible on the
         // phone. The landing point now wears a PULSING molten marker (the
@@ -3001,37 +3004,58 @@ export class Renderer {
         // foundry re-pours its floor (the hiss is the ear version of this)
         const coolK = hot ? 1 : Math.max(0, 1 - (c.age - c.life) / c.cool);
         this.drawCrack(c.x, c.y, c.ang, c.jag, sx, sy, hot ? 1 : coolK * 0.85, false, clip);
-        // b59.78: the PLACED SAWS — a spinning steel disc with a molten
-        // heart, riding the line (the crack's straight centre; the jag's
-        // ±13px wobble stays inside the 46px band). Floor-level, like
-        // the rail they ride; a short bright streak marks their travel.
+        // b59.179: the L's second leg — the same heat (a saw-crack lingers
+        // as the dim rail while the teeth ride, the filter keeps it alive).
+        if (c.jag2) this.drawCrack(c.x, c.y, c.ang2, c.jag2, sx, sy, hot ? 1 : coolK * 0.85, false, clip);
+        // b59.179 (device: "HUGE circular saw blades, not little spiky
+        // balls"): the teeth are a real circular-saw BLADE — a toothed
+        // disc (14 trapezoid teeth, the tooth corners AT r so the drawn
+        // disc IS the sim's bite circle, 1:1), a dark steel body with a
+        // bright ground edge, a hub with its bolt circle. The tooth
+        // corners never overshoot r (the old ball's 1.25r spikes were the
+        // "spiky ball"). Riding the L rail; the streak marks the travel.
         if (c.saws) for (const s of c.saws) {
-          const wx = c.x + Math.cos(c.ang) * s.t, wy = c.y + Math.sin(c.ang) * s.t;
-          if (!vis(wx, wy)) continue;
-          const x = sx(wx), y = sy(wy);
+          if (!vis(s.x, s.y)) continue;
+          const x = sx(s.x), y = sy(s.y);
           const r = Math.max(4, CFG.warden.acts.stomp.saws.r * S);
-          const spin = this.bgTime * 12 + s.t * 0.02;
-          ctx.strokeStyle = withAlpha('#ff9a3a', 0.5);
+          const spin = this.bgTime * 5 + s.u * 0.008;
+          // the travel streak (behind the direction of motion)
+          ctx.strokeStyle = withAlpha('#ff9a3a', 0.4);
           ctx.lineWidth = Math.max(1, 3 * S);
           ctx.beginPath();
-          ctx.moveTo(x - Math.cos(c.ang) * s.dir * 26 * S, y - Math.sin(c.ang) * s.dir * 26 * S);
-          ctx.lineTo(x, y);
+          ctx.moveTo(x - s.dx * r * 1.9, y - s.dy * r * 1.9);
+          ctx.lineTo(x - s.dx * r * 0.5, y - s.dy * r * 0.5);
           ctx.stroke();
-          ctx.fillStyle = 'rgba(30, 22, 16, 0.92)';
-          ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
-          ctx.strokeStyle = withAlpha('#ffd9a0', 0.95);
+          // the blade: tooth corner at r, valley at 0.82r — a saw, not a gear
+          const N = 14;
+          ctx.beginPath();
+          for (let k = 0; k < N; k++) {
+            const a0 = spin + k * TAU / N;
+            const X0 = x + Math.cos(a0) * r, Y0 = y + Math.sin(a0) * r;
+            const a1 = a0 + TAU / N;
+            const X1 = x + Math.cos(a1) * r * 0.82, Y1 = y + Math.sin(a1) * r * 0.82;
+            if (k === 0) ctx.moveTo(X0, Y0); else ctx.lineTo(X0, Y0);
+            ctx.lineTo(X1, Y1);
+          }
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(46, 42, 40, 0.95)';
+          ctx.fill();
+          ctx.strokeStyle = withAlpha('#e9dcc6', 0.9);
           ctx.lineWidth = Math.max(1, 2 * S);
-          for (let k = 0; k < 8; k++) {
-            const ta = spin + k * TAU / 8;
+          ctx.stroke();
+          // hub + bolt circle (spins with the blade)
+          ctx.fillStyle = 'rgba(22, 18, 16, 0.92)';
+          ctx.beginPath(); ctx.arc(x, y, r * 0.34, 0, TAU); ctx.fill();
+          ctx.strokeStyle = withAlpha('#ff9a3a', 0.55);
+          ctx.lineWidth = Math.max(1, 1.6 * S);
+          for (let k = 0; k < 5; k++) {
+            const a = spin + k * TAU / 5;
             ctx.beginPath();
-            ctx.moveTo(x + Math.cos(ta) * r * 0.75, y + Math.sin(ta) * r * 0.75);
-            ctx.lineTo(x + Math.cos(ta) * r * 1.25, y + Math.sin(ta) * r * 1.25);
+            ctx.arc(x + Math.cos(a) * r * 0.2, y + Math.sin(a) * r * 0.2, Math.max(0.8, r * 0.055), 0, TAU);
             ctx.stroke();
           }
           ctx.fillStyle = withAlpha('#ff7a1a', 0.9);
-          ctx.beginPath(); ctx.arc(x, y, r * 0.5, 0, TAU); ctx.fill();
-          ctx.fillStyle = '#fff3dd';
-          ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, TAU); ctx.fill();
+          ctx.beginPath(); ctx.arc(x, y, r * 0.12, 0, TAU); ctx.fill();
         }
       }
     }
@@ -6459,6 +6483,50 @@ export class Renderer {
       // --- b59.38: the twelve world signatures -------------------------
       // The same hazard code as every Warden telegraph (universal red;
       // white = the last call), worn in the world's own form.
+      if (e.state === 'bleed') {
+        // b59.179 (device: "just appears without any pre-indication"):
+        // THE DRIp — the blot's pre-ink. A stain forms on the paper at
+        // the locked point, the pool's OWN size (r0) and colours (the
+        // ink #241a3d, the lavender rim #8a6fc0 — the landing pool is
+        // exactly this shape grown on), wobble = the blot's own aperiodic
+        // edge (seeded once at the cast). Frame-one pixels; the audio
+        // was the whole tell before, which is against the rules.
+        const bl = CFG.warden.acts.bleed;
+        const u = 1 - Math.max(0, e.stateT) / bl.tele; // 0→1 across the tell
+        const bx = sx(e.bleedX), by = sy(e.bleedY);
+        const wob = e.bleedWob || [], n = wob.length || 1;
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const a = (i / n) * TAU;
+          const rr = bl.r0 * u * (wob[i % n] || 1) * S;
+          const X = bx + Math.cos(a) * rr, Y = by + Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = withAlpha('#241a3d', (0.28 + 0.26 * u) * ph);
+        ctx.fill();
+        ctx.strokeStyle = withAlpha('#8a6fc0', (0.5 + 0.35 * u) * ph);
+        ctx.lineWidth = Math.max(1, (1.6 + 1.4 * u) * S);
+        ctx.stroke();
+        // the coffee-ring: a faint outer halo at the pool's FULL grown
+        // radius (r1) — the tell says where the ink WILL REACH, not just
+        // where it lands (the pool grows r0 → r1 over its grow window and
+        // bites where it reaches, so the ring is the threat's true size)
+        ctx.strokeStyle = withAlpha('#8a6fc0', (0.16 + 0.2 * u) * ph);
+        ctx.lineWidth = Math.max(1, 2 * S);
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const a = (i / n) * TAU;
+          const rr = bl.r1 * u * (wob[i % n] || 1) * S;
+          const X = bx + Math.cos(a) * rr, Y = by + Math.sin(a) * rr;
+          if (i === 0) ctx.moveTo(X, Y); else ctx.lineTo(X, Y);
+        }
+        ctx.closePath();
+        ctx.stroke();
+        // the nib's drop in the centre, landing
+        ctx.fillStyle = withAlpha('#171029', (0.45 + 0.4 * u) * ph);
+        ctx.beginPath(); ctx.arc(bx, by, Math.max(2, bl.r0 * 0.24 * u * S), 0, TAU); ctx.fill();
+      }
       if (e.pools) {
         // the ember's molten pool / the inkwell's spreading bleed —
         // floor zones that burn on contact while they live.
@@ -6668,38 +6736,45 @@ export class Renderer {
         ctx.setLineDash([]);
       }
       if (e.forkA) {
-        // b59.129 (player, device: "the fork and handle aren't connected
-        // and the fork is too small"): THE FORK — ONE connected silhouette,
-        // 30% bigger: a solid steel handle flowing straight into a 4-tine
-        // comb (the old draw's handle was a centre-anchored roundedRect
-        // placed where its LEFT edge should have been — a 0.34L air gap
-        // between handle and head, every frame). Tines-first, slow
-        // (220 < the walk's 290): the crossing IS the tell (b59.129 cut
-        // the pre-telegraph). The red-hot comb is the HAZARD channel and
-        // its span IS the sim's bite: fk.lead ± fk.half = 136±34 = the
-        // comb's 0.30L…0.5L span (b59.114's 1:1, held at the new size).
+        // b59.179 (player, device: "it doesn't need a red indicator on
+        // it, it is the indicator ... it should be huge and wide, just
+        // the head of the fork, bigger than the warden"): THE FORK HEAD
+        // — no handle, no red. Just the head: a huge 4-tine fork whose
+        // drawn span IS the sim's bite (fk.lead ± fk.half ahead of the
+        // body centre = a 272px circle — the head is 272 long × 272
+        // wide, over 3× the Warden's 80px body), tines-first. The steel
+        // silhouette crossing the room at 330 px/s IS the tell
+        // (b59.129's "the crossing is the telegraph", now without the
+        // red-hot comb that read as a second indicator).
         const f = e.forkA;
         const fk = CFG.warden.acts.fork; // the hazard zone — sim and draw share one number
         const ang = Math.atan2(f.dy, f.dx);
         ctx.save(); ctx.translate(sx(e.forkX), sy(e.forkY)); ctx.rotate(ang);
-        const L = 340 * S, W = 16 * S; // the table's biggest tool
-        const s = 0.85 * W, tw = 0.17 * W;
-        const c = [-1.5 * s, -0.5 * s, 0.5 * s, 1.5 * s]; // tine centres, top first
-        // one closed silhouette: handle top edge -> up the comb's back
-        // edge -> the tine zigzag -> handle bottom edge (no internal
-        // seam: handle and tines are one object by construction)
-        const sil = [[-0.495 * L, -W * 0.5], [0.30 * L, -W * 0.5], [0.30 * L, c[0] - tw]];
-        for (let i = 0; i < 4; i++) {
-          sil.push([0.5 * L, c[i] - tw], [0.5 * L, c[i] + tw], [0.30 * L, c[i] + tw]);
-          if (i < 3) sil.push([0.30 * L, c[i + 1] - tw]);
+        const H = 2 * fk.half * S;   // head length along travel: the bite circle's diameter (0..2·half)
+        const Wd = 2 * fk.half * S;  // head width across: the bite circle's diameter (±half)
+        const nT = 4, gap = 0.14 * Wd, tw = (Wd - (nT - 1) * gap) / nT;
+        const neck = (fk.tail || 24) * S; // the short neck stub behind the body centre
+        // one closed silhouette: neck -> back plate -> the tine zigzag
+        // (tip at H, square) -> back plate -> neck. The tines run 0.12H
+        // (past the plate) to H — the drawn head's front is the bite's
+        // front (2·half), its width the bite's width.
+        const sil = [[-neck, -0.2 * Wd], [0, -0.5 * Wd], [0.12 * H, -0.5 * Wd]];
+        for (let i = 0; i < nT; i++) {
+          const y0 = -0.5 * Wd + i * (tw + gap);
+          sil.push([0.12 * H, y0], [H, y0], [H, y0 + tw], [0.12 * H, y0 + tw]);
+          if (i < nT - 1) sil.push([0.12 * H, y0 + tw + gap]);
         }
-        sil.push([0.30 * L, W * 0.5], [-0.495 * L, W * 0.5]);
-        fillPoly(ctx, sil, '#cdd6de'); strokePoly(ctx, sil, Math.max(1, 2 * S), '#2a3038');
-        // the red-hot tine zone: exactly the sim's lead±half span — the
-        // sting and the red stay 1:1
-        ctx.fillStyle = withAlpha('#ff5040', 0.9 * ph);
-        for (let i = 0; i < 4; i++) {
-          ctx.fillRect((fk.lead - fk.half) * S, (c[i] - tw) * S, (2 * fk.half) * S, (2 * tw) * S);
+        sil.push([0.12 * H, 0.5 * Wd], [0, 0.5 * Wd], [-neck, 0.2 * Wd]);
+        fillPoly(ctx, sil, '#cdd6de'); strokePoly(ctx, sil, Math.max(1.5, 2.5 * S), '#2a3038');
+        // the glint: one bright line up each tine (steel, not heat)
+        ctx.strokeStyle = withAlpha('#f4f8fc', 0.5 * ph);
+        ctx.lineWidth = Math.max(1, 1.6 * S);
+        for (let i = 0; i < nT; i++) {
+          const y0 = -0.5 * Wd + i * (tw + gap);
+          ctx.beginPath();
+          ctx.moveTo(0.2 * H, y0 + tw * 0.35);
+          ctx.lineTo(H * 0.92, y0 + tw * 0.35);
+          ctx.stroke();
         }
         ctx.restore();
       }

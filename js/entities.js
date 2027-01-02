@@ -25,8 +25,14 @@ function angLineDiff(a, b) {
 export function stompAngle(game, rng = Math.random) {
   const s = CFG.warden.acts.stomp;
   const live = (game.cracks || []).filter((c) => c.age < c.life);
+  // b59.179: a live crack is its L — the re-roll keeps the new angle off
+  // BOTH legs, so no two live rails share a direction (the floor reads as
+  // damage, never as a grid).
+  const clash = (a) => live.some((c) =>
+    angLineDiff(a, c.ang) < s.minAngle ||
+    (c.ang2 !== undefined && angLineDiff(a, c.ang2) < s.minAngle));
   let a = rng() * Math.PI;
-  for (let i = 0; i < 8 && live.some((c) => angLineDiff(a, c.ang) < s.minAngle); i++) a = rng() * Math.PI;
+  for (let i = 0; i < 8 && clash(a); i++) a = rng() * Math.PI;
   return a;
 }
 
@@ -492,11 +498,16 @@ function updateWarden(e, game, dt, ang) {
   // b59.129 (player): THE FORK in flight — it crosses the arena on its
   // OWN clock, independent of the Warden's state (the boss attacks on
   // while the steel crosses). One tine hit per crossing — the bite is the
-  // DRAWN hazard (the red-hot comb = fk.lead ± fk.half ahead of the body
-  // centre; the render reads the same two numbers, b59.114's 1:1 held).
-  // Three shots stop it (e.forkStopped via game.forkShotStrike); either
-  // way the despawn lays the groove to where it stopped and arms the 8s
-  // heartbeat NOW (the cooldown runs from the despawn — player call).
+  // DRAWN hazard (the head = fk.lead ± fk.half ahead of the body centre;
+  // the render reads the same two numbers, b59.114's 1:1 held).
+  // b59.179 (device: "it despawns if it bumps into the warden, it should
+  // only be a hazard for the player"): the three-shot stop is GONE — on a
+  // Split-fan build the player's own bullets, all converging on the
+  // Warden, were killing it mid-crossing and it read as a collision. The
+  // fork is a pure player-side hazard that ALWAYS completes the
+  // rim-to-rim crossing (the counter: the dash's i-frames, walking off
+  // the lane). The despawn arms the 8s heartbeat (the cooldown runs from
+  // the despawn — player call).
   if (e.forkA) {
     const fk = CFG.warden.acts.fork;
     const f = e.forkA;
@@ -510,7 +521,7 @@ function updateWarden(e, game, dt, ang) {
       game.threatHit(hx, hy, e.dmg * fk.dmgMul, null, true, 'fork');
     }
     game.kinDisc(hx, hy, fk.half, e.dmg * fk.dmgMul, null); // b59.156: the fork's head reaches the friend on his own radius
-    if (e.forkStopped || e.forkT >= f.len) {
+    if (e.forkT >= f.len) {
       // b59.176 (player, device: "still drawing black line after"): the
       // crumb-scraped groove is CUT — the crossing leaves nothing behind.
       game.audio.play('forkClatter');
@@ -660,8 +671,15 @@ function updateWarden(e, game, dt, ang) {
           e.state = 'stompLift';
           e.stateT = s.lift;
           e.stompX = wtx; e.stompY = wty; // locks at windup START — the aim-lock grammar, never at impact
-          e.stompAng = stompAngle(game);   // no two live cracks run parallel
-          e.stompJag = game.crackJag();
+          e.stompAng = stompAngle(game);   // no two live rails share a direction (both legs, b59.179)
+          // b59.179: the tear is the L — leg B runs off leg A at a
+          // right-ish angle (±17° jitter: a torn corner, not a scribed
+          // square). Both legs 2× spawnRadius (rim-clipped in the draw),
+          // generated ONCE here so the ghost and the landed crack are
+          // the SAME rail.
+          e.stompAng2 = e.stompAng + Math.PI / 2 + rand(-0.3, 0.3);
+          e.stompJag = game.crackJag(0, 2 * game.spawnRadius);
+          e.stompJag2 = game.crackJag(0, 2 * game.spawnRadius);
           game.audio.play('stompLift');
         }
         else if (k === 'meteor') {
@@ -895,10 +913,20 @@ function updateWarden(e, game, dt, ang) {
           // THE BLEED — a heavy blot lands aim-locked on where the
           // player WAS (the stomp's grammar) and SLOWSLY SPREADS,
           // biting where it reaches.
+          // b59.179 (device: "just appears without any pre-indication
+          // where it will happen and immediately starts damaging"): the
+          // 0.7s tell now INKS — a blot forms on the paper at the locked
+          // point, the pool's own size (r0) and colours, so the pixel
+          // carry the read from frame one (the audio was the whole tell
+          // before — against the rules). The wobble is the blot's own
+          // shape (aperiodic, the inkwell's form), seeded ONCE here so
+          // the stain is stable across the tell.
           const bl = CFG.warden.acts.bleed;
           e.state = 'bleed';
           e.stateT = bl.tele;
           e.bleedX = wtx; e.bleedY = wty;
+          e.bleedWob = [];
+          for (let i = 0; i < 14; i++) e.bleedWob.push(1 + (Math.random() - 0.5) * 0.34);
           game.audio.play('shockwaveTelegraph');
         }
         else if (k === 'pinball') {
@@ -1597,6 +1625,7 @@ function updateWarden(e, game, dt, ang) {
       e.x = e.stompX; e.y = e.stompY;
       game.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, false, {
         burn: false,
+        ang2: e.stompAng2, jag2: e.stompJag2, // b59.179: the L's second leg
         saws: { dmg: CFG.warden.acts.stomp.saws.dmgMul * e.dmg }, // 0.8× the boss's contact, at placement
       });
       game.addShake(24); // the campaign's biggest (the boss-kill hitstop shake is 18)
@@ -1963,7 +1992,12 @@ function updateWarden(e, game, dt, ang) {
       e.pools = e.pools || [];
       e.pools.push({
         x: e.bleedX, y: e.bleedY, r: bl.r0, r0: bl.r0, growTo: bl.r1,
-        growT: bl.growT, growT0: bl.growT, life: bl.life, tick: bl.tick, tickT: 0,
+        growT: bl.growT, growT0: bl.growT, life: bl.life, tick: bl.tick,
+        // b59.179: the FIRST bite is a full cadence after landing (was
+        // tickT: 0 — it bit on the landing frame, "immediately starts
+        // damaging"). The tell (0.7s) + this (0.8s) = 1.5s from lock to
+        // first sting for a player standing in the locked spot.
+        tickT: bl.tick,
         dmgMul: bl.dmgMul, cause: 'bleed', kind: 'ink',
       });
       spawnParticle(game, e.bleedX, e.bleedY, '#4a3b7a', 10, 100, 0.5);
@@ -2113,7 +2147,7 @@ function updateWarden(e, game, dt, ang) {
       e.forkA = { x0, y0, dx: ddx, dy: ddy, len: chord + 40 + fk2.tail };
       e.forkT = 0;           // distance traveled along the lane
       e.forkX = x0; e.forkY = y0;
-      e.forkHits = 0; e.forkHit = false; e.forkStopped = false;
+      e.forkHit = false;     // b59.179: the shot-stop is gone — one tine hit per crossing, no counter
       game.audio.play('forkSlide');
       e.state = 'chase';
       e.stateT = restInterval(tempo, e.restMul); // attack on while it crosses

@@ -5362,16 +5362,32 @@ function checkState(g) {
     const bl = CFG.warden.acts.bleed;
     const w = boss(px + 300, py, 1);
     w.state = 'bleed'; w.stateT = 0.01; // expired in frame one: the blot lands this step
-    w.bleedX = px; w.bleedY = py + 400; // the aim-lock — off the player's spot, so the spread is watched, not eaten
+    w.bleedX = px; w.bleedY = py + 400; // the aim-lock — ON the player's spot: the worst case, eaten, not watched
+    p.x = px; p.y = py + 400; p.invuln = 0; p.hurtChain = 0; // the reader stands in the lock from the tell
+    const hpL = p.hp;
     step();
     assert(w.pools && w.pools[0].kind === 'ink' && w.pools[0].r === bl.r0, `X: bleed — the blot lands (${w.pools && w.pools[0].r} → ${bl.r1})`);
+    assert(p.hp === hpL, 'X: bleed — the landing frame bites nothing (b59.179: the instant sting is gone)');
     const r0 = w.pools[0].r;
-    for (let i = 0; i < 60; i++) step();
-    assert(w.pools && w.pools[0].r > r0 + 10, `X: bleed — the ink SPREADS over its grow window (${(w.pools[0].r - r0).toFixed(0)}px in a second)`);
-    p.x = px; p.y = py + 400; // stand in the blot for the exact bite
-    const hp0 = p.hp;
-    step();
-    assert(Math.abs((hp0 - p.hp) - w.dmg * bl.dmgMul) < 1, `X: bleed — it bites where it reaches (${(hp0 - p.hp).toFixed(1)})`);
+    // b59.179 (device: "immediately starts damaging"): the first bite is a
+    // FULL CADENCE after landing — standing in the blot from the landing,
+    // the reader is clean for bl.tick seconds (was tickT: 0)
+    for (let i = 0; i < Math.floor(bl.tick * 60) - 3; i++) step();
+    assert(p.hp === hpL, `X: bleed — no instant sting: a full ${bl.tick}s after landing and still clean (b59.179)`);
+    let guardB = 0;
+    while (p.hp === hpL && guardB++ < 120) step();
+    assert(w.pools && w.pools[0].r > r0 + 10, `X: bleed — the ink SPREADS over its grow window (${(w.pools[0].r - r0).toFixed(0)}px)`);
+    assert(Math.abs((hpL - p.hp) - w.dmg * bl.dmgMul) < 1, `X: bleed — it bites where it reaches (${(hpL - p.hp).toFixed(1)})`);
+    // b59.179 (device: "just appears without any pre-indication"): the
+    // REAL cast holds the 0.7s tell and seeds the blot's wobble (the
+    // stain's aperiodic edge, stable across the tell — render.js draws
+    // the ink forming at the locked point, the pool's own size + colours)
+    const w2 = boss(px + 300, py, 1);
+    w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
+    forceVerb(w2, 'bleed');
+    assert(w2.state === 'bleed' && w2.stateT === bl.tele && Array.isArray(w2.bleedWob) && w2.bleedWob.length === 14,
+      `X: bleed — the real cast: the ${bl.tele}s tell holds, the blot's wobble is seeded (b59.179: the pixel tell exists)`);
+    assert(!w2.pools, 'X: bleed — nothing lands before the tell expires');
   }
 
   // --- candy: THE GUMDROP PINBALL — three balls, the walls are the clock
@@ -5448,8 +5464,8 @@ function checkState(g) {
   {
     gx();
     const fk = CFG.warden.acts.fork;
-    assert(fk.cast === 0.5 && fk.speed === 330 && fk.shots === 3 && fk.dmgMul === 1.3 && fk.lead === 136 && fk.half === 136,
-      'X: fork — the dials (0.5s stop, 330px/s crossing (b59.158: 1.5×), 3-shot stop, 1.3× tine, tine comb 136±136 = the drawn red span (b59.158: 4× wider))');
+    assert(fk.cast === 0.5 && fk.speed === 330 && fk.dmgMul === 1.3 && fk.lead === 136 && fk.half === 136 && fk.tail === 24,
+      'X: fork — the dials (0.5s stop, 330px/s crossing (b59.158: 1.5×), 1.3× tine, the head IS the bite 136±136 (b59.158: 4× wider), tail 24 = the neck stub (b59.179: just the head))');
     assert(Math.abs(CFG.warden.cooldowns.fork - 8.0) < 1e-9, 'X: fork — the 8.0s heartbeat (the phase-1 signature)');
     // the real dispatch: the roll can take the ready fork at phase 1
     const w = boss(px + 300, py, 1);
@@ -5467,7 +5483,7 @@ function checkState(g) {
     w.speed = 0; w.stateT = 999; w.x = px - 899; w.y = py;
     const f = w.forkA;
     assert(Math.abs(Math.hypot(f.x0 - p.x, f.y0 - p.y) - 900) < 1, 'X: fork — it surfaces ON the rim (the kitchen side)');
-    assert(Math.abs(f.len - (2 * 900 + 40 + fk.tail)) < 2, 'X: fork — the lane is the FULL diameter through the player, plus the margin AND the handle tail (b59.176: the whole fork clears the rim before it vanishes)');
+    assert(Math.abs(f.len - (2 * 900 + 40 + fk.tail)) < 2, 'X: fork — the lane is the FULL diameter through the player, plus the margin AND the neck stub (b59.176: the whole fork clears the rim before it vanishes)');
     const Wf = wardenVerbPool(g, w);
     assert(Wf.fork === undefined, 'X: fork — in flight, the fork sits out the pool (its 8s runs from the despawn)');
     // the crossing: its own clock, at 220px/s, riding the locked lane
@@ -5479,10 +5495,10 @@ function checkState(g) {
     // (b59.114's 1:1, re-based b59.158: the red zone is 136±136 ahead of
     // the body — 0..272 — so "behind the tines" is BEHIND the body now)
     p.invuln = 0; p.hurtChain = 0; p.hurtChainT = 0;
-    p.x = w.forkX + f.dx * -140; p.y = w.forkY + f.dy * -140; // on the handle, behind the body
+    p.x = w.forkX + f.dx * -140; p.y = w.forkY + f.dy * -140; // on the neck stub, behind the head
     const hpSteel = p.hp;
     for (let i = 0; i < 10; i++) step();
-    assert(!w.forkHit && p.hp === hpSteel, 'X: fork — the steel behind the tines does not bite (the hazard is the drawn red comb)');
+    assert(!w.forkHit && p.hp === hpSteel, 'X: fork — the steel behind the head does not bite (the hazard is the drawn head, b59.179)');
     p.x = w.forkX + f.dx * 136; p.y = w.forkY + f.dy * 136; // stand on the tine zone
     const hp0 = p.hp;
     let guard = 0;
@@ -5499,7 +5515,14 @@ function checkState(g) {
     while (w.forkA && guard2++ < 30) step();
     assert(w.forkA === null && !w.forkGroove, 'X: fork — rim to rim and GONE (b59.176: no black groove line left on the cloth)');
     assert(w.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the despawn');
-    // the counter: three shots stop it dead mid-crossing
+    // b59.179 (device: "it despawns if it bumps into the warden, it should
+    // only be a hazard for the player"): the three-shot counter is RETIRED —
+    // on a Split-fan build the player's own bullets, all converging on the
+    // Warden (which the fork crosses right next to), clinked it out
+    // mid-crossing and it read as a collision. The fork is a pure
+    // player-side hazard: it bumps nothing, and only the far rim ends it.
+    assert(!('shots' in fk) && typeof g.forkShotStrike === 'undefined',
+      'X: fork — the shot-counter is gone (b59.179: the counter is the dash\'s i-frames now)');
     gx();
     const w2 = boss(px + 300, py, 1);
     w2.state = 'chase'; w2.stateT = 0; w2.cds = {};
@@ -5507,18 +5530,19 @@ function checkState(g) {
     w2.stateT = 0.01;
     step(); // the surface
     assert(w2.forkA, `X: fork — the crossing runs (state ${w2.state})`);
-    w2.speed = 0; w2.stateT = 999; w2.x = px - 899; w2.y = py; // park (autofire can't clink the counter)
+    w2.speed = 0; w2.stateT = 999; w2.x = px - 899; w2.y = py; // park (autofire can't reach the lane)
     w2.forkT = 300; // mid-lane
-    const proj = () => ({ x: w2.forkX, y: w2.forkY, radius: 4, dead: false });
-    g.forkShotStrike(proj(), w2);
-    assert(w2.forkHits === 1 && w2.forkA, 'X: fork — one shot: a clink, the crossing goes on');
-    g.forkShotStrike(proj(), w2);
-    g.forkShotStrike(proj(), w2);
-    assert(w2.forkHits === 3 && w2.forkStopped, 'X: fork — three stop it dead mid-crossing');
+    // the Warden's body ON the steel, mid-crossing — nothing despawns:
+    w2.x = w2.forkX; w2.y = w2.forkY;
+    const t2 = w2.forkT;
+    for (let i = 0; i < 15; i++) step();
+    assert(w2.forkA && w2.forkT > t2 + 15 * fk.speed / 60 - 1.5,
+      'X: fork — it bumps nothing: the Warden standing on the lane changes nothing, the crossing goes on (b59.179)');
     let guard5 = 0;
-    while (w2.forkA && guard5++ < 10) step();
-    assert(w2.forkA === null && !w2.forkGroove, 'X: fork — the stop despawns it (b59.176: nothing left behind)');
-    assert(w2.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the stop-despawn too');
+    w2.forkT = w2.forkA.len - 2; // just short of the far rim
+    while (w2.forkA && guard5++ < 30) step();
+    assert(w2.forkA === null && !w2.forkGroove, 'X: fork — only the rim despawns it (b59.176: nothing left behind)');
+    assert(w2.cds.fork > 0, 'X: fork — the 8s heartbeat starts at the despawn');
     g.arena = null;
   }
 

@@ -1996,32 +1996,16 @@ export class Game {
     this.audio.play('flare');
   }
 
-  // b59.85 (pantry): THE FORK — a shot strikes the crossing fork: the
-  // bullet is spent, a clink; THREE stop it dead mid-crossing (b59.129:
-  // the stop now despawns it on the fork's own clock — the clatter, the
-  // groove to the stop point, and the 8s heartbeat all run from the
-  // despawn, entities.js flight block). Exported-shape method so the
-  // smoke pins the counter without constructing a live projectile.
-  forkShotStrike(proj, e) {
-    const fk = CFG.warden.acts.fork;
-    if (Math.hypot(proj.x - e.forkX, proj.y - e.forkY) > 130) return;
-    proj.dead = true; // the shot is spent on the steel
-    e.forkHits++;
-    this.audio.play('forkHit');
-    if (e.forkHits >= fk.shots) e.forkStopped = true;
-  }
+  // b59.179 (device: "it despawns if it bumps into the warden, it should
+  // only be a hazard for the player"): the three-shot stop is GONE. On a
+  // Split-fan build the player's own bullets — all converging on the
+  // Warden, which the fork crosses right next to — were spending 3 shots
+  // and the fork clattered out mid-crossing, reading as "it hit the
+  // warden". The fork is a pure player-side hazard now: shots pass
+  // through it, it ALWAYS completes the rim-to-rim crossing, and the
+  // counter is the dash's i-frames (the bite respects p.dashActive).
   projectileCollide(p) {
     const pl = this.player;
-    // b59.85 (pantry): THE FORK — the shoot-counter, now a real choice:
-    // the fork crosses the room on the Warden's side (roughly on the
-    // player's autofire line), so wasting bullets on it is a decision.
-    for (const e of this.enemies) {
-      if (e.dead || !e.boss || !e.forkA) continue; // b59.129: the fork is in flight regardless of the Warden's state (the boss attacks on while it crosses)
-      if (Math.hypot(p.x - e.forkX, p.y - e.forkY) < 130) {
-        this.forkShotStrike(p, e);
-        break;
-      }
-    }
     for (const e of this.enemies) {
       if (e.dead) continue;
       // R59.1: the hit ledger — a shot can't strike the same enemy twice.
@@ -2188,19 +2172,22 @@ export class Game {
   // the STANDARD enemy-contact pass (a floor that bites like a body),
   // then cools `cool` and seals — the foundry re-pours its own floor.
   // The shockwave ring that delivers it is the shock verb's, untouched.
-  crackJag() {
+  crackJag(t0, t1) {
     // One-off geometry (the FE ticket's build note): unique jag per crack,
     // never a shared tile — repeated stomps compose as a starburst of
     // damage, never a pattern. Points are {t, o}: distance along the line,
     // perpendicular offset — the zig stays inside the band.
+    // b59.179: ranged — the stomp's L legs run 0..2L from the corner; the
+    // defaults are the old full line (−L..L) for any other caller.
     const L = this.spawnRadius;
+    const a = t0 ?? -L, b = t1 ?? L;
     const pts = [];
     let o = 0;
-    for (let t = -L; t < L; t += 30 + Math.random() * 50) {
+    for (let t = a; t < b; t += 30 + Math.random() * 50) {
       o = clamp(o + (Math.random() - 0.5) * 14, -13, 13);
       pts.push({ t, o });
     }
-    pts.push({ t: L, o });
+    pts.push({ t: b, o });
     return pts;
   }
 
@@ -2214,32 +2201,32 @@ export class Game {
     const life = opts.life ?? s.life;
     const cool = opts.cool ?? s.cool;
     const band = opts.band ?? s.band;
-    // b59.78: the saws ride the VISIBLE line only — the jag runs out to
-    // spawnRadius (past the wall, clipped by the rim). b59.112 (device:
-    // "the buzz saws don't stay on the line — they shoot off the end"):
-    // the ping-pong is clamped to the jag points INSIDE the clip circle —
-    // render.js clips the drawn tear at arena.r − 10, and the old
-    // ray–circle solve (full r) sat 10px past the tear's drawn end, while
-    // a wall-kissed stomp (disc ≤ 0) fell back to ±spawnRadius and let the
-    // saws ride a line the floor never drew. The saws now turn exactly
-    // where the visible tear ends; a tear too short to host them gets
-    // none. No arena yet: the full jag (nothing is clipped).
-    let sawT0 = -jag[jag.length - 1].t, sawT1 = jag[jag.length - 1].t;
+    // b59.78: the saws ride the VISIBLE rail only — render.js clips the
+    // drawn tear at arena.r − 10, and the rail is that same circle (a
+    // saw that turns past the drawn end rides floor the room never shows,
+    // the b59.112 device bug). b59.179: the rail is the L — leg A (ang)
+    // then leg B (ang2), both measured from the corner at (x, y), the
+    // stomp point. u ∈ [0, sawT1] runs corner → end A → back through the
+    // corner → end B (the corner is crossed, not turned at — the tear is
+    // one continuous rail); the saws ping-pong on u and count trips.
+    let sawLenA = jag[jag.length - 1].t, sawT1 = 2 * jag[jag.length - 1].t;
     let sawsOk = true;
-    if (this.arena && opts.saws) {
+    if (opts.saws && this.arena && opts.ang2 !== undefined) {
       const rEff = this.arena.r - 10; // the drawn tear's end (drawCrack's clip)
-      const caA = Math.cos(ang), saA = Math.sin(ang);
-      let minT = null, maxT = null;
-      for (const q of jag) {
-        const px = x + caA * q.t - saA * q.o, py = y + saA * q.t + caA * q.o;
-        const dxA = px - this.arena.x, dyA = py - this.arena.y;
-        if (dxA * dxA + dyA * dyA <= rEff * rEff) {
-          if (minT === null || q.t < minT) minT = q.t;
-          if (maxT === null || q.t > maxT) maxT = q.t;
-        }
-      }
-      if (minT === null || maxT - minT < 60) sawsOk = false; // a wall-kiss tear: no rail for the teeth
-      else { sawT0 = minT; sawT1 = maxT; }
+      const clipRay = (a) => {
+        // the ray from the corner (inside the room) out along angle a:
+        // where it meets the clip circle
+        const px = x - this.arena.x, py = y - this.arena.y;
+        const dx = Math.cos(a), dy = Math.sin(a);
+        const bq = 2 * (px * dx + py * dy);
+        const cq = px * px + py * py - rEff * rEff;
+        if (cq > 0) return 0; // a corner outside the room: no rail that way
+        const disc = bq * bq - 4 * cq;
+        return disc > 0 ? (-bq + Math.sqrt(disc)) / 2 : 0;
+      };
+      sawLenA = clipRay(ang);
+      sawT1 = sawLenA + clipRay(opts.ang2);
+      if (sawT1 < 60) sawsOk = false; // a wall-kiss corner: no rail for the teeth
     }
     // Never a grid: at most maxLive HOT cracks at once. A third stomp
     // seals the oldest early — it jumps straight into its cool and seals.
@@ -2250,6 +2237,7 @@ export class Game {
         hot.sort((a, b) => b.age - a.age);
         const old = hot[0];
         old.age = old.life;
+        old.sealed = true; // b59.179: the floor was RE-POURED — the saws die with the rail (the natural cool does not: the ride runs its own clock)
         // b59.27 (QA N1): the foundry re-pours the floor NOW — the sealed
         // crack's decay clock stops with the seal, not at its original end
         if (old.hissStop) { old.hissStop(); old.hissStopped = true; }
@@ -2257,6 +2245,7 @@ export class Game {
     }
     const crack = {
       x, y, ang, jag,
+      ang2: opts.ang2, jag2: opts.jag2, // b59.179: the L's second leg (undefined = a single-line crack, the ember seam)
       age: 0,
       life: killed ? 0 : life, // a mid-lift kill: the mass still lands, but no author is left to keep it hot — it seals during the cool (free spectacle, no free hazard)
       cool: cool,
@@ -2271,11 +2260,12 @@ export class Game {
       contactCd: 0,
       hissStopped: false,
       burn: opts.burn !== false, // b59.78: the stomp's crack is spectacle + rail only (burn: false); the ember seam (default) keeps the burn
-      saws: opts.saws && sawsOk ? [] : null, // b59.78: THE FOUNDRY PLACES them — the stomp's teeth, riding the visible line (b59.112: a tear that can't show them hosts none)
+      saws: opts.saws && sawsOk ? [] : null, // b59.78: THE FOUNDRY PLACES them — the stomp's teeth, riding the visible rail (b59.112: a tear that can't show them hosts none)
       sawDmg: opts.saws && sawsOk ? opts.saws.dmg : 0, // 0.8× the boss's contact, snapshotted at placement
-      sawT0, sawT1,
+      sawLenA, sawT1, // b59.179: the L rail in u-space (corner → end A is [0, sawLenA]; the whole ride is [0, sawT1])
       sawClock: 0,
       sawsPlaced: 0,
+      sealed: false,
     };
     // the hiss is the decay clock — a killed Warden's crack hisses only
     // its short cool; QA N1: the voice is stoppable (early seal, descent)
@@ -2314,27 +2304,46 @@ export class Game {
       const clock = c.life === 0 ? c.cool : c.life;
       if (!c.hissStopped && c.age >= clock) { c.hissStopped = true; if (c.hissStop) c.hissStop(); }
       // b59.78: THE FOUNDRY PLACES — while the crack is hot, a saw pops
-      // out of the Warden's own landing point (the crack's centre) every
-      // interval — the stagger IS the placing — and rides the line back
-      // and forth until the crack cools. The saws die with the rail
-      // (an early seal from the maxLive cap kills them too: age ≥ life).
+      // out of the Warden's own landing point (the crack's corner) every
+      // interval — the stagger IS the placing. b59.179: each saw then
+      // rides the L rail for trips (6 = three full up-and-downs) on its
+      // OWN clock and despawns — the ride outlives the crack's heat (the
+      // dim rail lingers while the teeth run; the Warden attacks on — it
+      // was never locked, stompLand → chase). An early seal (the maxLive
+      // cap re-pours the floor) still kills the teeth: the rail is gone.
       if (c.saws) {
         const sw = CFG.warden.acts.stomp.saws;
         if (c.age < c.life && c.sawsPlaced < sw.count) {
           c.sawClock += dt;
           while (c.sawClock >= sw.interval && c.sawsPlaced < sw.count) {
             c.sawClock -= sw.interval;
-            c.saws.push({ t: 0, dir: c.sawsPlaced % 2 ? -1 : 1 }); // fan out both ways from the Warden
+            // out of the corner, down leg A (the 0.55s stagger spreads
+            // the column along the rail as they ride)
+            c.saws.push({ u: 0, dir: 1, trips: 0, x: c.x, y: c.y, dx: Math.cos(c.ang), dy: Math.sin(c.ang) });
             c.sawsPlaced++;
             this.audio.play('sawPlace');
           }
         }
-        for (const s of c.saws) {
-          s.t += s.dir * sw.speed * dt;
-          if (s.t >= c.sawT1) { s.t = c.sawT1; s.dir = -1; }
-          else if (s.t <= c.sawT0) { s.t = c.sawT0; s.dir = 1; }
+        if (c.sealed) {
+          c.saws.length = 0; // the floor was re-poured — the teeth stop with it
+        } else {
+          const caA = Math.cos(c.ang), saA = Math.sin(c.ang);
+          const hasB = c.ang2 !== undefined; // a single-leg crack rides leg A only
+          const caB = hasB ? Math.cos(c.ang2) : 0, saB = hasB ? Math.sin(c.ang2) : 0;
+          const alive = [];
+          for (const s of c.saws) {
+            s.u += s.dir * sw.speed * dt;
+            if (s.u >= c.sawT1) { s.u = c.sawT1; s.dir = -1; s.trips++; }
+            else if (s.u <= 0) { s.u = 0; s.dir = 1; s.trips++; }
+            const onB = hasB && s.u > c.sawLenA; // past the corner: leg B
+            const uu = onB ? s.u - c.sawLenA : s.u;
+            const cao = onB ? caB : caA, sao = onB ? saB : saA;
+            s.x = c.x + cao * uu; s.y = c.y + sao * uu;
+            s.dx = cao * s.dir; s.dy = sao * s.dir;
+            if (s.trips < sw.trips) alive.push(s);
+          }
+          c.saws = alive;
         }
-        if (c.age >= c.life) c.saws.length = 0; // the rail cools — the saws stop with it
       }
     }
     // The burn: the standard contact pass — the same number as a mote
@@ -2373,9 +2382,8 @@ export class Game {
         const sr = CFG.warden.acts.stomp.saws;
         outer: for (const c of this.cracks) {
           if (!c.saws) continue;
-          const ca = Math.cos(c.ang), sa = Math.sin(c.ang);
           for (const s of c.saws) {
-            const wx = c.x + ca * s.t, wy = c.y + sa * s.t;
+            const wx = s.x, wy = s.y; // b59.179: the sim's own path point (the L rail), 1:1 with the draw
             const rr = sr.r + pl.radius;
             const ddx = wx - pl.x, ddy = wy - pl.y;
             if (ddx * ddx + ddy * ddy < rr * rr) {
@@ -2387,7 +2395,9 @@ export class Game {
         }
       }
     }
-    this.cracks = this.cracks.filter((c) => c.age < c.life + c.cool);
+    // b59.179: a crack with teeth still riding its L lingers past its
+    // cool (the dim rail stays under the moving saws until the ride ends).
+    this.cracks = this.cracks.filter((c) => c.age < c.life + c.cool || (c.saws && c.saws.length));
   }
 
   // Delayed Fuse (b57 player idea): the dash's bomb burns its fuse in sim
@@ -2716,7 +2726,14 @@ export class Game {
       // and their burn live; the dying boss's own stomp already seals short
       // (addCrack killed=true) — seal the rest: no author is left to keep
       // the floor hot (free spectacle, no free hazard).
-      if (this.cracks) for (const c of this.cracks) c.age = Math.max(c.age, c.life, c.cool || 0);
+      // b59.179: the seal KILLS THE TEETH too — the ride clock outlives
+      // the heat (b59.179's lingering rail), so a dead boss would otherwise
+      // keep its saws running on the dim rail (b59.168's bug, one ride over).
+      if (this.cracks) for (const c of this.cracks) {
+        c.age = Math.max(c.age, c.life, c.cool || 0);
+        c.sealed = true;
+        if (c.saws) c.saws.length = 0;
+      }
     }
     this.kills++;
     this.streak++;
@@ -2824,7 +2841,8 @@ export class Game {
         // seals immediately: no author is left to keep it hot — or to
         // place its saws. Free spectacle, no free hazard. (b59.78: the
         // delivery ring is gone with the stomp's — nothing fires.)
-        this.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, true);
+        // b59.179: the killed seal draws the SAME L it telegraphed.
+        this.addCrack(e.stompX, e.stompY, e.stompAng, e.stompJag, true, { ang2: e.stompAng2, jag2: e.stompJag2 });
         this.addShake(24);
         this.audio.play('stompImpact');
       }
