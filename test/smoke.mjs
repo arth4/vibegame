@@ -6508,5 +6508,59 @@ function checkState(g) {
   console.log(`SF b59.174 the surface ceremony | white ${SF.white} → fade ${SF.fade} (music in) → spawn ${SF.spawn} → walk ${SF.walk} → hold ${SF.hold} (total ${finalT}s) — boundaries exact, friend/echo flags, time frozen, same gameover payload — all asserted`);
 }
 
+// --- ST: b60.1 THE STRESS BENCH (debug menu door, player: "stress test
+// mode — all mutations + the Simulacrum depth card, depth 20, the Warden
+// never spawns, the player is invincible, no save-data load or save") ---
+// A benchmark run: d20's spawn/health table held at the top of the rate
+// ramp, every card at max through the REAL pick paths, the Warden gated
+// (and with it the portals — they open on a Warden's death), and every
+// death path a no-op that heals. The bench must not leak into the next
+// run: quitRun's reset clears the flag, and a fresh start() is a normal run.
+{
+  const { g, ev } = makeGame();
+  g.startStress();
+  assert(g.stressMode === true, 'ST: startStress arms the bench');
+  assert(g.mode === 'playing', 'ST: the bench is a live run (mode=playing)');
+  assert(g.depth === 20 && g.theme === 'mecha', 'ST: depth 20 in the 20-roadmap last world (mecha)');
+  const d20 = depthScale(20);
+  assert(g.depthScale.hp === d20.hp && g.depthScale.dmg === d20.dmg && g.depthScale.speed === d20.speed, 'ST: the d20 spawn/health/speed table is live (recomputed at depth 20)');
+  for (const m of MUTATIONS) assert((g.mutCount[m.id] || 0) === m.max, `ST: ${m.id} is at its max (${m.max})`);
+  assert(g.player.stats.simulacrum === 1, 'ST: the Simulacrum deep card is held');
+  assert(g.player.echo && g.player.echo.alive === true, 'ST: the echo body is up (the card applied for real)');
+  // the sim runs the bench: d20 pressure at the top of the ramp, no Warden,
+  // no portals (they open on a Warden's death — there is none), depth holds.
+  const dt = 1 / 60;
+  for (let i = 0; i < 1200; i++) {
+    scriptedInput(g, i, i * dt);
+    g.update(dt);
+  }
+  assert(g.mode === 'playing', 'ST: after 20s of d20 field the bench is still running');
+  assert(g.depth === 20, 'ST: the depth holds at 20 (no portals — nothing to descend through)');
+  assert(g.portals.length === 0, 'ST: no portals (they open on a Warden death, and no Warden comes)');
+  assert(!g.bossAlive() && ev.boss === 0, 'ST: the Warden never spawns (the director gate)');
+  assert(g.depthTimer >= CFG.depth.every - dt, 'ST: the clock is pinned at the top of the rate ramp (t = 1, the densest spawn rate)');
+  assert(g.enemies.length > 0, 'ST: the field IS spawning (the bench is a load, not an empty room)');
+  // invincible: a LETHAL hit heals the body instead of falling, and die() —
+  // even the debug panel's forced quit — is a no-op on the bench.
+  const p = g.player;
+  p.invuln = 0;
+  g.damagePlayer(1e9, null, false, 'test');
+  assert(g.mode === 'playing' && p.hp === p.maxHp, 'ST: a lethal hit is a no-op that heals (the bar never empties)');
+  if (p.echo && p.echo.alive) { p.echo.invuln = 0; g.damageBody(p.echo, 1e9, null, false, 'test'); }
+  assert(g.mode === 'playing', 'ST: the echo is invincible too (the run can only leave by quit)');
+  g.die('debug');
+  assert(g.mode === 'playing' && p.hp === p.maxHp, 'ST: die() is a no-op on the bench (invincible — the door out is pause → QUIT)');
+  // the bench retires nothing: quit clears the flag and the NEXT run is a
+  // normal run (depth 1, neon, no bench gates) — the save-data isolation on
+  // the sim side (main.js skips the auto-save/commit/gameover while the
+  // flag stands).
+  g.mode = 'paused';
+  g.quitRun();
+  assert(g.mode === 'title' && g.stressMode === false, 'ST: the quit-run reset clears the bench flag');
+  g.start();
+  assert(g.stressMode === false && g.depth === 1 && g.theme === 'neon' && g.player.maxHp === CFG.player.maxHp, 'ST: the next run is a normal run (no leak from the bench)');
+  console.log('ST b60.1 the stress bench | d20 + full deck (every card at max via the real pick paths) + Simulacrum, Warden/portals gated, clock pinned at the top of the ramp, lethal hits and die() no-op, quit clears the flag — all asserted');
+}
+
 console.log(failures === 0 ? 'PASS ✅' : `FAIL ❌ (${failures} failure(s))`);
 process.exit(failures === 0 ? 0 : 1);

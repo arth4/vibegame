@@ -164,6 +164,7 @@ export class Game {
     this.streakMult = 0; // 0..1, drives damage bonus + beacon glow
     this.glow = CFG.glow.start; // light fuel (0..max)
     this.held = false;   // the world waits for the first touch (zone tutorial, touch only)
+    this.stressMode = false; // b60: the debug stress bench is running (see startStress)
     // R48: the dim state is GONE. The OVERDRIVE bonus is computed, not
     // tracked — one comparison per frame, no hysteresis, no heal.
     // (b57 device rename: BRIGHT → OVERDRIVE, a neutral name for the state.)
@@ -298,6 +299,48 @@ export class Game {
     this.dropWarmupMotes();
     this.audio.startMusic();
     this.emit('start');
+  }
+
+  // b60 (player, debug): STRESS TEST MODE — a debug-only door on the main
+  // menu (?debug). A benchmark run, not a run: depth 20 (the director's d20
+  // spawn/health/rate table, held at the TOP of the level's rate ramp —
+  // director.js pins the clock while stressMode stands), in the campaign's
+  // last world, the player holding EVERY mutation at its max through the
+  // REAL pick paths (plus the Simulacrum deep card), the Warden never
+  // spawning (no Warden → no portals → the field never ends), and the
+  // player unable to fall (hurt/die are no-ops that heal — the run is a
+  // machine test of the full build's entity load). It touches NO save
+  // data: main.js skips the auto-save, the ledger commit and the
+  // gameover screen while this.stressMode is set — the benchmark must
+  // never write, clear or resume the player's real descent. Quit is the
+  // pause menu's QUIT (a stress run retires nothing — it saved nothing).
+  startStress() {
+    this.start();
+    this.stressMode = true;
+    this.theme = 'mecha'; // the 20-roadmap's last world — a d20 world
+    this.prevTheme = 'crystal';
+    this.worldPath = ['neon', 'mecha'];
+    this.depth = 20;
+    this.recomputeScale(); // depthScale(20): the d20 spawn/health/speed table
+    // At the TOP of the level's rate ramp from frame one (the director's
+    // stress branch holds it there): the bench measures d20 at its densest
+    // spawn rate immediately, not after a 90s warm-up.
+    this.depthTimer = CFG.depth.every;
+    // The full deck through the real pick paths (the profile11 pattern):
+    // every card to its own max, the 8th pick of a branched card resolved
+    // on the first apex (index 0 — the benchmark doesn't care which branch).
+    for (const m of MUTATIONS) {
+      for (let i = 0; i < m.max; i++) {
+        this.pendingLevels = 1; this.levelUpOptions = [m]; this.mode = 'levelup';
+        this.chooseMutation(0);
+        if (this.mode === 'apex') this.chooseApex(0);
+      }
+    }
+    const sim = DEEP_CARDS.find((c) => c.id === 'simulacrum');
+    this.mode = 'deepchoice'; this.deepOffer = [sim]; this.chooseDeep(0);
+    this.mode = 'playing';
+    this.pendingLevels = 0; this.levelUpOptions = null;
+    this.emit('stress'); // the host re-keys the audio bed (start's 'start' event fired on the pre-bench theme)
   }
 
   // b59.47 (player flow): a FINISHED run retires to the main menu — the
@@ -3178,6 +3221,7 @@ export class Game {
       }
     }
     if (b.hp <= 0) {
+      if (this.stressMode) { b.hp = b.maxHp; return; } // b60: the bench can't fall — the bar just never empties
       // b59.32 Simulacrum: the other body IS the safety. The main falls and
       // the echo lives → the echo is promoted to "you" (it keeps its OWN
       // pool — a body lost is toughness lost). The echo falls → it's gone,
@@ -3239,6 +3283,7 @@ export class Game {
   // route gains its last entry — The Surface.
   surface() {
     if (this.mode === 'gameover' || this.mode === 'surfacing') return;
+    if (this.stressMode) return; // b60: the bench has no finale — its door out is pause → QUIT
     for (const m of this.motes) if (!m.dead) this.gainXp(m.value); // unclaimed light follows you, as at every gate
     this.motes = [];
     this.worldPath.push('surface'); // the route ends where it ends
@@ -3281,6 +3326,7 @@ export class Game {
 
   die(causeOverride) {
     if (this.mode === 'gameover') return;
+    if (this.stressMode) { this.player.hp = this.player.maxHp; return; } // b60: the bench is invincible — the door out is pause → QUIT
     this.player.hp = 0;
     this.mode = 'gameover';
     burst(this, this.player.x, this.player.y, CFG.palette.player, 40, 320, 1.0);
@@ -3328,6 +3374,17 @@ export class Game {
       // b59.97: Hoard is passive, max 5, no split.)
     }
     if (this.pendingLevels > 0 && this.mode === 'playing') {
+      if (this.stressMode) {
+        // b60: the bench never pauses at a pick screen — the deck is already
+        // maxed, so the pool can only roll the Vigor fallback. Consume the
+        // picks quietly (the level steps already happened above; this is
+        // RAD's effect, applied) and keep the benchmark running.
+        while (this.pendingLevels > 0) {
+          this.pendingLevels--;
+          p.hp = Math.min(p.maxHp, p.hp + 50);
+        }
+        return;
+      }
       this.levelUpOptions = rollOptions(this);
       this.mode = 'levelup';
       this.levelRing = 0;

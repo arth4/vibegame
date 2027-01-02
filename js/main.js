@@ -161,6 +161,7 @@ let pendingRun = null; // { stats, runTitle, owed }
 let runCommitted = false;
 let ceremonyDone = true;
 game.on('gameover', (stats) => {
+  if (game.stressMode) return; // b60: the stress bench is not a run — no ledger, no name screen, no save retirement
   // b59.125: "new best" = this run would sit ON TOP of the ledger
   // (depth first, then time-to-reach). Probed on a scratch copy — the
   // real row commits with the name (insertScore is pure).
@@ -185,9 +186,13 @@ game.on('gameover', (stats) => {
 // Portal acts (R39): depth advances through the portal, not the old 90s
 // tick — the descent is the beat the music bed steps up on.
 game.on('descend', ({ depth, theme }) => {
+  if (game.stressMode) return; // b60: the bench never descends (no Warden → no portals) — and it must never write the auto-save
   audio.setIntensity(Math.min(1, depth / 8)); audio.setTheme(theme); // R55: the bed glides to the new world's key
   runSave = game.serializeRun(); writeSave(runSave); // b59.113: the auto-save — your last portal, at every descent
 });
+// b60: the stress bench's bed — start's 'start' event fired on the
+// pre-bench theme (neon), so the host re-keys it once the bench is armed.
+game.on('stress', () => { audio.setIntensity(1); audio.setTheme(game.theme); });
 // (R48: the 'dim' event is gone with the dim state — the setDim bed now
 // belongs to the deep choice alone, driven from game.js.)
 game.on('boss', () => audio.setBoss(true));

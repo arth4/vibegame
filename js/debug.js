@@ -138,6 +138,28 @@ export function createDebugPanel(root, game, tracker) {
     badge.textContent = 'DEBUG MODE — ON';
     tBottom.appendChild(badge);
   }
+  // b60 (player): STRESS TEST — a third door on the main menu (debug only).
+  // Starts the benchmark run: depth 20, every mutation at max + Simulacrum,
+  // no Warden, invincible, no save data touched (main.js gates the
+  // auto-save/ledger/gameover while game.stressMode stands). The door out
+  // is pause → QUIT RUN.
+  const tMid = root.querySelector('#title .t-mid');
+  if (tMid) {
+    const stress = document.createElement('button');
+    stress.id = 'btn-stress';
+    stress.className = 'menu-btn';
+    stress.textContent = 'STRESS TEST';
+    stress.title = 'Depth-20 load bench: full build, no Warden, invincible — save data untouched';
+    stress.addEventListener('pointerdown', (e) => e.stopPropagation());
+    stress.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (game.mode !== 'title') return;
+      const hs = root.querySelector('#highscores');
+      if (hs && !hs.classList.contains('hidden')) return; // the ledger page is open — BACK first
+      game.startStress();
+    });
+    tMid.appendChild(stress);
+  }
   // b59.107 (player: "can you just put it in the pause menu like I asked"):
   // the controls live INSIDE the PAUSED overlay — pause, and they're there.
   // The corner panel is cut (no duplicate).

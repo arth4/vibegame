@@ -110,10 +110,18 @@ export function directorUpdate(d, game, dt) {
   // Warden cadence. Portal acts: the tick no longer advances the depth —
   // that happens through the portal. The tick is now purely the heartbeat:
   // each act ends with a Warden at the 90s mark of that depth.
-  game.depthTimer += dt;
-  if (game.depthTimer >= CFG.depth.every) {
-    game.depthTimer -= CFG.depth.every;
-    if (game.depth % CFG.depth.bossEvery === 0 && !game.bossAlive()) spawnWarden(game);
+  if (game.stressMode) {
+    // b60 (debug stress bench): the clock holds at the TOP of the level's
+    // rate ramp (t = 1 — the densest spawn rate of the d20 table) and never
+    // ticks a Warden (no Warden → no portals → the field stands until
+    // pause → QUIT). The bench measures the full build under d20 pressure.
+    game.depthTimer = Math.min(game.depthTimer + dt, CFG.depth.every);
+  } else {
+    game.depthTimer += dt;
+    if (game.depthTimer >= CFG.depth.every) {
+      game.depthTimer -= CFG.depth.every;
+      if (game.depth % CFG.depth.bossEvery === 0 && !game.bossAlive()) spawnWarden(game);
+    }
   }
   // b59.54 (player: "t starts at 0 every level and linearly increases
   // such that it hits 1 exactly as the warden spawns, smoothly lerping
