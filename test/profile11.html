@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<!--
+  profile11.html — the d11 slowdown, RENDER side (test/profile11.mjs is the
+  sim side). The REAL sim + REAL Renderer at phone scale (390×844, dpr 2,
+  vs = 390/1080 = 0.361 — the roster pattern, never a mockup).
+
+  Usage (served over http://127.0.0.1:8123 — file:// blocks ES modules):
+    http://127.0.0.1:8123/test/profile11.html?scene=swarm   (default — the field at d11)
+    http://127.0.0.1:8123/test/profile11.html?scene=fight   (the Warden from frame 1, arena)
+    ...&depth=1                                              (the run's d1 baseline)
+  Headless Edge: --force-device-scale-factor=2 --window-size=390,844
+  --virtual-time-budget=8000 --dump-dom (read the #out pre — NOT the PNG:
+  the 12px tag is unreadable at 390px wide, the DOM is exact).
+
+  The page STAGES THE FRAME SYNCHRONOUSLY before measuring (the roster
+  pattern): a tight pre-run loop brings the sim to steady state (the
+  swarm at its cap, the fan live, the friend summoned), then the measure
+  loop times update() and draw() separately for 900 frames in the same
+  tight loop — no rAF, so the numbers are pure WORK per frame, comparable
+  across scenes and machines (a phone's absolute ms is higher; the
+  attribution — which subsystem costs what — is the point).
+
+  Audio is proxied to a no-op: the profile is sim + render work, and the
+  WebAudio graph is event-driven (its cost is the play-call count, which
+  the sim profile already shows as the event rate).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; padding: 0; background: #000; }
+  #cv { display: block; }
+  #tag { position: fixed; left: 6px; bottom: 6px; color: #fff; font: 12px monospace; opacity: 0.9; }
+  #out { position: fixed; left: 0; top: 0; color: #0f0; font: 11px monospace; white-space: pre; background: rgba(0,0,0,0.85); margin: 0; padding: 4px; max-width: 390px; }
+</style>
+</head>
+<body>
+<canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<div id="tag">…</div>
+<pre id="out">staging…</pre>
+<script type="module">
+import { Game } from '../js/game.js';
+import { CFG } from '../js/config.js';
+import { MUTATIONS, DEEP_CARDS } from '../js/mutations.js';
+import { Renderer } from '../js/render.js';
+
+const params = new URLSearchParams(location.search);
+// scene: swarm | fight | floor, with -flags to ablate the draw's ingredients:
+//   -nop (no particles)  -noe (no enemies)  -noproj (no projectiles)
+//   -nomotes (no light motes)   floor = a bare world (everything cleared per frame)
+const SCENE_PARTS = (params.get('scene') || 'swarm').split('-');
+const SCENE = SCENE_PARTS[0];
+const FLAGS = SCENE_PARTS.slice(1);
+const FLUSH = FLAGS.includes('flush'); // force the rasterizer to work per frame (1×1 readback),
+                                       // so deferred headless raster shows up as steady cost
+const SELF = FLAGS.includes('self'); // each wrapped phase flushes right after itself,
+                                     // so the raster cost is attributed to that phase
+const SMALL = FLAGS.includes('small'); // quarter canvas: does the hitch scale with raster AREA?
+const DEPTH = Number(params.get('depth') || 11);
+const THEME = DEPTH === 1 ? 'neon' : 'numbers'; // the run's route (Neon d1 → Blackboard d11)
+
+const canvas = document.getElementById('cv');
+const tag = document.getElementById('tag');
+const out = document.getElementById('out');
+
+// --- the scenario: same deck as test/profile11.mjs ----------------------
+const g = new Game();
+g.audio = new Proxy({}, { get: () => () => {} }); // no-op: the profile is sim + render
+g.start();
+g.theme = THEME;
+g.depth = DEPTH;
+g.recomputeScale();
+
+function pick(id, n) {
+  const m = MUTATIONS.find((x) => x.id === id);
+  for (let i = 0; i < n; i++) {
+    g.pendingLevels = 1; g.levelUpOptions = [m]; g.mode = 'levelup';
+    g.chooseMutation(0);
+    if (g.mode === 'apex') g.chooseApex(0);
+  }
+}
+pick('split', 8); pick('seeker', 8); pick('scorch', 3); pick('friend', 5);
+const ew = DEEP_CARDS.find((c) => c.id === 'emberwake');
+g.mode = 'deepchoice'; g.deepOffer = [ew]; g.chooseDeep(0);
+while (g.player.level < 67) g.grantLevel(); // the 66 queued picks resolve in the loop below
+
+const p = g.player;
+p.maxHp = 1e5; p.hp = 1e5; p.xpNext = 1e9; // steady state: no death, no level creep
+g.glow = g.glowCap();                        // the friend is summoned on the first tick
+
+// --- phone-scale camera (the roster pattern: pinned, not window-derived) ---
+const W = 390, H = 844, DPR = 2;
+canvas.width = (SMALL ? W / 2 : W) * DPR; canvas.height = (SMALL ? H / 2 : H) * DPR;
+canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+const VS = Math.min(1, W / 1080); // 0.361 — the phone's own scale
+g.setCamera(W, H, VS);
+const R = new Renderer(canvas, g);
+R.dpr = DPR; R.vs = VS; R.ss = Math.max(VS, 0.3);
+
+const now = () => performance.now();
+const frame = 1 / 60;
+// The lazy tile bakes, timed: how many hitches are the one-shot bakes?
+const bakeLog = [];
+{
+  const R0 = Renderer.prototype.tileFor;
+  Renderer.prototype.tileFor = function (name) {
+    const t0 = now();
+    const cv = R0.call(this, name);
+    const dt = now() - t0;
+    if (dt > 5) bakeLog.push(`${name} ${dt.toFixed(0)}ms`);
+    return cv;
+  };
+}
+// The draw's phases, timed: which phase owns the hitch frames?
+const PHASES = ['drawBackground', 'drawArenaWall', 'drawEnemy', 'drawPlayer',
+  'drawPortal', 'drawPickupObject', 'drawProjForm', 'drawForeground',
+  'drawOffscreenThreats', 'drawSwampPools'];
+const PHASE_MS = Object.fromEntries(PHASES.map((p) => [p, 0]));
+{
+  for (const p of PHASES) {
+    const f = Renderer.prototype[p];
+    if (typeof f !== 'function') { delete PHASE_MS[p]; continue; }
+    Renderer.prototype[p] = function (...a) {
+      const t0 = now();
+      const r = f.apply(this, a);
+      if (SELF) this.ctx.getImageData(0, 0, 1, 1); // rasterize this phase's work NOW
+      PHASE_MS[p] += now() - t0;
+      return r;
+    };
+  }
+}
+function input(i, t) {
+  const a = t * 0.9;
+  const vx = Math.cos(a), vy = Math.sin(a * 1.7);
+  g.input.right = vx > 0.15; g.input.left = vx < -0.15;
+  g.input.down = vy > 0.15; g.input.up = vy < -0.15;
+  g.input.dash = i % 90 < 3;
+}
+function resolve() {
+  if (g.mode === 'deepchoice') g.chooseDeep(0);
+  if (g.mode === 'levelup') g.chooseMutation((Math.random() * g.levelUpOptions.length) | 0);
+  if (g.mode === 'apex') g.chooseApex(0);
+}
+function step(i) {
+  input(i, i * frame);
+  resolve();
+  if (g.portals.length && !g.bossAlive()) { // a Warden died: pin the scenario
+    g.descendPortal(g.portals[0]);
+    g.theme = THEME; g.depth = DEPTH; g.recomputeScale();
+    if (SCENE === 'fight') g.depthTimer = CFG.depth.every - 0.01;
+  }
+  g.update(frame);
+}
+// The draw ablations: clear the visible state right before the measured
+// draw (the sim keeps running, so the sim cost is measured as-is).
+function ablate() {
+  if (SCENE === 'floor' || FLAGS.includes('noe')) g.enemies = [];
+  if (SCENE === 'floor' || FLAGS.includes('noproj')) g.projectiles = [];
+  if (SCENE === 'floor' || FLAGS.includes('nop')) g.particles = [];
+  if (SCENE === 'floor' || FLAGS.includes('nomotes')) g.motes = [];
+  if (SCENE === 'floor') g.arcs = [];
+}
+
+// --- stage to steady state (synchronous, the roster pattern) -------------
+const PRE = 600; // 10s of sim: the swarm at its cap, the fan live
+if (SCENE === 'fight') g.depthTimer = CFG.depth.every - 0.01; // the Warden from frame 1
+for (let i = 0; i < PRE; i++) step(i);
+R.draw(frame); // one real draw: the tile bakes materialize (lazy thunks)
+
+// --- measure: update and draw, separately, 900 frames (15s of work) ------
+const N = 900;
+const u = new Array(N), r = new Array(N);
+const bakesAtLoopStart = bakeLog.length; // staging's bakes are out of the window
+let cE = 0, cP = 0, cPt = 0, cAr = 0, pkE = 0, pkP = 0, pkPt = 0;
+const slowIdx = []; // where the hitches land (early = one-shots, scattered = periodic)
+const heap0 = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+const gcDrops = []; // hitch frames, with the heap delta across them (a drop = a GC ran inside)
+let hPrev = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+// Control scenes: simonly = the sim without any draw (canvas out of the
+// picture); canvasonly = a minimal constant frame (fill + gradient + 50
+// circles) without the sim (rasterizer out of the picture).
+const PHASE_TOT = Object.fromEntries(PHASES.map((p) => [p, 0])); // steady-state totals
+const HITCH_TOT = Object.fromEntries(PHASES.map((p) => [p, 0])); // ms on >20ms frames only
+const TAU2 = Math.PI * 2;
+R.blankDraw = function (i) {
+  const ctx = R.ctx;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#0a0f14';
+  ctx.fillRect(0, 0, W * DPR, H * DPR);
+  const grad = ctx.createRadialGradient(W * DPR / 2, H * DPR / 2, 0, W * DPR / 2, H * DPR / 2, Math.max(W, H) * DPR * 0.62);
+  grad.addColorStop(0, '#0e2b30'); grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W * DPR, H * DPR);
+  for (let k = 0; k < 50; k++) {
+    const x = ((k * 97) % (W * DPR)), y = ((k * 211 + i * 3) % (H * DPR));
+    ctx.fillStyle = '#b6ff9e';
+    ctx.beginPath(); ctx.arc(x, y, 8 * DPR, 0, TAU2); ctx.fill();
+  }
+};
+for (let i = 0; i < N; i++) {
+  const t0 = now();
+  if (SCENE === 'probe') { // no-op control: does the CLOCK jump on its own?
+    u[i] = 0; r[i] = now() - t0;
+    if (r[i] > 20 && slowIdx.length < 12) slowIdx.push(`${i}:${r[i].toFixed(0)}ms`);
+    const hN = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+    if (r[i] > 20) gcDrops.push(`${i}:Δ${(hN - hPrev).toFixed(0)}MB`);
+    hPrev = hN;
+    continue;
+  }
+  if (SCENE !== 'canvasonly') step(PRE + i);
+  const t1 = now();
+  const ph0 = Object.assign({}, PHASE_MS); // the draw's per-phase start
+  if (SCENE === 'simonly') { r[i] = 0; }
+  else if (SCENE === 'canvasonly') { R.blankDraw(i); }
+  else { ablate(); R.draw(frame); if (FLUSH) R.ctx.getImageData(0, 0, 1, 1); }
+  const t2 = now();
+  u[i] = t1 - t0; r[i] = t2 - t1;
+  if (SCENE !== 'simonly' && SCENE !== 'canvasonly') {
+    const isHitch = r[i] > 20;
+    for (const p of Object.keys(PHASE_MS)) {
+      const d = PHASE_MS[p] - ph0[p];
+      PHASE_MS[p] = 0;
+      PHASE_TOT[p] += d;
+      if (isHitch) HITCH_TOT[p] += d;
+    }
+  }
+  if (r[i] > 20 && slowIdx.length < 12) slowIdx.push(`${i}:${r[i].toFixed(0)}ms`);
+  // GC correlation: a frame whose heap shrank mid-measurement had a
+  // (same-thread) GC inside it — count how many hitches that explains.
+  const hNow = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+  if (r[i] > 20) gcDrops.push(`${i}:Δ${(hNow - hPrev).toFixed(0)}MB`);
+  hPrev = hNow;
+  cE += g.enemies.length; cP += g.projectiles.length; cPt += g.particles.length; cAr += g.arcs.length;
+  if (g.enemies.length > pkE) pkE = g.enemies.length;
+  if (g.projectiles.length > pkP) pkP = g.projectiles.length;
+  if (g.particles.length > pkPt) pkPt = g.particles.length;
+}
+const q = (a, f) => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * f))]; };
+const avg = (a) => a.reduce((n, v) => n + v, 0) / a.length;
+const slow = r.filter((v) => v > 20); // the hitch frames (tile bakes, one-shots)
+const heap1 = performance.memory ? performance.memory.usedJSHeapSize / 1048576 : 0;
+const drawTotalS = avg(r) * N / 1000; // s
+const phaseList = PHASES.map((p) => [p, PHASE_TOT[p]]).filter(([, v]) => v > 1);
+phaseList.sort((a, b) => b[1] - a[1]);
+const inlineS = drawTotalS - phaseList.reduce((n, [, v]) => n + v / 1000, 0);
+const hitchTotalS = slow.reduce((a, b) => a + b, 0) / 1000;
+const hitchList = PHASES.map((p) => [p, HITCH_TOT[p]]).filter(([, v]) => v > 1);
+hitchList.sort((a, b) => b[1] - a[1]);
+const inlineH = hitchTotalS - hitchList.reduce((n, [, v]) => n + v / 1000, 0);
+out.textContent =
+`SCENE  ${SCENE} d${DEPTH} ${THEME} (390×844 @2x, vs ${VS.toFixed(3)})
+update avg ${avg(u).toFixed(2)}ms  p50 ${q(u, 0.5).toFixed(2)}  p95 ${q(u, 0.95).toFixed(2)}  p99 ${q(u, 0.99).toFixed(2)}  max ${Math.max(...u).toFixed(2)}
+draw   avg ${avg(r).toFixed(2)}ms  p50 ${q(r, 0.5).toFixed(2)}  p95 ${q(r, 0.95).toFixed(2)}  p99 ${q(r, 0.99).toFixed(2)}  max ${Math.max(...r).toFixed(2)}
+frame  avg ${(avg(u) + avg(r)).toFixed(2)}ms (${(1000 / (avg(u) + avg(r))).toFixed(0)}fps of work)
+hitches ${slow.length}/${N} frames >20ms, total ${hitchTotalS.toFixed(2)}s  at [${slowIdx.join(' ')}]
+phase  ${phaseList.map(([p, v]) => `${p} ${(v / 1000).toFixed(2)}s`).join('  ')}  inline ${inlineS.toFixed(2)}s   (of draw ${drawTotalS.toFixed(2)}s)
+hitch  ${hitchList.map(([p, v]) => `${p} ${(v / 1000).toFixed(2)}s`).join('  ')}  inline ${inlineH.toFixed(2)}s   (of hitches ${hitchTotalS.toFixed(2)}s)
+heap  ${heap0.toFixed(0)}MB → ${heap1.toFixed(0)}MB over ${N} frames; hitch heap deltas: [${gcDrops.join(' ')}]
+bakes   in-window ${bakeLog.length - bakesAtLoopStart} (staging ${bakesAtLoopStart}): ${bakeLog.slice(bakesAtLoopStart).slice(0, 8).join(', ')}
+counts avg enemies ${(cE / N).toFixed(1)}  projectiles ${(cP / N).toFixed(1)}  particles ${(cPt / N).toFixed(1)}  arcs ${(cAr / N).toFixed(1)}
+counts peak ${pkE} / ${pkP} / ${pkPt}`;
+tag.textContent = `${SCENE} d${DEPTH} · u ${avg(u).toFixed(2)}ms · draw ${avg(r).toFixed(2)}ms`;
+console.log(out.textContent);
+</script>
+</body>
+</html>

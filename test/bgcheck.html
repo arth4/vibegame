@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!--
+  bgcheck.html — background-only frame checksum for the b59.178 bake.
+  Draws the numbers world's background (no entities, the player "Remembered"
+  absent, camera pinned, bgTime pinned) and hashes every 4th device pixel.
+  Run it against the PRE-bake code (git stash) and POST-bake code: the hash
+  must be identical (the bake is the same stops at the same resolution, a 1:1
+  blit). A second pinned frame at a different bgTime confirms the beat still
+  animates (nothing frozen).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#000}#out{position:fixed;left:0;top:0;color:#0f0;font:11px monospace;white-space:pre;background:#000d;padding:4px}</style>
+</head>
+<body>
+<canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<pre id="out">…</pre>
+<script type="module">
+import { Game } from '../js/game.js';
+import { Renderer, BEATS } from '../js/render.js';
+// The beat seeds are Math.random() per page load — deleting the entry keeps
+// the frame deterministic across runs (the beat's own animation is covered
+// by the t=100.5 mote-twinkle check below; its pixels are beatSeeds' job,
+// untouched by the bake).
+delete BEATS.numbers;
+
+const canvas = document.getElementById('cv');
+const W = 390, H = 844, DPR = 2, VS = Math.min(1, W / 1080);
+const g = new Game();
+g.audio = new Proxy({}, { get: () => () => {} });
+g.start();
+g.theme = 'numbers'; g.depth = 11; g.recomputeScale();
+const p = g.player;
+p.maxHp = 1e5; p.hp = 1e5; p.xpNext = 1e9;
+p.x = 123.7; p.y = -456.3; // pinned camera
+p.absentT = 5;             // "Remembered" — the player doesn't exist in the frame
+g.enemies = []; g.projectiles = []; g.particles = []; g.motes = []; g.arcs = [];
+g.setCamera(W, H, VS);
+const R = new Renderer(canvas, g);
+R.dpr = DPR; R.vs = VS; R.ss = Math.max(VS, 0.3);
+
+function frame(bgTime) {
+  g.mode = 'playing';
+  R.bgTime = bgTime;
+  R.draw(1 / 60);
+  R.ctx.getImageData(0, 0, 1, 1); // force the raster
+}
+function hash() {
+  const d = R.ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  let h1 = 0x811c9dc5, h2 = 0;
+  for (let i = 0; i < d.length; i += 16) { // every 4th device pixel
+    const px = d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7;
+    h1 = Math.imul(h1 ^ px, 0x01000193) >>> 0;
+    h2 = (h2 + px) | 0;
+  }
+  return `FNV ${h1.toString(16)}  sum ${h2}`;
+}
+frame(100); // a "mid" bgTime: beat dust + motes at non-trivial phases
+const h1 = hash();
+frame(100.5);
+const h2 = hash();
+document.getElementById('out').textContent =
+`numbers d11 bg-only 780×1688 @2x\nt=100.0  ${h1}\nt=100.5  ${h2}\nframes differ: ${h1 !== h2} (the beat must animate)`;
+console.log(document.getElementById('out').textContent);
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!--
+  blit-probe.html — two fidelity suspects for the b59.178 bake:
+  (a) a 1:1 full-canvas drawImage of an offscreen canvas vs drawing the same
+      ops directly (does the blit re-resample / shift the result?)
+  (b) the flipped tile variant (mirror a 512² canvas, then upscale 6x) vs the
+      old path (upscale 6x under a scale(-1,1) transform)
+  Hashes the device pixels; the sums must match for a pixel-exact change.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#000}#out{position:fixed;left:0;top:0;color:#0f0;font:11px monospace;white-space:pre;background:#000d;padding:4px}</style>
+</head>
+<body>
+<canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<pre id="out">…</pre>
+<script type="module">
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const out = document.getElementById('out');
+const W = 390, H = 844, DPR = 2;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const TAU = Math.PI * 2;
+
+// a 512² "chalk" texture with fine detail (glyph-like strokes)
+const tex = document.createElement('canvas'); tex.width = tex.height = 512;
+{
+  const t = tex.getContext('2d');
+  t.fillStyle = '#0a1512'; t.fillRect(0, 0, 512, 512);
+  t.strokeStyle = '#cfe8d8'; t.lineWidth = 3;
+  for (let i = 0; i < 40; i++) {
+    const x = (i * 131) % 512, y = (i * 233) % 512;
+    t.beginPath(); t.arc(x, y, 8 + (i % 5) * 4, 0, TAU * (0.4 + (i % 7) * 0.12)); t.stroke();
+    t.beginPath(); t.moveTo(x, y); t.lineTo(x + 40, y + 12); t.stroke();
+  }
+}
+// the flipped variant canvas (the b59.178 way)
+const texX = document.createElement('canvas'); texX.width = texX.height = 512;
+{ const t = texX.getContext('2d'); t.translate(512, 0); t.scale(-1, 1); t.drawImage(tex, 0, 0); }
+
+function hashRegion(x, y, w, h) {
+  const d = ctx.getImageData(x * DPR, y * DPR, w * DPR, h * DPR).data;
+  let h1 = 0x811c9dc5, s = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const px = d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7;
+    h1 = Math.imul(h1 ^ px, 0x01000193) >>> 0;
+    s = (s + px) | 0;
+  }
+  return `FNV ${h1.toString(16)} sum ${s}`;
+}
+
+// --- (a) direct vs blit, full canvas ---
+function drawBase(b) { // the same ops, on any 2d context in logical W×H
+  b.fillStyle = '#060d0a'; b.fillRect(0, 0, W, H);
+  let g = b.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.62);
+  g.addColorStop(0, '#14261e'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+  g = b.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.55);
+  g.addColorStop(0, 'hsla(155,90%,62%,0.09)'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+  g = b.createRadialGradient(W/2, H/2, Math.min(W,H)*0.3, W/2, H/2, Math.max(W,H)*0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(2,5,3,0.55)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+}
+const directA = (() => { ctx.setTransform(DPR,0,0,DPR,0,0); drawBase(ctx); ctx.getImageData(0,0,1,1); return hashRegion(0, 0, W, H); })();
+const bakeA = document.createElement('canvas'); bakeA.width = W*DPR; bakeA.height = H*DPR;
+{ const b = bakeA.getContext('2d'); b.setTransform(DPR,0,0,DPR,0,0); drawBase(b); }
+const blitA = (() => { ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H); ctx.drawImage(bakeA, 0, 0, W, H); ctx.getImageData(0,0,1,1); return hashRegion(0, 0, W, H); })();
+
+// --- (b) old transform-flip vs variant canvas, one 1440×1440 cell ---
+const S = 1440;
+const oldFlip = (() => {
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+  ctx.save(); ctx.translate(0 + S/2, 0 + S/2); ctx.scale(-1, 1);
+  ctx.drawImage(tex, -S/2, -S/2, S, S); ctx.restore();
+  ctx.getImageData(0,0,1,1); return hashRegion(0, 0, W, H);
+})();
+const newFlip = (() => {
+  ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+  ctx.drawImage(texX, 0, 0, S, S);
+  ctx.getImageData(0,0,1,1); return hashRegion(0, 0, W, H);
+})();
+out.textContent =
+`(a) base stack: direct  ${directA}\n    base stack: blit    ${blitA}\n(b) flipped cell: old path ${oldFlip}\n    flipped cell: variant ${newFlip}`;
+console.log(out.textContent);
+</script>
+</body>
+</html>

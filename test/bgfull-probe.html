@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!--
+  bgfull-probe.html — the real background stack, measured:
+    solid base + 3 full-canvas radial grads (game base+vignette)
+  + a scrolling tile grid (the game's ground: ~100 cached 100×100 drawImages)
+  + 46 motes (64×64 glow sprites).
+  Ablations:
+    A full background (base grads + tiles + motes + vignette grad)
+    B base grads REPLACED by a baked-canvas blit, rest identical
+    C tiles+motes removed (base grads only)  -> isolates the gradient cost
+  Headless: --dump-dom, read #out.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#000}#out{position:fixed;left:0;top:0;color:#0f0;font:11px monospace;white-space:pre;background:#000d;padding:4px}</style>
+</head>
+<body>
+<canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<pre id="out">…</pre>
+<script type="module">
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const out = document.getElementById('out');
+const W = 390, H = 844, DPR = 2;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const now = () => performance.now();
+const N = 200;
+let camX = 0;
+
+// a cached ground tile (the game bakes these once)
+const tile = document.createElement('canvas'); tile.width = tile.height = 100;
+{ const t = tile.getContext('2d'); t.fillStyle = '#0e1a20'; t.fillRect(0,0,100,100);
+  t.strokeStyle = '#1d3a44'; t.lineWidth = 2;
+  for (let i = 0; i < 5; i++) { t.beginPath(); t.moveTo(i*20, 0); t.lineTo(i*20, 100); t.stroke(); } }
+// a cached glow sprite (64×64)
+const glow = document.createElement('canvas'); glow.width = glow.height = 64;
+{ const g = glow.getContext('2d'); const gr = g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(180,255,160,0.9)'); gr.addColorStop(1,'rgba(180,255,160,0)');
+  g.fillStyle = gr; g.fillRect(0,0,64,64); }
+// pre-baked base (solid + 2 center grads) and vignette
+function bakeBase() {
+  const c = document.createElement('canvas'); c.width = W*DPR; c.height = H*DPR;
+  const b = c.getContext('2d'); b.setTransform(DPR,0,0,DPR,0,0);
+  b.fillStyle = '#0b1418'; b.fillRect(0,0,W,H);
+  let g = b.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.62);
+  g.addColorStop(0,'#123039'); g.addColorStop(1,'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+  g = b.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.55);
+  g.addColorStop(0,'hsla(180,90%,62%,0.09)'); g.addColorStop(1,'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+  return c;
+}
+function bakeVign() {
+  const c = document.createElement('canvas'); c.width = W*DPR; c.height = H*DPR;
+  const b = c.getContext('2d'); b.setTransform(DPR,0,0,DPR,0,0);
+  const g = b.createRadialGradient(W/2,H/2,Math.min(W,H)*0.3,W/2,H/2,Math.max(W,H)*0.75);
+  g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(10,20,24,0.55)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+  return c;
+}
+const baseBake = bakeBase(), vignBake = bakeVign();
+
+function baseGrads() {
+  ctx.fillStyle = '#0b1418'; ctx.fillRect(0,0,W,H);
+  let g = ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.62);
+  g.addColorStop(0,'#123039'); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  g = ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.55);
+  g.addColorStop(0,'hsla(180,90%,62%,0.09)'); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+}
+function vignetteGrad() {
+  const g = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.3,W/2,H/2,Math.max(W,H)*0.75);
+  g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(10,20,24,0.55)'); ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+}
+const s = 100, nx = Math.ceil(W/s)+1, ny = Math.ceil(H/s)+1;
+function tiles() {
+  const ox = ((camX % s)+s)%s, oy = 0;
+  for (let ix=0; ix<nx; ix++) for (let iy=0; iy<ny; iy++) ctx.drawImage(tile, ix*s-ox, iy*s-oy, s, s);
+}
+function motes() {
+  for (let i=0;i<46;i++){ const x=((i*97)%W), y=((i*211)%H); ctx.drawImage(glow, x-6, y-6, 12, 12); }
+}
+function full(gradientBase) {
+  if (gradientBase) baseGrads(); else ctx.drawImage(baseBake, 0, 0, W, H);
+  tiles(); motes();
+  vignetteGrad();
+  camX += 1.3;
+}
+function time(fn) {
+  for (let i=0;i<20;i++){ fn(); ctx.getImageData(0,0,1,1); }
+  let t = 0;
+  for (let i=0;i<N;i++){ const a=now(); fn(); ctx.getImageData(0,0,1,1); t += now()-a; }
+  return t / N;
+}
+const A = time(() => full(true));   // gradient base + tiles + motes + vignette grad
+const B = time(() => full(false));  // baked base blit + tiles + motes + vignette grad
+const C = time(() => { baseGrads(); vignetteGrad(); }); // grads only, no tiles/motes
+out.textContent =
+`canvas ${cv.width}×${cv.height} (${W}×${H} @${DPR}x), ${N} iters, tile grid ${nx}×${ny}\n` +
+`A full bg (grad base + tiles + motes + grad vign)   ${A.toFixed(2)} ms\n` +
+`B baked base blit (rest identical)                   ${B.toFixed(2)} ms  (saves ${(A-B).toFixed(2)})\n` +
+`C grads only (no tiles/motes)                        ${C.toFixed(2)} ms  -> tiles+motes = ${(A-C).toFixed(2)} ms`;
+console.log(out.textContent);
+</script>
+</body>
+</html>

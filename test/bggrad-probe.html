@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!--
+  bggrad-probe.html — is a full-canvas radial-gradient fill the render cost,
+  and does baking it into an offscreen canvas (then drawImage) fix it?
+  Three variants, 300 iters each, on the SAME 780×1688 canvas the game uses:
+    v0 solid fillRect only
+    v1 solid + 3 full-canvas createRadialGradient+fillRect (the game's base)
+    v2 solid + drawImage of a pre-baked full-canvas canvas (same pixels)
+  Headless: --dump-dom, read the #out pre.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#000}#out{position:fixed;left:0;top:0;color:#0f0;font:11px monospace;white-space:pre;background:#000d;padding:4px}</style>
+</head>
+<body>
+<canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<pre id="out">…</pre>
+<script type="module">
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const out = document.getElementById('out');
+const W = 390, H = 844, DPR = 2;
+const TAU = Math.PI * 2;
+ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+const now = () => performance.now();
+const N = 300;
+
+function solid() { ctx.fillStyle = '#0b1418'; ctx.fillRect(0, 0, W, H); }
+function grads() { // the game's base: 3 full-canvas radial gradients
+  let g = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.62);
+  g.addColorStop(0, '#123039'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  g = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.55);
+  g.addColorStop(0, 'hsla(180,90%,62%,0.09)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  g = ctx.createRadialGradient(W/2, H/2, Math.min(W,H)*0.3, W/2, H/2, Math.max(W,H)*0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,20,24,0.55)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+// Pre-bake the SAME solid+grads into an offscreen canvas (device-pixel size)
+const bake = document.createElement('canvas');
+bake.width = W * DPR; bake.height = H * DPR;
+const b = bake.getContext('2d');
+b.setTransform(DPR, 0, 0, DPR, 0, 0);
+b.fillStyle = '#0b1418'; b.fillRect(0, 0, W, H);
+let g = b.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.62);
+g.addColorStop(0, '#123039'); g.addColorStop(1, 'rgba(0,0,0,0)');
+b.fillStyle = g; b.fillRect(0, 0, W, H);
+g = b.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.55);
+g.addColorStop(0, 'hsla(180,90%,62%,0.09)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+b.fillStyle = g; b.fillRect(0, 0, W, H);
+g = b.createRadialGradient(W/2, H/2, Math.min(W,H)*0.3, W/2, H/2, Math.max(W,H)*0.75);
+g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(10,20,24,0.55)');
+b.fillStyle = g; b.fillRect(0, 0, W, H);
+
+function time(fn) {
+  for (let i = 0; i < 30; i++) { fn(); ctx.getImageData(0, 0, 1, 1); } // warm + flush
+  let t = 0;
+  for (let i = 0; i < N; i++) { const a = now(); fn(); ctx.getImageData(0, 0, 1, 1); t += now() - a; }
+  return t / N;
+}
+const v0 = time(solid);
+const v1 = time(() => { solid(); grads(); });
+const v2 = time(() => { ctx.drawImage(bake, 0, 0, W, H); }); // full-canvas blit, no solid
+out.textContent =
+`canvas ${cv.width}×${cv.height} (logical ${W}×${H} @${DPR}x), ${N} iters\n` +
+`v0 solid fillRect            ${v0.toFixed(2)} ms\n` +
+`v1 solid + 3 radial grads    ${v1.toFixed(2)} ms  (+${(v1 - v0).toFixed(2)} for the 3 grads)\n` +
+`v2 drawImage(baked canvas)   ${v2.toFixed(2)} ms  (vs v1: ${((v2 / v1) * 100).toFixed(0)}%)`;
+console.log(out.textContent);
+</script>
+</body>
+</html>

@@ -4666,11 +4666,81 @@ export class Renderer {
     if (!cv) { cv = this.tiles[name](); this._tileCache[name] = cv; }
     return cv;
   }
+  // b59.178 (device: "noticeable slow down at d11"): the STATIC background
+  // stack — the base fill + two centre glows (under the tiles) and the
+  // vignette (over them) — is a pure function of (theme, depth, W, H, dpr);
+  // the camera never touches it. Drawing it as 3 full-canvas
+  // createRadialGradient fills per frame cost ~28ms of the ~70ms d11 frame
+  // on the CPU rasterizer (profile probe: bggrad-probe.html); the bake turns
+  // each into a full-canvas BLIT. The base bake is opaque and the blit 1:1
+  // (probe-verified pixel-identical); the vignette's semi-transparent blit
+  // shifts the edges ~1-2 levels through 8-bit premultiplied storage — the
+  // player ruled that fine (perf is the goal). The abyss breath is the same
+  // idea: the gradient baked at alpha 1, drawn with globalAlpha = base*(1+p)
+  // — the exact alpha the old code used. The bake cost lands once per world
+  // transition / resize, behind the descent flash.
+  ensureBgBakes(W, H) {
+    const g = this.game;
+    const key = `${g.theme}|${g.depth}|${W}x${H}@${this.dpr}`;
+    if (this._bgBakes && this._bgBakes.key === key) return this._bgBakes;
+    const tw = CFG.themes.worlds[g.theme];
+    const env = tw || CFG.themes.neonEnv;
+    let bg0, bg1;
+    if (tw) {
+      bg0 = tw.bg0; bg1 = tw.bg1;
+    } else {
+      const t = Math.min(1, (g.depth - 1) / 8) * 0.3;
+      bg0 = t ? mixHex(CFG.palette.bg0, hslHex(g.depthColorHue(), 0.45, 0.3), t) : CFG.palette.bg0;
+      bg1 = t ? mixHex(CFG.palette.bg1, hslHex(g.depthColorHue(), 0.5, 0.16), t) : CFG.palette.bg1;
+    }
+    const cx = W / 2, cy = H / 2;
+    const bake = (fn) => {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(W * this.dpr));
+      c.height = Math.max(1, Math.round(H * this.dpr));
+      const b = c.getContext('2d');
+      b.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      fn(b, W, H, cx, cy);
+      return c;
+    };
+    const base = bake((b, w, h, cxx, cyy) => {
+      b.fillStyle = bg0; b.fillRect(0, 0, w, h);
+      let gr = b.createRadialGradient(cxx, cyy, 0, cxx, cyy, Math.max(w, h) * 0.62);
+      gr.addColorStop(0, bg1); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      b.fillStyle = gr; b.fillRect(0, 0, w, h);
+      const dc = g.depthColor();
+      gr = b.createRadialGradient(cxx, cyy, 0, cxx, cyy, Math.max(w, h) * 0.55);
+      gr.addColorStop(0, withAlpha(dc, 0.09)); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      b.fillStyle = gr; b.fillRect(0, 0, w, h);
+    });
+    // b59.178: the vignette is baked too. A semi-transparent blit round-
+    // trips through 8-bit premultiplied storage and shifts the edges ~1-2
+    // levels (probe: max 4/channel-sum per px) — the player ruled that fine
+    // (performance is the goal, not the pixel check), so it joins the bake.
+    const vign = bake((b, w, h, cxx, cyy) => {
+      const gr = b.createRadialGradient(cxx, cyy, Math.min(w, h) * 0.3, cxx, cyy, Math.max(w, h) * 0.75);
+      gr.addColorStop(0, 'rgba(0,0,0,0)');
+      gr.addColorStop(1, withAlpha(env.vign || '#000000', 0.55));
+      b.fillStyle = gr; b.fillRect(0, 0, w, h);
+    });
+    let pulse = null;
+    const beat = BEATS[g.theme];
+    if (beat && beat.pulse) {
+      const pc = mixHex(hslHex(tw.hue, 0.9, 0.62), '#000000', 0.4);
+      pulse = bake((b, w, h, cxx, cyy) => {
+        const gr = b.createRadialGradient(cxx, cyy, 0, cxx, cyy, Math.max(w, h) * 0.7);
+        gr.addColorStop(0, withAlpha(pc, 1));
+        gr.addColorStop(1, 'rgba(0,0,0,0)');
+        b.fillStyle = gr; b.fillRect(0, 0, w, h);
+      });
+    }
+    this._bgBakes = { key, base, vign, pulse };
+    return this._bgBakes;
+  }
 
   drawBackground(W, H, camX, camY) {
     const ctx = this.ctx;
     const g = this.game;
-    const cx = W / 2, cy = H / 2;
 
     // Cave base: a themed world (R39) owns its own cave — no per-depth ramp
     // (the world IS the identity; the descent flash + toast sell the
@@ -4682,29 +4752,11 @@ export class Renderer {
     // the "invisible background" reports (×2) killed the old whisper budget.
     const tw = CFG.themes.worlds[g.theme];
     const env = tw || CFG.themes.neonEnv;
-    let bg0, bg1;
-    if (tw) {
-      bg0 = tw.bg0; bg1 = tw.bg1;
-    } else {
-      const t = Math.min(1, (g.depth - 1) / 8) * 0.3;
-      bg0 = t ? mixHex(CFG.palette.bg0, hslHex(g.depthColorHue(), 0.45, 0.3), t) : CFG.palette.bg0;
-      bg1 = t ? mixHex(CFG.palette.bg1, hslHex(g.depthColorHue(), 0.5, 0.16), t) : CFG.palette.bg1;
-    }
+    // b59.178: the static base (fill + two centre glows) is a baked blit —
+    // the same stops the old per-frame gradient fills used (see ensureBgBakes)
+    const bk = this.ensureBgBakes(W, H);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = bg0;
-    ctx.fillRect(0, 0, W, H);
-
-    let grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.62);
-    grad.addColorStop(0, bg1);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
-
-    // ambient tint (the world's hue for themed worlds, the depth ramp for neon)
-    const dc = g.depthColor();
-    grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.55);
-    grad.addColorStop(0, withAlpha(dc, 0.09));
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(bk.base, 0, 0, W, H);
 
     // Ground structure (R41): the world's precomputed tiles. b59.22: the
     // whole stack is the SOLID FLOOR — every layer at z = 1.0 (world speed,
@@ -4853,14 +4905,11 @@ export class Renderer {
         const p = 0.5 + 0.5 * Math.sin(this.bgTime * TAU / beat.pulse.period);
         // R41: 0.4 black-mix (was 0.6) — at 0.6 the breath sat at the edge
         // of perceptibility on the dark base; 0.4 clears the +9 ΔL floor.
-        const pc = mixHex(hslHex(tw.hue, 0.9, 0.62), '#000000', 0.4);
-        grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.7);
-        // alpha = base + base*p (R40 Art spec; FE caught the shipped 0.5x
-        // factor — at half amplitude the breath was at the edge of
-        // perceptibility, worst on bright phones).
-        grad.addColorStop(0, withAlpha(pc, beat.pulse.base * (1 + p)));
-        grad.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+        // b59.178: the breath is the baked gradient (alpha 1) drawn at
+        // globalAlpha = base*(1+p) — alpha-only scaling, exact.
+        ctx.globalAlpha = beat.pulse.base * (1 + p);
+        ctx.drawImage(bk.pulse, 0, 0, W, H);
+        ctx.globalAlpha = 1;
       }
       for (const b of beatSeeds(g.theme)) {
         const px = ((b.x * W + b.vx * this.bgTime) % W + W) % W;
@@ -5047,11 +5096,10 @@ export class Renderer {
 
     // Edge vignette, tinted by the world (R41): the pocket of light sits on
     // top of the base, so the edges fall toward the world's own dark, not
-    // neutral black (probe base-edge L* 3-12 per world).
-    grad = ctx.createRadialGradient(cx, cy, Math.min(W, H) * 0.3, cx, cy, Math.max(W, H) * 0.75);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, withAlpha(env.vign || '#000000', 0.55));
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    // neutral black (probe base-edge L* 3-12 per world). b59.178: baked blit
+    // (see ensureBgBakes — the player ruled the ~1-2 level premultiplied
+    // shift acceptable for the perf win).
+    ctx.drawImage(bk.vign, 0, 0, W, H);
   }
 
   // b59.32 Simulacrum (FE P0-1): `tint` re-skins one drawn body — the

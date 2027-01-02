@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!--
+  vign-probe.html — is the semi-transparent vignette BLIT (b59.178) pixel-
+  exact vs the old direct gradient fill? Bakes the vignette gradient into a
+  TRANSPARENT canvas, blits it over a base, and compares against drawing the
+  same gradient directly over the same base. Hashes the whole canvas.
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;background:#000}#out{position:fixed;left:0;top:0;color:#0f0;font:11px monospace;white-space:pre;background:#000d;padding:4px}</style>
+</head>
+<body>
+<canvas id="cv" width="780" height="1688" style="width:390px;height:844px"></canvas>
+<pre id="out">…</pre>
+<script type="module">
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const out = document.getElementById('out');
+const W = 390, H = 844, DPR = 2;
+const cx = W/2, cy = H/2;
+
+function base(b) {
+  b.fillStyle = '#060d0a'; b.fillRect(0, 0, W, H);
+  let g = b.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W,H)*0.62);
+  g.addColorStop(0, '#14261e'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+  g = b.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W,H)*0.55);
+  g.addColorStop(0, 'hsla(155,90%,62%,0.09)'); g.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = g; b.fillRect(0,0,W,H);
+}
+function vignette(b) {
+  const g = b.createRadialGradient(cx, cy, Math.min(W,H)*0.3, cx, cy, Math.max(W,H)*0.75);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(2,5,3,0.55)');
+  b.fillStyle = g; b.fillRect(0, 0, W, H);
+}
+function hash() {
+  const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+  let h1 = 0x811c9dc5, s = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const px = d[i] * 3 + d[i + 1] * 5 + d[i + 2] * 7;
+    h1 = Math.imul(h1 ^ px, 0x01000193) >>> 0;
+    s = (s + px) | 0;
+  }
+  return `FNV ${h1.toString(16)} sum ${s}`;
+}
+// old way: base + direct vignette gradient fill
+ctx.setTransform(DPR,0,0,DPR,0,0);
+base(ctx); vignette(ctx); ctx.getImageData(0,0,1,1);
+const oldH = hash();
+// new way: base + blit of a baked TRANSPARENT vignette canvas
+const vb = document.createElement('canvas'); vb.width = W*DPR; vb.height = H*DPR;
+{ const b = vb.getContext('2d'); b.setTransform(DPR,0,0,DPR,0,0); vignette(b); }
+ctx.setTransform(DPR,0,0,DPR,0,0);
+base(ctx); ctx.drawImage(vb, 0, 0, W, H); ctx.getImageData(0,0,1,1);
+const newH = hash();
+// diff map: how many device pixels differ, by how much
+const dOld = (() => { base(ctx); vignette(ctx); ctx.getImageData(0,0,1,1); return ctx.getImageData(0,0,cv.width,cv.height).data; })();
+ctx.setTransform(DPR,0,0,DPR,0,0);
+base(ctx); ctx.drawImage(vb, 0, 0, W, H); ctx.getImageData(0,0,1,1);
+const dNew = ctx.getImageData(0,0,cv.width,cv.height).data;
+let diffN = 0, dsum = 0, maxD = 0;
+for (let i = 0; i < dOld.length; i += 4) {
+  const d = Math.abs(dOld[i]-dNew[i]) + Math.abs(dOld[i+1]-dNew[i+1]) + Math.abs(dOld[i+2]-dNew[i+2]);
+  if (d) { diffN++; dsum += d; if (d > maxD) maxD = d; }
+}
+out.textContent =
+`old (direct grad fill)  ${oldH}\nnew (blit baked vign)   ${newH}\n` +
+`device pixels differing: ${diffN} / ${(cv.width*cv.height)}  total |Δ| ${dsum}  max per-px ${maxD}`;
+console.log(out.textContent);
+</script>
+</body>
+</html>
